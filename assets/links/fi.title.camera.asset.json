@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.title.camera",
+  "game": "fi",
+  "kind": "camera",
+  "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
+  "format": "json",
+  "parameters": {
+    "selector": "Cutscene_TitleScreen_CameraCycle"
+  }
+}

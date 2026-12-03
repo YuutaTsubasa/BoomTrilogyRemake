@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
 
-const int FAILURE = 1;
+const int SUCCESS = 0, FAILURE = 1;
+const string PATTERN = "*.asset.json";
+
 if (args is not [var directory] || !Directory.Exists(directory))
 {
     Console.Error.WriteLine("Usage: Boom.AssetLinks <recipe directory>");
@@ -9,27 +11,42 @@ if (args is not [var directory] || !Directory.Exists(directory))
 }
 
 var ids = new HashSet<string>(StringComparer.Ordinal);
-var current = directory;
 try
 {
-    var paths = Directory.GetFiles(directory, "*.asset.json", SearchOption.AllDirectories);
-    Array.Sort(paths, StringComparer.Ordinal);
-    Array.ForEach(paths, path =>
+    var paths = Directory.GetFiles(directory, PATTERN, SearchOption.AllDirectories);
+    if (!paths.Any())
     {
-        current = path;
-        using var stream = File.OpenRead(path);
-        var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON) ?? throw new InvalidDataException("Empty recipe.");
-        link.Validate();
-        if (!ids.Add(link.Id))
-            throw new InvalidDataException("Duplicate asset ID " + link.Id);
-    });
-    if (ids.Count == default)
-        throw new InvalidDataException("No *.asset.json recipes found.");
+        Console.Error.WriteLine($"{directory}: No {PATTERN} recipes found.");
+        return FAILURE;
+    }
+
+    var error = paths.Order(StringComparer.Ordinal).Select(CheckFile).FirstOrDefault(message => message != null);
+    if (error != null)
+    {
+        Console.Error.WriteLine(error);
+        return FAILURE;
+    }
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 {
-    Console.Error.WriteLine($"{current}: {ex.Message}");
+    Console.Error.WriteLine($"{directory}: {ex.Message}");
     return FAILURE;
 }
+
 Console.WriteLine($"Validated {ids.Count} asset links.");
-return default(int);
+return SUCCESS;
+
+string? CheckFile(string path)
+{
+    try
+    {
+        using var stream = File.OpenRead(path);
+        var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
+        link.Validate();
+        return ids.Add(link.Id) ? null : $"{path}: Duplicate asset ID {link.Id}";
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+    {
+        return $"{path}: {ex.Message}";
+    }
+}

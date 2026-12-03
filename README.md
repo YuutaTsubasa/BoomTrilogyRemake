@@ -13,3 +13,7 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 工具會遞迴讀取指定目錄中的 `*.asset.json`，檢查 ID 唯一性、遊戲代號、映像內路徑與轉換參數。驗證失敗會印出檔名與原因，並回傳結束碼 1。
 
 範例 `assets/links/rol.icon.asset.json` 指向 Rise of Lyric 映像內的圖示。配方指定轉成 PNG，使用 Lanczos 放大兩倍。這一步驗證配方格式；實際來源檔案與轉換結果要在本機匯入時核對。
+
+`assets/links` 收錄全部七種轉換的範例。sample、camera、hero 與 particle 的 selector 是封包內的曲目、鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+
+執行 `dotnet build src/Boom.AssetLinks -c Release` 後，使用 `python tests/test_asset_links.py` 可重跑命令列驗證。測試只讀取公開配方，並在暫存目錄產生錯誤案例。

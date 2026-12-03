@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.scene.beach",
+  "game": "sc",
+  "kind": "scene",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {}
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "rol.fx.riptide-water-cannon",
+  "game": "rol",
+  "kind": "particle",
+  "source": "/content/Sonic_Crytek/Levels/vehicle_h1-bo.wiiu.stream",
+  "format": "xml",
+  "parameters": {
+    "entry": "libs/particles/gameplay_global.xml",
+    "selector": "Boat.HydroBlaster"
+  }
+}

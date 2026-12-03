@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+
 namespace Boom.Remake.Assets;
 
-internal sealed record ImportOptions(string? Selector = null, int? Scale = null, string? Filter = null, int? Kbps = null, string? Entry = null);
+[method: JsonConstructor]
+internal readonly record struct ImportOptions(string? Selector = null, int? Scale = null, ImageFilter? Filter = null, int? Kbps = null, string? Entry = null);

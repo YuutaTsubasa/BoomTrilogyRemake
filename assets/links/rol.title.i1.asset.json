@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.title.i1",
+  "game": "rol",
+  "kind": "texture",
+  "source": "/content/Sonic_Crytek/frontend.wiiu.stream",
+  "format": "png",
+  "parameters": {
+    "selector": "libs/ui/gfx/start_views_i1.dds"
+  }
+}
