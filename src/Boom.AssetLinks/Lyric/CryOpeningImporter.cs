@@ -21,7 +21,7 @@ public static class CryOpeningImporter
         var document = CryMissionDocument.Read(mission);
         try
         {
-            var scene = new CryOpeningScene(document);
+            var scene = new CryMissionScene(document);
             var graphs = scene.Entities.Select(entity => entity.Element(GRAPH))
                 .Where(graph => (string?)graph?.Attribute(ENABLED) == ON).Select(graph => _Edges(graph!)).ToArray();
             var triggers = scene.SpawnTriggers().ToHashSet();
@@ -42,7 +42,7 @@ public static class CryOpeningImporter
         }
     }
 
-    private static Intro? _Intro(Edge[] edges, CryOpeningScene scene, HashSet<string> triggers)
+    private static Intro? _Intro(Edge[] edges, CryMissionScene scene, HashSet<string> triggers)
     {
         var gates = edges.Where(edge => edge.Out == ENTER && _Kind(edge.To) == ALL
                 && scene.Find((string?)edge.From.Attribute(GUID))?.Attribute(ENTITY_ID) is {} id && triggers.Contains(id.Value))

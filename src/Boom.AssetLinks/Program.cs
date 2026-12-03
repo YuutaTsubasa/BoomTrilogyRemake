@@ -7,6 +7,7 @@ const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string ROAD = "read-lyric-road";
 const string OPENING = "read-lyric-opening";
+const string LAUNCH_PAD = "read-lyric-launch-pad";
 
 return args switch
 {
@@ -14,6 +15,7 @@ return args switch
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [ROAD, var mission, var road] => Report(mission, () => ReadRoad(mission, road)),
     [OPENING, var mission] => Report(mission, () => ReadOpening(mission)),
+    [LAUNCH_PAD, var mission, var pad] => Report(mission, () => ReadLaunchPad(mission, pad)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
@@ -23,6 +25,7 @@ return args switch
 static int Usage()
 {
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | read-lyric-road <mission.xml> <road name> | read-lyric-opening <mission.xml>");
+    Console.Error.WriteLine("Chase launch pads: read-lyric-launch-pad <mission.xml> <pad name>");
     return FAILURE;
 }
 
@@ -80,6 +83,14 @@ static void ReadOpening(string mission)
     var opening = CryOpeningImporter.Read(input);
     using var output = Console.OpenStandardOutput();
     opening.Write(output);
+}
+
+static void ReadLaunchPad(string mission, string name)
+{
+    using var input = File.OpenRead(mission);
+    var pad = CryLaunchPadImporter.Read(input, name);
+    using var output = Console.OpenStandardOutput();
+    pad.Write(output);
 }
 
 static int Recipes(string directory, Func<AssetLink[], int> run)

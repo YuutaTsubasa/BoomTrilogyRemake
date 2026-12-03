@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace Boom.Remake.Assets.Lyric;
 
-internal sealed class CryOpeningScene
+internal sealed class CryMissionScene
 {
     private const string ENTITY = "Entity", CLASS = "EntityClass", ID = "EntityId", GUID = "EntityGuid", PARENT = "ParentId";
     private const string POSITION = "Pos", ROTATION = "Rotate", SCALE = "Scale", SPAWN = "SpawnPoint", BOX = "AreaBox";
@@ -17,15 +17,24 @@ internal sealed class CryOpeningScene
 
     public IEnumerable<XElement> Entities => _entities.Values;
 
-    public CryOpeningScene(XDocument mission)
+    public CryMissionScene(XDocument mission)
     {
         var definitions = mission.Descendants(ENTITY).Where(node => node.Attribute(CLASS) != null && node.Attribute(ID) != null).ToArray();
-        _entities = definitions.ToDictionary(node => node.Attribute(ID)!.Value);
-        _guids = definitions.Where(node => node.Attribute(GUID) != null)
-            .ToDictionary(node => node.Attribute(GUID)!.Value, StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            _entities = definitions.ToDictionary(node => node.Attribute(ID)!.Value);
+            _guids = definitions.Where(node => node.Attribute(GUID) != null)
+                .ToDictionary(node => node.Attribute(GUID)!.Value, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException("Duplicate mission entity identifier.", ex);
+        }
     }
 
     public XElement? Find(string? guid) => guid == null ? null : _guids.GetValueOrDefault(guid);
+
+    public XElement? ById(string? id) => id == null ? null : _entities.GetValueOrDefault(id);
 
     public IEnumerable<string> SpawnTriggers()
     {
