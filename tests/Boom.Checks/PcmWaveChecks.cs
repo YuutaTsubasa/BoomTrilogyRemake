@@ -15,6 +15,54 @@ public sealed class PcmWaveChecks
     private static readonly short[] FRAMES = [-1, 1, -2, 2, -3, 3];
 
     [TestMethod]
+    public void ReadsIndependentMonoAndLoopedStereoFixtures()
+    {
+        var mono = PcmWaveReader.Read(Convert.FromHexString(ONE_SHOT));
+        Assert.AreEqual(MONO, mono.Channels);
+        Assert.AreEqual(RATE, mono.SampleRate);
+        Assert.IsNull(mono.Loop);
+        CollectionAssert.AreEqual(new short[] { short.MinValue, short.MaxValue }, mono.Samples);
+        var stereo = PcmWaveReader.Read(Convert.FromHexString(LOOPED));
+        Assert.AreEqual(STEREO, stereo.Channels);
+        Assert.AreEqual(RATE, stereo.SampleRate);
+        Assert.AreEqual(new SampleLoop(FIRST, END), stereo.Loop);
+        CollectionAssert.AreEqual(FRAMES, stereo.Samples);
+    }
+
+    [TestMethod]
+    public void EmptyPcmCanRoundTrip()
+    {
+        using var stream = new MemoryStream();
+        PcmWaveWriter.Write(stream, RATE, MONO, []);
+        var clip = PcmWaveReader.Read(stream.ToArray());
+        CollectionAssert.AreEqual(Array.Empty<short>(), clip.Samples);
+        Assert.IsNull(clip.Loop);
+    }
+
+    [TestMethod]
+    [DataRow(4, 0)]
+    [DataRow(16, 0)]
+    [DataRow(22, 0)]
+    [DataRow(28, 1)]
+    [DataRow(32, 1)]
+    [DataRow(40, 11)]
+    [DataRow(40, 255)]
+    [DataRow(56, 0)]
+    [DataRow(92, 2)]
+    [DataRow(96, 1)]
+    [DataRow(104, 1)]
+    [DataRow(108, 3)]
+    [DataRow(112, 3)]
+    [DataRow(116, 1)]
+    [DataRow(120, 1)]
+    public void CorruptHeaderFrameOrLoopFails(int offset, int replacement)
+    {
+        var bytes = Convert.FromHexString(LOOPED);
+        bytes[offset] = (byte)replacement;
+        Assert.ThrowsExactly<InvalidDataException>(() => PcmWaveReader.Read(bytes));
+    }
+
+    [TestMethod]
     public void MonoEffectHasOnlyFormatAndData()
     {
         using var stream = new MemoryStream();
