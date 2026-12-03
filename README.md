@@ -2,9 +2,15 @@
 
 本專案使用 C# 與 .NET 11 逐步重製 Sonic Boom 三部曲。第一個可以執行的工具是素材配方檢查器。
 
-## 檢查 Asset Link
+## 檢查遊戲映像
 
 匯入 Rise of Lyric 前，可用 `dotnet run --project src/Boom.AssetLinks -- inspect-wux <映像路徑>` 讀取自己 Wii U 映像開頭的產品代碼、邏輯容量與扇區大小。讀取器依 WUX 索引還原扇區順序，可直接跳讀，磁碟上無須產生整份 WUD。此命令只讀標頭與產品代碼，完整遊戲素材的匯入會在後續步驟使用此讀取器。
+
+Shattered Crystal 和 Fire & Ice 可用 `dotnet run --project src/Boom.AssetLinks -- inspect-cci <映像路徑>` 檢查已解密的 3DS 卡匣映像。工具讀取第一個遊戲分割區，核對 NCSD、NCCH 和 RomFS 的 IVFC 標頭，列出產品代碼、RomFS 的檔案偏移量與位元組數。
+
+## 檢查 Asset Link
+
+要取出配方的來源檔，可用 `dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-cci <映像路徑> /Scripts/LevelList.xmb > LevelList.xmb`。路徑使用映像內名稱及大小寫，成功時標準輸出只有檔案內容。C# 匯入器可共用一個 `CardAssetReader`，依序使用 `CopyTo(path, stream)` 將來源直接送入轉換器。
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
 
@@ -34,6 +40,10 @@ Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也�
 
 C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRate, channels, samples, loop)` 寫出這種 WAV。`samples` 是依聲道交錯排列的 `short[]`，`loop` 是可省略的 `SampleLoop(start, end)`，其中 `end` 為最後一格的下一格。寫入從串流目前的位置開始，呼叫端負責關閉串流。
 
+掌機 FSB5 音源的 DSP ADPCM 資料可用 `DspAdpcmDecoder.Decode(data, frames, coefficients)` 解成上述 PCM。每個聲道提供 16 個有號預測係數，聲道之間以兩個位元組交錯。呼叫時從該取樣的第一個 DSP 區塊開始，傳入取樣格總數，末尾編碼區塊的填充不計入輸出。
+
+已從本機匯入器取得完整 FSB5 音源庫的位元組時，可用 `new Fsb5DspBank(bytes)` 建立取樣索引，以 `bank.Names` 列出名稱，再用 `bank.ReadSample(name)` 解碼成 `PcmWave`。音源庫含同名取樣時，查詢會選擇第一筆，名稱比對忽略大小寫。讀取器借用輸入記憶體，使用期間應保留內容。它支援這兩款掌機遊戲使用的 FSB5 version 1 DSP ADPCM，保留來源取樣率、聲道數與循環點。
+
 遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
 
 `assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
@@ -41,6 +51,19 @@ C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRa
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
 
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
+
+## 從卡匣配方匯入 WAV
+
+建置工具後，可將一份 3DS 的 FSB 取樣或 FEV 音樂事件配方匯出成 WAV。以下使用 Shattered Crystal 配方與對應的解密卡匣映像。
+
+```sh
+dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci-wav "Shattered Crystal.cci" assets/links/sc.sfx.ring.asset.json artifacts/audio
+dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci-wav "Shattered Crystal.cci" assets/links/sc.music.title.asset.json artifacts/audio
+```
+
+成功後會產生 `artifacts/audio/sc.sfx.ring.wav` 與 `artifacts/audio/sc.music.title.wav`。指令核對遊戲與卡匣產品碼，讀取 FSB5 目錄，再跳到指定的壓縮取樣。輸出的 WAV 保留原本的取樣率、聲道、PCM 與循環區間，完整寫入後才會取代同名檔案。
+
+對 `/Audio/Music.fev`，selector 是事件名。匯入器讀取 FMOD Designer 的 RIFF 專案版本 `0x00450000`，經簡單音樂事件的定義索引取得取樣，並開啟該專案宣告的同目錄 FSB。兩款掌機遊戲的標題曲都使用 `Music_Title`。本指令支援單一音源庫、每個音樂定義至多一個波形的配置。多層音效演出需由各自的事件播放器處理。
 
 ## 建置配方分享包
 

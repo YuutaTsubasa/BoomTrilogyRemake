@@ -1,0 +1,91 @@
+using Boom.Remake.Images;
+
+namespace Boom.Remake.Assets.Handheld;
+
+internal static class CardMediaImport
+{
+    private const string FSB = ".fsb", FEV = ".fev", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
+    private const char SLASH = '/', EXTENSION = '.';
+    private const int REGION_LENGTH = 1, AFTER_SEPARATOR = 1;
+
+    public static AssetLink Recipe(string recipe, bool waveOnly)
+    {
+        var link = RecipeDirectory.ReadFile(recipe);
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("Card import requires a 3DS recipe.");
+
+        if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
+            && (link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase) || link.Source.EndsWith(FEV, StringComparison.OrdinalIgnoreCase)))
+            return link;
+
+        return !waveOnly && link.Kind == AssetKind.Texture && link.Format == AssetFormat.Png
+            ? link : throw new InvalidDataException($"Unsupported card conversion for {link.Id}.");
+    }
+
+    public static Action<Stream> Read(string image, AssetLink link)
+    {
+        using var card = new CardAssetReader(image);
+        var expected = link.Game == Game.Sc ? SC : FI;
+        if (card.ProductCode.Length != expected.Length + REGION_LENGTH || !card.ProductCode.StartsWith(expected, StringComparison.Ordinal))
+            throw new InvalidDataException($"Card {card.ProductCode} does not match recipe {link.Id}.");
+
+        if (link.Kind == AssetKind.Texture)
+        {
+            var texture = card.Read(link.Source, (source, length) => AsanTexture.Read(source, length, link.Parameters.Selector!));
+            return destination => destination.Write(PngImage.Encode(texture));
+        }
+
+        var wave = _Wave(card, link);
+        return destination => PcmWaveWriter.Write(destination, wave.SampleRate, wave.Channels, wave.Samples, wave.Loop);
+    }
+
+    private static PcmWave _Wave(CardAssetReader card, AssetLink link)
+    {
+        var path = link.Source;
+        var name = link.Parameters.Selector!;
+        if (path.EndsWith(FEV, StringComparison.OrdinalIgnoreCase))
+        {
+            var project = card.Read(path, (source, length) =>
+            {
+                if (length > Array.MaxLength)
+                    throw new InvalidDataException("FEV metadata exceeds the maximum .NET array length.");
+
+                var bytes = new byte[(int)length];
+                source.ReadExactly(bytes);
+                return new FevMusicProject(bytes);
+            });
+            name = project.Sample(name);
+            var directory = path[..(path.LastIndexOf(SLASH) + AFTER_SEPARATOR)];
+            path = directory + project.Bank + FSB;
+        }
+        return card.Read(path, (source, length) => Fsb5DspBank.ReadSample(source, length, name));
+    }
+
+    public static void Write(string image, string recipe, string directory, AssetLink link, Action<Stream> write)
+    {
+        var destination = Path.GetFullPath(Path.Combine(directory, link.Id + EXTENSION + RecipeEnum<AssetFormat>.Name(link.Format)));
+        if (destination.Equals(Path.GetFullPath(image), StringComparison.OrdinalIgnoreCase) || destination.Equals(Path.GetFullPath(recipe), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Asset destination must differ from the input files.");
+
+        _Write(destination, write);
+        Console.WriteLine($"{link.Id} -> {destination}");
+    }
+
+    private static void _Write(string destination, Action<Stream> write)
+    {
+        var directory = Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temporary = Path.Combine(directory.FullName, Path.GetRandomFileName());
+        var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (file)
+                write(file);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+    }
+}

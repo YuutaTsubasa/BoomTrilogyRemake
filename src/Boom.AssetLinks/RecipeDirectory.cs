@@ -21,14 +21,20 @@ internal static class RecipeDirectory
         return recipes.Values.ToArray();
     }
 
+    public static AssetLink ReadFile(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
+        link.Validate();
+        return link;
+    }
+
     private static void _CheckFile(string path, Dictionary<string, AssetLink> recipes, List<string> errors)
     {
         const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1}";
         try
         {
-            using var stream = File.OpenRead(path);
-            var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
-            link.Validate();
+            var link = ReadFile(path);
             if (!recipes.TryAdd(link.Id, link))
                 errors.Add(string.Format(DUPLICATE_ID, path, link.Id));
         }
