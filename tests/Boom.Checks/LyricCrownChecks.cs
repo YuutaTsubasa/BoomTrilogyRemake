@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Xml.Linq;
+using Boom.Remake.Assets;
 using Boom.Remake.Engine;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -17,7 +18,7 @@ public sealed class LyricCrownChecks
     public void ReadsEnabledCrownStats(string kind, string properties, string? expected)
     {
         const string ENTITY = "Entity";
-        Assert.AreEqual(expected, LyricCrownPickup.StatOf(kind, new XElement(ENTITY, XElement.Parse(properties))));
+        Assert.AreEqual(expected, LyricCrownStat.Read(kind, new XElement(ENTITY, XElement.Parse(properties))));
     }
 
     [TestMethod]

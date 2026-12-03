@@ -1,29 +1,21 @@
 using System.Numerics;
-using System.Xml.Linq;
 
 namespace Boom.Remake.Engine;
 
 public sealed class LyricCrownPickup
 {
-    private const float ZERO = 0f;
-    private const string KIND = "BRBCrown", PROPERTIES = "Properties", ENABLED = "b_collectible", DISABLED = "0", STAT = "s_stat";
+    private const float MIN_HEIGHT = 0f, MIN_RADIUS = 0f;
     private readonly float _height, _radiusSquared;
 
     public LyricCrownPickup(float height, float radius)
     {
-        if (!float.IsFinite(height) || height < ZERO)
+        if (!float.IsFinite(height) || height < MIN_HEIGHT)
             throw new ArgumentOutOfRangeException(nameof(height));
 
-        if (!float.IsFinite(radius) || radius < ZERO)
+        if (!float.IsFinite(radius) || radius < MIN_RADIUS)
             throw new ArgumentOutOfRangeException(nameof(radius));
 
         (_height, _radiusSquared) = (height, radius * radius);
-    }
-
-    public static string? StatOf(string kind, XElement definition)
-    {
-        var properties = definition.Element(PROPERTIES);
-        return kind == KIND && (string?)properties?.Attribute(ENABLED) != DISABLED ? (string?)properties?.Attribute(STAT) : null;
     }
 
     public bool Touches(Vector3 feet, Vector3 crown)
