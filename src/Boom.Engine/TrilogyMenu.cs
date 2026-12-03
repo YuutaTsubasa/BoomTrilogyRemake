@@ -14,6 +14,11 @@ public sealed record TrilogyMenu
     public ImmutableArray<int> Slots { get; private init; }
     public int Slot => Slots[Game];
 
+    public bool Equals(TrilogyMenu? other) => ReferenceEquals(this, other) || other is not null
+        && Game == other.Game && Page == other.Page && Slots.AsSpan().SequenceEqual(other.Slots.AsSpan());
+
+    public override int GetHashCode() => Slots.Aggregate(HashCode.Combine(Game, Page), (hash, slot) => HashCode.Combine(hash, slot));
+
     public TrilogyMenu(int game, IEnumerable<int> slots, MenuPage page = MenuPage.Library)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(game);

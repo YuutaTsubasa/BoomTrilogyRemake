@@ -10,6 +10,21 @@ public sealed class TrilogyMenuChecks
     private const float FULL = 1f, HIDDEN = 0f, TOLERANCE = 0.00001f;
 
     [TestMethod]
+    public void NavigatingAwayAndBackRestoresTheSameValue()
+    {
+        var files = new TrilogyMenu(SHATTERED, [FIRST_FILE, SECOND_FILE, LAST_FILE], MenuPage.Slots);
+        var next = files.Apply(MenuInput.Next, true);
+        var restored = next.Apply(MenuInput.Previous, true);
+        var reloaded = new TrilogyMenu(files.Game, files.Slots.ToArray(), files.Page);
+        Assert.AreNotEqual(files, next);
+        Assert.AreNotEqual(files, files.Apply(MenuInput.Back, true));
+        Assert.AreEqual(files, restored);
+        Assert.AreEqual(files, reloaded);
+        Assert.AreEqual(files.GetHashCode(), restored.GetHashCode());
+        Assert.Contains(reloaded, new HashSet<TrilogyMenu> { files });
+    }
+
+    [TestMethod]
     public void ExpandsTheChosenTitleAndRemembersEachGamesSaveFileOnBack()
     {
         var start = new TrilogyMenu(LYRIC, [FIRST_FILE, SECOND_FILE, FIRST_FILE]);
