@@ -38,7 +38,9 @@ dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/bo
 dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
 ```
 
-工具讀取清單旁的 `original/` 目錄。檔案的相對路徑去掉副檔名、以點號連接即為 ID，例如 `ui/library.json` 和 `ui.library.json` 都對應 `ui.library`。每個 ID 只能出現一次，遊戲代號 `rol`、`sc`、`fi` 保留給 ROM 配方。將預計分享的 ID 與檔案的 SHA-256 寫入清單。可用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 計算雜湊。
+工具讀取清單旁的 `original/` 目錄。用資料夾區分 ID 的每一段，例如 `ui/library.json` 的 ID 是 `ui.library`。每段只能使用小寫英文字母、數字與連字號。每個 ID 只能出現一次，遊戲代號 `rol`、`sc`、`fi` 保留給 ROM 配方。工具會略過隱藏項目、系統檔、`Thumbs.db` 與 `desktop.ini`。
+
+分享清單的 `version` 為 1。`items` 將預計分享的 ID 對應到檔案的 SHA-256。可用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 計算雜湊。Git 會保留 `assets/original/` 中檔案的原始位元組。
 
 分享包將核對過的內容寫入 `data/<id>.<format>`，並在 `items` 依 ID 列出格式、位元組數與 SHA-256。檔案內容變動、漏列、缺檔或 ID 衝突都會使建置失敗，保留上一次成功的輸出。從 ROM 匯入素材的步驟留待後續 PR。
 
@@ -48,7 +50,7 @@ dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/bo
 
 YTS0001 與 YTS0015 共用具名常值的判斷，允許常數、靜態唯讀欄位、列舉值和 attribute 引數。插值字串中的固定文字也受 YTS0015 檢查。組合已命名值的純插值、例外訊息及主控台診斷文字可以直接使用。
 
-YTS0011 將整數位元運算子集中在 `Boom.Remake.IO.BitHelper` 內。呼叫端用有用途的操作表達意圖，例如檢查壓縮旗標或擷取欄位。現階段只有 Lint 的編譯範例定義這個型別，正式 API 會隨需要讀取旗標或欄位的匯入器一起加入。
+YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 內。素材掃描器從這裡取得須略過的檔案屬性組合。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 

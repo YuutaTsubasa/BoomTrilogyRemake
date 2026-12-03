@@ -5,7 +5,7 @@ namespace Boom.Remake.Assets;
 
 internal enum Game { Rol, Sc, Fi }
 internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene, LevelIndex, CampaignMap }
-internal enum AssetFormat { Png, Wav, Mp3, Json, Xml, Glb, Ttf, Ogg, Webp, Txt }
+internal enum AssetFormat { Png, Wav, Mp3, Json, Xml, Glb }
 internal enum ImageFilter { Nearest, Bilinear, Bicubic, Lanczos }
 
 internal sealed class RecipeEnum<T> : JsonConverter<T> where T : struct, Enum

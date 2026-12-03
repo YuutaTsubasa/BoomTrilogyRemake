@@ -1,0 +1,9 @@
+{
+  "heading": "Sonic Boom",
+  "help": "Left / Right to choose a game. Enter to select.",
+  "controls": [
+    { "key": "Left / Right", "action": "Choose game" },
+    { "key": "Enter", "action": "Select" },
+    { "key": "Esc", "action": "Exit" }
+  ]
+}

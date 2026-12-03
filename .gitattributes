@@ -1,1 +1,1 @@
-assets/original/**/*.json text eol=lf
+assets/original/** -text
