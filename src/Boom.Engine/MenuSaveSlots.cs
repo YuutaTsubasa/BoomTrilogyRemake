@@ -1,8 +1,6 @@
-using Boom.Remake.Engine;
+namespace Boom.Remake.Engine;
 
-namespace Boom.Remake.Player;
-
-internal sealed class MenuSaveSlots
+public sealed class MenuSaveSlots
 {
     private const int FIRST = 0;
     private const string CHANGED = "Save data changed. Select the file again.", UNAVAILABLE = "Could not access this save file.";
@@ -11,10 +9,13 @@ internal sealed class MenuSaveSlots
     public bool[][] Occupied { get; }
     public string? Message { get; private set; }
 
-    public MenuSaveSlots(string directory)
+    public MenuSaveSlots(string directory, IEnumerable<string> gameKeys)
     {
-        _files = Array.ConvertAll(MenuGame.ALL, game => Enumerable.Range(FIRST, TrilogyMenu.FILES)
-            .Select(index => new SaveSlotFiles(directory, game.SaveKey, index)).ToArray());
+        _files = gameKeys.Select(key => Enumerable.Range(FIRST, TrilogyMenu.FILES)
+            .Select(index => new SaveSlotFiles(directory, key, index)).ToArray()).ToArray();
+        if (_files.Length != TrilogyMenu.GAMES)
+            throw new ArgumentException("Expected a save key for each game.", nameof(gameKeys));
+
         Occupied = Array.ConvertAll(_files, slots => Array.ConvertAll(slots, slot => slot.Occupied));
     }
 
