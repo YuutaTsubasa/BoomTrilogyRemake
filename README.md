@@ -12,6 +12,8 @@ Shattered Crystal 和 Fire & Ice 可用 `dotnet run --project src/Boom.AssetLink
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
 
+每個 WUX 讀取器各自維護讀取位置和索引快取。若要平行匯入多個檔案，每個工作開啟自己的讀取器。
+
 ```sh
 dotnet run --project src/Boom.AssetLinks -- assets/links
 ```
