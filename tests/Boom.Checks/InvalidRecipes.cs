@@ -11,6 +11,12 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("rol.icon", """{"parameters":{"milliseconds":1000}}""", "milliseconds"),
+        ("rol.menu.logo", """{"parameters":{"selector":"title-logo","milliseconds":10}}""", "milliseconds"),
+        ("sc.menu.files", """{"parameters":{"selector":"STATIC_Start","milliseconds":-1}}""", "milliseconds"),
+        ("fi.menu.logo", """{"parameters":{"selector":"STATIC_TitleHandleEN"}}""", "milliseconds"),
+        ("fi.menu.background", """{"source":"/Levels/Frontend/Map/All_Combined.asan.cooked"}""", "source"),
+        ("rol.menu.background", """{"format":"wav"}""", "format"),
         ("rol.icon", """{"id":"sc.icon"}""", "id must start"),
         ("rol.icon", """{"id":"rol..icon"}""", "id"),
         ("rol.icon", $$"""{"id":"{{LONG_ID}}"}""", "exceeds"),
@@ -27,6 +33,15 @@ public static class InvalidRecipes
         ("sc.sfx.ring.preview", """{"format":"wav"}""", "kbps"),
         ("fi.title.camera", """{"parameters":{}}""", "selector"),
         ("sc.scene.beach", """{"source":"/bad.wiiu.stream"}""", "source"),
+        ("sc.results.sonic.model", """{"game":"rol","id":"rol.test"}""", "3DS"),
+        ("sc.results.sonic.model", """{"parameters":{"selector":"Amy/Map"}}""", "selector"),
+        ("sc.results.sonic.model", """{"source":"/Levels/IGCCharacters/Sonic/Subscene/All_Combined.asan.cooked"}""", "source"),
+        ("sc.results.sonic.model", """{"format":"json"}""", "format"),
+        ("sc.results.sonic.performance", """{"parameters":{"selector":"Tails"}}""", "source"),
+        ("sc.results.sonic.performance", """{"format":"glb"}""", "format"),
+        ("sc.results.sonic.performance", """{"parameters":{"selector":"Amy"}}""", "selector"),
+        ("sc.results.teleporter.timeline", """{"parameters":{"selector":"Main/Start"}}""", "selector"),
+        ("sc.results.teleporter.timeline", """{"source":"/Scripts/Other.xmb"}""", "source"),
         ("fi.campaign.map", """{"source":"/Scripts/Levels/Frontend/Map/LevelParams.xmb"}""", "source"),
         ("sc.campaign.map", """{"format":"xml"}""", "format"),
         ("fi.campaign.levels", """{"parameters":{"selector":"intro"}}""", "selector"),
@@ -34,6 +49,11 @@ public static class InvalidRecipes
         ("sc.campaign.levels", """{"kind":"levelIndex"}""", "AssetKind"),
         ("rol.title.save-slot-atlas", """{"parameters":{"selector":"../texture.dds"}}""", "selector"),
         ("fi.title.sonic-logo", """{"parameters":{"selector":"dir/image.tga"}}""", "selector"),
-        ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry")
+        ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"STATIC_RingCounter"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"bad/path","entry":"file.tga"}}""", "selector"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"Root","entry":"../file.tga"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"format":"glb"}""", "format"),
+        ("sc.hud.rings.layout", """{"game":"rol","id":"rol.test"}""", "3DS")
     ];
 }

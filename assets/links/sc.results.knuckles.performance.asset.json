@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.knuckles.performance",
+  "game": "sc",
+  "kind": "adventure-performance",
+  "source": "/Levels/IGCCharacters/Knuckles/All_Combined.asan.cooked",
+  "format": "json",
+  "parameters": {
+    "selector": "Knuckles"
+  }
+}

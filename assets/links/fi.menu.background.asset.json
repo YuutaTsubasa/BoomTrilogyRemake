@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "fi.menu.background",
+  "game": "fi",
+  "kind": "title-layer",
+  "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "Cutscene_TitleScreen_CameraCycle",
+    "milliseconds": 2000
+  }
+}
