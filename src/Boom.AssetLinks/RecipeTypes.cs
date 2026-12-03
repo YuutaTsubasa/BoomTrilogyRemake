@@ -11,7 +11,9 @@ internal enum ImageFilter { Nearest, Bilinear, Bicubic, Lanczos }
 internal sealed class RecipeEnum<T> : JsonConverter<T> where T : struct, Enum
 {
     private static readonly Dictionary<string, T> NAMES = Enum.GetValues<T>()
-        .ToDictionary(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()), StringComparer.Ordinal);
+        .ToDictionary(Name, StringComparer.Ordinal);
+
+    public static string Name(T value) => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
     public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
     {
@@ -22,5 +24,5 @@ internal sealed class RecipeEnum<T> : JsonConverter<T> where T : struct, Enum
     }
 
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
-        => writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
+        => writer.WriteStringValue(Name(value));
 }

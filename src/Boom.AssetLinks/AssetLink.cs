@@ -31,7 +31,7 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
         if (parts.Any(string.IsNullOrEmpty) || parts.Any(part => !part.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == HYPHEN)))
             throw new InvalidDataException("id needs nonempty lowercase ASCII segments containing letters, digits or hyphens.");
 
-        var prefix = JsonNamingPolicy.CamelCase.ConvertName(Game.ToString()) + SEGMENT;
+        var prefix = RecipeEnum<Game>.Name(Game) + SEGMENT;
         if (!Id.StartsWith(prefix, StringComparison.Ordinal))
             throw new InvalidDataException($"id must start with {prefix}");
 

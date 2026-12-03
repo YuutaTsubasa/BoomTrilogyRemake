@@ -6,8 +6,10 @@ internal static class ConversionRules
     private const string WII_STREAM = ".wiiu.stream", HANDHELD_ARCHIVE = ".asan.cooked", LEVEL_PACKAGE = "/All_Combined.asan.cooked";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string DDS = ".dds", TGA = ".tga", XML = ".xml";
-    private static readonly string[] IMAGE_SOURCES = [TGA, ".bmp", ".png", ".jpg"];
-    private static readonly string[] SAMPLE_SOURCES = [".fsb", ".awb", ".acb", ".fev"];
+    private const string BMP = ".bmp", PNG = ".png", JPG = ".jpg";
+    private const string FSB = ".fsb", AWB = ".awb", ACB = ".acb", FEV = ".fev";
+    private static readonly string[] IMAGE_SOURCES = [TGA, BMP, PNG, JPG];
+    private static readonly string[] SAMPLE_SOURCES = [FSB, AWB, ACB, FEV];
     private const StringComparison EXTENSION_CASE = StringComparison.OrdinalIgnoreCase;
 
     public static void Validate(AssetLink link)
@@ -31,6 +33,7 @@ internal static class ConversionRules
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
+            default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
     }
 
