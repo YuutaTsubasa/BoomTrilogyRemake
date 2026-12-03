@@ -82,6 +82,10 @@ C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一�
 
 遊戲端可直接參照 `src/Boom.Assets/Boom.Assets.csproj`。同一個讀取器可供多個執行緒共用，會依序讀取與驗證各項內容。需要預設素材時，可用 `reader.TryReadOriginal(id, out var bytes)`。有效 ID 缺少內容時回傳 `false`，內容損毀或 ID 格式錯誤時會拋出例外。
 
+### 讀取掌機版語系表
+
+`HandheldStringTable.Read(bytes)` 可從記憶體讀取 Shattered Crystal 與 Fire & Ice 的 SSTR 字串表。遊戲的場景資料會以 `$名稱` 指向翻譯文字，呼叫 `table.Resolve(token, fallback)` 即可取得對應字串，缺少翻譯鍵時使用傳入的備用文字。執行單元測試只需要專案內建的合成資料。
+
 ## C# 風格診斷編號
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。
