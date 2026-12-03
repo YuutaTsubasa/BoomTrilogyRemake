@@ -5,7 +5,7 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Player;
 
-public enum PlaybackEnd { Completed, Closed }
+public enum PlaybackEnd { Completed, Skipped, Closed }
 public sealed record MediaPlayback(int Width, int Height, int QueuedFrames, PlaybackEnd End);
 
 public static unsafe class BundleMediaScreen
@@ -47,12 +47,18 @@ public static unsafe class BundleMediaScreen
                 return false;
 
             var type = (SDL_EventType)evt.type;
-            if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED
-                || type == SDL_EventType.SDL_EVENT_KEY_DOWN && evt.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE)
+            if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle))
             {
                 end = PlaybackEnd.Closed;
                 return true;
             }
+
+            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && evt.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE)
+            {
+                end = PlaybackEnd.Skipped;
+                return true;
+            }
+
             if (type is SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_EXPOSED)
                 Draw();
             return false;

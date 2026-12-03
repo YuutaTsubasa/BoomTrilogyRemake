@@ -7,7 +7,8 @@ namespace Boom.Remake.Player;
 
 internal sealed unsafe class MediaVoice : IDisposable
 {
-    private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, EMPTY = 0;
+    private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, EMPTY = 0, SAMPLE_BYTES = sizeof(short);
+    private const nint NO_USER_DATA = 0;
     private readonly PcmPlayback _playback;
     private readonly int _channels, _chunk, _threshold;
     private readonly SDL_AudioStream* _stream;
@@ -21,7 +22,7 @@ internal sealed unsafe class MediaVoice : IDisposable
     {
         _channels = wave.Channels;
         _chunk = Math.Max(MIN_FRAMES, wave.SampleRate / QUARTERS_PER_SECOND);
-        _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * sizeof(short));
+        _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * SAMPLE_BYTES);
         _playback = PcmPlayback.PlayOnce(wave);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
             throw new IOException(SDL_GetError());
@@ -30,7 +31,7 @@ internal sealed unsafe class MediaVoice : IDisposable
         {
             var format = BitConverter.IsLittleEndian ? SDL_AudioFormat.SDL_AUDIO_S16LE : SDL_AudioFormat.SDL_AUDIO_S16BE;
             var spec = new SDL_AudioSpec { format = format, channels = wave.Channels, freq = wave.SampleRate };
-            _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, default);
+            _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, NO_USER_DATA);
             if (_stream == null)
                 throw new IOException(SDL_GetError());
 
@@ -84,9 +85,10 @@ internal sealed unsafe class MediaVoice : IDisposable
             _flushed = true;
             return;
         }
+
         fixed (short* samples = next.Span)
         {
-            if (!SDL_PutAudioStreamData(_stream, (nint)samples, checked(next.Length * sizeof(short))))
+            if (!SDL_PutAudioStreamData(_stream, (nint)samples, checked(next.Length * SAMPLE_BYTES)))
                 throw new IOException(SDL_GetError());
         }
         QueuedFrames += next.Length / _channels;
