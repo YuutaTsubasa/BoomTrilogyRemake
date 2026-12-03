@@ -9,16 +9,21 @@ internal sealed unsafe class MenuMovie : IDisposable
 {
     private const SourceReaderIndex VIDEO = SourceReaderIndex.FirstVideoStream;
     private const ulong WORD = 0x100000000UL;
-    private const int ZERO = 0, HALF = 2, MAX_SIDE = 4096, MAX_PREROLL_SAMPLES = 512;
+    private const int FIRST_SAMPLE = 0, MIN_SIDE = 2, HALF = 2, MAX_SIDE = 4096, MAX_PREROLL_SAMPLES = 512;
+    private const long START_TIME = 0;
     private const long SEEK_GAP = TimeSpan.TicksPerSecond;
     private readonly IMFSourceReader _reader;
     private readonly long _duration;
+    private readonly int _stride;
     private long _start, _end;
+    private long? _firstTimestamp;
+    private bool _started;
     public PlayerTexture Texture { get; }
 
     public MenuMovie(SDL_Renderer* renderer, byte[] clip)
     {
         MFStartup().CheckError();
+        _started = true;
         try
         {
             _reader = MFCreateSourceReaderFromByteStream(clip);
@@ -29,12 +34,13 @@ internal sealed unsafe class MenuMovie : IDisposable
             using var format = _reader.GetCurrentMediaType(VIDEO);
             var size = format.GetUInt64(MediaTypeAttributeKeys.FrameSize);
             var width = checked((int)(size / WORD));
+            _stride = format.GetUInt32(MediaTypeAttributeKeys.DefaultStride, out var stride).Success ? checked((int)stride) : width;
             var height = checked((int)(size % WORD));
-            if (width is <= ZERO or > MAX_SIDE || height is <= ZERO or > MAX_SIDE || !int.IsEvenInteger(width) || !int.IsEvenInteger(height))
+            if (width is < MIN_SIDE or > MAX_SIDE || height is < MIN_SIDE or > MAX_SIDE || !int.IsEvenInteger(width) || !int.IsEvenInteger(height))
                 throw new InvalidDataException("Unsupported title movie dimensions.");
 
             _duration = Convert.ToInt64(_reader.GetPresentationAttribute(SourceReaderIndex.MediaSource, PresentationDescriptionAttributeKeys.Duration).Value);
-            if (_duration <= ZERO)
+            if (_duration <= START_TIME)
                 throw new InvalidDataException("Missing title movie duration.");
 
             Texture = new(renderer, width, height);
@@ -49,14 +55,15 @@ internal sealed unsafe class MenuMovie : IDisposable
     public bool Update(TimeSpan clock)
     {
         var target = clock.Ticks % _duration;
+        var first = !_firstTimestamp.HasValue;
+        if (first)
+            _Present(START_TIME);
         if (target >= _start && target < _end)
-            return false;
+            return first;
 
         if (target < _start || target - _end > SEEK_GAP)
             _reader.SetCurrentPosition(target);
-        if (!Enumerable.Range(ZERO, MAX_PREROLL_SAMPLES).Any(_ => _Read(target)))
-            throw new InvalidDataException("Title movie did not reach the requested presentation time.");
-
+        _Present(target);
         return true;
     }
 
@@ -64,8 +71,14 @@ internal sealed unsafe class MenuMovie : IDisposable
     {
         const int MIN_WAIT = 1;
         var at = time.Ticks % _duration;
-        var remaining = at < _start ? ZERO : TimeSpan.FromTicks(_end - at).TotalMilliseconds;
+        var remaining = at < _start ? START_TIME : TimeSpan.FromTicks(_end - at).TotalMilliseconds;
         return (int)Math.Clamp(Math.Ceiling(remaining), MIN_WAIT, limit);
+    }
+
+    private void _Present(long target)
+    {
+        if (!Enumerable.Range(FIRST_SAMPLE, MAX_PREROLL_SAMPLES).Any(_ => _Read(target)))
+            throw new InvalidDataException("Title movie did not reach the requested presentation time.");
     }
 
     private bool _Read(long target)
@@ -79,13 +92,15 @@ internal sealed unsafe class MenuMovie : IDisposable
             if (!flags.HasFlag(SourceReaderFlag.EndOfStream))
                 return false;
 
-            if (_end <= ZERO)
+            if (_end <= START_TIME)
                 throw new InvalidDataException("Title movie contains no frames.");
 
             _end = _duration;
             return true;
         }
 
+        _firstTimestamp ??= timestamp;
+        timestamp -= _firstTimestamp.Value;
         var end = checked(timestamp + sample.SampleDuration);
         if (end <= timestamp)
             throw new InvalidDataException("Invalid title movie frame timing.");
@@ -97,11 +112,7 @@ internal sealed unsafe class MenuMovie : IDisposable
         buffer.Lock(out var pixels, out _, out var length);
         try
         {
-            var pitch = Texture.Width;
-            var plane = checked(pitch * Texture.Height);
-            if (length != plane + plane / HALF)
-                throw new InvalidDataException("Unexpected title movie frame size.");
-
+            var (pitch, plane) = _Layout(length);
             if (!SDL_UpdateNVTexture(Texture.Handle, null, (byte*)pixels, pitch, (byte*)pixels + plane, pitch))
                 throw new IOException(SDL_GetError());
         }
@@ -111,8 +122,40 @@ internal sealed unsafe class MenuMovie : IDisposable
         return true;
     }
 
+    private (int Pitch, int ChromaOffset) _Layout(int length)
+    {
+        const int MACROBLOCK = 16, NEXT_BLOCK = MACROBLOCK - 1;
+        var width = Texture.Width;
+        var height = Texture.Height;
+        var paddedHeight = (height + NEXT_BLOCK) / MACROBLOCK * MACROBLOCK;
+        var paddedWidth = (width + NEXT_BLOCK) / MACROBLOCK * MACROBLOCK;
+        if (Matches(width, height))
+            return (width, width * height);
+
+        if (_stride >= width && Matches(_stride, height))
+            return (_stride, _stride * height);
+
+        if (_stride >= width && Matches(_stride, paddedHeight))
+            return (_stride, _stride * paddedHeight);
+
+        if (!Matches(paddedWidth, paddedHeight))
+            throw new InvalidDataException($"Unexpected NV12 buffer length {length} for a {width}x{height} title frame.");
+
+        return (paddedWidth, paddedWidth * paddedHeight);
+
+        bool Matches(int pitch, int rows)
+        {
+            var luma = (long)pitch * rows;
+            return luma + luma / HALF == length;
+        }
+    }
+
     public void Dispose()
     {
+        if (!_started)
+            return;
+
+        _started = false;
         Texture?.Dispose();
         _reader?.Dispose();
         MFShutdown();
