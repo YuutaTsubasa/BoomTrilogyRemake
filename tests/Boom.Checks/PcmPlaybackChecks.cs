@@ -12,6 +12,31 @@ public sealed class PcmPlaybackChecks
     private static readonly short[] INTRO_AND_LOOP = [-1, 1, -2, 2, -3, 3], LOOP = [-2, 2, -3, 3];
 
     [TestMethod]
+    public void FillCrossesLoopBoundariesAndSharesTheNextCursor()
+    {
+        const int OUTPUT_FRAMES = 8;
+        var player = PcmPlayback.Repeat(_Bundled(new(LOOP_START, LOOP_END)));
+        var buffer = new short[STEREO * OUTPUT_FRAMES];
+        Assert.AreEqual(OUTPUT_FRAMES, player.Fill(buffer));
+        short[] expected = [.. INTRO_AND_LOOP, .. LOOP, .. LOOP, .. LOOP[..STEREO]];
+        CollectionAssert.AreEqual(expected, buffer);
+        CollectionAssert.AreEqual(LOOP[STEREO..], player.Next(ONE_FRAME).ToArray());
+    }
+
+    [TestMethod]
+    public void ShortOneShotLeavesTheRestOfTheBufferUntouched()
+    {
+        var player = PcmPlayback.PlayOnce(_Bundled(null));
+        var buffer = new short[FRAMES.Length + STEREO];
+        Array.Fill(buffer, short.MaxValue);
+        Assert.AreEqual(ALL_FRAMES, player.Fill(buffer));
+        CollectionAssert.AreEqual(FRAMES, buffer[..FRAMES.Length]);
+        Assert.AreEqual(short.MaxValue, buffer[FRAMES.Length]);
+        Assert.AreEqual(EMPTY_REQUEST, player.Fill(buffer));
+        Assert.AreEqual(EMPTY_REQUEST, player.Fill([]));
+    }
+
+    [TestMethod]
     public void OneShotIncludesTailAndCanRetriggerIndependently()
     {
         var wave = _Bundled(new(LOOP_START, LOOP_END));
