@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Boom.Remake.Assets;
 
 internal enum Game { Rol, Sc, Fi }
-internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene }
+internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene, LevelIndex, CampaignMap }
 internal enum AssetFormat { Png, Wav, Mp3, Json, Xml, Glb }
 internal enum ImageFilter { Nearest, Bilinear, Bicubic, Lanczos }
 
@@ -13,7 +13,7 @@ internal sealed class RecipeEnum<T> : JsonConverter<T> where T : struct, Enum
     private static readonly Dictionary<string, T> NAMES = Enum.GetValues<T>()
         .ToDictionary(Name, StringComparer.Ordinal);
 
-    public static string Name(T value) => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+    public static string Name(T value) => JsonNamingPolicy.KebabCaseLower.ConvertName(value.ToString());
 
     public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
     {

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.campaign.map",
+  "game": "sc",
+  "kind": "campaign-map",
+  "source": "/Scripts/Levels/Frontend/Map/LevelParams.xmb",
+  "format": "json",
+  "parameters": {}
+}
