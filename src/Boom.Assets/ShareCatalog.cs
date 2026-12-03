@@ -14,6 +14,7 @@ internal sealed record BundleItem(string Id, AssetFormat Format, long Length, st
 internal sealed record ShareCatalog(int Version, CatalogMode Mode, AssetLink[] Recipes, BundleItem[] Items)
 {
     public const int VERSION = 1;
+    public const string INDEX = "catalog.json";
 
     public static ShareCatalog From(IEnumerable<AssetLink> recipes, BundleItem[] items) =>
         new(VERSION, CatalogMode.Share, recipes.OrderBy(r => r.Id, StringComparer.Ordinal).ToArray(), items);

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -10,6 +11,8 @@ public sealed class ShareBundleReader : IDisposable
     private readonly ZipArchive _archive;
     private readonly ShareCatalog _catalog;
     private readonly Dictionary<string, BundleItem> _items;
+    private readonly Lock _gate = new();
+    private bool _disposed;
 
     public ShareBundleReader(string path)
     {
@@ -29,33 +32,56 @@ public sealed class ShareBundleReader : IDisposable
         }
     }
 
-    public void Dispose() => _archive.Dispose();
-
-    public byte[] ReadOriginal(string id)
+    public void Dispose()
     {
-        if (AssetLink.IdError(id) is string error)
-            throw new InvalidDataException($"Original asset '{id}': {error}");
+        lock (_gate)
+        {
+            _archive.Dispose();
+            _disposed = true;
+        }
+    }
 
-        if (!_items.TryGetValue(id, out var item))
-            throw new FileNotFoundException($"No original asset with ID '{id}' in this share bundle.");
+    public byte[] ReadOriginal(string id) => TryReadOriginal(id, out var bytes) ? bytes
+        : throw new FileNotFoundException($"No original asset with ID '{id}' in this share bundle.");
 
-        var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
-        var bytes = _ReadBytes(entry);
-        _CheckDigest(item, SHA256.HashData(bytes));
-        return bytes;
+    public bool TryReadOriginal(string id, [NotNullWhen(true)] out byte[]? bytes)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(id);
+            if (AssetLink.IdError(id) is string error)
+                throw new InvalidDataException($"Original asset '{id}': {error}");
+
+            if (!_items.TryGetValue(id, out var item))
+            {
+                bytes = null;
+                return false;
+            }
+
+            var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
+            var content = _ReadBytes(entry);
+            _CheckDigest(item, SHA256.HashData(content));
+            bytes = content;
+            return true;
+        }
     }
 
     internal ShareCatalog VerifyAll()
     {
         const int BUFFER_SIZE = 64 * 1024;
-        var buffer = new byte[BUFFER_SIZE];
-        Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
-        return _catalog;
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var buffer = new byte[BUFFER_SIZE];
+            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            return _catalog;
+        }
     }
 
     private static ShareCatalog _CheckArchive(ZipArchive archive)
     {
-        var index = archive.GetEntry(ShareBundle.INDEX) ?? throw new InvalidDataException($"Missing {ShareBundle.INDEX}.");
+        var index = archive.GetEntry(ShareCatalog.INDEX) ?? throw new InvalidDataException($"Missing {ShareCatalog.INDEX}.");
         ShareLimits.Check(index.FullName, index.Length, ShareLimits.CATALOG);
         var catalog = JsonSerializer.Deserialize<ShareCatalog>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
         if (catalog.Version != ShareCatalog.VERSION)
@@ -71,7 +97,7 @@ public sealed class ShareBundleReader : IDisposable
             if (!ids.Add(recipe.Id))
                 throw new InvalidDataException($"Duplicate recipe ID {recipe.Id}.");
         });
-        var expected = new HashSet<string>(StringComparer.Ordinal) { ShareBundle.INDEX };
+        var expected = new HashSet<string>(StringComparer.Ordinal) { ShareCatalog.INDEX };
         var total = index.Length;
         Array.ForEach(catalog.Items, item =>
         {
@@ -116,7 +142,7 @@ public sealed class ShareBundleReader : IDisposable
         if (AssetLink.IdError(item.Id) is string error)
             throw new InvalidDataException($"Original asset '{item.Id}': {error}");
 
-        if (OriginalAsset.IsReserved(item.Id))
+        if (AssetLink.IsReserved(item.Id))
             throw new InvalidDataException($"Game prefix is reserved: {item.Id}.");
 
         if (!ids.Add(item.Id))

@@ -7,7 +7,6 @@ namespace Boom.Remake.Assets;
 public static class ShareBundle
 {
     public const string EXTENSION = ".boomshare";
-    internal const string INDEX = "catalog.json";
     private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals)
@@ -32,9 +31,9 @@ public static class ShareBundle
                     return item;
                 });
                 var index = JsonSerializer.SerializeToUtf8Bytes(ShareCatalog.From(recipes, items), AssetLink.JSON);
-                ShareLimits.Check(INDEX, index.Length, ShareLimits.CATALOG);
+                ShareLimits.Check(ShareCatalog.INDEX, index.Length, ShareLimits.CATALOG);
                 ShareLimits.CheckTotal(total + index.Length);
-                using var stream = _Entry(zip, INDEX);
+                using var stream = _Entry(zip, ShareCatalog.INDEX);
                 stream.Write(index);
             }
             ShareLimits.Check(output, new FileInfo(temporary).Length, ShareLimits.ARCHIVE);

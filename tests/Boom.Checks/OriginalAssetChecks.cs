@@ -64,6 +64,34 @@ public sealed class OriginalAssetChecks
     }
 
     [TestMethod]
+    public void OptionalReadsDistinguishMissingAssetsFromInvalidIds()
+    {
+        const string UNKNOWN = "ui.missing", RECIPE = "rol.icon", INVALID = "../ui";
+        _Pack().ExpectExit(SUCCESS);
+        using var reader = new ShareBundleReader(Output);
+        Assert.IsFalse(reader.TryReadOriginal(UNKNOWN, out var missing));
+        Assert.IsNull(missing);
+        Assert.IsFalse(reader.TryReadOriginal(RECIPE, out _));
+        Assert.ThrowsExactly<InvalidDataException>(() => reader.TryReadOriginal(INVALID, out _));
+        reader.Dispose();
+        Assert.ThrowsExactly<ObjectDisposedException>(() => reader.TryReadOriginal(UNKNOWN, out _));
+    }
+
+    [TestMethod]
+    public void ConcurrentReadsReturnTheSameVerifiedBytes()
+    {
+        const int START = 0, READS = 48, WORKERS = 4;
+        _Pack().ExpectExit(SUCCESS);
+        var expected = File.ReadAllBytes(Source);
+        using var reader = new ShareBundleReader(Output);
+        Parallel.For(START, READS, new ParallelOptions { MaxDegreeOfParallelism = WORKERS }, i =>
+        {
+            Assert.IsTrue(reader.TryReadOriginal(ID, out var bytes));
+            CollectionAssert.AreEqual(expected, bytes);
+        });
+    }
+
+    [TestMethod]
     public void ChangedPayloadWritesNoBytes()
     {
         const byte SPACE = 0x20;
@@ -96,6 +124,7 @@ public sealed class OriginalAssetChecks
         using var reader = new ShareBundleReader(Output);
         CollectionAssert.AreEqual(pixel, reader.ReadOriginal(ICON));
         Assert.ThrowsExactly<InvalidDataException>(() => reader.ReadOriginal(ID));
+        Assert.ThrowsExactly<InvalidDataException>(() => reader.TryReadOriginal(ID, out _));
     }
 
     [TestMethod]
