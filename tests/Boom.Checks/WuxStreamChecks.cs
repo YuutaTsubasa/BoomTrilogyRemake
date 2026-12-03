@@ -66,6 +66,15 @@ public sealed class WuxStreamChecks
     }
 
     [TestMethod]
+    public void ExposesAReadOnlyStream()
+    {
+        using var stream = _Open(_File());
+        Assert.IsFalse(stream.CanWrite);
+        Assert.ThrowsExactly<NotSupportedException>(() => stream.WriteByte(FIRST));
+        Assert.ThrowsExactly<NotSupportedException>(() => stream.SetLength(SECTOR));
+    }
+
+    [TestMethod]
     public void ReportsInvalidMappingBeforeAdvancing()
     {
         var file = _File();

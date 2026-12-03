@@ -5,7 +5,8 @@ namespace Boom.Remake.Assets.WiiU;
 public sealed class WuxStream : Stream
 {
     private const int HEADER_BYTES = 32, SECOND_MAGIC = 4, SECTOR_SIZE = 8, IMAGE_LENGTH = 16;
-    private const int INDEX_BYTES = sizeof(uint), INDEX_PAGE_ENTRIES = 1024, FIRST_BYTE = 0, ONE = 1;
+    private const int INDEX_BYTES = sizeof(uint), INDEX_PAGE_ENTRIES = 1024, FIRST_BYTE = 0, NOTHING_READ = 0;
+    private const int MIN_SECTOR_BYTES = 1, MIN_IMAGE_BYTES = 1, NO_REMAINDER = 0, PARTIAL_SECTOR = 1;
     private const uint WUX_MAGIC = 0x30585557, WUX_FORMAT = 0x1099d02e;
     private readonly FileStream _file;
     private readonly long _sectors, _dataStart;
@@ -29,10 +30,11 @@ public sealed class WuxStream : Stream
 
             SectorSize = BinaryPrimitives.ReadInt32LittleEndian(header[SECTOR_SIZE..]);
             Length = BinaryPrimitives.ReadInt64LittleEndian(header[IMAGE_LENGTH..]);
-            if (SectorSize <= FIRST_BYTE || Length <= FIRST_BYTE)
+            if (SectorSize < MIN_SECTOR_BYTES || Length < MIN_IMAGE_BYTES)
                 throw new InvalidDataException("Invalid WUX sector size or image length.");
 
-            _sectors = (Length - ONE) / SectorSize + ONE;
+            var complete = Math.DivRem(Length, SectorSize, out var remainder);
+            _sectors = remainder == NO_REMAINDER ? complete : complete + PARTIAL_SECTOR;
             if (_sectors > (_file.Length - HEADER_BYTES) / INDEX_BYTES)
                 throw new InvalidDataException("Incomplete WUX sector index.");
 
@@ -80,7 +82,7 @@ public sealed class WuxStream : Stream
     {
         ObjectDisposedException.ThrowIf(!CanRead, this);
         if (buffer.IsEmpty || _position >= Length)
-            return FIRST_BYTE;
+            return NOTHING_READ;
 
         var sector = _position / SectorSize;
         var within = (int)(_position % SectorSize);
