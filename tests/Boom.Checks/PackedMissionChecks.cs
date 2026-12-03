@@ -54,7 +54,7 @@ public sealed class PackedMissionChecks
         using var input = new MemoryStream(bytes);
         var elements = CryMissionDocument.Read(input).Root!.Elements().ToArray();
         Assert.AreEqual(padding, elements[FIRST].Value);
-        Assert.AreEqual(string.Empty, elements[^ONE_BYTE].Value);
+        Assert.AreEqual(string.Empty, elements.Last().Value);
     }
 
     [TestMethod]

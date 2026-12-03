@@ -66,6 +66,9 @@ public sealed class OpeningImportChecks
     [DataRow("Pos=\"0,6,0\"", "Pos=\"0,12,0\"")]
     [DataRow("EntityId=\"4\" Pos=", "EntityId=\"4\" ParentId=\"5\" Pos=")]
     [DataRow("nodeIn=\"10\"", "nodeIn=\"404\"")]
+    [DataRow("EntityClass=\"Parent\"", "EntityClass=\"SpawnPoint\"")]
+    [DataRow("Id=\"10\" Class=", "Id=\"9\" Class=")]
+    [DataRow("EntityGuid=\"CD\"", "EntityGuid=\"ab\"")]
     public void DisabledUnreachableOrBrokenOpeningCannotStartAChase(string source, string replacement)
     {
         using var mission = _Stream(MISSION.Replace(source, replacement, StringComparison.Ordinal));
