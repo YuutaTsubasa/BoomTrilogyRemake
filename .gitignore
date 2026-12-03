@@ -1,0 +1,14 @@
+bin/
+obj/
+private/
+__ROMs__/
+__work__/
+*.cci
+*.cia
+*.wux
+*.key
+*.disckey
+*.assets.zip
+artifacts/
+.idea/
+.vs/
