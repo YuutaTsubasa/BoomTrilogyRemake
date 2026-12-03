@@ -15,10 +15,34 @@ public static class CtpkTexture
     private static readonly int[] PIXELS = Enumerable.Range(START, TILE_PIXELS).ToArray();
     private static readonly int[] MORTON_X = [0, 1, 4, 5, 16, 17, 20, 21];
 
-    public static RgbaImage Decode(ReadOnlyMemory<byte> file)
+    public static RgbaImage Decode(ReadOnlyMemory<byte> file) =>
+        _Decode(file.Length, file[..Math.Min(file.Length, HEADER)], (offset, count) => file.Slice((int)offset, count));
+
+    public static RgbaImage Decode(Stream source, long length)
     {
-        var header = file.Span;
-        if (file.Length < HEADER || !header.StartsWith(MAGIC) || Half(VERSION) != SUPPORTED_VERSION || Half(COUNT) != SINGLE_TEXTURE)
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek)
+            throw new ArgumentException("The CTPK region requires a readable, seekable stream.", nameof(source));
+
+        var start = source.Position;
+        if (length < HEADER || start > source.Length - length)
+            throw new InvalidDataException("CTPK region exceeds the source stream.");
+
+        return _Decode(length, Read(START, HEADER), Read);
+
+        ReadOnlyMemory<byte> Read(long offset, int count)
+        {
+            source.Position = start + offset;
+            var bytes = new byte[count];
+            source.ReadExactly(bytes);
+            return bytes;
+        }
+    }
+
+    private static RgbaImage _Decode(long length, ReadOnlyMemory<byte> fields, Func<long, int, ReadOnlyMemory<byte>> read)
+    {
+        var header = fields.Span;
+        if (length < HEADER || !header.StartsWith(MAGIC) || Half(VERSION) != SUPPORTED_VERSION || Half(COUNT) != SINGLE_TEXTURE)
             throw new InvalidDataException("Expected a single-image CTPK version 1 texture.");
 
         var format = (Format)Word(FORMAT);
@@ -42,10 +66,10 @@ public static class CtpkTexture
         var entry = Word(ENTRY_OFFSET);
         var entryBytes = Word(ENTRY_LENGTH);
         var required = tiles * tileBytes;
-        if (area < HEADER || (long)area + areaBytes > file.Length || (long)entry + entryBytes > areaBytes || required > entryBytes)
+        if (area < HEADER || (long)area + areaBytes > length || (long)entry + entryBytes > areaBytes || required > entryBytes)
             throw new InvalidDataException("CTPK texels exceed the declared data range.");
 
-        var pixels = file.Slice((int)(area + entry), required);
+        var pixels = read((long)area + entry, required);
         var rgba = new byte[width * height * COMPONENTS];
         Array.ForEach(Enumerable.Range(START, tiles).ToArray(), tile =>
         {
@@ -60,8 +84,8 @@ public static class CtpkTexture
         });
         return new(width, height, rgba);
 
-        ushort Half(int field) => BinaryPrimitives.ReadUInt16LittleEndian(file.Span[field..]);
-        uint Word(int field) => BinaryPrimitives.ReadUInt32LittleEndian(file.Span[field..]);
+        ushort Half(int field) => BinaryPrimitives.ReadUInt16LittleEndian(fields.Span[field..]);
+        uint Word(int field) => BinaryPrimitives.ReadUInt32LittleEndian(fields.Span[field..]);
     }
 
     private static void _Rgba(ReadOnlyMemory<byte> tile, byte[] rgba, int origin, int stride) =>

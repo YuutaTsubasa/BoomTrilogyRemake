@@ -6,14 +6,14 @@ using Boom.Remake.Assets.Handheld;
 const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux", INSPECT_CCI = "inspect-cci";
-const string READ_CCI = "read-cci", IMPORT_CCI_WAV = "import-cci-wav";
+const string READ_CCI = "read-cci", IMPORT_CCI_WAV = "import-cci-wav", IMPORT_CCI = "import-cci";
 
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [INSPECT_CCI, var card] => Report(card, () => InspectCard(card)),
     [READ_CCI, var card, var entry] => Report(card, () => ReadCard(card, entry)),
-    [IMPORT_CCI_WAV, var card, var recipe, var directory] => ImportWave(card, recipe, directory),
+    [(IMPORT_CCI or IMPORT_CCI_WAV) and var command, var card, var recipe, var directory] => ImportCard(card, recipe, directory, waveOnly: command == IMPORT_CCI_WAV),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -24,7 +24,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> | inspect-cci <image> | read-cci <image> <asset path> | import-cci-wav <image> <recipe> <output directory>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> | inspect-cci <image> | read-cci <image> <asset path> | import-cci[-wav] <image> <recipe> <output directory>");
     return FAILURE;
 }
 
@@ -52,17 +52,17 @@ static void ReadCard(string path, string entry)
     reader.CopyTo(entry, output);
 }
 
-static int ImportWave(string card, string recipe, string directory)
+static int ImportCard(string card, string recipe, string directory, bool waveOnly)
 {
     AssetLink link = default;
-    if (Report(recipe, () => link = CardWaveImport.Recipe(recipe)) == FAILURE)
+    if (Report(recipe, () => link = CardMediaImport.Recipe(recipe, waveOnly)) == FAILURE)
         return FAILURE;
 
-    PcmWave? wave = null;
-    if (Report(card, () => wave = CardWaveImport.Read(card, link)) == FAILURE)
+    Action<Stream>? write = null;
+    if (Report(card, () => write = CardMediaImport.Read(card, link)) == FAILURE)
         return FAILURE;
 
-    return Report(directory, () => CardWaveImport.Write(card, recipe, directory, link, wave!));
+    return Report(directory, () => CardMediaImport.Write(card, recipe, directory, link, write!));
 }
 
 static int Validate(string directory)
