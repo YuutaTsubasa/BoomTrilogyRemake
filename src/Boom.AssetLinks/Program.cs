@@ -8,23 +8,24 @@ const string INSPECT_WUX = "inspect-wux";
 
 return args switch
 {
-    [INSPECT_WUX, var image] => Report(image, () => InspectWux(image, null)),
-    [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
+    [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
+    [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
+    [INSPECT_WUX] => WuxUsage(),
     [var directory] => Validate(directory),
     _ => Usage()
 };
 
 static int Usage()
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> [disc-key-file]");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image>");
     return FAILURE;
 }
 
-static void InspectWux(string path, string? keyFile)
+static void InspectWux(string path, string? keyFile = null)
 {
     const int PRODUCT_BYTES = 22;
     using var image = new WuxStream(path);
@@ -116,4 +117,10 @@ static int Report(string source, Action action)
         Console.Error.WriteLine($"{source}: {ex.Message}");
         return FAILURE;
     }
+}
+
+static int WuxUsage()
+{
+    Console.Error.WriteLine("Usage: inspect-wux <image> [disc-key-file]");
+    return FAILURE;
 }
