@@ -84,7 +84,7 @@ C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一�
 
 ### 讀取掌機版語系表
 
-`HandheldStringTable.Read(bytes)` 可從記憶體讀取 Shattered Crystal 與 Fire & Ice 的 SSTR 字串表。遊戲的場景資料會以 `$名稱` 指向翻譯文字，呼叫 `table.Resolve(token, fallback)` 即可取得對應字串，缺少翻譯鍵時使用傳入的備用文字。執行單元測試只需要專案內建的合成資料。
+`HandheldStringTable.Read(bytes)` 可從記憶體讀取 Shattered Crystal 與 Fire & Ice 的 SSTR 字串表。遊戲的場景資料會以 `$名稱` 指向翻譯文字。呼叫 `table.Resolve(token, fallback)` 可取得對應字串。整個翻譯值若為另一個 `$名稱`，會繼續解析，最多追蹤 32 層。缺少鍵、遇到循環或超過上限時會傳回備用文字。句子中內嵌的按鍵提示會保留給顯示層排版。執行單元測試只需要專案內建的合成資料。
 
 ## C# 風格診斷編號
 

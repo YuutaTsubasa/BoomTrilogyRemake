@@ -17,11 +17,17 @@ public sealed class HandheldStringTableChecks
         + "b2201704020000006b5ec804010000002d8df0030300000021635c0000000000"
         + "0000000006000000060000000d000000636166c3a900e4b896e7958c0000";
     private const string EMPTY_TABLE = "535354524e33445300000000000000000000000000000000240000002400000024000000";
+    private const string ALIASES = "535354524e33445300000000000000000000000008000000240000006400000084000000"
+        + "3eb9b70300000000f00d1f0001000000873b070402000000a4be230003000000e7fc1e00040000004cc7260005000000ec236b8f06000000e78bb66307000000"
+        + "00000000060000000d00000013000000190000001f000000250000002d000000"
+        + "2442657461002447616d6d6100726561647900244261636b00244c6f6f70002453656c660024416273656e740024416c7068612064657461696c7300";
     private const string HELLO = "$hello", TWINS = "$Twins", EMPTY = "$EMPTY", ECHO = "$écho";
     private const string WORLD = "世界", CAFE = "café", FALLBACK = "fallback";
     private const int COUNT = 4, NO_ENTRIES = 0, FIRST = 0, TEXT = 84, TRUNCATED = 35;
     private const byte INVALID_UTF8 = 0xff, UNTERMINATED = (byte)'A';
     private const int LAST = 1, HASH_SIZE = sizeof(uint);
+    private static readonly byte[] ATTACHED_TEXT = "$Alpha確認\0"u8.ToArray();
+    private const int MESSAGE_BYTES = 15;
 
     [TestMethod]
     public void ResolvesPermutedIndicesSharedStringsAndUtf8IndependentlyOfSourceBuffer()
@@ -54,6 +60,28 @@ public sealed class HandheldStringTableChecks
         var table = HandheldStringTable.Read(Convert.FromHexString(EMPTY_TABLE));
         Assert.AreEqual(NO_ENTRIES, table.Count);
         Assert.AreEqual(FALLBACK, table.Resolve(HELLO, FALLBACK));
+    }
+
+    [TestMethod]
+    [DataRow("$Alpha", "ready")]
+    [DataRow("$Gamma", "ready")]
+    [DataRow("$Message", "$Alpha details")]
+    [DataRow("$Loop", FALLBACK)]
+    [DataRow("$Self", FALLBACK)]
+    [DataRow("$Dangling", FALLBACK)]
+    public void FollowsWholeTokenAliasesAndSafelyHandlesBrokenChains(string token, string expected)
+    {
+        var table = HandheldStringTable.Read(Convert.FromHexString(ALIASES));
+        Assert.AreEqual(expected, table.Resolve(token, FALLBACK));
+    }
+
+    [TestMethod]
+    public void PreservesAButtonTokenDirectlyFollowedByLocalizedText()
+    {
+        const string TOKEN = "$Message", EXPECTED = "$Alpha確認";
+        var original = Convert.FromHexString(ALIASES);
+        var joined = original[..^MESSAGE_BYTES].Concat(ATTACHED_TEXT).ToArray();
+        Assert.AreEqual(EXPECTED, HandheldStringTable.Read(joined).Resolve(TOKEN, FALLBACK));
     }
 
     [TestMethod]
