@@ -2,7 +2,7 @@
   "version": 1,
   "id": "sc.results.tails.model",
   "game": "sc",
-  "kind": "adventure-actor",
+  "kind": "igc-actor",
   "source": "/Levels/IGCCharacters/Tails/All_Combined.asan.cooked",
   "format": "glb",
   "parameters": {
