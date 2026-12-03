@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.title.texture-ba51df7b",
+  "id": "sc.title.sonic-logo-taglines",
   "game": "sc",
   "kind": "texture",
   "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
   "format": "png",
   "parameters": {
-    "selector": "SonicLogo_C.tga"
+    "selector": "SonicLogoTaglines_C.tga"
   }
 }

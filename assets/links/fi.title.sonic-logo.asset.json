@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "fi.title.texture-0883e20c",
+  "id": "fi.title.sonic-logo",
   "game": "fi",
   "kind": "texture",
   "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
   "format": "png",
   "parameters": {
-    "selector": "CharSelectFire_C.tga"
+    "selector": "SonicLogo_C.tga"
   }
 }

@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.title.texture-aff333fc",
+  "id": "sc.title.glow",
   "game": "sc",
   "kind": "texture",
   "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
   "format": "png",
   "parameters": {
-    "selector": "MatteWhite_C.tga"
+    "selector": "GlowA_C.tga"
   }
 }

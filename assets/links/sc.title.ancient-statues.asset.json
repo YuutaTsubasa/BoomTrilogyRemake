@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.title.texture-48bed2da",
+  "id": "sc.title.ancient-statues",
   "game": "sc",
   "kind": "texture",
   "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
   "format": "png",
   "parameters": {
-    "selector": "ShineA_C.tga"
+    "selector": "AncientStatues_C.tga"
   }
 }

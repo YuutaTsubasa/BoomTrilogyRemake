@@ -14,7 +14,9 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 範例 `assets/links/rol.icon.asset.json` 指向 Rise of Lyric 映像內的圖示。配方指定轉成 PNG，使用 Lanczos 放大兩倍。這一步驗證配方格式；實際來源檔案與轉換結果要在本機匯入時核對。
 
-標題與選檔畫面的配方可依遊戲代號查找。Rise of Lyric 的 `rol.title.i1`、`rol.title.i5` 各指向一張 UI 圖集。Shattered Crystal 的 `sc.title.texture-*` 有七張貼圖，Fire & Ice 的 `fi.title.texture-*` 有五張，其中 `fi.title.texture-3e76f56a` 和 `fi.title.texture-0883e20c` 分別選取冰與火的貼圖。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 分別描述各自的標題鏡頭循環。建置分享包時，這些配方會收錄在 `catalog.json`。
+標題與選檔貼圖使用具名 ID。Shattered Crystal 的七張貼圖包含 `sc.title.sonic-logo` 與 `sc.title.sonic-logo-taglines`。Fire & Ice 的五張貼圖包含 `fi.title.char-select-blizzard` 與 `fi.title.char-select-fire`。每份配方的 `source` 指定前端封包，`parameters.selector` 指定該封包內的原始貼圖名稱。
+
+Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
 
 `assets/links` 收錄全部九種轉換的範例。sample、camera、hero 與 particle 的 selector 是封包內的曲目、鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 

@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.title.texture-76cf9860",
+  "id": "sc.title.caustics",
   "game": "sc",
   "kind": "texture",
   "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
   "format": "png",
   "parameters": {
-    "selector": "SonicLogoTaglines_C.tga"
+    "selector": "CausticsA_C.tga"
   }
 }

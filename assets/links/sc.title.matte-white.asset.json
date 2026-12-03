@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.title.texture-0e72c91b",
+  "id": "sc.title.matte-white",
   "game": "sc",
   "kind": "texture",
   "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
   "format": "png",
   "parameters": {
-    "selector": "AncientStatues_C.tga"
+    "selector": "MatteWhite_C.tga"
   }
 }
