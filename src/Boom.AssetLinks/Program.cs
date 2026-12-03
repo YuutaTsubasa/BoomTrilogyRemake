@@ -40,7 +40,7 @@ return args switch
     [LIST_CRY, var archive] => Report(archive, () => ListCry(archive)),
     [READ_CRY, var archive, var name] => Report(archive, () => ReadCry(archive, name)),
     [IMPORT_WUX, var image, var discKey, var commonKey, var recipe, var directory] =>
-        Report(recipe, () => WudTextureImport.Run(image, discKey, commonKey, recipe, directory)),
+        Report(recipe, () => WudMediaImport.Run(image, discKey, commonKey, recipe, directory)),
     [var directory] => Validate(directory),
     _ => Help()
 };
@@ -171,7 +171,7 @@ static int Help(bool requested = false)
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
     Console.Error.WriteLine("Wii U CryEngine entries: list-cry <local .stream file>");
     Console.Error.WriteLine("Wii U CryEngine payload: read-cry <local .stream file> <asset name>");
-    Console.Error.WriteLine("Wii U atlas import: import-wux <image> <disc key file> <common key file> <texture recipe> <output directory>");
+    Console.Error.WriteLine("Wii U media import: import-wux <image> <disc key file> <common key file> <texture or music recipe> <output directory>");
     Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
     Console.Error.WriteLine("Wii U file data: read-wux <image> <disc-key-file> [partition partition-key-file] <asset path>");
     Console.Error.WriteLine("Wii U game assets: list-wux <image> <disc-key-file> <common-key-file> | read-wux <image> <disc-key-file> <common-key-file> <asset path>");
