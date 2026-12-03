@@ -38,6 +38,10 @@ Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也�
 
 C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRate, channels, samples, loop)` 寫出這種 WAV。`samples` 是依聲道交錯排列的 `short[]`，`loop` 是可省略的 `SampleLoop(start, end)`，其中 `end` 為最後一格的下一格。寫入從串流目前的位置開始，呼叫端負責關閉串流。
 
+掌機 FSB5 音源的 DSP ADPCM 資料可用 `DspAdpcmDecoder.Decode(data, frames, coefficients)` 解成上述 PCM。每個聲道提供 16 個有號預測係數，聲道之間以兩個位元組交錯。呼叫時從該取樣的第一個 DSP 區塊開始，傳入取樣格總數，末尾編碼區塊的填充不計入輸出。
+
+已從本機匯入器取得完整 FSB5 音源庫的位元組時，可用 `new Fsb5DspBank(bytes)` 建立取樣索引，以 `bank.Names` 列出名稱，再用 `bank.ReadSample(name)` 解碼成 `PcmWave`。音源庫含同名取樣時，查詢會選擇第一筆，名稱比對忽略大小寫。讀取器借用輸入記憶體，使用期間應保留內容。它支援這兩款掌機遊戲使用的 FSB5 version 1 DSP ADPCM，保留來源取樣率、聲道數與循環點。
+
 遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
 
 `assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
