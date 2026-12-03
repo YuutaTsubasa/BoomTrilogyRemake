@@ -2,6 +2,10 @@
 
 本專案使用 C# 與 .NET 11 逐步重製 Sonic Boom 三部曲。第一個可以執行的工具是素材配方檢查器。
 
+## 遊戲引擎的狀態更新
+
+`Boom.Engine` 提供三款遊戲共用的 `Simulation<TState,TInput>`。關卡規則在 `Advance(state, input)` 產生下一個狀態，回放可以從任一存檔狀態直接求值。遊戲迴圈呼叫 `Step(input)` 時會先更新 `State`，再同步通知 `Changed` 的訂閱者。沒有移動的 tick 也會通知一次，讓音效、輸入回放與畫面能使用同一個時間步。控制遊戲迴圈的執行緒負責呼叫 `Step`。
+
 ## 檢查 Asset Link
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
