@@ -1,11 +1,14 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
+using Boom.Remake.Assets.WiiU;
 
 const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
+const string INSPECT_WUX = "inspect-wux";
 
 return args switch
 {
+    [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -16,8 +19,18 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image>");
     return FAILURE;
+}
+
+static void InspectWux(string path)
+{
+    const int PRODUCT_BYTES = 22;
+    using var image = new WuxStream(path);
+    Span<byte> product = stackalloc byte[PRODUCT_BYTES];
+    image.ReadExactly(product);
+    var code = System.Text.Encoding.ASCII.GetString(product).TrimEnd(char.MinValue);
+    Console.WriteLine($"Wii U product {code}, {image.Length} logical bytes, {image.SectorSize} bytes per sector.");
 }
 
 static int Validate(string directory)

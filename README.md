@@ -4,6 +4,8 @@
 
 ## 檢查 Asset Link
 
+匯入 Rise of Lyric 前，可用 `dotnet run --project src/Boom.AssetLinks -- inspect-wux <映像路徑>` 讀取自己 Wii U 映像開頭的產品代碼、邏輯容量與扇區大小。讀取器依 WUX 索引還原扇區順序，可直接跳讀，磁碟上無須產生整份 WUD。此命令只讀標頭與產品代碼，完整遊戲素材的匯入會在後續步驟使用此讀取器。
+
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
 
 ```sh
