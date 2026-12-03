@@ -32,7 +32,7 @@ internal sealed class Fsb5SampleHeaders(ReadOnlyMemory<byte> data)
         var predictor = ReadOnlyMemory<byte>.Empty;
         SampleLoop? loop = null;
         if (more)
-            Enumerable.Range(FIRST, (data.Length - _cursor) / WORD).All(_ => ReadChunk());
+            ReadFlaggedChunks();
 
         if (more || channels < MONO || rate <= UNKNOWN_RATE || rate > MAX_RATE || predictor.Length != CHANNEL_HEADER * channels || offset > int.MaxValue)
             throw new InvalidDataException("Invalid DSP ADPCM sample metadata.");
@@ -40,6 +40,12 @@ internal sealed class Fsb5SampleHeaders(ReadOnlyMemory<byte> data)
         var coefficients = Enumerable.Range(FIRST, channels).Select(channel => Enumerable.Range(FIRST, COEFFICIENT_COUNT)
             .Select(i => BinaryPrimitives.ReadInt16BigEndian(predictor.Span[(channel * CHANNEL_HEADER + i * COEFFICIENT_BYTES)..])).ToArray()).ToArray();
         return new(rate, frames, (int)offset, coefficients, loop);
+
+        void ReadFlaggedChunks()
+        {
+            var maximumChunks = (data.Length - _cursor) / WORD;
+            Enumerable.Range(FIRST, maximumChunks).All(_ => ReadChunk());
+        }
 
         bool ReadChunk()
         {

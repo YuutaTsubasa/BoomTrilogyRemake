@@ -62,7 +62,9 @@ public sealed class Fsb5DspBank
 
     public PcmWave ReadSample(string name)
     {
-        var entry = _entries[name];
+        if (!_entries.TryGetValue(name, out var entry))
+            throw new InvalidDataException($"Missing FSB5 sample: {name}");
+
         var sample = entry.Header;
         return new(sample.Rate, sample.Coefficients.Length, DspAdpcmDecoder.Decode(entry.Data, sample.Frames, sample.Coefficients), sample.Loop);
     }

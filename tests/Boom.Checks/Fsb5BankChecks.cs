@@ -36,7 +36,8 @@ public sealed class Fsb5BankChecks
         Assert.AreEqual(STEREO, stereo.Channels);
         Assert.IsNull(stereo.Loop);
         CollectionAssert.AreEqual(STEREO_PCM, stereo.Samples);
-        Assert.ThrowsExactly<KeyNotFoundException>(() => bank.ReadSample(ABSENT));
+        var missing = Assert.ThrowsExactly<InvalidDataException>(() => bank.ReadSample(ABSENT));
+        Assert.Contains(ABSENT, missing.Message);
     }
 
     [TestMethod]
