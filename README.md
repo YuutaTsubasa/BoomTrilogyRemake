@@ -34,7 +34,7 @@ C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRa
 
 音訊回呼若要一次填滿緩衝區，可呼叫 `Fill(Span<short> destination)`。提供能容納整數格交錯聲道的獨立緩衝區。回傳值是寫入的格數，單次音效播完時會保留緩衝區剩餘內容，循環播放則會自行跨過循環邊界。`Fill` 與 `Next` 使用同一個播放位置。
 
-`assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+`assets/links` 收錄各項轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
 
