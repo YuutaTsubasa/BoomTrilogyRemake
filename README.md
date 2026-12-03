@@ -50,7 +50,7 @@ dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/bo
 
 YTS0001 與 YTS0015 共用具名常值的判斷，允許常數、靜態唯讀欄位、列舉值和 attribute 引數。插值字串中的固定文字也受 YTS0015 檢查。組合已命名值的純插值、例外訊息及主控台診斷文字可以直接使用。
 
-YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 內。素材掃描器從這裡取得須略過的檔案屬性組合。
+YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法中。素材掃描器決定哪些檔案屬性需要略過，再以 `CombineFlags` 組合這些旗標。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 

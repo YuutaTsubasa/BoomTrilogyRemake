@@ -6,17 +6,26 @@ internal static class LintExamples
     private const string EXAMPLE_CLASS = "class {0}\n{{\n{1}\n}}";
     private const string FLAG_READER = """
         namespace Boom.Remake.IO;
-        internal static class BitHelper
+        internal static partial class BitHelper
         {
             private const uint NO_FLAGS = 0;
             public static bool HasAnyFlags(uint flags, uint mask) => (flags & mask) != NO_FLAGS;
         }
         """;
     private const string FLAG_READER_CASE = "FlagReader";
+    private const string FLAG_FIELD_CASE = "FlagField", BITWISE_RULE = "YTS0011";
+    private const string FLAG_FIELD = """
+        namespace Boom.Remake.IO;
+        internal static partial class BitHelper
+        {
+            public const System.IO.FileAttributes SKIP = System.IO.FileAttributes.Hidden | System.IO.FileAttributes.System;
+        }
+        """;
 
     public static IEnumerable<(string Name, string Source, string? Rule)> Cases() =>
         EXAMPLES.Select(row => (row.Name, string.Format(EXAMPLE_CLASS, row.Name, row.Body), row.Rule))
-            .Append((FLAG_READER_CASE, FLAG_READER, null));
+            .Append((FLAG_READER_CASE, FLAG_READER, null))
+            .Append((FLAG_FIELD_CASE, FLAG_FIELD, BITWISE_RULE));
 
     private static readonly (string Name, string Body, string? Rule)[] EXAMPLES =
     [
