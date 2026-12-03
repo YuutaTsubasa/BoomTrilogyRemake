@@ -16,6 +16,8 @@
 
 兩個匯入指令也可以直接讀取光碟裡含有 `pbxml` 簽名的二進位任務。以下範例在支援二進位重新導向的 shell 中，以提供 `read-wux` 與 `read-cry` 的素材工具匯出原始項目，再產生開場與跑道 JSON。
 
+在 Windows 的 Git Bash 上，執行第一行時於指令前加上 `MSYS_NO_PATHCONV=1`，讓 `/content/...` 以映像內的原始路徑傳給工具。
+
 ```powershell
 Boom.AssetLinks read-wux <image> <disc-key-file> <common-key-file> /content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream > tomb.stream
 Boom.AssetLinks read-cry tomb.stream levels/level01_lyricstomb/mission_mission0.xml > mission.pbxml

@@ -13,7 +13,7 @@ public static class CryMissionDocument
 
         public ReadOnlyMemory<byte> Take(int count)
         {
-            if (count < START || count > Remaining)
+            if (count < EMPTY || count > Remaining)
                 throw new InvalidDataException("Truncated packed XML node.");
 
             var result = data.Slice(_offset, count);
@@ -25,11 +25,11 @@ public static class CryMissionDocument
         {
             var tail = data.Span[_offset..];
             var end = tail.IndexOfAnyInRange(byte.MinValue, (byte)LAST_DIGIT);
-            if (end < START)
+            if (end < FIRST_BYTE)
                 throw new InvalidDataException("Unterminated packed XML integer.");
 
-            var bytes = Take(end + NEXT);
-            return Enumerable.Range(START, bytes.Length).Aggregate(START, (number, index) =>
+            var bytes = Take(end + DIGIT_SIZE);
+            return Enumerable.Range(FIRST_BYTE, bytes.Length).Aggregate(EMPTY, (number, index) =>
                 number <= int.MaxValue / RADIX ? number * RADIX + bytes.Span[index] % RADIX
                     : throw new InvalidDataException("Packed XML integer overflows a node length."));
         }
@@ -37,16 +37,17 @@ public static class CryMissionDocument
         public string Text()
         {
             var size = data.Span[_offset..].IndexOf(TERMINATOR);
-            if (size < START)
+            if (size < FIRST_BYTE)
                 throw new InvalidDataException("Unterminated packed XML string.");
 
             var text = UTF8.GetString(Take(size).Span);
-            Take(NEXT);
+            Take(TERMINATOR_LENGTH);
             return text;
         }
     }
 
-    private const int START = 0, NEXT = 1, RADIX = 128, LAST_DIGIT = RADIX - NEXT, MAX_DEPTH = 256;
+    private const int FIRST_BYTE = 0, EMPTY = 0, DIGIT_SIZE = 1, RADIX = 128, LAST_DIGIT = 127;
+    private const int LAST_SIBLING_OFFSET = 0, TERMINATOR_LENGTH = 1, ROOT_DEPTH = 0, CHILD_DEPTH = 1, MAX_DEPTH = 256;
     private const byte TERMINATOR = 0;
     private static readonly byte[] SIGNATURE = "pbxml\0"u8.ToArray();
     private static readonly UTF8Encoding UTF8 = new(false, true);
@@ -66,16 +67,16 @@ public static class CryMissionDocument
 
         using var source = new MemoryStream();
         input.CopyTo(source);
-        var data = source.GetBuffer().AsMemory(START, checked((int)source.Length));
+        var data = source.GetBuffer().AsMemory(FIRST_BYTE, checked((int)source.Length));
         if (!data.Span.StartsWith(SIGNATURE))
         {
-            source.Position = START;
+            source.Position = FIRST_BYTE;
             return XDocument.Load(source);
         }
 
         try
         {
-            return new(_Node(data[SIGNATURE.Length..], START));
+            return new(_Node(data[SIGNATURE.Length..], ROOT_DEPTH));
         }
         catch (Exception ex) when (ex is ArgumentException or XmlException or InvalidOperationException)
         {
@@ -92,16 +93,16 @@ public static class CryMissionDocument
         var children = cursor.Number();
         var attributes = cursor.Number();
         var node = new XElement(cursor.Text());
-        node.Add(Enumerable.Range(START, attributes).Select(_ => new XAttribute(cursor.Text(), cursor.Text())));
+        node.Add(Enumerable.Range(EMPTY, attributes).Select(_ => new XAttribute(cursor.Text(), cursor.Text())));
         var text = cursor.Text();
-        if (text.Length > START)
+        if (text.Length > EMPTY)
             node.Add(new XText(text));
 
-        node.Add(Enumerable.Range(START, children).Select(_ =>
+        node.Add(Enumerable.Range(EMPTY, children).Select(_ =>
         {
             var offset = cursor.Number();
-            return _Node(cursor.Take(offset == START ? cursor.Remaining : offset), depth + NEXT);
+            return _Node(cursor.Take(offset == LAST_SIBLING_OFFSET ? cursor.Remaining : offset), depth + CHILD_DEPTH);
         }));
-        return cursor.Remaining == START ? node : throw new InvalidDataException("Invalid packed XML sibling offset.");
+        return cursor.Remaining == EMPTY ? node : throw new InvalidDataException("Invalid packed XML sibling offset.");
     }
 }
