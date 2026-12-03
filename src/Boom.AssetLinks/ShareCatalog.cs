@@ -8,6 +8,6 @@ internal sealed record ShareCatalog(int Version, CatalogMode Mode, AssetLink[] R
 {
     private const int VERSION = 1;
 
-    public static ShareCatalog From(IEnumerable<AssetLink> recipes) =>
-        new(VERSION, CatalogMode.Share, recipes.OrderBy(r => r.Id, StringComparer.Ordinal).ToArray(), []);
+    public static ShareCatalog From(IEnumerable<AssetLink> recipes, BundleItem[] items) =>
+        new(VERSION, CatalogMode.Share, recipes.OrderBy(r => r.Id, StringComparer.Ordinal).ToArray(), items);
 }

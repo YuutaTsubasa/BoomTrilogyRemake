@@ -111,8 +111,8 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
     private static void _CheckBitwiseOperator(SyntaxNodeAnalysisContext context)
     {
-        var containingType = context.ContainingSymbol as INamedTypeSymbol ?? context.ContainingSymbol?.ContainingType;
-        if (containingType?.ToDisplayString() == BIT_HELPER_TYPE)
+        if (context.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Ordinary } method
+            && method.ContainingType.ToDisplayString() == BIT_HELPER_TYPE)
             return;
 
         var token = context.Node switch

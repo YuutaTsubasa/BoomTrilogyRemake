@@ -25,12 +25,8 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
         if (Version != SCHEMA)
             throw new InvalidDataException($"version must be {SCHEMA}.");
 
-        if (Id.Length > MAX_ID_LENGTH)
-            throw new InvalidDataException($"id exceeds {MAX_ID_LENGTH} characters.");
-
-        var parts = Id.Split(SEGMENT);
-        if (parts.Any(string.IsNullOrEmpty) || parts.Any(part => !part.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == HYPHEN)))
-            throw new InvalidDataException("id needs nonempty lowercase ASCII segments containing letters, digits or hyphens.");
+        if (IdError(Id) is string error)
+            throw new InvalidDataException(error);
 
         var prefix = RecipeEnum<Game>.Name(Game) + SEGMENT;
         if (!Id.StartsWith(prefix, StringComparison.Ordinal))
@@ -40,5 +36,17 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
             throw new InvalidDataException("source must be an absolute disc path with no empty or relative segments.");
 
         ConversionRules.Validate(this);
+    }
+
+    public static string? IdError(string id)
+    {
+        const string BAD_SEGMENTS = "id needs nonempty lowercase ASCII segments containing letters, digits or hyphens.";
+        const string TOO_LONG = "id exceeds {0} characters.";
+        if (id.Length > MAX_ID_LENGTH)
+            return string.Format(TOO_LONG, MAX_ID_LENGTH);
+
+        var parts = id.Split(SEGMENT);
+        return parts.Any(string.IsNullOrEmpty) || parts.Any(part => !part.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == HYPHEN))
+            ? BAD_SEGMENTS : null;
     }
 }
