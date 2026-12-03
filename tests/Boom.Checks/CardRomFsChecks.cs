@@ -17,7 +17,7 @@ public sealed class CardRomFsChecks
     [TestMethod]
     public void ReadsOnlyTheGamePartitionAndFindsItsRomFs()
     {
-        using var card = new MemoryStream(_Image());
+        using var card = new MemoryStream(Image());
         Assert.AreEqual(new CardRomFs(CODE, SECTOR * ROM_SECTORS, SECTOR * ROM_SECTORS), CardRomFs.Read(card));
         Assert.IsTrue(card.CanRead);
     }
@@ -27,7 +27,7 @@ public sealed class CardRomFsChecks
     [DataRow(SECTOR + ROM_SIZE)]
     public void RefusesRangesBeyondTheContainingImage(int sizeField)
     {
-        var bytes = _Image();
+        var bytes = Image();
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(sizeField), uint.MaxValue);
         using var card = new MemoryStream(bytes);
         Assert.ThrowsExactly<InvalidDataException>(() => CardRomFs.Read(card));
@@ -38,13 +38,13 @@ public sealed class CardRomFsChecks
     [DataRow(NO_FILES)]
     public void RequiresAReadableRomFs(byte partitionFlags)
     {
-        var bytes = _Image();
+        var bytes = Image();
         bytes[SECTOR + FLAGS] = partitionFlags;
         using var card = new MemoryStream(bytes);
         Assert.ThrowsExactly<InvalidDataException>(() => CardRomFs.Read(card));
     }
 
-    private static byte[] _Image()
+    internal static byte[] Image()
     {
         var bytes = new byte[CARD_SECTORS * SECTOR];
         Encoding.ASCII.GetBytes(NCSD, bytes.AsSpan(MAGIC));
