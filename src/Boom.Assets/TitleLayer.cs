@@ -14,7 +14,7 @@ internal static class TitleLayer
             throw new InvalidDataException("title-motion format must be mp4.");
 
         if ((link.Game, link.Source, link.Parameters.Selector) is not
-            ((Game.Rol, MOVIE, FRAME) or (Game.Sc, CRYSTAL, CAMERA) or (Game.Fi, FIRE, CAMERA)))
+            ((Game.Rol, MOVIE, FRAME) or (Game.Sc, CRYSTAL, CAMERA or FILES) or (Game.Fi, FIRE, CAMERA or FILES)))
             throw new InvalidDataException($"Unsupported title-motion source or selector for {link.Id}.");
     }
 

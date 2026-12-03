@@ -60,6 +60,14 @@ internal sealed unsafe class MenuMovie : IDisposable
         return true;
     }
 
+    public int Wait(TimeSpan time, int limit)
+    {
+        const int MIN_WAIT = 1;
+        var at = time.Ticks % _duration;
+        var remaining = at < _start ? ZERO : TimeSpan.FromTicks(_end - at).TotalMilliseconds;
+        return (int)Math.Clamp(Math.Ceiling(remaining), MIN_WAIT, limit);
+    }
+
     private bool _Read(long target)
     {
         using var sample = _reader.ReadSample(VIDEO, default, out _, out var flags, out var timestamp);

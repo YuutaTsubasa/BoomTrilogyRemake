@@ -9,7 +9,7 @@ Boom.Player menu boom.assets.zip
 
 左右方向鍵在三個原版標題之間切換。選中的遊戲展開至 42%，其餘兩個各佔 29%。Enter 依序開啟單一標題與三個存檔欄，Esc 返回上一頁。標題曲隨焦點切換，進入同一款遊戲的檔案頁時會延續播放。
 
-Windows 版會從執行包讀取三段 `*.menu.motion`，透過系統的 Media Foundation 解碼，並在原有 SDL 視窗播放。三個標題共享播放時鐘，按各自的片長循環。只匯入 PNG 的舊包、其他作業系統或缺少 Windows 媒體元件時會顯示原本的靜態圖層。Logo 與掌機選檔美術仍採用 PNG。
+Windows 版會從執行包讀取三段 `*.menu.motion`，透過系統的 Media Foundation 解碼，並在原有 SDL 視窗播放。三個標題共享播放時鐘，按各自的片長循環。進入掌機選檔畫面時才載入該遊戲的 `*.menu.files-motion`。Shattered Crystal 的光紋每 50 秒循環，Fire & Ice 的龍環、火與冰雪每 40 秒回到相同位置。兩款都以 60 fps 呈現，三個欄位的存檔狀態與游標由 SDL 疊在背景上。PNG 提供標題 Logo，也供舊執行包或缺少影片解碼器的系統顯示靜態畫面。
 
 遊戲端可用 `BundledTrilogyMenu.Run` 重用既有 SDL 視窗，從回傳的 `TrilogyMenu` 取得遊戲與欄位。獨立播放器會在選定後列印存檔檔名。欄位沿用實驗版命名，預設從 `%LOCALAPPDATA%/BoomTriedRemake/saves` 讀取是否存在，也可以用第三個參數指定測試存檔資料夾。這個入口只讀取存檔位置。
 
