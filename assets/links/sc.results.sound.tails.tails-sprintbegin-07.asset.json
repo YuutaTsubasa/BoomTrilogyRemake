@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.sound.tails.tails-sprintbegin-07",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/PLAYER_Tails_Efforts_EN.fsb",
+  "format": "wav",
+  "parameters": {
+    "selector": "Tails_sprintbegin_07"
+  }
+}

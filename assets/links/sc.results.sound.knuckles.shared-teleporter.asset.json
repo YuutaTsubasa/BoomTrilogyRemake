@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.sound.knuckles.shared-teleporter",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/PLAYER_Knuckles.fsb",
+  "format": "wav",
+  "parameters": {
+    "selector": "shared_teleporter"
+  }
+}
