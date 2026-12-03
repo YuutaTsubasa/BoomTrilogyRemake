@@ -47,6 +47,24 @@ public sealed class AssetLinkChecks
     }
 
     [TestMethod]
+    [DataRow("sc.hud.rings", "RingSilhouette_C.tga")]
+    [DataRow("sc.hud.portraits", "CharSelect_C.tga")]
+    [DataRow("sc.results.icons", "CounterIcons_C.tga")]
+    public void AdventureAtlasSelectsItsTextureFromSeasideBeach(string id, string selector)
+    {
+        const string ID = "id", GAME = "game", KIND = "kind", FORMAT = "format";
+        const string SC = "sc", TEXTURE = "texture", PNG = "png";
+        const string BEACH = "/Levels/Coast/Beach01/All_Combined.asan.cooked";
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(SC, recipe[GAME]!.GetValue<string>());
+        Assert.AreEqual(TEXTURE, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(BEACH, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(selector, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+        Assert.AreEqual(PNG, recipe[FORMAT]!.GetValue<string>());
+    }
+
+    [TestMethod]
     [DataRow("rol", "/content/Sonic_Crytek/Sounds/music.acb", "G00_01_GP_TitleTheme")]
     [DataRow("sc", "/Audio/Music.fev", "Music_Title")]
     [DataRow("fi", "/Audio/Music.fev", "Music_Title")]
