@@ -14,7 +14,7 @@ internal sealed unsafe class MediaVoice : IDisposable
     private readonly SDL_AudioStream* _stream;
     private readonly TimeSpan _devicePeriod;
     private Stopwatch? _draining;
-    private bool _flushed;
+    private bool _flushed, _disposed;
 
     public int QueuedFrames { get; private set; }
 
@@ -54,6 +54,7 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     public bool Finished()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var queued = SDL_GetAudioStreamQueued(_stream);
         if (queued < EMPTY)
             throw new IOException(SDL_GetError());
@@ -96,6 +97,10 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
+        _disposed = true;
         if (_stream != null)
             SDL_DestroyAudioStream(_stream);
         SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO);
