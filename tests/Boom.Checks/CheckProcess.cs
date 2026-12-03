@@ -1,0 +1,28 @@
+using System.Diagnostics;
+
+namespace Boom.Checks;
+
+internal sealed record CheckProcess(int ExitCode, string Output, string Error)
+{
+    private const string DOTNET = "dotnet";
+
+    public static CheckProcess Dotnet(string directory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(DOTNET)
+        {
+            WorkingDirectory = directory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        Array.ForEach(arguments, start.ArgumentList.Add);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start dotnet.");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        process.WaitForExit();
+        return new(process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult());
+    }
+
+    public void ExpectExit(int expected) =>
+        Microsoft.VisualStudio.TestTools.UnitTesting.Assert.AreEqual(expected, ExitCode, $"{Output}{Environment.NewLine}{Error}");
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.sfx.ring.preview",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/Global.fsb",
+  "format": "mp3",
+  "parameters": {
+    "selector": "ring_collect_01",
+    "kbps": 192
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "rol.icon",
+  "game": "rol",
+  "kind": "image",
+  "source": "/meta/iconTex.tga",
+  "format": "png",
+  "parameters": {
+    "scale": 2,
+    "filter": "lanczos"
+  }
+}

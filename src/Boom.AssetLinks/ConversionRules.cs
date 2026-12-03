@@ -1,0 +1,138 @@
+namespace Boom.Remake.Assets;
+
+internal static class ConversionRules
+{
+    private const int MIN_SCALE = 1, MAX_SCALE = 4, MIN_KBPS = 64, MAX_KBPS = 320;
+    private const string WII_STREAM = ".wiiu.stream", HANDHELD_ARCHIVE = ".asan.cooked", LEVEL_PACKAGE = "/All_Combined.asan.cooked";
+    private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
+    private const string DDS = ".dds", TGA = ".tga", XML = ".xml";
+    private const string BMP = ".bmp", PNG = ".png", JPG = ".jpg";
+    private const string FSB = ".fsb", AWB = ".awb", ACB = ".acb", FEV = ".fev";
+    private static readonly string[] IMAGE_SOURCES = [TGA, BMP, PNG, JPG];
+    private static readonly string[] SAMPLE_SOURCES = [FSB, AWB, ACB, FEV];
+    private const StringComparison EXTENSION_CASE = StringComparison.OrdinalIgnoreCase;
+
+    public static void Validate(AssetLink link)
+    {
+        var options = link.Parameters;
+        if (link.Kind != AssetKind.Image && (options.Scale != null || options.Filter != null))
+            throw new InvalidDataException("scale and filter are only supported for image.");
+
+        if (link.Kind != AssetKind.Sample && options.Kbps != null)
+            throw new InvalidDataException("kbps is only supported for MP3 samples.");
+
+        if (link.Kind != AssetKind.Particle && options.Entry != null)
+            throw new InvalidDataException("entry is only supported for particle.");
+
+        switch (link.Kind)
+        {
+            case AssetKind.Image: _Image(link); break;
+            case AssetKind.Sample: _Sample(link); break;
+            case AssetKind.Texture: _Texture(link); break;
+            case AssetKind.Camera: _Camera(link); break;
+            case AssetKind.Particle: _Particle(link); break;
+            case AssetKind.Hero: _Model(link, named: true); break;
+            case AssetKind.Scene: _Model(link, named: false); break;
+            default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
+        }
+    }
+
+    private static void _Image(AssetLink link)
+    {
+        _Format(link, AssetFormat.Png);
+        _Selector(link, required: false);
+        _SourceExtension(link, IMAGE_SOURCES);
+        if (link.Parameters.Scale is < MIN_SCALE or > MAX_SCALE)
+            throw new InvalidDataException($"scale must be between {MIN_SCALE} and {MAX_SCALE}.");
+
+        if (link.Parameters.Filter.HasValue && !link.Parameters.Scale.HasValue)
+            throw new InvalidDataException("filter requires scale.");
+    }
+
+    private static void _Sample(AssetLink link)
+    {
+        _Selector(link, required: true);
+        _SourceExtension(link, SAMPLE_SOURCES);
+        if (link.Format is not (AssetFormat.Wav or AssetFormat.Mp3))
+            throw new InvalidDataException("sample format must be wav or mp3.");
+
+        if (link.Format == AssetFormat.Wav && link.Parameters.Kbps.HasValue)
+            throw new InvalidDataException("kbps requires mp3 format.");
+
+        if (link.Parameters.Kbps is < MIN_KBPS or > MAX_KBPS)
+            throw new InvalidDataException($"kbps must be between {MIN_KBPS} and {MAX_KBPS}.");
+    }
+
+    private static void _Texture(AssetLink link)
+    {
+        _Format(link, AssetFormat.Png);
+        var wii = link.Game == Game.Rol;
+        _SourceExtension(link, wii ? WII_STREAM : HANDHELD_ARCHIVE);
+        var selector = link.Parameters.Selector;
+        if (selector == null || !(wii ? RecipePath.IsEntry(selector) : RecipePath.IsFileName(selector)))
+            throw new InvalidDataException("texture selector must be a relative archive entry on Wii U or a filename on 3DS.");
+
+        var extension = wii ? DDS : TGA;
+        if (!selector.EndsWith(extension, EXTENSION_CASE))
+            throw new InvalidDataException($"texture selector must end with {extension}.");
+    }
+
+    private static void _Camera(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("camera requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        _Selector(link, required: true);
+        _Level(link);
+    }
+
+    private static void _Particle(AssetLink link)
+    {
+        if (link.Game != Game.Rol)
+            throw new InvalidDataException("particle requires Rise of Lyric.");
+
+        _Format(link, AssetFormat.Xml);
+        _Selector(link, required: true);
+        _SourceExtension(link, WII_STREAM);
+        if (link.Parameters.Entry is not string entry || !RecipePath.IsEntry(entry) || !entry.EndsWith(XML, EXTENSION_CASE))
+            throw new InvalidDataException("particle entry must be a relative XML archive path.");
+    }
+
+    private static void _Model(AssetLink link, bool named)
+    {
+        _Format(link, AssetFormat.Glb);
+        _Selector(link, required: named);
+        _Level(link);
+    }
+
+    private static void _Level(AssetLink link)
+    {
+        var root = link.Game == Game.Rol ? WII_LEVELS : HANDHELD_LEVELS;
+        if (!link.Source.StartsWith(root, StringComparison.Ordinal))
+            throw new InvalidDataException($"source must start with {root}");
+
+        _SourceExtension(link, link.Game == Game.Rol ? WII_STREAM : LEVEL_PACKAGE);
+    }
+
+    private static void _SourceExtension(AssetLink link, params string[] suffixes)
+    {
+        if (!suffixes.Any(suffix => link.Source.EndsWith(suffix, EXTENSION_CASE)))
+            throw new InvalidDataException($"source must end with {string.Join(" or ", suffixes)}.");
+    }
+
+    private static void _Format(AssetLink link, AssetFormat format)
+    {
+        if (link.Format != format)
+            throw new InvalidDataException($"format must be {format.ToString().ToLowerInvariant()} for {link.Kind}.");
+    }
+
+    private static void _Selector(AssetLink link, bool required)
+    {
+        if (required && string.IsNullOrWhiteSpace(link.Parameters.Selector))
+            throw new InvalidDataException($"selector must name a {link.Kind} entry.");
+
+        if (!required && link.Parameters.Selector != null)
+            throw new InvalidDataException($"selector is unused for {link.Kind}.");
+    }
+}

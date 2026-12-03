@@ -1,0 +1,102 @@
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+[assembly: DoNotParallelize]
+
+namespace Boom.Checks;
+
+[TestClass]
+public sealed class AssetLinkChecks
+{
+    private const int SUCCESS = 0, FAILURE = 1, EXPECTED_ERRORS = 2;
+    private const string SUFFIX = ".asset.json", ICON = "rol.icon", EMPTY_OBJECT = "{}";
+    private const string FIRST = "a" + SUFFIX, SECOND = "b" + SUFFIX, THIRD = "c" + SUFFIX;
+    private const string SOURCE = "source", PARAMETERS = "parameters", SELECTOR = "selector";
+    private const string DUPLICATE = ": Duplicate asset ID";
+    private static readonly string RECIPES = Path.Combine(AppContext.BaseDirectory, "recipes");
+    private static readonly string APP = Path.Combine(AppContext.BaseDirectory, "Boom.AssetLinks.dll");
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+
+    [TestCleanup]
+    public void CleanUp() => _directory.Delete(recursive: true);
+
+    [TestMethod]
+    public void PublicRecipesPass() => _Check(RECIPES).ExpectExit(SUCCESS);
+
+    [TestMethod]
+    public void EmptyDirectoryFails() => _Check(_directory.FullName).ExpectExit(FAILURE);
+
+    [TestMethod]
+    [DynamicData(nameof(InvalidRecipes.Cases), typeof(InvalidRecipes))]
+    public void InvalidRecipeReportsReason(string id, string change, string reason)
+    {
+        const string FILE = "invalid" + SUFFIX;
+        var recipe = JsonNode.Parse(_Recipe(id))!.AsObject();
+        Array.ForEach(JsonNode.Parse(change)!.AsObject().ToArray(), field => recipe[field.Key] = field.Value?.DeepClone());
+        _Write(FILE, recipe.ToJsonString());
+        var result = _Check(_directory.FullName);
+        result.ExpectExit(FAILURE);
+        Assert.Contains(FILE, result.Error, StringComparison.Ordinal);
+        Assert.Contains(reason, result.Error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow(EMPTY_OBJECT)]
+    public void IncompleteSchemaFails(string document)
+    {
+        _Write(FIRST, document);
+        _Check(_directory.FullName).ExpectExit(FAILURE);
+    }
+
+    [TestMethod]
+    public void DuplicatePropertyFails()
+    {
+        const string VERSION = "\"version\":", REPEATED = "\"version\": 1, \"version\":";
+        _Write(FIRST, _Recipe(ICON).Replace(VERSION, REPEATED));
+        _Check(_directory.FullName).ExpectExit(FAILURE);
+    }
+
+    [TestMethod]
+    public void DuplicateInSubdirectoryFails()
+    {
+        const string NESTED = "sub";
+        _Write(FIRST, _Recipe(ICON));
+        var nested = _directory.CreateSubdirectory(NESTED);
+        File.WriteAllText(Path.Combine(nested.FullName, SECOND), _Recipe(ICON));
+        var result = _Check(_directory.FullName);
+        result.ExpectExit(FAILURE);
+        Assert.Contains(SECOND + DUPLICATE, result.Error);
+    }
+
+    [TestMethod]
+    [DataRow("rol.title.i1")]
+    [DataRow("fi.title.texture-ba51df7b")]
+    public void UppercaseExtensionsPass(string id)
+    {
+        var link = JsonNode.Parse(_Recipe(id))!;
+        link[SOURCE] = link[SOURCE]!.GetValue<string>().ToUpperInvariant();
+        var options = link[PARAMETERS]!;
+        options[SELECTOR] = options[SELECTOR]!.GetValue<string>().ToUpperInvariant();
+        _Write(id + SUFFIX, link.ToJsonString());
+        _Check(_directory.FullName).ExpectExit(SUCCESS);
+    }
+
+    [TestMethod]
+    public void FileErrorsUsePathOrder()
+    {
+        _Write(THIRD, _Recipe(ICON));
+        _Write(SECOND, _Recipe(ICON));
+        _Write(FIRST, EMPTY_OBJECT);
+        var result = _Check(_directory.FullName);
+        result.ExpectExit(FAILURE);
+        var lines = result.Error.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.HasCount(EXPECTED_ERRORS, lines);
+        Assert.Contains(FIRST, lines.First());
+        Assert.Contains(THIRD + DUPLICATE, lines.Last());
+    }
+
+    private void _Write(string filename, string contents) => File.WriteAllText(Path.Combine(_directory.FullName, filename), contents);
+    private static CheckProcess _Check(string directory) => CheckProcess.Dotnet(directory, APP, directory);
+    private static string _Recipe(string id) => File.ReadAllText(Path.Combine(RECIPES, id + SUFFIX));
+}
