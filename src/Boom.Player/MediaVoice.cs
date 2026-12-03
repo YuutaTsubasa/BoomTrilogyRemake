@@ -7,23 +7,24 @@ namespace Boom.Remake.Player;
 
 internal sealed unsafe class MediaVoice : IDisposable
 {
-    private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, EMPTY = 0, SAMPLE_BYTES = sizeof(short);
+    private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, MAX_BUFFER_SAMPLES = 65536, EMPTY = 0, SAMPLE_BYTES = sizeof(short);
     private const nint NO_USER_DATA = 0;
     private readonly PcmPlayback _playback;
+    private readonly short[]? _repeatBuffer;
     private readonly int _channels, _chunk, _threshold;
     private readonly SDL_AudioStream* _stream;
     private readonly TimeSpan _devicePeriod;
     private Stopwatch? _draining;
     private bool _flushed, _disposed;
 
-    public int QueuedFrames { get; private set; }
+    public long QueuedFrames { get; private set; }
 
-    public MediaVoice(PcmWave wave)
+    public MediaVoice(PcmWave wave, bool repeat = false)
     {
         _channels = wave.Channels;
-        _chunk = Math.Max(MIN_FRAMES, wave.SampleRate / QUARTERS_PER_SECOND);
+        _chunk = Math.Clamp(wave.SampleRate / QUARTERS_PER_SECOND, MIN_FRAMES, Math.Max(MIN_FRAMES, MAX_BUFFER_SAMPLES / _channels));
         _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * SAMPLE_BYTES);
-        _playback = PcmPlayback.PlayOnce(wave);
+        _playback = repeat ? PcmPlayback.Repeat(wave) : PcmPlayback.PlayOnce(wave);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
             throw new IOException(SDL_GetError());
 
@@ -41,6 +42,8 @@ internal sealed unsafe class MediaVoice : IDisposable
                 throw new IOException(SDL_GetError());
 
             _devicePeriod = TimeSpan.FromSeconds((double)frames / device.freq);
+            if (repeat)
+                _repeatBuffer = new short[checked(_chunk * _channels)];
             _Queue();
             if (!SDL_ResumeAudioStreamDevice(_stream))
                 throw new IOException(SDL_GetError());
@@ -77,7 +80,8 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     private void _Queue()
     {
-        var next = _playback.Next(_chunk);
+        var next = _repeatBuffer == null ? _playback.Next(_chunk)
+            : _repeatBuffer.AsMemory().Slice(EMPTY, _playback.Fill(_repeatBuffer) * _channels);
         if (next.IsEmpty)
         {
             if (!SDL_FlushAudioStream(_stream))
