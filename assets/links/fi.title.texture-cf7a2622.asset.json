@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.title.texture-cf7a2622",
+  "game": "fi",
+  "kind": "texture",
+  "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "BlueRingUI_C.tga"
+  }
+}
