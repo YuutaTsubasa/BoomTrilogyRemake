@@ -68,7 +68,7 @@ public sealed class CardAssetReader : IDisposable
         {
             var buffer = new byte[(int)Math.Min(remaining, COPY_BUFFER)];
             var chunks = checked((int)(remaining / COPY_BUFFER + (remaining % COPY_BUFFER == NO_REMAINDER ? NO_REMAINDER : ONE)));
-            Enumerable.Range(START, chunks).Aggregate(remaining, (left, _) =>
+            return Enumerable.Range(START, chunks).Aggregate(remaining, (left, _) =>
             {
                 var count = (int)Math.Min(left, buffer.Length);
                 stream.ReadExactly(buffer.AsSpan(START, count));
@@ -78,7 +78,7 @@ public sealed class CardAssetReader : IDisposable
         });
     }
 
-    internal void Read(string path, Action<Stream, long> consume)
+    internal T Read<T>(string path, Func<Stream, long, T> consume)
     {
         ArgumentNullException.ThrowIfNull(path);
         if (!RecipePath.IsDiscPath(path))
@@ -94,7 +94,7 @@ public sealed class CardAssetReader : IDisposable
                 throw new InvalidDataException("File data lies outside the RomFS.");
 
             _card.Position = _data + file.DataOffset;
-            consume(_card, file.Size);
+            return consume(_card, file.Size);
         }
     }
 

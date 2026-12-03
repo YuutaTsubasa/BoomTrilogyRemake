@@ -41,8 +41,14 @@ public sealed class CardWaveChecks
         File.WriteAllBytes(card, _Image(FI));
         var wrong = Run();
         wrong.ExpectExit(FAILURE);
+        StringAssert.StartsWith(wrong.Error, CARD);
         Assert.Contains(FI, wrong.Error);
         CollectionAssert.AreEqual(bytes, File.ReadAllBytes(path));
+
+        File.WriteAllText(recipe, string.Empty);
+        var invalid = Run();
+        invalid.ExpectExit(FAILURE);
+        StringAssert.StartsWith(invalid.Error, RECIPE);
 
         CheckProcess Run() => CheckProcess.Dotnet(_directory.FullName, APP, COMMAND, CARD, RECIPE, OUTPUT);
     }

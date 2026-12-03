@@ -13,7 +13,7 @@ return args switch
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [INSPECT_CCI, var card] => Report(card, () => InspectCard(card)),
     [READ_CCI, var card, var entry] => Report(card, () => ReadCard(card, entry)),
-    [IMPORT_CCI_WAV, var card, var recipe, var directory] => Report(recipe, () => CardWaveImport.Run(card, recipe, directory)),
+    [IMPORT_CCI_WAV, var card, var recipe, var directory] => ImportWave(card, recipe, directory),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -50,6 +50,19 @@ static void ReadCard(string path, string entry)
     using var reader = new CardAssetReader(path);
     using var output = Console.OpenStandardOutput();
     reader.CopyTo(entry, output);
+}
+
+static int ImportWave(string card, string recipe, string directory)
+{
+    AssetLink link = default;
+    if (Report(recipe, () => link = CardWaveImport.Recipe(recipe)) == FAILURE)
+        return FAILURE;
+
+    PcmWave? wave = null;
+    if (Report(card, () => wave = CardWaveImport.Read(card, link)) == FAILURE)
+        return FAILURE;
+
+    return Report(directory, () => CardWaveImport.Write(card, recipe, directory, link, wave!));
 }
 
 static int Validate(string directory)
