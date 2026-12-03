@@ -1,0 +1,56 @@
+namespace Boom.Remake.IO;
+
+internal static class AtomicFile
+{
+    private const FileShare READERS_AND_REPLACEMENT = FileShare.Read + (int)FileShare.Delete;
+    private static readonly Lock PUBLISH = new();
+
+    public static T? Read<T>(string path, Func<Stream, T> read) where T : class
+    {
+        lock (PUBLISH)
+        {
+            using var stream = _Open(path);
+            return stream is null ? null : read(stream);
+        }
+    }
+
+    public static void Write(string path, Action<FileStream> write)
+    {
+        var destination = Path.GetFullPath(path);
+        var parent = Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temporary = Path.Combine(parent.FullName, Path.GetRandomFileName());
+        var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (file)
+                write(file);
+            lock (PUBLISH)
+                File.Move(temporary, destination, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+    }
+
+    public static bool MoveIf(string path, string destination, Func<Stream, bool> matches)
+    {
+        lock (PUBLISH)
+        {
+            using var stream = _Open(path);
+            if (stream is null || !matches(stream))
+                return false;
+
+            File.Move(path, destination);
+            return true;
+        }
+    }
+
+    private static FileStream? _Open(string path)
+    {
+        try { return File.Open(path, FileMode.Open, FileAccess.Read, READERS_AND_REPLACEMENT); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+}
