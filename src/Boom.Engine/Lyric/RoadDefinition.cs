@@ -24,7 +24,7 @@ public sealed class RoadDefinition
     }
 
     private const float ZERO_WIDTH = 0;
-    private static readonly JsonSerializerOptions JSON = new()
+    internal static readonly JsonSerializerOptions JSON = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectRequiredConstructorParameters = true,
