@@ -12,6 +12,7 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
     public static readonly JsonSerializerOptions JSON = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
