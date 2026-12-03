@@ -8,6 +8,13 @@ internal static class AwbCommand
     public const string LIST = "list-awb", READ = "read-awb";
     private const int START = 0;
 
+    public static int Usage()
+    {
+        const int FAILURE = 1;
+        Console.Error.WriteLine("CRI wave banks: list-awb <bank> | read-awb <bank> <wave ID>");
+        return FAILURE;
+    }
+
     public static void Run(string path, string? id = null)
     {
         using var file = File.OpenRead(path);
