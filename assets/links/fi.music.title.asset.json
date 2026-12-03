@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.music.title",
+  "game": "fi",
+  "kind": "sample",
+  "source": "/Audio/Music.fev",
+  "format": "wav",
+  "parameters": {
+    "selector": "Music_Title"
+  }
+}

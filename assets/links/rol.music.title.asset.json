@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.music.title",
+  "game": "rol",
+  "kind": "sample",
+  "source": "/content/Sonic_Crytek/Sounds/music.acb",
+  "format": "wav",
+  "parameters": {
+    "selector": "G00_01_GP_TitleTheme"
+  }
+}

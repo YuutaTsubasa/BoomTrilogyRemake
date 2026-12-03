@@ -18,7 +18,13 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
 
-`assets/links` 收錄全部九種轉換的範例。sample、camera、hero 與 particle 的 selector 是封包內的曲目、鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
+
+匯入 `sample` 為 WAV 時，若來源含有循環點，就在 RIFF 的 `smpl` 區塊寫入一段向前無限循環（`type`、`fraction`、`playCount` 均為 0）。起點與終點都是從 0 起算的取樣格，每格包含同一時刻的所有聲道。WAV 的終點**包含**最後一格，因此來源區間 `[start, end)` 要寫成 `start` 與 `end - 1`。Rise of Lyric 標題曲寫入的起訖格為 0 與 3,972,413。
+
+來源沒有循環點時省略 `smpl`。兩款 3DS 標題曲採用這種 WAV，標題畫面播放完畢後從頭重播；拾環等單次音效則播完即停。
+
+`assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
 
