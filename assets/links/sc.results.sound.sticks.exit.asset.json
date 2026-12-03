@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.sound.sticks.exit",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/PLAYER_Sticks_Efforts_EN.fsb",
+  "format": "wav",
+  "parameters": {
+    "selector": "Sticks_boomerangthrow_05"
+  }
+}
