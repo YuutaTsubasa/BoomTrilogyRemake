@@ -15,6 +15,7 @@ return args switch
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
     [INSPECT_WUX] => WuxUsage(),
+    [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
     [var directory] => Validate(directory),
     _ => Usage()
 };
