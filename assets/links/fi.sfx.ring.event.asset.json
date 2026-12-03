@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "fi.sfx.ring.event",
+  "game": "fi",
+  "kind": "sound-event",
+  "source": "/Audio/Global.fev",
+  "format": "json",
+  "parameters": {
+    "selector": "RingCollect",
+    "waveId": "fi.sfx.ring"
+  }
+}

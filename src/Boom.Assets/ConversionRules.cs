@@ -27,6 +27,9 @@ internal static class ConversionRules
     public static void Validate(AssetLink link)
     {
         var options = link.Parameters;
+        if (link.Kind != AssetKind.SoundEvent && options.WaveId != null)
+            throw new InvalidDataException("waveId is only supported by sound-event.");
+
         if (link.Kind != AssetKind.TitleLayer && options.Milliseconds.HasValue)
             throw new InvalidDataException("milliseconds is only supported by title-layer.");
 
@@ -45,6 +48,7 @@ internal static class ConversionRules
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.Texture: _Texture(link); break;
             case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
+            case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;

@@ -18,7 +18,7 @@ internal static class CardMediaImport
             && (link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase) || link.Source.EndsWith(FEV, StringComparison.OrdinalIgnoreCase)))
             return link;
 
-        return !waveOnly && link.Kind == AssetKind.Texture && link.Format == AssetFormat.Png
+        return !waveOnly && link.Kind is AssetKind.Texture or AssetKind.SoundEvent
             ? link : throw new InvalidDataException($"Unsupported card conversion for {link.Id}.");
     }
 
@@ -35,6 +35,13 @@ internal static class CardMediaImport
             return destination => destination.Write(PngImage.Encode(texture));
         }
 
+        if (link.Kind == AssetKind.SoundEvent)
+        {
+            var project = new FevEventProject(card.Read(link.Source, _Project));
+            var source = project.Read(link.Parameters.Selector!);
+            return new PcmEvent(link.Parameters.WaveId!, source.Bank, source.Sample, source.Mode).Write;
+        }
+
         var wave = _Wave(card, link);
         return destination => PcmWaveWriter.Write(destination, wave.SampleRate, wave.Channels, wave.Samples, wave.Loop);
     }
@@ -45,20 +52,22 @@ internal static class CardMediaImport
         var name = link.Parameters.Selector!;
         if (path.EndsWith(FEV, StringComparison.OrdinalIgnoreCase))
         {
-            var project = card.Read(path, (source, length) =>
-            {
-                if (length > Array.MaxLength)
-                    throw new InvalidDataException("FEV metadata exceeds the maximum .NET array length.");
-
-                var bytes = new byte[(int)length];
-                source.ReadExactly(bytes);
-                return new FevMusicProject(bytes);
-            });
+            var project = new FevMusicProject(card.Read(path, _Project));
             name = project.Sample(name);
             var directory = path[..(path.LastIndexOf(SLASH) + AFTER_SEPARATOR)];
             path = directory + project.Bank + FSB;
         }
         return card.Read(path, (source, length) => Fsb5DspBank.ReadSample(source, length, name));
+    }
+
+    private static byte[] _Project(Stream source, long length)
+    {
+        if (length > Array.MaxLength)
+            throw new InvalidDataException("FEV metadata exceeds the maximum .NET array length.");
+
+        var bytes = new byte[(int)length];
+        source.ReadExactly(bytes);
+        return bytes;
     }
 
     public static void Write(string image, string recipe, string directory, AssetLink link, Action<Stream> write)

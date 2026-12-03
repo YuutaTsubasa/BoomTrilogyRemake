@@ -30,6 +30,12 @@ public sealed class PcmPlayback
     public static PcmPlayback PlayOnce(PcmWave wave) => new(wave, PlaybackMode.Once);
     public static PcmPlayback Repeat(PcmWave wave) => new(wave, PlaybackMode.Repeat);
 
+    public static PcmPlayback FromEvent(PcmWave wave, PcmEventMode mode) => mode switch
+    {
+        PcmEventMode.Once => PlayOnce(wave), PcmEventMode.Repeat => Repeat(wave),
+        _ => throw new ArgumentOutOfRangeException(nameof(mode))
+    };
+
     public int Fill(Span<short> destination)
     {
         if (destination.Length % _wave.Channels != COMPLETE_FRAME_REMAINDER || destination.Overlaps(_wave.Samples))

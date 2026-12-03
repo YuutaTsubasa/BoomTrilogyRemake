@@ -11,6 +11,10 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("sc.sfx.ring.event", """{"parameters":{"selector":"RingCollect","waveId":"fi.sfx.ring"}}""", "waveId"),
+        ("sc.sfx.ring.event", """{"parameters":{"selector":"RingCollect","waveId":"sc.sfx.ring.event"}}""", "waveId"),
+        ("fi.music.title.event", """{"source":"/Audio/Global.fsb"}""", "Global.fev"),
+        ("sc.music.title", """{"parameters":{"waveId":"sc.sfx.ring"}}""", "waveId"),
         ("rol.icon", """{"parameters":{"milliseconds":1000}}""", "milliseconds"),
         ("rol.menu.logo", """{"parameters":{"selector":"title-logo","milliseconds":10}}""", "milliseconds"),
         ("sc.menu.files", """{"parameters":{"selector":"STATIC_Start","milliseconds":-1}}""", "milliseconds"),
