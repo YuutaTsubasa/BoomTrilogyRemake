@@ -14,6 +14,9 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor MAGIC_LITERAL = _Rule("YTS0015", "Give the literal a domain name");
     private static readonly DiagnosticDescriptor MORE_ROOM = _Rule("YTS0016", "Leave a blank line after the guard");
     private const int MAX_LINES = 400;
+    private const int NO_LINES = 0, ONE_LINE = 1;
+    private const string CATEGORY = "Style", WRITE = "Write", WRITE_LINE = "WriteLine";
+    private const string CONSOLE_TYPE = "System.Console", WRITER_TYPE = "System.IO.TextWriter";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [FILE_SIZE, GUARDED_THROW, MAGIC_LITERAL, MORE_ROOM];
 
@@ -24,17 +27,17 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
         context.RegisterSyntaxTreeAction(_FileLength);
         context.RegisterSyntaxNodeAction(_Throw, SyntaxKind.ThrowStatement, SyntaxKind.ThrowExpression);
         context.RegisterSyntaxNodeAction(_Literal, SyntaxKind.CharacterLiteralExpression, SyntaxKind.StringLiteralExpression,
-            SyntaxKind.DefaultExpression, SyntaxKind.DefaultLiteralExpression);
+            SyntaxKind.InterpolatedStringExpression, SyntaxKind.DefaultExpression, SyntaxKind.DefaultLiteralExpression);
         context.RegisterSyntaxNodeAction(_Spacing, SyntaxKind.IfStatement);
     }
 
     private static DiagnosticDescriptor _Rule(string id, string message) =>
-        new(id, message, message, "Style", DiagnosticSeverity.Error, isEnabledByDefault: true);
+        new(id, message, message, CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static void _FileLength(SyntaxTreeAnalysisContext context)
     {
         var lines = context.Tree.GetText(context.CancellationToken).Lines;
-        var count = lines.Count - (lines[^1].Span.IsEmpty ? 1 : 0);
+        var count = lines.Count - (lines[^ONE_LINE].Span.IsEmpty ? ONE_LINE : NO_LINES);
         if (count > MAX_LINES)
             context.ReportDiagnostic(Diagnostic.Create(FILE_SIZE, Location.Create(context.Tree, lines[MAX_LINES].Span)));
     }
@@ -52,13 +55,11 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private static void _Literal(SyntaxNodeAnalysisContext context)
     {
         var node = context.Node;
-        var named = node.Ancestors().OfType<EqualsValueClauseSyntax>().Any(s => s.Parent?.Parent?.Parent switch
-        {
-            FieldDeclarationSyntax f => f.Modifiers.Any(SyntaxKind.ConstKeyword) || f.Modifiers.Any(SyntaxKind.StaticKeyword) && f.Modifiers.Any(SyntaxKind.ReadOnlyKeyword),
-            LocalDeclarationStatementSyntax l => l.Modifiers.Any(SyntaxKind.ConstKeyword),
-            _ => false
-        });
-        if (named || node.FirstAncestorOrSelf<AttributeSyntax>() != null)
+        if (LiteralContext.AllowsLiteral(node))
+            return;
+
+        if (node is InterpolatedStringExpressionSyntax interpolation && interpolation.Contents.Any()
+            && !interpolation.Contents.OfType<InterpolatedStringTextSyntax>().Any())
             return;
 
         if (node.IsKind(SyntaxKind.DefaultExpression) || node.IsKind(SyntaxKind.DefaultLiteralExpression))
@@ -70,7 +71,8 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
                 or SpecialType.System_Double or SpecialType.System_Decimal))
                 return;
         }
-        else if (node.IsKind(SyntaxKind.StringLiteralExpression) && _IsDiagnosticText(context))
+        else if ((node.IsKind(SyntaxKind.StringLiteralExpression) || node.IsKind(SyntaxKind.InterpolatedStringExpression))
+            && _IsDiagnosticText(context))
             return;
 
         context.ReportDiagnostic(Diagnostic.Create(MAGIC_LITERAL, node.GetLocation()));
@@ -83,7 +85,7 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
 
         var call = context.Node.FirstAncestorOrSelf<InvocationExpressionSyntax>();
         return call != null && context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is IMethodSymbol method
-            && method.Name is "WriteLine" or "Write" && method.ContainingType.ToDisplayString() is "System.Console" or "System.IO.TextWriter";
+            && method.Name is WRITE_LINE or WRITE && method.ContainingType.ToDisplayString() is CONSOLE_TYPE or WRITER_TYPE;
     }
 
     private static void _Spacing(SyntaxNodeAnalysisContext context)
@@ -99,9 +101,9 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
             return;
 
         var lines = context.Node.SyntaxTree.GetText(context.CancellationToken).Lines;
-        var start = lines.GetLineFromPosition(last.Span.End).LineNumber + 1;
+        var start = lines.GetLineFromPosition(last.Span.End).LineNumber + ONE_LINE;
         var end = lines.GetLineFromPosition(next.SpanStart).LineNumber;
-        if (!Enumerable.Range(start, Math.Max(0, end - start)).Any(i => string.IsNullOrWhiteSpace(lines[i].ToString())))
+        if (!Enumerable.Range(start, Math.Max(NO_LINES, end - start)).Any(i => string.IsNullOrWhiteSpace(lines[i].ToString())))
             context.ReportDiagnostic(Diagnostic.Create(MORE_ROOM, last.GetLocation()));
     }
 }

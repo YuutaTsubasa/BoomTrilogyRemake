@@ -10,6 +10,7 @@ public sealed class LintChecks
     private const string PROJECT = "Lint.csproj", EXTENSION = ".cs";
     private const string DIAGNOSTIC = @"(?<file>\w+)\.cs\(\d+,\d+\).*?\b(?<rule>[A-Z]+\d+)\b";
     private const string FILE = "file", RULE = "rule";
+    private const string EXAMPLE_CLASS = "class {0}\n{{\n{1}\n}}";
     private static readonly Lazy<CheckProcess> BUILD = new(_BuildExamples);
 
     public static IEnumerable<(string Name, string? Rule)> Cases => LintExamples.Cases().Select(row => (row.Name, row.Rule));
@@ -43,7 +44,7 @@ public sealed class LintChecks
                 new XElement(ITEMS, new XElement(ANALYZER_ITEM, new XAttribute(INCLUDE, analyzer))));
             project.Save(Path.Combine(temp.FullName, PROJECT));
             Array.ForEach(LintExamples.Cases(), example => File.WriteAllText(Path.Combine(temp.FullName, example.Name + EXTENSION),
-                $"class {example.Name}\n{{\n{example.Body}\n}}"));
+                string.Format(EXAMPLE_CLASS, example.Name, example.Body)));
             return CheckProcess.Dotnet(temp.FullName, BUILD_COMMAND, NO_SERVER, SINGLE_NODE, SKIP_AUDIT);
         }
         finally
