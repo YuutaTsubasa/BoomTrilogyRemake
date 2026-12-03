@@ -6,6 +6,7 @@ namespace Boom.Remake.Assets.Handheld;
 internal static class CardMediaImport
 {
     private const string FSB = ".fsb", FEV = ".fev", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
+    private const string TUNING = "/Scripts/Tuning.xmb";
     private const char SLASH = '/', EXTENSION = '.';
     private const int REGION_LENGTH = 1, AFTER_SEPARATOR = 1;
 
@@ -34,7 +35,8 @@ internal static class CardMediaImport
         {
             var script = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
             var strings = HandheldStringTable.Read(card.Read(MovieCaptionRecipe.Strings(link), _Metadata));
-            var captions = HandheldMovieCaptions.Read(script, strings);
+            var tuning = HandheldScriptReader.Read(card.Read(TUNING, _Metadata));
+            var captions = HandheldCaptionColors.Apply(HandheldMovieCaptions.Read(script, strings), tuning);
             return destination => JsonSerializer.Serialize(destination, captions, AssetLink.JSON);
         }
 

@@ -13,4 +13,6 @@
 
 以 `import-cci <card> assets/links/sc.movie.intro.captions.en.asset.json <output-directory>` 匯入 Shattered Crystal 英語字幕。Fire & Ice 使用 `fi.movie.intro.captions.en.asset.json`。兩份配方的 `selector` 都是 `English`。其他已驗證的原版字串表為 `French`、`German`、`Italian`、`Japanese`、`Spanish`，可用不同 asset ID 各自匯出。
 
-產物是包含 `startMilliseconds`、`endMilliseconds`、`speaker` 及 `text` 的 JSON 陣列。用 `pack-local` 將配方與產物裝入本機包後，執行端即可用配方的 ID 讀出完整台詞。
+產物是包含 `startMilliseconds`、`endMilliseconds`、`speaker`、`text` 及 `colorRgb` 的 JSON 陣列。匯入器從同張卡匣的 `/Scripts/Tuning.xmb` 讀取 `Movie.SubtitleColor.<Speaker>`，並將原始 RGBA 的不透明顏色存成 24 位元 RGB。先前產生的字幕即使缺少 `colorRgb` 也能讀取。
+
+用 `pack-local` 將配方與產物裝入本機包後，執行端即可透過 ID 讀出完整台詞與字色。
