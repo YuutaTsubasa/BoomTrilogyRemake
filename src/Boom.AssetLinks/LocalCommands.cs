@@ -4,6 +4,13 @@ internal static class LocalCommands
 {
     public const string PACK = "pack-local", VERIFY = "verify-local", READ = "read-local";
 
+    public static int Usage()
+    {
+        const int FAILURE = 1;
+        Console.Error.WriteLine("Usage: Boom.AssetLinks pack-local <recipe directory> <imported directory> <output.assets.zip> [share.json] | verify-local <bundle> | read-local <bundle> <id>");
+        return FAILURE;
+    }
+
     public static void Verify(string path)
     {
         using var reader = new LocalBundleReader(path);

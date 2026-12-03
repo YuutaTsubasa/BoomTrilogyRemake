@@ -14,6 +14,7 @@ return args switch
     [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
     [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
     [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
+    [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
     [var directory] => Validate(directory),
     _ => Usage()
 };
@@ -21,7 +22,6 @@ return args switch
 static int Usage()
 {
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
-    Console.Error.WriteLine("Boom.AssetLinks pack-local <recipe directory> <imported directory> <output.assets.zip> [share.json] | verify-local <bundle> | read-local <bundle> <id>");
     return FAILURE;
 }
 
