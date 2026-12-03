@@ -10,6 +10,10 @@ return args switch
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
+    [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
+    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
+    [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
+    [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
     [var directory] => Validate(directory),
     _ => Usage()
 };
@@ -17,6 +21,7 @@ return args switch
 static int Usage()
 {
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
+    Console.Error.WriteLine("Boom.AssetLinks pack-local <recipe directory> <imported directory> <output.assets.zip> [share.json] | verify-local <bundle> | read-local <bundle> <id>");
     return FAILURE;
 }
 
@@ -29,7 +34,7 @@ static int Validate(string directory)
     });
 }
 
-static int Pack(string directory, string output, string? manifest)
+static int Pack(string directory, string output, string? manifest, string? imported = null)
 {
     return Recipes(directory, links =>
     {
@@ -39,7 +44,7 @@ static int Pack(string directory, string output, string? manifest)
 
         return Report(output, () =>
         {
-            ShareBundle.Write(output, links, originals);
+            AssetBundleWriter.Write(output, links, originals, imported);
             Console.WriteLine($"Packed {links.Length} asset links into {output}.");
         });
     });
