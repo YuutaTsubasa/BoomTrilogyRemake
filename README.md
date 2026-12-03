@@ -2,8 +2,6 @@
 
 本專案使用 C# 與 .NET 11 逐步重製 Sonic Boom 三部曲。第一個可以執行的工具是素材配方檢查器。
 
-兩款 3DS 的 IGC 模型和粒子時序，以及 Shattered Crystal 的三階段結算演出，使用獨立的轉換配方。輸入範圍、資料欄位與單位詳見[掌機演出素材契約](docs/handheld-performances.md)。
-
 ## 檢查 Asset Link
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
