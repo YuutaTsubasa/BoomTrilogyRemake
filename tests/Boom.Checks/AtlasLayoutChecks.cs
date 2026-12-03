@@ -43,6 +43,7 @@ public sealed class AtlasLayoutChecks
         var document = JsonNode.Parse(TRIANGLE)!;
         document[MESHES]![PORTRAIT]![POSITIONS]![FIRST]!.AsObject().Remove(Y);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToJsonString()));
-        Assert.ThrowsExactly<JsonException>(() => AtlasLayout.Read(stream));
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => AtlasLayout.Read(stream));
+        Assert.IsInstanceOfType<JsonException>(error.InnerException);
     }
 }
