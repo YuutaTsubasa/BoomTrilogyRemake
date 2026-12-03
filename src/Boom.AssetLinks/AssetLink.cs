@@ -17,7 +17,7 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
         AllowDuplicateProperties = false,
-        Converters = { new RecipeEnum<Game>(), new RecipeEnum<AssetKind>(), new RecipeEnum<AssetFormat>(), new RecipeEnum<ImageFilter>() }
+        Converters = { new RecipeEnum<Game>(), new RecipeEnum<AssetKind>(), new RecipeEnum<AssetFormat>(), new RecipeEnum<ImageFilter>(), new RecipeEnum<CatalogMode>() }
     };
 
     public void Validate()

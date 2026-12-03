@@ -8,13 +8,12 @@ const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1
 var directory = args switch { [var root] => root, [PACK, var root, _] => root, _ => null };
 if (directory == null || !Directory.Exists(directory))
 {
-    Console.Error.WriteLine("Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output.assets.zip>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}>");
     return FAILURE;
 }
 
 var recipes = new Dictionary<string, AssetLink>(StringComparer.Ordinal);
 var errors = new List<string>();
-var location = directory;
 try
 {
     var paths = Directory.GetFiles(directory, PATTERN, SearchOption.AllDirectories);
@@ -31,19 +30,27 @@ try
         errors.ForEach(Console.Error.WriteLine);
         return FAILURE;
     }
-
-    if (args is [PACK, _, var output])
-    {
-        location = output;
-        ShareBundle.Write(output, recipes.Values);
-        Console.WriteLine($"Packed {recipes.Count} asset links into {output}.");
-        return SUCCESS;
-    }
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 {
-    Console.Error.WriteLine($"{location}: {ex.Message}");
+    Console.Error.WriteLine($"{directory}: {ex.Message}");
     return FAILURE;
+}
+
+if (args is [PACK, _, var output])
+{
+    try
+    {
+        ShareBundle.Write(output, recipes.Values);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine($"{output}: {ex.Message}");
+        return FAILURE;
+    }
+
+    Console.WriteLine($"Packed {recipes.Count} asset links into {output}.");
+    return SUCCESS;
 }
 
 Console.WriteLine($"Validated {recipes.Count} asset links.");

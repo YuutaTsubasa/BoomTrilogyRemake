@@ -3,13 +3,13 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-internal static class ShareBundle
+public static class ShareBundle
 {
-    private const string EXTENSION = ".assets.zip", INDEX = "catalog.json", MODE = "share";
-    private const int VERSION = 1, ZIP_YEAR = 1980, FIRST = 1;
-    private static readonly DateTimeOffset EPOCH = new(ZIP_YEAR, FIRST, FIRST, default, default, default, TimeSpan.Zero);
+    public const string EXTENSION = ".boomshare";
+    private const string INDEX = "catalog.json";
+    private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
-    public static void Write(string output, IEnumerable<AssetLink> recipes)
+    internal static void Write(string output, IEnumerable<AssetLink> recipes)
     {
         if (!output.EndsWith(EXTENSION, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Bundle names must end in {EXTENSION}.");
@@ -24,10 +24,9 @@ internal static class ShareBundle
             using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
             {
                 var entry = zip.CreateEntry(INDEX, CompressionLevel.NoCompression);
-                entry.LastWriteTime = EPOCH;
+                entry.LastWriteTime = ZIP_DOS_EPOCH;
                 using var stream = entry.Open();
-                JsonSerializer.Serialize(stream, new { Version = VERSION, Mode = MODE,
-                    Recipes = recipes.OrderBy(r => r.Id, StringComparer.Ordinal), Items = Array.Empty<object>() }, AssetLink.JSON);
+                JsonSerializer.Serialize(stream, ShareCatalog.From(recipes), AssetLink.JSON);
             }
             File.Move(temporary, destination, overwrite: true);
         }

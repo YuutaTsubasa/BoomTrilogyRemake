@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json.Nodes;
+using Boom.Remake.Assets;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Checks;
@@ -7,7 +8,7 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class ShareBundleChecks
 {
-    private const string PACK = "pack-share", BUNDLE = "boom.assets.zip", INDEX = "catalog.json", PATTERN = "*.asset.json";
+    private const string PACK = "pack-share", BUNDLE = "boom" + ShareBundle.EXTENSION, INDEX = "catalog.json", PATTERN = "*.asset.json";
     private const string ID = "id", RECIPES = "recipes", MODE = "mode", SHARE = "share", ITEMS = "items", VERSION = "version";
     private const int SUCCESS = 0, FAILURE = 1, SCHEMA = 1;
     private static readonly string LINKS = Path.Combine(AppContext.BaseDirectory, RECIPES);
@@ -63,6 +64,18 @@ public sealed class ShareBundleChecks
         check.ExpectExit(FAILURE);
         Assert.Contains(INVALID, check.Error);
         CollectionAssert.AreEqual(previous, File.ReadAllBytes(Output));
+    }
+
+    [TestMethod]
+    public void OtherExtensionsFailBeforeCreatingOutput()
+    {
+        const string WRONG_EXTENSION = "sample.zip";
+        var output = Path.Combine(_directory.FullName, WRONG_EXTENSION);
+        var check = CheckProcess.Dotnet(_directory.FullName, APP, PACK, LINKS, output);
+        check.ExpectExit(FAILURE);
+        Assert.Contains(output, check.Error);
+        Assert.Contains(ShareBundle.EXTENSION, check.Error);
+        Assert.IsEmpty(_directory.GetFiles());
     }
 
     [TestMethod]
