@@ -3,7 +3,20 @@ namespace Boom.Checks;
 internal static class LintExamples
 {
     private const int OVER_LINE_LIMIT = 401;
-    public static (string Name, string Body, string? Rule)[] Cases() => EXAMPLES;
+    private const string EXAMPLE_CLASS = "class {0}\n{{\n{1}\n}}";
+    private const string FLAG_READER = """
+        namespace Boom.Remake.IO;
+        internal static class BitHelper
+        {
+            private const uint NO_FLAGS = 0;
+            public static bool HasAnyFlags(uint flags, uint mask) => (flags & mask) != NO_FLAGS;
+        }
+        """;
+    private const string FLAG_READER_CASE = "FlagReader";
+
+    public static IEnumerable<(string Name, string Source, string? Rule)> Cases() =>
+        EXAMPLES.Select(row => (row.Name, string.Format(EXAMPLE_CLASS, row.Name, row.Body), row.Rule))
+            .Append((FLAG_READER_CASE, FLAG_READER, null));
 
     private static readonly (string Name, string Body, string? Rule)[] EXAMPLES =
     [
@@ -32,6 +45,10 @@ internal static class LintExamples
         ("UnnamedNumber", "public int Run() { int value = 42; return value; }", "YTS0001"),
         ("UnsignedShift", "public int Run(int input, int count) => input >>> count;", "YTS0011"),
         ("BitHelper", "public int ShiftRight(int input, int count) => input >> count;", "YTS0011"),
+        ("ArchiveHeader", """
+            private const uint COMPRESSED = 0x80;
+            public bool IsCompressed(uint flags) => Boom.Remake.IO.BitHelper.HasAnyFlags(flags, COMPRESSED);
+            """, null),
         ("NumericDefault", "public static int Run() => default(int);", "YTS0015"),
         ("ImplicitDefault", "public static int Run() => default;", "YTS0015"),
         ("Tight", "public static int Run(bool flag, int a, int b) { if (flag) return a; return b; }", "YTS0016"),

@@ -55,7 +55,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
         customTags: [WellKnownDiagnosticTags.NotConfigurable]);
 
     private static readonly DiagnosticDescriptor BITWISE_OPERATOR = new(
-        "YTS0011", "Restricted bitwise operator", "Use BitHelper for the '{0}' operator",
+        "YTS0011", "Restricted bitwise operator", "Express the intent of '{0}' with a named bit operation in Boom.Remake.IO.BitHelper",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor EARLY_RETURN = new(
