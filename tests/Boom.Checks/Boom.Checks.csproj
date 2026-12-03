@@ -1,10 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="MSTest.Sdk/4.5.3">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <TestingExtensionsProfile>None</TestingExtensionsProfile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
-    <ProjectReference Include="../../src/Boom.Analyzers/Boom.Analyzers.csproj" />
+    <ProjectReference Include="../../src/Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     <None Include="../../assets/links/**/*.asset.json" Link="recipes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
