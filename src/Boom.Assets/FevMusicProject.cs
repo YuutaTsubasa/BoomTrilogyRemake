@@ -5,7 +5,9 @@ namespace Boom.Remake.Assets;
 
 public sealed class FevMusicProject
 {
-    private const int ZERO = 0, ONE = 1, WORD = sizeof(int), RIFF_PREFIX = 8, CHUNK_TAG = 4, VERSION = 0x00450000;
+    private const int FIRST = 0, EMPTY = 0, SINGLE_BANK = 1, SINGLE_WAVE = 1, NO_GROUP_PROPERTIES = 0;
+    private const byte TERMINATOR = 0;
+    private const int WORD = sizeof(int), RIFF_PREFIX = 8, CHUNK_TAG = 4, VERSION = 0x00450000;
     private const int PROJECT_SIZES = 8, BANK_SETTINGS = 20, CATEGORY_SETTINGS = 16, GROUP_HEADER = 16;
     private const int SIMPLE = 16, EVENT_BYTES = 234, NAME_INDEX = 4, DEFINITION_INDEX = 172;
     private const int MIXER_BYTES = 74, DEFINITION_HEADER = 12, DEFINITION_SETTINGS = 8, WAVE_TRAILER = 12;
@@ -33,7 +35,7 @@ public sealed class FevMusicProject
         var legacy = _Section(chunks, LGCY);
         legacy.Take(PROJECT_SIZES);
         legacy.Name();
-        if (legacy.Word() != ONE || legacy.Word() != ONE)
+        if (legacy.Word() != SINGLE_BANK || legacy.Word() != SINGLE_BANK)
             throw new InvalidDataException("Expected a single music wave bank.");
 
         legacy.Take(BANK_SETTINGS);
@@ -44,18 +46,18 @@ public sealed class FevMusicProject
         legacy.Name();
         legacy.Take(CATEGORY_SETTINGS);
         var categories = legacy.Count(WORD + CATEGORY_SETTINGS + WORD);
-        Array.ForEach(Enumerable.Range(ZERO, categories).ToArray(), _ =>
+        Array.ForEach(Enumerable.Range(FIRST, categories).ToArray(), _ =>
         {
             legacy.Name();
             legacy.Take(CATEGORY_SETTINGS);
-            if (legacy.Word() != ZERO)
+            if (legacy.Word() != EMPTY)
                 throw new InvalidDataException("Unsupported nested FEV music category.");
         });
         var roots = legacy.Count(GROUP_HEADER);
-        Array.ForEach(Enumerable.Range(ZERO, roots).ToArray(), _ => ReadGroup(root: true));
+        Array.ForEach(Enumerable.Range(FIRST, roots).ToArray(), _ => ReadGroup(root: true));
         var mixers = legacy.Count(MIXER_BYTES);
         legacy.Take(mixers * MIXER_BYTES);
-        _definitions = Enumerable.Range(ZERO, legacy.Count(DEFINITION_HEADER)).Select(_ => ReadDefinition()).ToArray();
+        _definitions = Enumerable.Range(FIRST, legacy.Count(DEFINITION_HEADER)).Select(_ => ReadDefinition()).ToArray();
         if (_events.Values.Any(i => i >= _definitions.Length))
             throw new InvalidDataException("FEV event references an unknown sound definition.");
 
@@ -65,11 +67,11 @@ public sealed class FevMusicProject
             var properties = legacy.Word();
             var children = legacy.Count(GROUP_HEADER);
             var events = legacy.Count(EVENT_BYTES + WORD);
-            if (properties != ZERO || children != ZERO && (!root || events != ZERO))
+            if (properties != NO_GROUP_PROPERTIES || children != EMPTY && (!root || events != EMPTY))
                 throw new InvalidDataException("Unsupported FEV music group layout.");
 
-            Array.ForEach(Enumerable.Range(ZERO, children).ToArray(), _ => ReadGroup(root: false));
-            Array.ForEach(Enumerable.Range(ZERO, events).ToArray(), _ =>
+            Array.ForEach(Enumerable.Range(FIRST, children).ToArray(), _ => ReadGroup(root: false));
+            Array.ForEach(Enumerable.Range(FIRST, events).ToArray(), _ =>
             {
                 var body = legacy.Take(EVENT_BYTES).Span;
                 if (BinaryPrimitives.ReadInt32LittleEndian(body) != SIMPLE || !legacy.Name().Equals(CATEGORY, StringComparison.OrdinalIgnoreCase))
@@ -80,16 +82,16 @@ public sealed class FevMusicProject
                     throw new InvalidDataException($"Duplicate music event {name}.");
             });
         }
-        string Key(int index) => index >= ZERO && index < keys.Length ? keys[index] : throw new InvalidDataException("Invalid FEV name reference.");
+        string Key(int index) => index >= FIRST && index < keys.Length ? keys[index] : throw new InvalidDataException("Invalid FEV name reference.");
 
         string? ReadDefinition()
         {
             legacy.Take(DEFINITION_SETTINGS);
             var count = legacy.Word();
-            if (count == ZERO)
+            if (count == EMPTY)
                 return null;
 
-            if (count != ONE)
+            if (count != SINGLE_WAVE)
                 throw new InvalidDataException("Unsupported multi-wave music definition.");
 
             var type = legacy.Word();
@@ -106,7 +108,7 @@ public sealed class FevMusicProject
         }
     }
 
-    public string Sample(string name) => _events.TryGetValue(name, out var index) && _definitions[index] is { Length: > ZERO } sample
+    public string Sample(string name) => _events.TryGetValue(name, out var index) && _definitions[index] is { Length: > EMPTY } sample
         ? sample : throw new InvalidDataException($"Missing FEV music sample for event {name}.");
 
     private static FevSection _Section(Dictionary<string, ReadOnlyMemory<byte>> chunks, string tag) => chunks.TryGetValue(tag, out var bytes)
@@ -114,16 +116,16 @@ public sealed class FevMusicProject
 
     private static string[] _Strings(FevSection strings)
     {
-        var offsets = Enumerable.Range(ZERO, strings.Count(WORD)).Select(_ => strings.Word()).ToArray();
+        var offsets = Enumerable.Range(FIRST, strings.Count(WORD)).Select(_ => strings.Word()).ToArray();
         var table = strings.Take(strings.Remaining);
         return Array.ConvertAll(offsets, offset =>
         {
-            if (offset < ZERO || offset >= table.Length)
+            if (offset < FIRST || offset >= table.Length)
                 throw new InvalidDataException("FEV string points outside its table.");
 
             var bytes = table.Span[offset..];
-            var end = bytes.IndexOf((byte)ZERO);
-            return end >= ZERO ? Encoding.UTF8.GetString(bytes[..end]) : throw new InvalidDataException("Unterminated FEV table string.");
+            var end = bytes.IndexOf(TERMINATOR);
+            return end >= FIRST ? Encoding.UTF8.GetString(bytes[..end]) : throw new InvalidDataException("Unterminated FEV table string.");
         });
     }
 }
