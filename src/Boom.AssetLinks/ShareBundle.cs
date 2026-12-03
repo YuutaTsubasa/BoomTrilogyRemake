@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Boom.Remake.Assets;
@@ -9,7 +10,7 @@ public static class ShareBundle
     private const string INDEX = "catalog.json";
     private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
-    internal static void Write(string output, IEnumerable<AssetLink> recipes)
+    internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals)
     {
         if (!output.EndsWith(EXTENSION, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Bundle names must end in {EXTENSION}.");
@@ -23,10 +24,9 @@ public static class ShareBundle
             using (file)
             using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
             {
-                var entry = zip.CreateEntry(INDEX, CompressionLevel.NoCompression);
-                entry.LastWriteTime = ZIP_DOS_EPOCH;
-                using var stream = entry.Open();
-                JsonSerializer.Serialize(stream, ShareCatalog.From(recipes), AssetLink.JSON);
+                var items = Array.ConvertAll(originals, original => _AddOriginal(zip, original));
+                using var stream = _Entry(zip, INDEX);
+                JsonSerializer.Serialize(stream, ShareCatalog.From(recipes, items), AssetLink.JSON);
             }
             File.Move(temporary, destination, overwrite: true);
         }
@@ -35,5 +35,28 @@ public static class ShareBundle
             File.Delete(temporary);
             throw;
         }
+    }
+
+    private static BundleItem _AddOriginal(ZipArchive zip, OriginalAsset original)
+    {
+        const string DATA = "data/", DOT = ".";
+        using var source = File.OpenRead(original.SourcePath);
+        using var entry = _Entry(zip, DATA + original.Id + DOT + RecipeEnum<AssetFormat>.Name(original.Format));
+        using var digest = SHA256.Create();
+        using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
+        source.CopyTo(writer);
+        writer.FlushFinalBlock();
+        var hash = Convert.ToHexString(digest.Hash!);
+        if (!hash.Equals(original.Hash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Content differs from the share manifest: {original.SourcePath}");
+
+        return new(original.Id, original.Format, source.Position, hash);
+    }
+
+    private static Stream _Entry(ZipArchive zip, string name)
+    {
+        var entry = zip.CreateEntry(name, CompressionLevel.NoCompression);
+        entry.LastWriteTime = ZIP_DOS_EPOCH;
+        return entry.Open();
     }
 }

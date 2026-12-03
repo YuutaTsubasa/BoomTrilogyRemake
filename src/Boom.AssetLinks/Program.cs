@@ -5,10 +5,10 @@ const int SUCCESS = 0, FAILURE = 1;
 const string PATTERN = "*.asset.json", PACK = "pack-share";
 const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1}";
 
-var directory = args switch { [var root] => root, [PACK, var root, _] => root, _ => null };
+var directory = args switch { [var root] => root, [PACK, var root, _] => root, [PACK, var root, _, _] => root, _ => null };
 if (directory == null || !Directory.Exists(directory))
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json]");
     return FAILURE;
 }
 
@@ -37,11 +37,25 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     return FAILURE;
 }
 
-if (args is [PACK, _, var output])
+if (args is [PACK, _, var output, ..])
 {
+    OriginalAsset[] originals = [];
+    if (args is [PACK, _, _, var manifest])
+    {
+        try
+        {
+            originals = OriginalAsset.Load(manifest);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            Console.Error.WriteLine($"{manifest}: {ex.Message}");
+            return FAILURE;
+        }
+    }
+
     try
     {
-        ShareBundle.Write(output, recipes.Values);
+        ShareBundle.Write(output, recipes.Values, originals);
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
     {

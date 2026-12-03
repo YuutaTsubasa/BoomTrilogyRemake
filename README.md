@@ -28,11 +28,19 @@ JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3D
 dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare
 ```
 
-分享包使用 `.boomshare` 副檔名，目前內部採用 ZIP。工具會先驗證所有配方，再把它們依 ID 排序寫入 `catalog.json`。目錄版本為 1，`mode` 為 `share`，`recipes` 保存完整配方，`items` 為空陣列。配方驗證失敗時會保留上一次成功的輸出。
+分享包使用 `.boomshare` 副檔名，目前內部採用 ZIP。工具會先驗證所有配方，再把它們依 ID 排序寫入 `catalog.json`。目錄版本為 1，`mode` 為 `share`，`recipes` 保存完整配方。上面的指令只打包配方，`items` 為空陣列。
 
 在相同作業系統與 .NET 版本下，輸入檔改名或移到子目錄後，相同配方仍會建出相同位元組。不同系統的 ZIP 項目可能帶有不同的作業系統與檔案權限資訊。
 
-這一步只需配方與 SDK。原版素材的本機轉換，以及將另製素材加入分享包，留待後續 PR。
+若要把專案另製的選單文字一起打包，將分享清單加在輸出路徑後面。兩種建置方式都只需要 .NET 11 SDK。
+
+```sh
+dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
+```
+
+工具讀取清單旁的 `original/` 目錄。檔案的相對路徑去掉副檔名、以點號連接即為 ID，例如 `ui/library.json` 和 `ui.library.json` 都對應 `ui.library`。每個 ID 只能出現一次，遊戲代號 `rol`、`sc`、`fi` 保留給 ROM 配方。將預計分享的 ID 與檔案的 SHA-256 寫入清單。可用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 計算雜湊。
+
+分享包將核對過的內容寫入 `data/<id>.<format>`，並在 `items` 依 ID 列出格式、位元組數與 SHA-256。檔案內容變動、漏列、缺檔或 ID 衝突都會使建置失敗，保留上一次成功的輸出。從 ROM 匯入素材的步驟留待後續 PR。
 
 ## C# 風格診斷編號
 
