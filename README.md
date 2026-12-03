@@ -22,9 +22,13 @@ Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也�
 
 匯入 `sample` 為 WAV 時，若來源含有循環點，就在 RIFF 的 `smpl` 區塊寫入一段向前無限循環（`type`、`fraction`、`playCount` 均為 0）。起點與終點都是從 0 起算的取樣格，每格包含同一時刻的所有聲道。WAV 的終點**包含**最後一格，因此來源區間 `[start, end)` 要寫成 `start` 與 `end - 1`。Rise of Lyric 標題曲寫入的起訖格為 0 與 3,972,413。
 
-來源沒有循環點時省略 `smpl`。兩款 3DS 標題曲採用這種 WAV，標題畫面播放完畢後從頭重播；拾環等單次音效則播完即停。
+來源沒有循環點時省略 `smpl`。兩款 3DS 的原版標題曲都是單聲道，Shattered Crystal 為 44.1 kHz，Fire & Ice 為 24 kHz。兩首都沒有取樣循環點，標題畫面播放至曲末時從頭重播。
+
+由觸發聲音的事件決定播放一次或重複。兩款 3DS 的拾環音效都帶有 `smpl`，匯入時保留這段資料。每次拾環應從頭播放整份 PCM 一次，包含循環終點之後的尾音。當事件要求重複播放時，播放端才使用 `PcmWave.Loop` 指定的區間；區間為空時重播整段。
 
 C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRate, channels, samples, loop)` 寫出這種 WAV。`samples` 是依聲道交錯排列的 `short[]`，`loop` 是可省略的 `SampleLoop(start, end)`，其中 `end` 為最後一格的下一格。寫入從串流目前的位置開始，呼叫端負責關閉串流。
+
+遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
 
 `assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
