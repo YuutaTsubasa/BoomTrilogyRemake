@@ -15,7 +15,7 @@ public sealed partial class WudFileReaderChecks
         var raw = new byte[BLOCKS * PHYSICAL];
         var earlier = _Block(raw, LAST_IN_GROUP);
         var later = _Block(raw, GROUP);
-        using var image = _Image(raw, GROUP * DATA_BYTES - TAIL, TAIL + HEAD, raw.Length / SECTOR, HASH_MODE);
+        using var image = Image(raw, GROUP * DATA_BYTES - TAIL, TAIL + HEAD, raw.Length / SECTOR, HASH_MODE);
         using var reader = new WudFileReader(image, new(VOLUME, FIRST), image.Length, KEY);
         using var output = new MemoryStream();
         reader.CopyTo(PATH, output);
@@ -28,7 +28,7 @@ public sealed partial class WudFileReaderChecks
         var raw = new byte[PHYSICAL];
         _Block(raw, FIRST);
         raw[HASH_BYTES]++;
-        using var image = _Image(raw, FIRST, HEAD, raw.Length / SECTOR, HASH_MODE);
+        using var image = Image(raw, FIRST, HEAD, raw.Length / SECTOR, HASH_MODE);
         using var reader = new WudFileReader(image, new(VOLUME, FIRST), image.Length, KEY);
         using var output = new MemoryStream();
         Assert.ThrowsExactly<InvalidDataException>(() => reader.CopyTo(PATH, output));
@@ -38,7 +38,7 @@ public sealed partial class WudFileReaderChecks
     [TestMethod]
     public void HashHeadersConsumePhysicalSpaceButDoNotCountAsFileBytes()
     {
-        using var image = _Image(new byte[PHYSICAL], DATA_BYTES - ONE, HEAD, DATA_SECTORS, HASH_MODE);
+        using var image = Image(new byte[PHYSICAL], DATA_BYTES - ONE, HEAD, DATA_SECTORS, HASH_MODE);
         using var reader = new WudFileReader(image, new(VOLUME, FIRST), image.Length, KEY);
         Assert.ThrowsExactly<InvalidDataException>(() => reader.CopyTo(PATH, Stream.Null));
     }

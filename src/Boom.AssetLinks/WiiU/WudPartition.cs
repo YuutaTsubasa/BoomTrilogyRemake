@@ -11,6 +11,9 @@ public sealed partial record WudPartition(string Name, long Offset)
     private const int FIRST = 0, MIN_COUNT = 1;
     private const uint TABLE_MAGIC = 0xcca6e67b;
 
+    internal long End(IEnumerable<WudPartition> partitions, long imageLength) => partitions.Where(part => part.Offset > Offset)
+        .Select(part => part.Offset).DefaultIfEmpty(imageLength).Min();
+
     public static WudPartition[] Read(Stream image, ReadOnlySpan<byte> discKey)
     {
         ArgumentNullException.ThrowIfNull(image);

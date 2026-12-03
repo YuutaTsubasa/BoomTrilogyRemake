@@ -19,6 +19,8 @@ return args switch
     [INSPECT_WUX] => WuxUsage(),
     [HELP] => Help(requested: true),
     [FstListing.IMAGE, var image, var key] => Report(image, () => FstListing.PrintImage(image, key)),
+    [FstListing.IMAGE, var image, var key, var common] => Report(image, () => FstListing.Game(image, key, common)),
+    [FstListing.READ, var image, var key, var common, var entry] => Report(image, () => FstListing.Game(image, key, common, entry)),
     [FstListing.READ, var image, var key, var entry] => Report(image, () => FstListing.Copy(image, key, entry)),
     [FstListing.READ, var image, var key, var partition, var partitionKey, var entry] => Report(image, () => FstListing.Copy(image, key, entry, partition, partitionKey)),
     [FstListing.IMAGE, var image, var key, var partition, var partitionKey] => Report(image, () => FstListing.PrintImage(image, key, partition, partitionKey)),
@@ -126,5 +128,6 @@ static int Help(bool requested = false)
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
     Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
     Console.Error.WriteLine("Wii U file data: read-wux <image> <disc-key-file> [partition partition-key-file] <asset path>");
+    Console.Error.WriteLine("Wii U game assets: list-wux <image> <disc-key-file> <common-key-file> | read-wux <image> <disc-key-file> <common-key-file> <asset path>");
     return requested ? SUCCESS : status;
 }
