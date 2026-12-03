@@ -4,24 +4,35 @@ internal static class FstListing
 {
     public const string COMMAND = "list-fst";
     public const string IMAGE = "list-wux";
+    public const string READ = "read-wux";
     private const string SYSTEM = "SI";
 
     public static void Print(string path) => _Print(WudFileTable.Parse(File.ReadAllBytes(path)));
 
-    public static void PrintImage(string path, string discKeyFile, string name = SYSTEM, string? partitionKeyFile = null)
+    public static void PrintImage(string path, string discKeyFile, string name = SYSTEM, string? partitionKeyFile = null) =>
+        _WithReader(path, discKeyFile, name, partitionKeyFile, reader => _Print(reader.Table));
+
+    public static void Copy(string path, string discKeyFile, string entry, string name = SYSTEM, string? partitionKeyFile = null) =>
+        _WithReader(path, discKeyFile, name, partitionKeyFile, reader =>
+        {
+            using var output = Console.OpenStandardOutput();
+            reader.CopyTo(entry, output);
+        });
+
+    private static void _WithReader(string path, string discKeyFile, string name, string? partitionKeyFile, Action<WudFileReader> use)
     {
         using var image = new WuxStream(path);
-        var table = WudKeyFile.Read(discKeyFile, discKey =>
+        using var reader = WudKeyFile.Read(discKeyFile, discKey =>
         {
             var partitions = WudPartition.Read(image, discKey);
             var partition = partitions.FirstOrDefault(item => item.Name == name)
                 ?? throw new InvalidDataException($"Missing Wii U partition {name}.");
             var end = partitions.Where(item => item.Offset > partition.Offset)
                 .Select(item => item.Offset).DefaultIfEmpty(image.Length).Min();
-            return partitionKeyFile == null ? partition.ReadFileTable(image, end, discKey)
-                : WudKeyFile.Read(partitionKeyFile, key => partition.ReadFileTable(image, end, key));
+            return partitionKeyFile == null ? new WudFileReader(image, partition, end, discKey)
+                : WudKeyFile.Read(partitionKeyFile, key => new WudFileReader(image, partition, end, key));
         });
-        _Print(table);
+        use(reader);
     }
 
     private static void _Print(WudFileTable table)
