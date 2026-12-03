@@ -11,6 +11,7 @@ if (args is not [var directory] || !Directory.Exists(directory))
 }
 
 var ids = new HashSet<string>(StringComparer.Ordinal);
+var errors = new List<string>();
 try
 {
     var paths = Directory.GetFiles(directory, PATTERN, SearchOption.AllDirectories);
@@ -20,10 +21,11 @@ try
         return FAILURE;
     }
 
-    var error = paths.Order(StringComparer.Ordinal).Select(CheckFile).FirstOrDefault(message => message != null);
-    if (error != null)
+    Array.Sort(paths, StringComparer.Ordinal);
+    Array.ForEach(paths, CheckFile);
+    if (errors.Any())
     {
-        Console.Error.WriteLine(error);
+        errors.ForEach(Console.Error.WriteLine);
         return FAILURE;
     }
 }
@@ -36,17 +38,18 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 Console.WriteLine($"Validated {ids.Count} asset links.");
 return SUCCESS;
 
-string? CheckFile(string path)
+void CheckFile(string path)
 {
     try
     {
         using var stream = File.OpenRead(path);
         var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
         link.Validate();
-        return ids.Add(link.Id) ? null : $"{path}: Duplicate asset ID {link.Id}";
+        if (!ids.Add(link.Id))
+            errors.Add($"{path}: Duplicate asset ID {link.Id}");
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
     {
-        return $"{path}: {ex.Message}";
+        errors.Add($"{path}: {ex.Message}");
     }
 }

@@ -79,6 +79,18 @@ class AssetLinkTests(unittest.TestCase):
             result = check(tmp)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_reports_all_errors_in_path_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            original = (RECIPES / "rol.icon.asset.json").read_text()
+            for name, content in [("c", original), ("b", original), ("a", "{}")]:
+                Path(tmp, name + ".asset.json").write_text(content)
+            result = check(tmp)
+            self.assertEqual(result.returncode, 1)
+            lines = result.stderr.splitlines()
+            self.assertEqual(len(lines), 2, result.stderr)
+            self.assertIn("a.asset.json", lines[0])
+            self.assertIn("c.asset.json: Duplicate asset ID", lines[1])
+
 
 if __name__ == "__main__":
     unittest.main()
