@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.menu.background",
+  "game": "sc",
+  "kind": "title-layer",
+  "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "Cutscene_TitleScreen_CameraCycle",
+    "milliseconds": 2000
+  }
+}

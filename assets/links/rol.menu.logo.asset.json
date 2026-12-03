@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.menu.logo",
+  "game": "rol",
+  "kind": "title-layer",
+  "source": "/content/Sonic_Crytek/frontend.wiiu.stream",
+  "format": "png",
+  "parameters": {
+    "selector": "title-logo"
+  }
+}

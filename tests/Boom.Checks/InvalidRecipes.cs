@@ -11,6 +11,12 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("rol.icon", """{"parameters":{"milliseconds":1000}}""", "milliseconds"),
+        ("rol.menu.logo", """{"parameters":{"selector":"title-logo","milliseconds":10}}""", "milliseconds"),
+        ("sc.menu.files", """{"parameters":{"selector":"STATIC_Start","milliseconds":-1}}""", "milliseconds"),
+        ("fi.menu.logo", """{"parameters":{"selector":"STATIC_TitleHandleEN"}}""", "milliseconds"),
+        ("fi.menu.background", """{"source":"/Levels/Frontend/Map/All_Combined.asan.cooked"}""", "source"),
+        ("rol.menu.background", """{"format":"wav"}""", "format"),
         ("rol.icon", """{"id":"sc.icon"}""", "id must start"),
         ("rol.icon", """{"id":"rol..icon"}""", "id"),
         ("rol.icon", $$"""{"id":"{{LONG_ID}}"}""", "exceeds"),
