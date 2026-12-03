@@ -24,6 +24,9 @@ public sealed record CardRomFs(string ProductCode, long Offset, long Length)
         if (_Word(header, MAGIC) != NCSD)
             throw new InvalidDataException("Missing NCSD card header.");
 
+        if (header[UNIT_EXPONENT] != STANDARD_UNIT)
+            throw new InvalidDataException("Expected a standard NCSD card with 512-byte media units.");
+
         var start = _Bytes(header, PARTITION);
         var length = _Bytes(header, PARTITION + WORD);
         if (start < HEADER || length < HEADER || start > card.Length - length)

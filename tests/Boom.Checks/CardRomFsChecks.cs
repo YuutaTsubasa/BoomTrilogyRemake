@@ -10,16 +10,27 @@ public sealed class CardRomFsChecks
 {
     private const int SECTOR = 512, CARD_SECTORS = 4, PARTITION_SECTORS = 3, ROM_SECTORS = 2, START = 1;
     private const int MAGIC = 0x100, GAME = 0x120, GAME_SIZE = 0x124, PRODUCT = 0x150;
-    private const int FLAGS = 0x18f, ROM = 0x1b0, ROM_SIZE = 0x1b4;
+    private const int UNIT_EXPONENT = 0x18e, FLAGS = 0x18f, ROM = 0x1b0, ROM_SIZE = 0x1b4;
     private const byte PLAINTEXT = 4, NO_FILES = 6, ENCRYPTED = 0;
     private const string NCSD = "NCSD", NCCH = "NCCH", IVFC = "IVFC", CODE = "TEST-CARD";
 
     [TestMethod]
-    public void ReadsOnlyTheGamePartitionAndFindsItsRomFs()
+    public void FindsRomFsAndLeavesTheCallerOwnedStreamOpen()
     {
         using var card = new MemoryStream(Image());
         Assert.AreEqual(new CardRomFs(CODE, SECTOR * ROM_SECTORS, SECTOR * ROM_SECTORS), CardRomFs.Read(card));
         Assert.IsTrue(card.CanRead);
+    }
+
+    [TestMethod]
+    [DataRow(UNIT_EXPONENT)]
+    [DataRow(SECTOR + UNIT_EXPONENT)]
+    public void ChecksTheMediaUnitsBeforeScalingOffsets(int field)
+    {
+        var bytes = _Image();
+        bytes[field] = START;
+        using var card = new MemoryStream(bytes);
+        Assert.ThrowsExactly<InvalidDataException>(() => CardRomFs.Read(card));
     }
 
     [TestMethod]
