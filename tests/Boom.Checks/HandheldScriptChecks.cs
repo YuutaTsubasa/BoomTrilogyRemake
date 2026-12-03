@@ -75,6 +75,16 @@ public sealed class HandheldScriptChecks
     }
 
     [TestMethod]
+    public void MissingNumericComponentIsReportedAsInvalidAssetData()
+    {
+        const int SHORT_TAIL = 1, NEGATIVE_OFFSET = -1;
+        var count = HandheldScriptReader.Read(Convert.FromHexString(TREE))[FIRST].Attribute(COUNT)!;
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => count.ReadInt32(NEGATIVE_OFFSET));
+        Assert.ThrowsExactly<InvalidDataException>(() => count.ReadInt32(SHORT_TAIL));
+        Assert.ThrowsExactly<InvalidDataException>(() => count.ReadSingle(int.MaxValue));
+    }
+
+    [TestMethod]
     [DataRow(Field.Version, 3)]
     [DataRow(Field.Platform, 0)]
     [DataRow(Field.Size, 160)]
