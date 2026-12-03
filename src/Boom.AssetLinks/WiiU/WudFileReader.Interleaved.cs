@@ -6,7 +6,7 @@ public sealed partial class WudFileReader
 {
     private const byte INTERLEAVED = 2;
     private const int SECTOR_PAIR = 0x10000, HASHES = 0x400, CONTENT = SECTOR_PAIR - HASHES;
-    private const int H0_PER_GROUP = 16, H0_BYTES = SHA1.HashSizeInBytes, LAST_BYTE = 1;
+    private const int H0_PER_GROUP = 16, H0_BYTES = SHA1.HashSizeInBytes, LAST_BYTE = 1, NEXT_BLOCK = 1;
 
     private void _CopyInterleaved(long sectionStart, long available, WudFile file, Stream output)
     {
@@ -20,7 +20,7 @@ public sealed partial class WudFileReader
         var clear = new byte[SECTOR_PAIR];
         var zeroIv = new byte[BLOCK];
         _image.Position = sectionStart + firstBlock * SECTOR_PAIR;
-        var count = checked((int)(lastBlock - firstBlock + LAST_BYTE));
+        var count = checked((int)(lastBlock - firstBlock + NEXT_BLOCK));
         Enumerable.Range(START, count).Aggregate(firstBlock, (index, _) =>
         {
             _image.ReadExactly(raw);
@@ -38,7 +38,7 @@ public sealed partial class WudFileReader
             var skip = (int)Math.Max(file.Offset - logicalStart, START);
             var bytes = (int)Math.Min(CONTENT - skip, end - logicalStart - skip);
             output.Write(content.Slice(skip, bytes));
-            return index + LAST_BYTE;
+            return index + NEXT_BLOCK;
         });
     }
 }
