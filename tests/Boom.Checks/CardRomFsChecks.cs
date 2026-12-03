@@ -27,7 +27,7 @@ public sealed class CardRomFsChecks
     [DataRow(SECTOR + UNIT_EXPONENT)]
     public void ChecksTheMediaUnitsBeforeScalingOffsets(int field)
     {
-        var bytes = _Image();
+        var bytes = Image();
         bytes[field] = START;
         using var card = new MemoryStream(bytes);
         Assert.ThrowsExactly<InvalidDataException>(() => CardRomFs.Read(card));
