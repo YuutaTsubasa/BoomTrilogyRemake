@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.sonic.model",
+  "game": "sc",
+  "kind": "adventure-actor",
+  "source": "/Levels/IGCCharacters/Sonic/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {
+    "selector": "Sonic"
+  }
+}

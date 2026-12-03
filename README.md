@@ -30,7 +30,15 @@ C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRa
 
 遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
 
-`assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+`assets/links` 收錄各項轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+
+Shattered Crystal 的四名角色各有專用的結算模型與鏡頭。下列配方指定本機匯入需要的來源及預期輸出。
+
+| 轉換 | 來源與 selector | 輸出 |
+| --- | --- | --- |
+| `adventure-actor` | IGC 角色封包，selector 為角色名 | 內含模型、骨架與貼圖的 GLB |
+| `adventure-performance` | 同一角色封包，另讀角色的 Director 與音效事件 | 入場、循環結算、離場的動作、鏡頭、顯示時間與音效參照 JSON |
+| `teleporter-timeline` | 傳送台 Director 的 `OnEndLevelTeleport` | 粒子發射位置、時段與發射率 JSON |
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
 
