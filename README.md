@@ -2,6 +2,8 @@
 
 本專案使用 C# 與 .NET 11 逐步重製 Sonic Boom 三部曲。第一個可以執行的工具是素材配方檢查器。
 
+兩款 3DS 的 IGC 模型和粒子時序，以及 Shattered Crystal 的三階段結算演出，使用獨立的轉換配方。輸入範圍、資料欄位與單位詳見[掌機演出素材契約](docs/handheld-performances.md)。
+
 ## 檢查 Asset Link
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
@@ -33,8 +35,6 @@ C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRa
 `assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
-
-上述九種基本轉換之外，3DS 的 IGC 角色模型、Director 粒子時序，以及 Shattered Crystal 的三階段結算演出另有專用配方。輸入範圍、輸出欄位、單位與音效參照詳見[掌機演出素材契約](docs/handheld-performances.md)。
 
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
 
