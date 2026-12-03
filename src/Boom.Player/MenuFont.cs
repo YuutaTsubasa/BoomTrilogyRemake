@@ -33,14 +33,19 @@ internal sealed unsafe class MenuFont : IDisposable
 
     public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, bool gold = false)
     {
-        const byte GOLD_G = 206, GOLD_B = 80;
-        var scale = size / _metrics.Em;
-        var glyphs = text.Select(letter => _metrics.Letters.IndexOf(letter)).ToArray();
-        if (glyphs.Any(index => index < EMPTY))
-            throw new InvalidDataException($"Missing menu glyph in {text}.");
+        const uint GOLD = 0xffce50, WHITE = 0xffffff;
+        Draw(renderer, text, center, top, size, gold ? GOLD : WHITE);
+    }
 
+    public float Width(string text, float size) => _Glyphs(text).Sum(index => _metrics.Advance[index]) * size / _metrics.Em;
+
+    public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, uint rgb)
+    {
+        var scale = size / _metrics.Em;
+        var glyphs = _Glyphs(text);
         var x = center - glyphs.Sum(index => _metrics.Advance[index]) * scale * MenuPainter.HALF;
-        if (!SDL_SetTextureColorMod(_texture.Handle, byte.MaxValue, gold ? GOLD_G : byte.MaxValue, gold ? GOLD_B : byte.MaxValue))
+        var color = System.Drawing.Color.FromArgb((int)rgb);
+        if (!SDL_SetTextureColorMod(_texture.Handle, color.R, color.G, color.B))
             throw new IOException(SDL_GetError());
 
         Array.ForEach(glyphs, index =>
@@ -52,6 +57,12 @@ internal sealed unsafe class MenuFont : IDisposable
             _texture.Draw(renderer, target, region);
             x += _metrics.Advance[index] * scale;
         });
+    }
+
+    private int[] _Glyphs(string text)
+    {
+        var glyphs = text.Select(letter => _metrics.Letters.IndexOf(letter)).ToArray();
+        return glyphs.Any(index => index < EMPTY) ? throw new InvalidDataException($"Missing font glyph in {text}.") : glyphs;
     }
 
     public void Dispose() => _texture.Dispose();

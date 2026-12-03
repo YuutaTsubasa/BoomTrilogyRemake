@@ -40,35 +40,9 @@ internal sealed unsafe class MenuScene : IDisposable
     {
         MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves);
         if (snapshot != null)
-            _Snapshot(snapshot);
+            PlayerTexture.Snapshot(_renderer, snapshot);
         if (!SDL_RenderPresent(_renderer))
             throw new IOException(SDL_GetError());
-    }
-
-    private void _Snapshot(string path)
-    {
-        const string PNG = ".png";
-        if (!path.EndsWith(PNG, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Menu snapshots require a .png destination.");
-
-        var destination = Path.GetFullPath(path);
-        var temporary = Path.Combine(Path.GetDirectoryName(destination)!, Path.GetRandomFileName());
-        var surface = SDL_RenderReadPixels(_renderer, null);
-        if (surface == null)
-            throw new IOException(SDL_GetError());
-
-        try
-        {
-            if (!SDL_SavePNG(surface, temporary))
-                throw new IOException(SDL_GetError());
-
-            File.Move(temporary, destination, overwrite: true);
-        }
-        finally
-        {
-            SDL_DestroySurface(surface);
-            File.Delete(temporary);
-        }
     }
 
     public void Dispose()

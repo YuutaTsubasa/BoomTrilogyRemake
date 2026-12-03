@@ -23,6 +23,16 @@ public sealed unsafe class TrilogyPickerChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
+    public void AMenuBundleWithoutMoviesCanStillSelectANewFile()
+    {
+        const string GAME = "sc", TITLE = "Opening";
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_Pack());
+        Assert.IsNull(BundledOpeningMovie.Play(window, bundle, GAME));
+    }
+
+    [TestMethod]
     public void KeyboardRoutesAllNineFilesWithoutWritingSaves()
     {
         const string TITLE = "Trilogy", SAVES = "saves", EXISTING = "crystal-2.json", SAVE_CONTENT = "{}";

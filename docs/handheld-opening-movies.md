@@ -12,3 +12,14 @@ dotnet run --project src/Boom.AssetLinks -- import-cci <card> assets/links/fi.mo
 | --- | --- | ---: | ---: |
 | Shattered Crystal | 400 × 240 | 2,467 | 82.233 秒 |
 | Fire & Ice | 368 × 224 | 3,529 | 117.633 秒 |
+
+## 從本機包播放
+
+將 MP4 配方、對應的 `*.movie.intro.captions.en` 配方與產物一起 `pack-local`，並帶入 `assets/share.json` 以加入重新製作的 Barlow 字型。兩款掌機遊戲在三部曲選單選擇空存檔時，會在原視窗播放該遊戲的開場。既有存檔直接進入所選欄位。Space、Enter 或 Esc 可略過影片。
+
+```powershell
+Boom.Player opening <bundle> sc
+Boom.Player opening-preview <bundle> fi 150 <output.png>
+```
+
+播放與截圖從本機包讀取影片、英語字幕和字型，影片解碼使用 PATH 上的 FFmpeg。影片保留原始長寬比，在下方留黑邊顯示角色字幕。現在播放音軌索引 0，與實驗版英語開場一致。MP4 其餘五條 AAC 仍保持原始順序，語系標籤為 `und`。
