@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.title.char-select-blizzard",
+  "game": "fi",
+  "kind": "texture",
+  "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "CharSelectBlizzard_C.tga"
+  }
+}

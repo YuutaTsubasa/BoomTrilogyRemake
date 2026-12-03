@@ -24,6 +24,29 @@ public sealed class AssetLinkChecks
     public void PublicRecipesPass() => _Check(RECIPES).ExpectExit(SUCCESS);
 
     [TestMethod]
+    [DataRow("rol.title.save-slot-atlas", "libs/ui/gfx/start_views_i1.dds")]
+    [DataRow("rol.title.logo-atlas", "libs/ui/gfx/start_views_i5.dds")]
+    [DataRow("sc.title.sonic-logo", "SonicLogo_C.tga")]
+    [DataRow("sc.title.sonic-logo-taglines", "SonicLogoTaglines_C.tga")]
+    [DataRow("sc.title.ancient-statues", "AncientStatues_C.tga")]
+    [DataRow("sc.title.shine", "ShineA_C.tga")]
+    [DataRow("sc.title.caustics", "CausticsA_C.tga")]
+    [DataRow("sc.title.matte-white", "MatteWhite_C.tga")]
+    [DataRow("sc.title.glow", "GlowA_C.tga")]
+    [DataRow("fi.title.sonic-logo", "SonicLogo_C.tga")]
+    [DataRow("fi.title.sonic-logo-glow", "SonicLogoGlow_C.tga")]
+    [DataRow("fi.title.char-select-fire", "CharSelectFire_C.tga")]
+    [DataRow("fi.title.char-select-blizzard", "CharSelectBlizzard_C.tga")]
+    [DataRow("fi.title.blue-ring-ui", "BlueRingUI_C.tga")]
+    public void TitleAssetSelectsItsExpectedTexture(string id, string selector)
+    {
+        const string ID = "id";
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(selector, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+    }
+
+    [TestMethod]
     public void EmptyDirectoryFails() => _Check(_directory.FullName).ExpectExit(FAILURE);
 
     [TestMethod]
@@ -70,8 +93,8 @@ public sealed class AssetLinkChecks
     }
 
     [TestMethod]
-    [DataRow("rol.title.i1")]
-    [DataRow("fi.title.texture-ba51df7b")]
+    [DataRow("rol.title.save-slot-atlas")]
+    [DataRow("fi.title.sonic-logo")]
     public void UppercaseExtensionsPass(string id)
     {
         var link = JsonNode.Parse(_Recipe(id))!;

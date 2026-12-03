@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.title.sonic-logo-glow",
+  "game": "fi",
+  "kind": "texture",
+  "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "SonicLogoGlow_C.tga"
+  }
+}

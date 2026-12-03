@@ -32,8 +32,8 @@ public static class InvalidRecipes
         ("fi.campaign.levels", """{"parameters":{"selector":"intro"}}""", "selector"),
         ("sc.campaign.levels", """{"game":"rol","id":"rol.campaign.levels"}""", "3DS"),
         ("sc.campaign.levels", """{"kind":"levelIndex"}""", "AssetKind"),
-        ("rol.title.i1", """{"parameters":{"selector":"../texture.dds"}}""", "selector"),
-        ("fi.title.texture-ba51df7b", """{"parameters":{"selector":"dir/image.tga"}}""", "selector"),
+        ("rol.title.save-slot-atlas", """{"parameters":{"selector":"../texture.dds"}}""", "selector"),
+        ("fi.title.sonic-logo", """{"parameters":{"selector":"dir/image.tga"}}""", "selector"),
         ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry")
     ];
 }
