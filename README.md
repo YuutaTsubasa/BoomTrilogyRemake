@@ -34,6 +34,8 @@ C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRa
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
 
+掌機的可玩角色各有一份 GLB 配方。`sc.model.*` 從 Seaside Beach 取出 Sonic、Tails、Knuckles 與 Sticks，`fi.model.*` 從 Kodiak 第一區取出這四位角色及 Amy。selector 對應封包裡的角色名，例如 `fi.model.amy` 指定 `Amy`。
+
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
 
 ## 建置配方分享包
