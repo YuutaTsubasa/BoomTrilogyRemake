@@ -19,27 +19,20 @@ public static class CryOpeningImporter
     public static ChaseOpening Read(Stream mission)
     {
         var document = CryMissionDocument.Read(mission);
-        try
-        {
-            var scene = new CryMissionScene(document);
-            var graphs = scene.Entities.Select(entity => entity.Element(GRAPH))
-                .Where(graph => (string?)graph?.Attribute(ENABLED) == ON).Select(graph => _Edges(graph!)).ToArray();
-            var triggers = scene.SpawnTriggers().ToHashSet();
-            var intros = graphs.Select(graph => _Intro(graph, scene, triggers)).OfType<Intro>().ToArray();
-            if (intros is not [var intro])
-                throw new InvalidDataException("Expected one opening movie linked to the player spawn.");
+        var scene = new CryMissionScene(document);
+        var graphs = scene.Entities.Select(entity => entity.Element(GRAPH))
+            .Where(graph => (string?)graph?.Attribute(ENABLED) == ON).Select(graph => _Edges(graph!)).ToArray();
+        var triggers = scene.SpawnTriggers().ToHashSet();
+        var intros = graphs.Select(graph => _Intro(graph, scene, triggers)).OfType<Intro>().ToArray();
+        if (intros is not [var intro])
+            throw new InvalidDataException("Expected one opening movie linked to the player spawn.");
 
-            var roads = graphs.SelectMany(edges => edges).Where(edge => _Kind(edge.From) == TRIGGER && edge.Out == ENTER
-                && _Kind(edge.To) == PLAYER_ROAD && edge.In == ENABLE && scene.Find((string?)edge.From.Attribute(GUID)) is {} entity
-                && scene.InsideGate(entity, intro.Destination)).Select(edge => (string?)edge.To.Element(INPUTS)?.Attribute(ROAD))
-                .OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
-            return roads is [var road] ? new(intro.Movie, intro.Music, road, intro.Destination)
-                : throw new InvalidDataException("Expected one chase road at the movie destination.");
-        }
-        catch (ArgumentException ex)
-        {
-            throw new InvalidDataException("Duplicate identifiers in opening mission data.", ex);
-        }
+        var roads = graphs.SelectMany(edges => edges).Where(edge => _Kind(edge.From) == TRIGGER && edge.Out == ENTER
+            && _Kind(edge.To) == PLAYER_ROAD && edge.In == ENABLE && scene.Find((string?)edge.From.Attribute(GUID)) is {} entity
+            && scene.InsideGate(entity, intro.Destination)).Select(edge => (string?)edge.To.Element(INPUTS)?.Attribute(ROAD))
+            .OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        return roads is [var road] ? new(intro.Movie, intro.Music, road, intro.Destination)
+            : throw new InvalidDataException("Expected one chase road at the movie destination.");
     }
 
     private static Intro? _Intro(Edge[] edges, CryMissionScene scene, HashSet<string> triggers)
@@ -62,7 +55,7 @@ public static class CryOpeningImporter
 
     private static Edge[] _Edges(XElement graph)
     {
-        var nodes = (graph.Element(NODES)?.Elements(NODE) ?? []).ToDictionary(node => _Required(node, ID));
+        var nodes = CryIdentifiers.Index(graph.Element(NODES)?.Elements(NODE) ?? [], ID, StringComparer.Ordinal);
         return (graph.Element(EDGES)?.Elements(EDGE) ?? []).Where(edge => (string?)edge.Attribute(ENABLED) == ON)
             .Select(edge => new Edge(Resolve(edge, FROM), _Required(edge, OUT), Resolve(edge, TO), _Required(edge, IN))).ToArray();
 
