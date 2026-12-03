@@ -11,7 +11,7 @@ internal sealed unsafe class MenuScene : IDisposable
     private readonly SDL_Renderer* _renderer;
     private readonly MenuFont _font;
     private readonly MenuArtwork?[] _art = new MenuArtwork?[TrilogyMenu.GAMES];
-    private readonly bool[][] _saves;
+    private readonly MenuSaveSlots _saves;
 
     public MenuScene(SDL_Renderer* renderer, LocalBundleReader bundle, string directory)
     {
@@ -19,8 +19,7 @@ internal sealed unsafe class MenuScene : IDisposable
             throw new IOException(SDL_GetError());
 
         _renderer = renderer;
-        _saves = Array.ConvertAll(MenuGame.ALL, game => Enumerable.Range(FIRST, TrilogyMenu.FILES)
-            .Select(slot => File.Exists(Path.Combine(directory, game.SaveName(slot)))).ToArray());
+        _saves = new(directory);
         _font = new(renderer, bundle);
         try
         {
@@ -36,9 +35,12 @@ internal sealed unsafe class MenuScene : IDisposable
 
     public bool Available(int game) => _art[game] != null;
 
+    public TrilogyMenu Apply(TrilogyMenu menu, MenuInput input) => _saves.Apply(menu, input, Available(menu.Game));
+
     public void Draw(TrilogyMenu menu, float[] widths, string? snapshot = null)
     {
-        MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves);
+        MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves.Occupied);
+        FileDialog.Draw(_renderer, _font, menu, _saves.Message);
         if (snapshot != null)
             PlayerTexture.Snapshot(_renderer, snapshot);
         if (!SDL_RenderPresent(_renderer))
