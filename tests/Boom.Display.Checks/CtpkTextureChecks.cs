@@ -16,6 +16,7 @@ public sealed class CtpkTextureChecks
     private static readonly byte[] ETC = [0, 0, 1, 0, 0, 0x12, 0x34, 0x56], ALPHAS = [0xa1, 0, 0, 0, 0, 0, 0, 0];
     private static readonly byte[] SIGNED = [83, 49, 15, 17], POSITIVE = [87, 53, 19, 170], TRANSPARENT = [104, 70, 36, 0];
     private static readonly byte[] DIFFERENTIAL = [0, 0, 0, 0, 3, 0x79, 0x7f, 0x83], FIRST_COLOR = [134, 125, 125, 255], SECOND_COLOR = [158, 117, 134, 255];
+    private static readonly byte[] WRAPPING = [0, 0, 0, 0, 2, 0, 7, 0xf9], WRAPPED = [2, 255, 2, 255];
 
     [TestMethod]
     public void ReadsMortonOrderedAbgrTexelsAcrossTilesWithTheirAlpha()
@@ -49,6 +50,15 @@ public sealed class CtpkTextureChecks
         var image = CtpkTexture.Decode(_Container(ETC1, TILE, TILE, data));
         CollectionAssert.AreEqual(FIRST_COLOR, _Pixel(image, SUB_BLOCKS, FIRST));
         CollectionAssert.AreEqual(SECOND_COLOR, _Pixel(image, SUB_BLOCKS, SECOND_HALF));
+    }
+
+    [TestMethod]
+    public void UsesTheLowFiveBitsWhenDifferentialChannelsWrap()
+    {
+        var data = new byte[SUB_BLOCKS * ETC_COLOR];
+        WRAPPING.CopyTo(data, FIRST);
+        var image = CtpkTexture.Decode(_Container(ETC1, TILE, TILE, data));
+        CollectionAssert.AreEqual(WRAPPED, _Pixel(image, SECOND_HALF, FIRST));
     }
 
     [TestMethod]

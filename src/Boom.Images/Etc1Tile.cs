@@ -10,7 +10,7 @@ internal static class Etc1Tile
     public const int COLOR_BYTES = BLOCKS * WORD, ALPHA_COLOR_BYTES = COLOR_BYTES * HALF;
     private const int FLIP = 32, DIFFERENTIAL = 33, TABLE_FIRST = 37, TABLE_SECOND = 34, TABLE_BITS = 3;
     private const int RED = 56, GREEN = 48, BLUE = 40, NIBBLE = 4, FIVE = 5, THREE = 3, SINGLE = 1;
-    private const int SIGN = 4, SIGNED_SPAN = 8, FIVE_MAX = 31, EXPAND_NIBBLE = 17, FIVE_LOW = 4;
+    private const int SIGN = 4, SIGNED_SPAN = 8, FIVE_VALUES = 32, EXPAND_NIBBLE = 17, FIVE_LOW = 4;
     private const int SELECTOR_SIGN = 16, RED_CHANNEL = 0, GREEN_CHANNEL = 1, BLUE_CHANNEL = 2, ALPHA_CHANNEL = 3;
     private static readonly int[] SUB_BLOCKS = Enumerable.Range(FIRST, BLOCKS).ToArray(), TEXELS = Enumerable.Range(FIRST, BLOCK * BLOCK).ToArray();
     private static readonly int[,] MODIFIERS = { { 2, 8 }, { 5, 17 }, { 9, 29 }, { 13, 42 }, { 18, 60 }, { 24, 80 }, { 33, 106 }, { 47, 183 } };
@@ -56,9 +56,7 @@ internal static class Etc1Tile
             var delta = Field(component, THREE);
             if (second)
                 value += delta >= SIGN ? delta - SIGNED_SPAN : delta;
-            if (value is < FIRST or > FIVE_MAX)
-                throw new InvalidDataException("ETC1 differential color exceeds the five-bit range.");
-
+            value = (value + FIVE_VALUES) % FIVE_VALUES;
             return value * SIGNED_SPAN + value / FIVE_LOW;
         }
         int Field(int at, int count) => (int)BitHelper.ReadField(block, at, count);
