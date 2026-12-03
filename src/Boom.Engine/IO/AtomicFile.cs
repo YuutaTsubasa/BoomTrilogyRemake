@@ -9,12 +9,8 @@ internal static class AtomicFile
     {
         lock (PUBLISH)
         {
-            FileStream stream;
-            try { stream = File.Open(path, FileMode.Open, FileAccess.Read, READERS_AND_REPLACEMENT); }
-            catch (FileNotFoundException) { return null; }
-            catch (DirectoryNotFoundException) { return null; }
-            using (stream)
-                return read(stream);
+            using var stream = _Open(path);
+            return stream is null ? null : read(stream);
         }
     }
 
@@ -36,5 +32,25 @@ internal static class AtomicFile
             File.Delete(temporary);
             throw;
         }
+    }
+
+    public static bool MoveIf(string path, string destination, Func<Stream, bool> matches)
+    {
+        lock (PUBLISH)
+        {
+            using var stream = _Open(path);
+            if (stream is null || !matches(stream))
+                return false;
+
+            File.Move(path, destination);
+            return true;
+        }
+    }
+
+    private static FileStream? _Open(string path)
+    {
+        try { return File.Open(path, FileMode.Open, FileAccess.Read, READERS_AND_REPLACEMENT); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
     }
 }
