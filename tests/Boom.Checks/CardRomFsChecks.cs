@@ -55,18 +55,20 @@ public sealed class CardRomFsChecks
         Assert.ThrowsExactly<InvalidDataException>(() => CardRomFs.Read(card));
     }
 
-    internal static byte[] Image(string productCode = CODE)
+    private const uint NO_EXTRA_SECTORS = 0;
+
+    internal static byte[] Image(string productCode = CODE, uint extraSectors = NO_EXTRA_SECTORS)
     {
-        var bytes = new byte[CARD_SECTORS * SECTOR];
+        var bytes = new byte[(CARD_SECTORS + extraSectors) * SECTOR];
         Encoding.ASCII.GetBytes(NCSD, bytes.AsSpan(MAGIC));
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(GAME), START);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(GAME_SIZE), PARTITION_SECTORS);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(GAME_SIZE), PARTITION_SECTORS + extraSectors);
         var partition = bytes.AsSpan(SECTOR);
         Encoding.ASCII.GetBytes(NCCH, partition[MAGIC..]);
         Encoding.ASCII.GetBytes(productCode, partition[PRODUCT..]);
         partition[FLAGS] = PLAINTEXT;
         BinaryPrimitives.WriteUInt32LittleEndian(partition[ROM..], START);
-        BinaryPrimitives.WriteUInt32LittleEndian(partition[ROM_SIZE..], ROM_SECTORS);
+        BinaryPrimitives.WriteUInt32LittleEndian(partition[ROM_SIZE..], ROM_SECTORS + extraSectors);
         Encoding.ASCII.GetBytes(IVFC, partition[SECTOR..]);
         return bytes;
     }
