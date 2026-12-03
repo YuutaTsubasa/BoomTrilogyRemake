@@ -3,6 +3,7 @@ using Boom.Remake.Assets;
 
 const int SUCCESS = 0, FAILURE = 1;
 const string PATTERN = "*.asset.json";
+const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1}";
 
 if (args is not [var directory] || !Directory.Exists(directory))
 {
@@ -46,10 +47,10 @@ void CheckFile(string path)
         var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
         link.Validate();
         if (!ids.Add(link.Id))
-            errors.Add($"{path}: Duplicate asset ID {link.Id}");
+            errors.Add(string.Format(DUPLICATE_ID, path, link.Id));
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
     {
-        errors.Add($"{path}: {ex.Message}");
+        errors.Add(string.Format(FILE_ERROR, path, ex.Message));
     }
 }
