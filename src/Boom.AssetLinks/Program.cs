@@ -2,19 +2,22 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 
 const int SUCCESS = 0, FAILURE = 1;
+if (args is [] or [LocalCommands.HELP])
+    LocalCommands.Usage();
+
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 
 return args switch
 {
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
-    [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
-    [PACK, var directory, var output] => Pack(directory, output, null),
-    [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
     [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
     [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
     [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
     [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
+    [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
+    [PACK, var directory, var output] => Pack(directory, output, null),
+    [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
     _ => Usage()
 };

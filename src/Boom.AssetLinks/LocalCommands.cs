@@ -2,7 +2,7 @@ namespace Boom.Remake.Assets;
 
 internal static class LocalCommands
 {
-    public const string PACK = "pack-local", VERIFY = "verify-local", READ = "read-local";
+    public const string PACK = "pack-local", VERIFY = "verify-local", READ = "read-local", HELP = "--help";
 
     public static int Usage()
     {
