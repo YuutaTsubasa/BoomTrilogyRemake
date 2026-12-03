@@ -76,7 +76,7 @@ public sealed unsafe class TrilogyPickerChecks
             Assert.Inconclusive(WINDOWS_REQUIRED);
 
         const string TITLE = "Trilogy", START = "start.png", MOVED = "moved.png", LOOP = "loop.png";
-        const int MID_MS = 1250, LOOP_MS = 2000;
+        const int NEXT_FRAME_MS = 17, MID_MS = 1250, LOOP_MS = 2000;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack(motion: true));
@@ -88,6 +88,7 @@ public sealed unsafe class TrilogyPickerChecks
             return File.ReadAllBytes(path);
         }
         var first = Preview(START, FIRST);
+        Assert.IsFalse(first.SequenceEqual(Preview(MOVED, NEXT_FRAME_MS)));
         Assert.IsFalse(first.SequenceEqual(Preview(MOVED, MID_MS)));
         CollectionAssert.AreEqual(first, Preview(LOOP, LOOP_MS));
     }

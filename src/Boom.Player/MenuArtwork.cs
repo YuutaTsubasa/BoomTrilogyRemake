@@ -7,7 +7,7 @@ internal sealed unsafe class MenuArtwork : IDisposable
 {
     private const string BACKGROUND = ".menu.background", LOGO = ".menu.logo", MOTION = ".menu.motion";
     private readonly PlayerTexture _still;
-    private readonly MenuMovie? _movie;
+    private MenuMovie? _movie;
     public PlayerTexture Background => _movie?.Texture ?? _still;
     public bool Animated => _movie != null;
     public PlayerTexture Logo { get; }
@@ -23,7 +23,7 @@ internal sealed unsafe class MenuArtwork : IDisposable
             if (movie != null)
             {
                 try { _movie = new(renderer, movie); }
-                catch (Exception error) when (error is DllNotFoundException or SharpGen.Runtime.SharpGenException)
+                catch (Exception error) when (error is DllNotFoundException or InvalidDataException or SharpGen.Runtime.SharpGenException)
                 {
                     Console.Error.WriteLine($"Title movie decoder unavailable: {error.Message}");
                 }
@@ -40,7 +40,17 @@ internal sealed unsafe class MenuArtwork : IDisposable
         bundle.TryRead(game.Id + BACKGROUND, out var background) && bundle.TryRead(game.Id + LOGO, out var logo) && bundle.TryRead(game.FilesId, out var files)
             ? new(renderer, background, logo, files, OperatingSystem.IsWindows() && bundle.TryRead(game.Id + MOTION, out var movie) ? movie : null) : null;
 
-    public bool Advance(TimeSpan clock) => _movie?.Update(clock) ?? false;
+    public bool Advance(TimeSpan clock)
+    {
+        try { return _movie?.Update(clock) ?? false; }
+        catch (Exception error) when (error is InvalidDataException or SharpGen.Runtime.SharpGenException)
+        {
+            Console.Error.WriteLine($"Title movie frame unavailable: {error.Message}");
+            _movie?.Dispose();
+            _movie = null;
+            return true;
+        }
+    }
 
     public void Dispose()
     {
