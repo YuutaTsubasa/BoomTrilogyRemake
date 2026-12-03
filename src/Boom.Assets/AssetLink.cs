@@ -8,6 +8,7 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
 {
     private const int SCHEMA = 1, MAX_ID_LENGTH = 100;
     private const char SEGMENT = '.', HYPHEN = '-';
+    private static readonly HashSet<string> GAME_IDS = Enum.GetValues<Game>().Select(RecipeEnum<Game>.Name).ToHashSet(StringComparer.Ordinal);
 
     public static readonly JsonSerializerOptions JSON = new()
     {
@@ -37,6 +38,8 @@ internal readonly record struct AssetLink(int Version, string Id, Game Game, Ass
 
         ConversionRules.Validate(this);
     }
+
+    public static bool IsReserved(string id) => GAME_IDS.Contains(id.Split(SEGMENT).First());
 
     public static string? IdError(string id)
     {

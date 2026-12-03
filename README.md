@@ -54,6 +54,18 @@ dotnet run --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshar
 
 打包與驗包使用相同的分享包上限。ZIP 檔案最多 1 GiB，解壓後的目錄與素材合計最多 512 MiB，其中 `catalog.json` 最多 16 MiB，單一素材最多 256 MiB。驗包會先核對長度，再分塊讀取素材。
 
+### 依 ID 讀取素材
+
+取得分享包後，可以依 ID 讀出其中的另製素材。例如下列指令會將選單文字的原始位元組寫到標準輸出，保留編碼與換行：
+
+```sh
+dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > library.json
+```
+
+C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一次包，再用 `reader.ReadOriginal("ui.library")` 取得 `byte[]`。開包時檢查目錄與所有項目的長度，每次讀取時核對該素材的 SHA-256。ID 只有配方、找不到素材或內容損毀時，命令會以結束碼 1 回報原因到標準錯誤。要核對整包所有素材，請用 `verify-share`。
+
+遊戲端可直接參照 `src/Boom.Assets/Boom.Assets.csproj`。同一個讀取器可供多個執行緒共用，會依序讀取與驗證各項內容。需要預設素材時，可用 `reader.TryReadOriginal(id, out var bytes)`。有效 ID 缺少內容時回傳 `false`，內容損毀或 ID 格式錯誤時會拋出例外。
+
 ## C# 風格診斷編號
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。
