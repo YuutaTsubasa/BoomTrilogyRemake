@@ -10,9 +10,6 @@ internal sealed record OriginalAsset(string Id, AssetFormat Format, string Sourc
     private static readonly HashSet<string> DESKTOP_FILES = new(StringComparer.OrdinalIgnoreCase) { "Thumbs.db", "desktop.ini" };
     private static readonly Dictionary<string, AssetFormat> FORMATS = Enum.GetValues<AssetFormat>()
         .ToDictionary(RecipeEnum<AssetFormat>.Name, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> GAME_IDS = Enum.GetValues<Game>().Select(RecipeEnum<Game>.Name).ToHashSet(StringComparer.Ordinal);
-
-    public static bool IsReserved(string id) => GAME_IDS.Contains(id.Split(DOT).First());
 
     public static OriginalAsset[] Load(string manifest)
     {
@@ -45,7 +42,7 @@ internal sealed record OriginalAsset(string Id, AssetFormat Format, string Sourc
         if (AssetLink.IdError(id) is string error)
             throw new InvalidDataException($"{path}: {error}");
 
-        if (IsReserved(id))
+        if (AssetLink.IsReserved(id))
             throw new InvalidDataException($"Game prefix is reserved: {path}");
 
         if (!FORMATS.TryGetValue(Path.GetExtension(path).TrimStart(DOT), out var format))

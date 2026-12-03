@@ -1,0 +1,180 @@
+using System.Diagnostics.CodeAnalysis;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Boom.Remake.Assets;
+
+public sealed class ShareBundleReader : IDisposable
+{
+    private const int START = 0, END_OF_STREAM = -1;
+    private readonly ZipArchive _archive;
+    private readonly ShareCatalog _catalog;
+    private readonly Dictionary<string, BundleItem> _items;
+    private readonly Lock _gate = new();
+    private bool _disposed;
+
+    public ShareBundleReader(string path)
+    {
+        var file = File.OpenRead(path);
+        try
+        {
+            ShareLimits.Check(path, file.Length, ShareLimits.ARCHIVE);
+            _archive = new ZipArchive(file, ZipArchiveMode.Read);
+            _catalog = _CheckArchive(_archive);
+            _items = _catalog.Items.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        }
+        catch
+        {
+            _archive?.Dispose();
+            file.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _archive.Dispose();
+            _disposed = true;
+        }
+    }
+
+    public byte[] ReadOriginal(string id) => TryReadOriginal(id, out var bytes) ? bytes
+        : throw new FileNotFoundException($"No original asset with ID '{id}' in this share bundle.");
+
+    public bool TryReadOriginal(string id, [NotNullWhen(true)] out byte[]? bytes)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(id);
+            if (AssetLink.IdError(id) is string error)
+                throw new InvalidDataException($"Original asset '{id}': {error}");
+
+            if (!_items.TryGetValue(id, out var item))
+            {
+                bytes = null;
+                return false;
+            }
+
+            var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
+            var content = _ReadBytes(entry);
+            _CheckDigest(item, SHA256.HashData(content));
+            bytes = content;
+            return true;
+        }
+    }
+
+    internal ShareCatalog VerifyAll()
+    {
+        const int BUFFER_SIZE = 64 * 1024;
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var buffer = new byte[BUFFER_SIZE];
+            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            return _catalog;
+        }
+    }
+
+    private static ShareCatalog _CheckArchive(ZipArchive archive)
+    {
+        var index = archive.GetEntry(ShareCatalog.INDEX) ?? throw new InvalidDataException($"Missing {ShareCatalog.INDEX}.");
+        ShareLimits.Check(index.FullName, index.Length, ShareLimits.CATALOG);
+        var catalog = JsonSerializer.Deserialize<ShareCatalog>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
+        if (catalog.Version != ShareCatalog.VERSION)
+            throw new InvalidDataException($"Unsupported catalog version {catalog.Version}. Expected {ShareCatalog.VERSION}.");
+
+        if (!catalog.Recipes.Any())
+            throw new InvalidDataException("The catalog must contain at least one recipe.");
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        Array.ForEach(catalog.Recipes, recipe =>
+        {
+            recipe.Validate();
+            if (!ids.Add(recipe.Id))
+                throw new InvalidDataException($"Duplicate recipe ID {recipe.Id}.");
+        });
+        var expected = new HashSet<string>(StringComparer.Ordinal) { ShareCatalog.INDEX };
+        var total = index.Length;
+        Array.ForEach(catalog.Items, item =>
+        {
+            _CheckItem(item, ids);
+            total += item.Length;
+            ShareLimits.CheckTotal(total);
+            expected.Add(BundleItem.PathFor(item.Id, item.Format));
+        });
+        if (expected.Count != archive.Entries.Count || !expected.SetEquals(archive.Entries.Select(entry => entry.FullName)))
+            throw new InvalidDataException("Archive entries differ from the catalog or contain duplicates.");
+
+        Array.ForEach(catalog.Items, item =>
+        {
+            var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
+            if (entry.Length != item.Length)
+                throw new InvalidDataException($"Length mismatch for {entry.FullName}.");
+        });
+        return catalog;
+    }
+
+    private static byte[] _ReadBytes(ZipArchiveEntry entry)
+    {
+        using var stream = entry.Open();
+        var bytes = new byte[checked((int)entry.Length)];
+        stream.ReadExactly(bytes);
+        _ExpectEnd(stream, entry.FullName);
+        return bytes;
+    }
+
+    private static void _ExpectEnd(Stream stream, string name)
+    {
+        if (stream.ReadByte() != END_OF_STREAM)
+            throw new InvalidDataException($"Expanded length exceeds the declared size of {name}.");
+    }
+
+    private static void _CheckItem(BundleItem item, HashSet<string> ids)
+    {
+        const int SHA256_DIGITS = SHA256.HashSizeInBytes * 2;
+        if (item == null)
+            throw new InvalidDataException("Null item in the share catalog.");
+
+        if (AssetLink.IdError(item.Id) is string error)
+            throw new InvalidDataException($"Original asset '{item.Id}': {error}");
+
+        if (AssetLink.IsReserved(item.Id))
+            throw new InvalidDataException($"Game prefix is reserved: {item.Id}.");
+
+        if (!ids.Add(item.Id))
+            throw new InvalidDataException($"Duplicate original asset ID {item.Id}.");
+
+        ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
+        if (item.Sha256.Length != SHA256_DIGITS || !item.Sha256.All(char.IsAsciiHexDigit))
+            throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
+    }
+
+    private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
+    {
+        var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
+        using var stream = entry.Open();
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var blocks = (int)(item.Length / buffer.Length);
+        Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
+        Append((int)(item.Length % buffer.Length));
+        _ExpectEnd(stream, entry.FullName);
+        _CheckDigest(item, hash.GetHashAndReset());
+
+        void Append(int size)
+        {
+            var bytes = buffer.AsSpan(START, size);
+            stream.ReadExactly(bytes);
+            hash.AppendData(bytes);
+        }
+    }
+
+    private static void _CheckDigest(BundleItem item, byte[] digest)
+    {
+        if (!Convert.ToHexString(digest).Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"SHA-256 mismatch for {BundleItem.PathFor(item.Id, item.Format)}.");
+    }
+}
