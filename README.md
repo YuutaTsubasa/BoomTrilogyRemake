@@ -52,6 +52,8 @@ dotnet run --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshar
 
 指令只讀取指定的分享包，核對內附配方、ZIP 項目名稱、素材長度與 SHA-256。配方與素材都通過時會印出兩者的數量。雜湊以包內目錄為準；發行者身分與來源檔案另行核對。
 
+打包與驗包使用相同的分享包上限。ZIP 檔案最多 1 GiB，解壓後的目錄與素材合計最多 512 MiB，其中 `catalog.json` 最多 16 MiB，單一素材最多 256 MiB。驗包會先核對長度，再分塊讀取素材。
+
 ## C# 風格診斷編號
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。
