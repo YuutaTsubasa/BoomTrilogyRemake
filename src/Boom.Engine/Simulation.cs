@@ -1,8 +1,8 @@
 namespace Boom.Remake.Engine;
 
-public abstract class Simulation<TState, TInput>
+public abstract class Simulation<TState, TInput>(TState initial)
 {
-    public abstract TState State { get; protected set; }
+    public TState State { get; private set; } = initial;
     public abstract TState Advance(TState state, TInput input);
     public event Action<TState>? Changed;
 

@@ -6,9 +6,8 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class SimulationChecks
 {
-    private sealed class Counter(int initial) : Simulation<int, int>
+    private sealed class Counter(int initial) : Simulation<int, int>(initial)
     {
-        public override int State { get; protected set; } = initial;
         public override int Advance(int state, int input) => checked(state + input);
     }
 
