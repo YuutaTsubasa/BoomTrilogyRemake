@@ -58,7 +58,11 @@ public sealed class DamageRingChecks
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DamageRingScatter(LEFT, Vector2.One, Vector2.Zero));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DamageRingScatter(CAP, new(THREE, PAIR), Vector2.Zero));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DamageRingScatter(CAP, Vector2.One, new(float.NaN, RIGHT)));
+        var scatter = new DamageRingScatter(CAP, Vector2.One, Vector2.Zero);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => scatter.Launch(PAIR, NONE));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => scatter.Launch(PAIR, PAIR));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LooseRingPickup(LIFETIME, DELAY, Vector3.Zero, RIGHT));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LooseRingPickup(DELAY, LIFETIME, Vector3.Zero, float.NaN));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LooseRingPickup(DELAY, LIFETIME, Vector3.UnitZ * float.PositiveInfinity, RIGHT));
     }
 }
