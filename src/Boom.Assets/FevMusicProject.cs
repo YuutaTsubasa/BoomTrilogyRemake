@@ -1,0 +1,129 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace Boom.Remake.Assets;
+
+public sealed class FevMusicProject
+{
+    private const int ZERO = 0, ONE = 1, WORD = sizeof(int), RIFF_PREFIX = 8, CHUNK_TAG = 4, VERSION = 0x00450000;
+    private const int PROJECT_SIZES = 8, BANK_SETTINGS = 20, CATEGORY_SETTINGS = 16, GROUP_HEADER = 16;
+    private const int SIMPLE = 16, EVENT_BYTES = 234, NAME_INDEX = 4, DEFINITION_INDEX = 172;
+    private const int MIXER_BYTES = 74, DEFINITION_HEADER = 12, DEFINITION_SETTINGS = 8, WAVE_TRAILER = 12;
+    private const int SILENCE = 2, WAVE = 0, WAVE_SETTINGS = 4;
+    private const string FMT = "FMT ", LIST = "LIST", LGCY = "LGCY", STRR = "STRR", CATEGORY = "music";
+    private const char SLASH = '/', BACKSLASH = '\\';
+    private static readonly byte[] RIFF = "RIFF"u8.ToArray(), TYPE = "FEV "u8.ToArray(), PROJECT = "PROJ"u8.ToArray();
+    private readonly Dictionary<string, int> _events = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string?[] _definitions;
+    public string Bank { get; }
+
+    public FevMusicProject(ReadOnlyMemory<byte> file)
+    {
+        var riff = new FevSection(file);
+        if (!riff.Take(CHUNK_TAG).Span.SequenceEqual(RIFF) || riff.Word() != file.Length - RIFF_PREFIX || !riff.Take(CHUNK_TAG).Span.SequenceEqual(TYPE))
+            throw new InvalidDataException("Expected an FMOD RIFF FEV project.");
+
+        var top = riff.Chunks();
+        var list = _Section(top, LIST);
+        if (_Section(top, FMT).Word() != VERSION || !list.Take(CHUNK_TAG).Span.SequenceEqual(PROJECT))
+            throw new InvalidDataException("Unsupported FMOD project format.");
+
+        var chunks = list.Chunks();
+        var keys = _Strings(_Section(chunks, STRR));
+        var legacy = _Section(chunks, LGCY);
+        legacy.Take(PROJECT_SIZES);
+        legacy.Name();
+        if (legacy.Word() != ONE || legacy.Word() != ONE)
+            throw new InvalidDataException("Expected a single music wave bank.");
+
+        legacy.Take(BANK_SETTINGS);
+        Bank = legacy.Name();
+        if (!RecipePath.IsFileName(Bank))
+            throw new InvalidDataException("Invalid FEV wave bank name.");
+
+        legacy.Name();
+        legacy.Take(CATEGORY_SETTINGS);
+        var categories = legacy.Count(WORD + CATEGORY_SETTINGS + WORD);
+        Array.ForEach(Enumerable.Range(ZERO, categories).ToArray(), _ =>
+        {
+            legacy.Name();
+            legacy.Take(CATEGORY_SETTINGS);
+            if (legacy.Word() != ZERO)
+                throw new InvalidDataException("Unsupported nested FEV music category.");
+        });
+        var roots = legacy.Count(GROUP_HEADER);
+        Array.ForEach(Enumerable.Range(ZERO, roots).ToArray(), _ => ReadGroup(root: true));
+        var mixers = legacy.Count(MIXER_BYTES);
+        legacy.Take(mixers * MIXER_BYTES);
+        _definitions = Enumerable.Range(ZERO, legacy.Count(DEFINITION_HEADER)).Select(_ => ReadDefinition()).ToArray();
+        if (_events.Values.Any(i => i >= _definitions.Length))
+            throw new InvalidDataException("FEV event references an unknown sound definition.");
+
+        void ReadGroup(bool root)
+        {
+            Key(legacy.Word());
+            var properties = legacy.Word();
+            var children = legacy.Count(GROUP_HEADER);
+            var events = legacy.Count(EVENT_BYTES + WORD);
+            if (properties != ZERO || children != ZERO && (!root || events != ZERO))
+                throw new InvalidDataException("Unsupported FEV music group layout.");
+
+            Array.ForEach(Enumerable.Range(ZERO, children).ToArray(), _ => ReadGroup(root: false));
+            Array.ForEach(Enumerable.Range(ZERO, events).ToArray(), _ =>
+            {
+                var body = legacy.Take(EVENT_BYTES).Span;
+                if (BinaryPrimitives.ReadInt32LittleEndian(body) != SIMPLE || !legacy.Name().Equals(CATEGORY, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Expected a simple FEV music event.");
+
+                var name = Key(BinaryPrimitives.ReadInt32LittleEndian(body[NAME_INDEX..]));
+                if (!_events.TryAdd(name, BinaryPrimitives.ReadUInt16LittleEndian(body[DEFINITION_INDEX..])))
+                    throw new InvalidDataException($"Duplicate music event {name}.");
+            });
+        }
+        string Key(int index) => index >= ZERO && index < keys.Length ? keys[index] : throw new InvalidDataException("Invalid FEV name reference.");
+
+        string? ReadDefinition()
+        {
+            legacy.Take(DEFINITION_SETTINGS);
+            var count = legacy.Word();
+            if (count == ZERO)
+                return null;
+
+            if (count != ONE)
+                throw new InvalidDataException("Unsupported multi-wave music definition.");
+
+            var type = legacy.Word();
+            legacy.Take(WAVE_SETTINGS);
+            if (type == SILENCE)
+                return null;
+
+            if (type != WAVE)
+                throw new InvalidDataException("Unsupported music wave source.");
+
+            var path = legacy.Name();
+            legacy.Take(WAVE_TRAILER);
+            return Path.GetFileNameWithoutExtension(path.Replace(BACKSLASH, SLASH));
+        }
+    }
+
+    public string Sample(string name) => _events.TryGetValue(name, out var index) && _definitions[index] is { Length: > ZERO } sample
+        ? sample : throw new InvalidDataException($"Missing FEV music sample for event {name}.");
+
+    private static FevSection _Section(Dictionary<string, ReadOnlyMemory<byte>> chunks, string tag) => chunks.TryGetValue(tag, out var bytes)
+        ? new(bytes) : throw new InvalidDataException($"Missing FEV chunk {tag}.");
+
+    private static string[] _Strings(FevSection strings)
+    {
+        var offsets = Enumerable.Range(ZERO, strings.Count(WORD)).Select(_ => strings.Word()).ToArray();
+        var table = strings.Take(strings.Remaining);
+        return Array.ConvertAll(offsets, offset =>
+        {
+            if (offset < ZERO || offset >= table.Length)
+                throw new InvalidDataException("FEV string points outside its table.");
+
+            var bytes = table.Span[offset..];
+            var end = bytes.IndexOf((byte)ZERO);
+            return end >= ZERO ? Encoding.UTF8.GetString(bytes[..end]) : throw new InvalidDataException("Unterminated FEV table string.");
+        });
+    }
+}

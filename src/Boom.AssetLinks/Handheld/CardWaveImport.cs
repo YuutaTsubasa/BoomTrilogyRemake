@@ -2,15 +2,16 @@ namespace Boom.Remake.Assets.Handheld;
 
 internal static class CardWaveImport
 {
-    private const string FSB = ".fsb", WAV = ".wav", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
-    private const int REGION_LENGTH = 1;
+    private const string FSB = ".fsb", FEV = ".fev", WAV = ".wav", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
+    private const char SLASH = '/';
+    private const int REGION_LENGTH = 1, AFTER_SEPARATOR = 1;
 
     public static AssetLink Recipe(string recipe)
     {
         var link = RecipeDirectory.ReadFile(recipe);
         if (link.Game == Game.Rol || link.Kind != AssetKind.Sample || link.Format != AssetFormat.Wav
-            || !link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Expected a 3DS sample recipe with an FSB source and WAV output.");
+            || !(link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase) || link.Source.EndsWith(FEV, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Expected a 3DS sample recipe with an FSB or FEV source and WAV output.");
 
         return link;
     }
@@ -22,7 +23,24 @@ internal static class CardWaveImport
         if (card.ProductCode.Length != expected.Length + REGION_LENGTH || !card.ProductCode.StartsWith(expected, StringComparison.Ordinal))
             throw new InvalidDataException($"Card {card.ProductCode} does not match recipe {link.Id}.");
 
-        return card.Read(link.Source, (source, length) => Fsb5DspBank.ReadSample(source, length, link.Parameters.Selector!));
+        var path = link.Source;
+        var name = link.Parameters.Selector!;
+        if (path.EndsWith(FEV, StringComparison.OrdinalIgnoreCase))
+        {
+            var project = card.Read(path, (source, length) =>
+            {
+                if (length > Array.MaxLength)
+                    throw new InvalidDataException("FEV metadata exceeds the maximum .NET array length.");
+
+                var bytes = new byte[(int)length];
+                source.ReadExactly(bytes);
+                return new FevMusicProject(bytes);
+            });
+            name = project.Sample(name);
+            var directory = path[..(path.LastIndexOf(SLASH) + AFTER_SEPARATOR)];
+            path = directory + project.Bank + FSB;
+        }
+        return card.Read(path, (source, length) => Fsb5DspBank.ReadSample(source, length, name));
     }
 
     public static void Write(string image, string recipe, string directory, AssetLink link, PcmWave wave)
