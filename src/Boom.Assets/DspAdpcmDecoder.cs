@@ -6,7 +6,7 @@ public static class DspAdpcmDecoder
 {
     private sealed class Channel(short[] coefficients)
     {
-        private int _recent, _older, _scale, _first, _second;
+        private int _scale, _first, _second;
 
         public void Start(byte header)
         {
@@ -19,20 +19,19 @@ public static class DspAdpcmDecoder
             _scale = BitHelper.PowerOfTwo(header % NIBBLE_VALUES);
         }
 
-        public short Decode(int nibble)
+        public short Decode(int nibble, short recent, short older)
         {
             var delta = nibble >= SIGN_BIT ? nibble - NIBBLE_VALUES : nibble;
-            var predicted = (long)_first * _recent + (long)_second * _older + ROUNDING;
-            var sample = delta * _scale + (int)Math.Floor((double)predicted / FIXED_POINT);
-            _older = _recent;
-            _recent = Math.Clamp(sample, short.MinValue, short.MaxValue);
-            return (short)_recent;
+            var predicted = (long)_first * recent + (long)_second * older + ROUNDING;
+            var sample = delta * _scale + BitHelper.SignedIntegerPart(predicted, FRACTION_BITS);
+            return (short)Math.Clamp(sample, short.MinValue, short.MaxValue);
         }
     }
 
     private const int NO_CHANNELS = 0, FIRST_SAMPLE = 0, HEADER_OFFSET = 0, HIGH_NIBBLE = 0;
     private const int FRAME_BYTES = 8, FRAME_SAMPLES = 14, PAIR = 2, COEFFICIENT_COUNT = 16;
-    private const int HEADER_BYTES = 1, NEXT = 1, LAST = 1, SIGN_BIT = 8, NIBBLE_VALUES = 16, FIXED_POINT = 2048, ROUNDING = 1024;
+    private const int HEADER_BYTES = 1, NEXT = 1, LAST = 1, SIGN_BIT = 8, NIBBLE_VALUES = 16, FRACTION_BITS = 11, ROUNDING = 1024;
+    private const short SILENCE = 0;
 
     public static short[] Decode(ReadOnlyMemory<byte> data, int frames, params short[][] coefficients)
     {
@@ -46,21 +45,27 @@ public static class DspAdpcmDecoder
         if (blocks * FRAME_BYTES * channels > data.Length)
             throw new InvalidDataException("Truncated DSP ADPCM frame.");
 
-        var states = Array.ConvertAll(coefficients, c => new Channel(c));
-        return Enumerable.Range(FIRST_SAMPLE, checked(frames * channels)).Select(DecodeSample).ToArray();
+        var pcm = new short[checked(frames * channels)];
+        Array.ForEach(Enumerable.Range(FIRST_SAMPLE, channels).ToArray(), DecodeChannel);
+        return pcm;
 
-        short DecodeSample(int output)
+        void DecodeChannel(int channel)
         {
-            var channel = output % channels;
-            var frame = output / channels;
-            var sample = frame % FRAME_SAMPLES;
-            var block = frame / FRAME_SAMPLES * FRAME_BYTES * channels;
-            byte Read(int offset) => data.Span[block + (offset / PAIR * channels + channel) * PAIR + offset % PAIR];
-            if (sample == FIRST_SAMPLE)
-                states[channel].Start(Read(HEADER_OFFSET));
+            var decoder = new Channel(coefficients[channel]);
+            Enumerable.Range(FIRST_SAMPLE, frames).Aggregate((Recent: SILENCE, Older: SILENCE), (history, frame) =>
+            {
+                var sample = frame % FRAME_SAMPLES;
+                var block = frame / FRAME_SAMPLES * FRAME_BYTES * channels;
+                byte Read(int offset) => data.Span[block + (offset / PAIR * channels + channel) * PAIR + offset % PAIR];
+                if (sample == FIRST_SAMPLE)
+                    decoder.Start(Read(HEADER_OFFSET));
 
-            var packed = Read(HEADER_BYTES + sample / PAIR);
-            return states[channel].Decode(sample % PAIR == HIGH_NIBBLE ? packed / NIBBLE_VALUES : packed % NIBBLE_VALUES);
+                var packed = Read(HEADER_BYTES + sample / PAIR);
+                var nibble = sample % PAIR == HIGH_NIBBLE ? packed / NIBBLE_VALUES : packed % NIBBLE_VALUES;
+                var value = decoder.Decode(nibble, history.Recent, history.Older);
+                pcm[frame * channels + channel] = value;
+                return (value, history.Recent);
+            });
         }
     }
 }
