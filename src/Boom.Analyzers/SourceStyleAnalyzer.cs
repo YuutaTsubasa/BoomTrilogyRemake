@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace FreeRiders.Analyzers;
+namespace Boom.Remake.Analyzers;
 
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
@@ -13,52 +13,52 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
     private const string CATEGORY = "Style";
 
     private static readonly DiagnosticDescriptor MAGIC_NUMBER = new(
-        "FRR001", "Magic number", "Put '{0}' in a named constant",
+        "YTS0001", "Magic number", "Put '{0}' in a named constant",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor COMMENT = new(
-        "FRR002", "Comment in source", "Remove the comment and express its intent in code",
+        "YTS0002", "Comment in source", "Remove the comment and express its intent in code",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor MAGIC_STRING = new(
-        "FRR003", "Unnamed UTF-8 literal", "Give UTF-8 literal '{0}' a named static readonly field",
+        "YTS0003", "Unnamed UTF-8 literal", "Give UTF-8 literal '{0}' a named static readonly field",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor CONSTANT_NAME = new(
-        "FRR004", "Constant field name", "Name field '{0}' using UPPER_SNAKE_CASE",
+        "YTS0004", "Constant field name", "Name field '{0}' using UPPER_SNAKE_CASE",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor NESTED_TYPE_ORDER = new(
-        "FRR005", "Nested type order", "Move nested type '{0}' above constant and static readonly fields",
+        "YTS0005", "Nested type order", "Move nested type '{0}' above constant and static readonly fields",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor PRIVATE_METHOD_NAME = new(
-        "FRR006", "Private method name", "Name private method '{0}' using _PascalCase",
+        "YTS0006", "Private method name", "Name private method '{0}' using _PascalCase",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor PRIVATE_FIELD_NAME = new(
-        "FRR007", "Private field name", "Name private field '{0}' using _camelCase",
+        "YTS0007", "Private field name", "Name private field '{0}' using _camelCase",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor FOR_LOOP = new(
-        "FRR008", "Prohibited loop", "Replace the '{0}' loop",
+        "YTS0008", "Prohibited loop", "Replace the '{0}' loop",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor WHILE_LOOP = new(
-        "FRR009", "Restricted loop", "Replace the '{0}' loop",
+        "YTS0009", "Restricted loop", "Replace the '{0}' loop",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor LOOP_PRAGMA = new(
-        "FRR010", "Restricted loop pragma", "Do not suppress FRR009 with a pragma",
+        "YTS0010", "Restricted loop pragma", "Do not suppress YTS0009 with a pragma",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true,
         customTags: [WellKnownDiagnosticTags.NotConfigurable]);
 
     private static readonly DiagnosticDescriptor BITWISE_OPERATOR = new(
-        "FRR011", "Restricted bitwise operator", "Use BitHelper for the '{0}' operator",
+        "YTS0011", "Restricted bitwise operator", "Use BitHelper for the '{0}' operator",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor EARLY_RETURN = new(
-        "FRR012", "Prefer an early return", "Invert this condition and return early",
+        "YTS0012", "Prefer an early return", "Invert this condition and return early",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
@@ -151,13 +151,11 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
     private static void _CheckLoopPragmas(SyntaxTreeAnalysisContext context)
     {
-        const string whileRuleId = "FRR009";
-
         context.Tree.GetRoot(context.CancellationToken).DescendantTrivia()
             .Where(trivia => trivia.IsKind(SyntaxKind.PragmaWarningDirectiveTrivia))
             .Select(trivia => (PragmaWarningDirectiveTriviaSyntax)trivia.GetStructure()!)
             .Where(pragma => pragma.IsActive && pragma.DisableOrRestoreKeyword.IsKind(SyntaxKind.DisableKeyword))
-            .Where(pragma => pragma.ErrorCodes.Count == default || pragma.ErrorCodes.Any(code => code.ToString() == whileRuleId))
+            .Where(pragma => pragma.ErrorCodes.Count == default || pragma.ErrorCodes.Any(code => code.ToString() == WHILE_LOOP.Id))
             .ToList()
             .ForEach(pragma => context.ReportDiagnostic(Diagnostic.Create(LOOP_PRAGMA, pragma.GetLocation())));
     }
