@@ -2,6 +2,9 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 
 const int SUCCESS = 0, FAILURE = 1;
+if (args is [] or [LocalCommands.HELP])
+    LocalCommands.Usage();
+
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 
 return args switch
@@ -20,12 +23,6 @@ return args switch
 };
 
 static int Usage()
-{
-    LocalCommands.Usage();
-    return ShareUsage();
-}
-
-static int ShareUsage()
 {
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
     return FAILURE;
