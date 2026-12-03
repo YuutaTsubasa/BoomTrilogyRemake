@@ -36,10 +36,6 @@ JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3D
 
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
 
-### 掌機拾環與傳送器音效
-
-`sc.sfx.ring` 與 `fi.sfx.ring` 分別從兩款遊戲的 `Global.fsb` 選出 `ring_collect_01`，供拾環時播放。結算專用的音效按畫面與用途命名。進入傳送器播放 `sc.results.sound.shared.enter`，離場播放 `sc.results.sound.shared.exit` 與角色的 `exit` 音效。Tails 的 `exit-voice` 與 `exit-effort` 同時觸發，Knuckles 的 `exit` 使用他自己音源庫中的 `shared_teleporter`。這九份配方的輸出都是 PCM WAV。
-
 ## 建置配方分享包
 
 在專案根目錄用同一套 .NET 11 工具執行：
