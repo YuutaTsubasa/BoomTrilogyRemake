@@ -43,6 +43,11 @@ public static class InvalidRecipes
         ("sc.campaign.levels", """{"kind":"levelIndex"}""", "AssetKind"),
         ("rol.title.save-slot-atlas", """{"parameters":{"selector":"../texture.dds"}}""", "selector"),
         ("fi.title.sonic-logo", """{"parameters":{"selector":"dir/image.tga"}}""", "selector"),
-        ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry")
+        ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"STATIC_RingCounter"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"bad/path","entry":"file.tga"}}""", "selector"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"Root","entry":"../file.tga"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"format":"glb"}""", "format"),
+        ("sc.hud.rings.layout", """{"game":"rol","id":"rol.test"}""", "3DS")
     ];
 }
