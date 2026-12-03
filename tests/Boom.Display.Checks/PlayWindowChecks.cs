@@ -15,8 +15,9 @@ public sealed unsafe class PlayWindowChecks
     [TestMethod]
     public void ScreensReuseTheResizedWindowAndReleaseTheirRenderer()
     {
-        Assert.IsTrue(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, DUMMY));
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var window = new PlayWindow(LIBRARY, START_WIDTH, START_HEIGHT);
+        Assert.AreEqual(DUMMY, SDL_GetCurrentVideoDriver());
         var id = SDL_GetWindowID(window.Handle);
         Assert.IsTrue(SDL_SetWindowSize(window.Handle, WIDTH, HEIGHT));
         Assert.IsTrue(SDL_SyncWindow(window.Handle));
