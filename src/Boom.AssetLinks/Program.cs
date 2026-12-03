@@ -18,6 +18,8 @@ return args switch
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
     [INSPECT_WUX] => WuxUsage(),
     [HELP] => Help(requested: true),
+    [FstListing.IMAGE, var image, var key] => Report(image, () => FstListing.PrintImage(image, key)),
+    [FstListing.IMAGE, var image, var key, var partition, var partitionKey] => Report(image, () => FstListing.PrintImage(image, key, partition, partitionKey)),
     [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
     [var directory] => Validate(directory),
     _ => Help()
@@ -40,21 +42,8 @@ static void InspectWux(string path, string? keyFile = null)
     if (keyFile == null)
         return;
 
-    const int KEY_BYTES = 16;
-    using var key = File.OpenRead(keyFile);
-    if (key.Length != KEY_BYTES)
-        throw new InvalidDataException("Expected a 16-byte disc key file.");
-
-    Span<byte> bytes = stackalloc byte[KEY_BYTES];
-    key.ReadExactly(bytes);
-    try
-    {
-        Array.ForEach(WudPartition.Read(image, bytes), partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
-    }
-    finally
-    {
-        System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
-    }
+    var partitions = WudKeyFile.Read(keyFile, key => WudPartition.Read(image, key));
+    Array.ForEach(partitions, partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
 }
 
 static int Validate(string directory)
@@ -133,5 +122,6 @@ static int Help(bool requested = false)
 {
     var status = Usage();
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
+    Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
     return requested ? SUCCESS : status;
 }
