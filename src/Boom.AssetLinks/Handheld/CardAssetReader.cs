@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Text;
-using Boom.Remake.IO;
 
 namespace Boom.Remake.Assets.Handheld;
 
@@ -13,6 +12,8 @@ public sealed class CardAssetReader : IDisposable
     private const int ROOT = 0, NONE = -1, WORD = sizeof(int), NAME_UNIT = sizeof(char), DIRECTORY_ENTRY = 24, FILE_ENTRY = 32;
     private const int SIBLING = 4, CHILD = 8, FIRST_FILE = 12, FILE_OFFSET = 8, FILE_SIZE = 16;
     private const int ONE = 1, MAX_BLOCK_EXPONENT = 31, COPY_BUFFER = 65536;
+    private const int START = 0, NO_REMAINDER = 0, MIN_LENGTH = 0, MIN_EXPONENT = 0;
+    private const double BYTE_UNIT = 1d;
     private const char SEPARATOR = '/';
     private readonly FileStream _card;
     private readonly Table _directories, _files;
@@ -28,10 +29,10 @@ public sealed class CardAssetReader : IDisposable
             _card.Position = region.Offset;
             _card.ReadExactly(ivfc);
             var exponent = _Int(ivfc, BLOCK_EXPONENT);
-            if (exponent is < ROOT or > MAX_BLOCK_EXPONENT)
+            if (exponent is < MIN_EXPONENT or > MAX_BLOCK_EXPONENT)
                 throw new InvalidDataException("Invalid IVFC block size.");
 
-            var block = BitHelper.PowerOfTwo(exponent);
+            var block = (long)Math.ScaleB(BYTE_UNIT, exponent);
             var afterMaster = IVFC_BYTES + (long)BinaryPrimitives.ReadUInt32LittleEndian(ivfc[MASTER_BYTES..]);
             var level = (afterMaster + block - ONE) / block * block;
             var length = _Long(ivfc, LEVEL_BYTES);
@@ -43,7 +44,7 @@ public sealed class CardAssetReader : IDisposable
             _card.Position = start;
             _card.ReadExactly(header);
             var data = _Int(header, DATA_START);
-            if (_Int(header, ROOT) != LEVEL_HEADER || data < LEVEL_HEADER || data > length)
+            if (_Int(header, START) != LEVEL_HEADER || data < LEVEL_HEADER || data > length)
                 throw new InvalidDataException("Invalid RomFS level 3 header.");
 
             _directories = _Table(header, DIRECTORY_TABLE, DIRECTORY_ENTRY, start, data);
@@ -71,18 +72,18 @@ public sealed class CardAssetReader : IDisposable
             var root = _At(_directories, ROOT);
             var parent = parts.SkipLast(ONE).Aggregate(root, (dir, name) => _Find(_directories, dir.ChildDirectory, dir.Offset, name));
             var file = _Find(_files, parent.ChildFile, parent.Offset, parts.Last());
-            if (file.DataOffset < ROOT || file.Size < ROOT || file.DataOffset > _dataBytes - file.Size)
+            if (file.DataOffset < START || file.Size < MIN_LENGTH || file.DataOffset > _dataBytes - file.Size)
                 throw new InvalidDataException("File data lies outside the RomFS.");
 
             _card.Position = _data + file.DataOffset;
             var remaining = file.Size;
             var buffer = new byte[(int)Math.Min(remaining, COPY_BUFFER)];
-            var chunks = checked((int)(remaining / COPY_BUFFER + (remaining % COPY_BUFFER == ROOT ? ROOT : ONE)));
-            Enumerable.Range(ROOT, chunks).Aggregate(remaining, (left, _) =>
+            var chunks = checked((int)(remaining / COPY_BUFFER + (remaining % COPY_BUFFER == NO_REMAINDER ? NO_REMAINDER : ONE)));
+            Enumerable.Range(START, chunks).Aggregate(remaining, (left, _) =>
             {
                 var count = (int)Math.Min(left, buffer.Length);
-                _card.ReadExactly(buffer.AsSpan(ROOT, count));
-                destination.Write(buffer, ROOT, count);
+                _card.ReadExactly(buffer.AsSpan(START, count));
+                destination.Write(buffer, START, count);
                 return left - count;
             });
         }
@@ -91,9 +92,10 @@ public sealed class CardAssetReader : IDisposable
     private Entry _Find(Table table, int first, int parent, string name)
     {
         var expected = Encoding.Unicode.GetBytes(name);
+        var actual = new byte[expected.Length];
         var next = first;
         var visited = new HashSet<int>();
-        var found = Enumerable.Range(ROOT, table.Bytes / table.RecordBytes).TakeWhile(_ => next != NONE).Select(_ =>
+        var found = Enumerable.Range(START, table.Bytes / table.RecordBytes).TakeWhile(_ => next != NONE).Select(_ =>
         {
             var offset = next;
             if (!visited.Add(offset))
@@ -103,13 +105,12 @@ public sealed class CardAssetReader : IDisposable
             _ReadHeader(table, offset, header);
             next = _Int(header, SIBLING);
             var bytes = _Int(header, table.RecordBytes - WORD);
-            if (_Int(header, ROOT) != parent || bytes < ROOT || bytes % NAME_UNIT != ROOT || bytes > table.Bytes - offset - table.RecordBytes)
+            if (_Int(header, START) != parent || bytes < MIN_LENGTH || bytes % NAME_UNIT != NO_REMAINDER || bytes > table.Bytes - offset - table.RecordBytes)
                 throw new InvalidDataException("Invalid RomFS child entry.");
 
             if (bytes != expected.Length)
                 return (Entry?)null;
 
-            var actual = new byte[bytes];
             _card.ReadExactly(actual);
             return actual.AsSpan().SequenceEqual(expected) ? _Entry(table, offset, header) : (Entry?)null;
         }).FirstOrDefault(entry => entry.HasValue);
@@ -128,7 +129,7 @@ public sealed class CardAssetReader : IDisposable
 
     private void _ReadHeader(Table table, int offset, Span<byte> header)
     {
-        if (offset < ROOT || offset % WORD != ROOT || offset > table.Bytes - table.RecordBytes)
+        if (offset < START || offset % WORD != NO_REMAINDER || offset > table.Bytes - table.RecordBytes)
             throw new InvalidDataException("Invalid RomFS entry offset.");
 
         _card.Position = table.Start + offset;
@@ -136,14 +137,14 @@ public sealed class CardAssetReader : IDisposable
     }
 
     private static Entry _Entry(Table table, int offset, ReadOnlySpan<byte> bytes) => table.RecordBytes == DIRECTORY_ENTRY
-        ? new(offset, _Int(bytes, CHILD), _Int(bytes, FIRST_FILE), ROOT, ROOT)
+        ? new(offset, _Int(bytes, CHILD), _Int(bytes, FIRST_FILE), START, MIN_LENGTH)
         : new(offset, NONE, NONE, _Long(bytes, FILE_OFFSET), _Long(bytes, FILE_SIZE));
 
     private static Table _Table(ReadOnlySpan<byte> header, int field, int record, long start, int data)
     {
         var offset = _Int(header, field);
         var length = _Int(header, field + WORD);
-        if (offset < LEVEL_HEADER || length < ROOT || offset > data - length)
+        if (offset < LEVEL_HEADER || length < MIN_LENGTH || offset > data - length)
             throw new InvalidDataException("RomFS metadata exceeds its table boundaries.");
 
         return new(start + offset, length, record);
