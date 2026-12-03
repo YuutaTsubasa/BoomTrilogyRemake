@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fi.campaign.map",
+  "game": "fi",
+  "kind": "campaign-map",
+  "source": "/Scripts/Levels/WorldMap/Frontend/LevelParams.xmb",
+  "format": "json",
+  "parameters": {}
+}

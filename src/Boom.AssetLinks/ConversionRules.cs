@@ -5,6 +5,15 @@ internal static class ConversionRules
     private const int MIN_SCALE = 1, MAX_SCALE = 4, MIN_KBPS = 64, MAX_KBPS = 320;
     private const string WII_STREAM = ".wiiu.stream", HANDHELD_ARCHIVE = ".asan.cooked", LEVEL_PACKAGE = "/All_Combined.asan.cooked";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
+    private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
+    private const string SC_MAP = "/Scripts/Levels/Frontend/Map/LevelParams.xmb", FI_MAP = "/Scripts/Levels/WorldMap/Frontend/LevelParams.xmb";
+    private static readonly Dictionary<(AssetKind Kind, Game Game), string> CAMPAIGN_SOURCES = new()
+    {
+        [(AssetKind.LevelIndex, Game.Sc)] = LEVEL_INDEX,
+        [(AssetKind.LevelIndex, Game.Fi)] = LEVEL_INDEX,
+        [(AssetKind.CampaignMap, Game.Sc)] = SC_MAP,
+        [(AssetKind.CampaignMap, Game.Fi)] = FI_MAP
+    };
     private const string DDS = ".dds", TGA = ".tga", XML = ".xml";
     private const string BMP = ".bmp", PNG = ".png", JPG = ".jpg";
     private const string FSB = ".fsb", AWB = ".awb", ACB = ".acb", FEV = ".fev";
@@ -33,8 +42,21 @@ internal static class ConversionRules
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
+            case AssetKind.LevelIndex:
+            case AssetKind.CampaignMap: _Campaign(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _Campaign(AssetLink link)
+    {
+        if (!CAMPAIGN_SOURCES.TryGetValue((link.Kind, link.Game), out var source))
+            throw new InvalidDataException($"{link.Kind} requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        _Selector(link, required: false);
+        if (link.Source != source)
+            throw new InvalidDataException($"source must be {source}.");
     }
 
     private static void _Image(AssetLink link)

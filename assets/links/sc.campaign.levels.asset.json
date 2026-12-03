@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.campaign.levels",
+  "game": "sc",
+  "kind": "level-index",
+  "source": "/Scripts/LevelList.xmb",
+  "format": "json",
+  "parameters": {}
+}

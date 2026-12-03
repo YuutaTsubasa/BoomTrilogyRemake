@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fi.campaign.levels",
+  "game": "fi",
+  "kind": "level-index",
+  "source": "/Scripts/LevelList.xmb",
+  "format": "json",
+  "parameters": {}
+}
