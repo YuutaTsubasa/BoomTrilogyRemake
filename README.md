@@ -24,6 +24,10 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。
 
+YTS0001 與 YTS0015 共用具名常值的判斷，允許常數、靜態唯讀欄位、列舉值和 attribute 引數。插值字串中的固定文字也受 YTS0015 檢查。組合已命名值的純插值、例外訊息及主控台診斷文字可以直接使用。整數位元運算由 `Boom.Remake.IO.BitHelper` 提供，包含保留符號與補零兩種右移。
+
+Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
+
 編譯器用同一組 `YTS` 加四位數字識別專案的風格規則。新增規則沿用下一個可用編號，既有編號與規則的對應保持固定。若沿用較早分支的診斷設定，可依下表更新。
 
 | 目前編號 | 原編號 | 規則（依編號順序） |

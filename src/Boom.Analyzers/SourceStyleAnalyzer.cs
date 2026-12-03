@@ -11,6 +11,7 @@ namespace Boom.Remake.Analyzers;
 public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 {
     private const string CATEGORY = "Style";
+    private const string BIT_HELPER_TYPE = "Boom.Remake.IO.BitHelper";
 
     private static readonly DiagnosticDescriptor MAGIC_NUMBER = new(
         "YTS0001", "Magic number", "Put '{0}' in a named constant",
@@ -110,9 +111,8 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
     private static void _CheckBitwiseOperator(SyntaxNodeAnalysisContext context)
     {
-        const string bitHelperType = "FreeRiders.Core.IO.BitHelper";
         var containingType = context.ContainingSymbol as INamedTypeSymbol ?? context.ContainingSymbol?.ContainingType;
-        if (containingType?.ToDisplayString() == bitHelperType)
+        if (containingType?.ToDisplayString() == BIT_HELPER_TYPE)
             return;
 
         var token = context.Node switch
@@ -170,16 +170,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
     private static void _CheckNumber(SyntaxNodeAnalysisContext context)
     {
-        var initializer = context.Node.FirstAncestorOrSelf<EqualsValueClauseSyntax>();
-        if (initializer?.Parent is EnumMemberDeclarationSyntax)
-            return;
-
-        if (initializer?.Parent is VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax field }
-            && field.Modifiers.Any(SyntaxKind.ConstKeyword))
-            return;
-
-        if (initializer?.Parent is VariableDeclaratorSyntax { Parent.Parent: LocalDeclarationStatementSyntax local }
-            && local.Modifiers.Any(SyntaxKind.ConstKeyword))
+        if (LiteralContext.AllowsLiteral(context.Node))
             return;
 
         context.ReportDiagnostic(Diagnostic.Create(MAGIC_NUMBER, context.Node.GetLocation(), context.Node.ToString()));
@@ -205,26 +196,22 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
             .ForEach(comment => context.ReportDiagnostic(Diagnostic.Create(COMMENT, comment.GetLocation())));
     }
 
-    private static bool _IsConstantField(FieldDeclarationSyntax field) =>
-        field.Modifiers.Any(SyntaxKind.ConstKeyword)
-        || (field.Modifiers.Any(SyntaxKind.StaticKeyword) && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword));
-
     private static void _CheckFieldName(SyntaxNodeAnalysisContext context)
     {
-        const string constantPattern = @"\A[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*\z";
-        const string privateFieldPattern = @"\A_[a-z][A-Za-z0-9]*\z";
+        const string CONSTANT_PATTERN = @"\A[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*\z";
+        const string PRIVATE_FIELD_PATTERN = @"\A_[a-z][A-Za-z0-9]*\z";
         var variable = (VariableDeclaratorSyntax)context.Node;
         if (variable.Parent?.Parent is not FieldDeclarationSyntax field)
             return;
 
-        var isConstant = _IsConstantField(field);
+        var isConstant = LiteralContext.IsConstantField(field);
         if (!isConstant
             && context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken)?.DeclaredAccessibility
                 != Accessibility.Private)
             return;
 
         var name = variable.Identifier;
-        var pattern = isConstant ? constantPattern : privateFieldPattern;
+        var pattern = isConstant ? CONSTANT_PATTERN : PRIVATE_FIELD_PATTERN;
         if (!Regex.IsMatch(name.ValueText, pattern, RegexOptions.CultureInvariant))
         {
             var rule = isConstant ? CONSTANT_NAME : PRIVATE_FIELD_NAME;
@@ -239,7 +226,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
         var followsConstant = containingType.Members.TakeWhile(member => member.SpanStart < context.Node.SpanStart)
             .OfType<FieldDeclarationSyntax>()
-            .Any(_IsConstantField);
+            .Any(LiteralContext.IsConstantField);
         if (!followsConstant)
             return;
 
@@ -251,7 +238,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
     private static void _CheckPrivateMethodName(SyntaxNodeAnalysisContext context)
     {
-        const string pattern = @"\A_[A-Z][A-Za-z0-9]*\z";
+        const string PRIVATE_METHOD_PATTERN = @"\A_[A-Z][A-Za-z0-9]*\z";
         var method = (MethodDeclarationSyntax)context.Node;
         if (method.ExplicitInterfaceSpecifier is not null
             || context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken)?.DeclaredAccessibility
@@ -259,7 +246,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
             return;
 
         var name = method.Identifier;
-        if (!Regex.IsMatch(name.ValueText, pattern, RegexOptions.CultureInvariant))
+        if (!Regex.IsMatch(name.ValueText, PRIVATE_METHOD_PATTERN, RegexOptions.CultureInvariant))
             context.ReportDiagnostic(Diagnostic.Create(PRIVATE_METHOD_NAME, name.GetLocation(), name.ValueText));
     }
 }
