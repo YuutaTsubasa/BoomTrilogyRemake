@@ -1,0 +1,101 @@
+using System.Diagnostics;
+using Boom.Remake.Assets;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Remake.Player;
+
+internal sealed unsafe class MediaVoice : IDisposable
+{
+    private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, EMPTY = 0;
+    private readonly PcmPlayback _playback;
+    private readonly int _channels, _chunk, _threshold;
+    private readonly SDL_AudioStream* _stream;
+    private readonly TimeSpan _devicePeriod;
+    private Stopwatch? _draining;
+    private bool _flushed;
+
+    public int QueuedFrames { get; private set; }
+
+    public MediaVoice(PcmWave wave)
+    {
+        _channels = wave.Channels;
+        _chunk = Math.Max(MIN_FRAMES, wave.SampleRate / QUARTERS_PER_SECOND);
+        _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * sizeof(short));
+        _playback = PcmPlayback.PlayOnce(wave);
+        if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
+            throw new IOException(SDL_GetError());
+
+        try
+        {
+            var format = BitConverter.IsLittleEndian ? SDL_AudioFormat.SDL_AUDIO_S16LE : SDL_AudioFormat.SDL_AUDIO_S16BE;
+            var spec = new SDL_AudioSpec { format = format, channels = wave.Channels, freq = wave.SampleRate };
+            _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, default);
+            if (_stream == null)
+                throw new IOException(SDL_GetError());
+
+            SDL_AudioSpec device;
+            int frames;
+            if (!SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(_stream), &device, &frames))
+                throw new IOException(SDL_GetError());
+
+            _devicePeriod = TimeSpan.FromSeconds((double)frames / device.freq);
+            _Queue();
+            if (!SDL_ResumeAudioStreamDevice(_stream))
+                throw new IOException(SDL_GetError());
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public bool Finished()
+    {
+        var queued = SDL_GetAudioStreamQueued(_stream);
+        if (queued < EMPTY)
+            throw new IOException(SDL_GetError());
+
+        if (!_flushed && queued < _threshold)
+            _Queue();
+        if (!_flushed || queued != EMPTY)
+            return false;
+
+        var available = SDL_GetAudioStreamAvailable(_stream);
+        if (available < EMPTY)
+            throw new IOException(SDL_GetError());
+
+        if (available != EMPTY)
+            return false;
+
+        _draining ??= Stopwatch.StartNew();
+        return _draining.Elapsed >= _devicePeriod;
+    }
+
+    private void _Queue()
+    {
+        var next = _playback.Next(_chunk);
+        if (next.IsEmpty)
+        {
+            if (!SDL_FlushAudioStream(_stream))
+                throw new IOException(SDL_GetError());
+
+            _flushed = true;
+            return;
+        }
+        fixed (short* samples = next.Span)
+        {
+            if (!SDL_PutAudioStreamData(_stream, (nint)samples, checked(next.Length * sizeof(short))))
+                throw new IOException(SDL_GetError());
+        }
+        QueuedFrames += next.Length / _channels;
+    }
+
+    public void Dispose()
+    {
+        if (_stream != null)
+            SDL_DestroyAudioStream(_stream);
+        SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO);
+    }
+}
