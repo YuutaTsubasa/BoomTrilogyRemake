@@ -16,4 +16,4 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 `assets/links` 收錄全部七種轉換的範例。sample、camera、hero 與 particle 的 selector 是封包內的曲目、鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
-使用 .NET 11 SDK 執行 `dotnet run --project tests/Boom.Checks -c Release`，即可建置並測試命令列工具。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
+使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Boom.Checks/Boom.Checks.csproj" />
+  </Folder>
+</Solution>

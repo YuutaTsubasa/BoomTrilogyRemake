@@ -1,6 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="MSTest.Sdk/4.5.3">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <TestingExtensionsProfile>None</TestingExtensionsProfile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Boom.AssetLinks/Boom.AssetLinks.csproj" />

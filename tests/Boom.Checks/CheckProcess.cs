@@ -4,9 +4,11 @@ namespace Boom.Checks;
 
 internal sealed record CheckProcess(int ExitCode, string Output, string Error)
 {
+    private const string DOTNET = "dotnet";
+
     public static CheckProcess Dotnet(string directory, params string[] arguments)
     {
-        var start = new ProcessStartInfo("dotnet")
+        var start = new ProcessStartInfo(DOTNET)
         {
             WorkingDirectory = directory,
             RedirectStandardOutput = true,
@@ -21,9 +23,6 @@ internal sealed record CheckProcess(int ExitCode, string Output, string Error)
         return new(process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult());
     }
 
-    public void Expect(bool condition, string expectation)
-    {
-        if (!condition)
-            throw new InvalidOperationException($"{expectation}{Environment.NewLine}Exit {ExitCode}{Environment.NewLine}{Output}{Error}");
-    }
+    public void ExpectExit(int expected) =>
+        Microsoft.VisualStudio.TestTools.UnitTesting.Assert.AreEqual(expected, ExitCode, $"{Output}{Environment.NewLine}{Error}");
 }
