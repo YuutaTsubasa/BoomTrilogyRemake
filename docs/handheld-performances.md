@@ -2,8 +2,6 @@
 
 三種配方都使用版本 1 與 `parameters.selector`。下列欄位名稱區分大小寫。配方檢查器核對路徑、參數與格式。本機匯入時才從所選遊戲的卡匣核對物件、事件和軌道是否存在。
 
-較早的分享包可以繼續使用 `adventure-actor` 及 `teleporter-timeline`。兩個舊名稱保留原有的 Shattered Crystal 角色和傳送台來源限制。
-
 ## IGC 角色模型
 
 `igc-actor` 可用於兩款 3DS 遊戲。來源為 `/Levels/IGCCharacters/<資料夾>/All_Combined.asan.cooked`。selector 是英文字母或數字組成的角色名，必須能在場景中找到 `STATIC_<selector>IGC` 及其蒙皮網格。輸出為帶有材質、貼圖與骨架的 GLB。剪輯另存於演出資料。

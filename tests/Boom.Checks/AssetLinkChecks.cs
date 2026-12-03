@@ -176,18 +176,6 @@ public sealed class AssetLinkChecks
         _Check(_directory.FullName).ExpectExit(SUCCESS);
     }
 
-    [TestMethod]
-    [DataRow("sc.results.sonic.model", "adventure-actor")]
-    [DataRow("sc.results.teleporter.timeline", "teleporter-timeline")]
-    public void PriorResultsRecipesStillPass(string id, string legacyKind)
-    {
-        const string KIND = "kind";
-        var recipe = JsonNode.Parse(_Recipe(id))!;
-        recipe[KIND] = legacyKind;
-        _Write(FIRST, recipe.ToJsonString());
-        _Check(_directory.FullName).ExpectExit(SUCCESS);
-    }
-
     private void _Write(string filename, string contents) => File.WriteAllText(Path.Combine(_directory.FullName, filename), contents);
     private static CheckProcess _Check(string directory) => CheckProcess.Dotnet(directory, APP, directory);
     private static string _Recipe(string id) => File.ReadAllText(Path.Combine(RECIPES, id + SUFFIX));

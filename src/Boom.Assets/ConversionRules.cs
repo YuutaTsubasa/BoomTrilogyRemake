@@ -8,7 +8,6 @@ internal static class ConversionRules
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
     private const string IGC = "/Levels/IGCCharacters/", SCRIPT_ROOT = "/Scripts/", DIRECTOR = "/Director.xmb";
     private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", STICKS = "Sticks";
-    private const string TELEPORTER = "/Scripts/Props/Common/TeleporterA/Director.xmb", EXIT_EVENT = "OnEndLevelTeleport";
     private const char SLASH = '/', UNDERSCORE = '_';
     private const string SC_MAP = "/Scripts/Levels/Frontend/Map/LevelParams.xmb", FI_MAP = "/Scripts/Levels/WorldMap/Frontend/LevelParams.xmb";
     private static readonly Dictionary<(AssetKind Kind, Game Game), string> CAMPAIGN_SOURCES = new()
@@ -50,14 +49,7 @@ internal static class ConversionRules
             case AssetKind.CampaignMap: _Campaign(link); break;
             case AssetKind.IgcActor: _IgcActor(link); break;
             case AssetKind.ParticleTimeline: _ParticleTimeline(link); break;
-            case AssetKind.AdventureActor:
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
-            case AssetKind.TeleporterTimeline:
-                _ParticleTimeline(link);
-                if (link.Game != Game.Sc || link.Source != TELEPORTER || options.Selector != EXIT_EVENT)
-                    throw new InvalidDataException("teleporter-timeline requires the Shattered Crystal teleporter exit event.");
-
-                break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
     }
@@ -96,7 +88,7 @@ internal static class ConversionRules
         if (link.Game != Game.Sc)
             throw new InvalidDataException($"{link.Kind} requires Shattered Crystal.");
 
-        _Format(link, link.Kind == AssetKind.AdventureActor ? AssetFormat.Glb : AssetFormat.Json);
+        _Format(link, AssetFormat.Json);
         var selector = link.Parameters.Selector;
         if (selector is not (SONIC or TAILS or KNUCKLES or STICKS))
             throw new InvalidDataException("selector must name a Shattered Crystal playable character.");
