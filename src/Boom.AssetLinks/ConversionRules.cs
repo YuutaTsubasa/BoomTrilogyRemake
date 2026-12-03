@@ -7,6 +7,13 @@ internal static class ConversionRules
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
     private const string SC_MAP = "/Scripts/Levels/Frontend/Map/LevelParams.xmb", FI_MAP = "/Scripts/Levels/WorldMap/Frontend/LevelParams.xmb";
+    private static readonly Dictionary<(AssetKind Kind, Game Game), string> CAMPAIGN_SOURCES = new()
+    {
+        [(AssetKind.LevelIndex, Game.Sc)] = LEVEL_INDEX,
+        [(AssetKind.LevelIndex, Game.Fi)] = LEVEL_INDEX,
+        [(AssetKind.CampaignMap, Game.Sc)] = SC_MAP,
+        [(AssetKind.CampaignMap, Game.Fi)] = FI_MAP
+    };
     private const string DDS = ".dds", TGA = ".tga", XML = ".xml";
     private const string BMP = ".bmp", PNG = ".png", JPG = ".jpg";
     private const string FSB = ".fsb", AWB = ".awb", ACB = ".acb", FEV = ".fev";
@@ -43,12 +50,11 @@ internal static class ConversionRules
 
     private static void _Campaign(AssetLink link)
     {
-        if (link.Game is not (Game.Sc or Game.Fi))
+        if (!CAMPAIGN_SOURCES.TryGetValue((link.Kind, link.Game), out var source))
             throw new InvalidDataException($"{link.Kind} requires a 3DS game.");
 
         _Format(link, AssetFormat.Json);
         _Selector(link, required: false);
-        var source = link.Kind == AssetKind.LevelIndex ? LEVEL_INDEX : link.Game == Game.Fi ? FI_MAP : SC_MAP;
         if (link.Source != source)
             throw new InvalidDataException($"source must be {source}.");
     }
