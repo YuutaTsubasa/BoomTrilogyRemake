@@ -18,13 +18,15 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
 
-Shattered Crystal 的冒險關卡共用三張 PNG 圖集，配方都從 Seaside Beach 的關卡封包取材。
+Shattered Crystal 的八個冒險關卡各自收錄下列三張圖集。同一張圖集從八個封包匯出的 PNG 逐位元組相同，因此配方統一從 Seaside Beach 取材。
 
 | 素材 ID | 封包內的貼圖 | 遊戲用途 |
 | --- | --- | --- |
 | `sc.hud.rings` | `RingSilhouette_C.tga` | HUD 的金環計數圖示 |
 | `sc.hud.portraits` | `CharSelect_C.tga` | Sonic、Tails、Knuckles 與 Sticks 的頭像，繪製時依角色網格的 UV 取圖 |
 | `sc.results.icons` | `CounterIcons_C.tga` | 結算畫面的 Sonic Badge 與 Token 圖示 |
+
+這三份配方提供圖集的像素。頭像網格的 UV、旋轉與分片方式，以及結算圖示的切圖區域，目前仍由本機遊戲端提供。後續的版面配方會與圖集使用相同的素材 ID 來定位像素。
 
 三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
 
