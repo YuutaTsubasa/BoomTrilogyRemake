@@ -20,17 +20,17 @@ internal sealed class CryOpeningScene
     public CryOpeningScene(XDocument mission)
     {
         var definitions = mission.Descendants(ENTITY).Where(node => node.Attribute(CLASS) != null && node.Attribute(ID) != null).ToArray();
-        _entities = definitions.ToDictionary(node => node.Attribute(ID)!.Value);
-        _guids = definitions.Where(node => node.Attribute(GUID) != null)
-            .ToDictionary(node => node.Attribute(GUID)!.Value, StringComparer.OrdinalIgnoreCase);
+        _entities = CryIdentifiers.Index(definitions, ID, StringComparer.Ordinal);
+        _guids = CryIdentifiers.Index(definitions.Where(node => node.Attribute(GUID) != null), GUID, StringComparer.OrdinalIgnoreCase);
     }
 
     public XElement? Find(string? guid) => guid == null ? null : _guids.GetValueOrDefault(guid);
 
     public IEnumerable<string> SpawnTriggers()
     {
-        var spawn = Entities.FirstOrDefault(node => (string?)node.Attribute(CLASS) == SPAWN)
-            ?? throw new InvalidDataException("Missing opening spawn point.");
+        if (Entities.Where(node => (string?)node.Attribute(CLASS) == SPAWN).ToArray() is not [var spawn])
+            throw new InvalidDataException("Expected exactly one opening spawn point.");
+
         var position = World(spawn).Translation;
         return Entities.Where(node => (string?)node.Attribute(CLASS) == BOX && node.Element(AREA) is {} area
                 && area.Attribute(MIN) is {} min && area.Attribute(MAX) is {} max
