@@ -7,19 +7,25 @@ const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 return args switch
 {
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
-    [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
-    [PACK, var directory, var output] => Pack(directory, output, null),
-    [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
     [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
     [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
     [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
     [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
+    [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
+    [PACK, var directory, var output] => Pack(directory, output, null),
+    [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
     _ => Usage()
 };
 
 static int Usage()
+{
+    LocalCommands.Usage();
+    return ShareUsage();
+}
+
+static int ShareUsage()
 {
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
     return FAILURE;
