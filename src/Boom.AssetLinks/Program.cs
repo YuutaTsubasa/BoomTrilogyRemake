@@ -2,13 +2,28 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 
 const int SUCCESS = 0, FAILURE = 1;
-const string PATTERN = "*.asset.json", PACK = "pack-share";
+const string PATTERN = "*.asset.json", PACK = "pack-share", VERIFY = "verify-share";
 const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1}";
+
+if (args is [VERIFY, var bundle])
+{
+    try
+    {
+        var catalog = ShareBundleReader.Verify(bundle);
+        Console.WriteLine($"Verified {bundle} (recipes: {catalog.Recipes.Length}, original assets: {catalog.Items.Length}).");
+        return SUCCESS;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+    {
+        Console.Error.WriteLine($"{bundle}: {ex.Message}");
+        return FAILURE;
+    }
+}
 
 var directory = args switch { [var root] => root, [PACK, var root, _] => root, [PACK, var root, _, _] => root, _ => null };
 if (directory == null || !Directory.Exists(directory))
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json]");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle>");
     return FAILURE;
 }
 

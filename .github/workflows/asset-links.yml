@@ -15,3 +15,4 @@ jobs:
           dotnet-version: '11.0.x'
       - run: dotnet test -c Release --output Detailed
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
+      - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare

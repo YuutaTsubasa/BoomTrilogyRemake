@@ -44,6 +44,14 @@ dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/bo
 
 分享包將核對過的內容寫入 `data/<id>.<format>`，並在 `items` 依 ID 列出格式、位元組數與 SHA-256。檔案內容變動、漏列、缺檔或 ID 衝突都會使建置失敗，保留上一次成功的輸出。從 ROM 匯入素材的步驟留待後續 PR。
 
+收到分享包後，可直接驗證封包：
+
+```sh
+dotnet run --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare
+```
+
+指令只讀取指定的分享包，核對內附配方、ZIP 項目名稱、素材長度與 SHA-256。配方與素材都通過時會印出兩者的數量。雜湊以包內目錄為準；發行者身分與來源檔案另行核對。
+
 ## C# 風格診斷編號
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。

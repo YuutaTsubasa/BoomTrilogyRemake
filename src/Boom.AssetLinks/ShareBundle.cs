@@ -7,7 +7,7 @@ namespace Boom.Remake.Assets;
 public static class ShareBundle
 {
     public const string EXTENSION = ".boomshare";
-    private const string INDEX = "catalog.json";
+    internal const string INDEX = "catalog.json";
     private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals)
@@ -39,9 +39,8 @@ public static class ShareBundle
 
     private static BundleItem _AddOriginal(ZipArchive zip, OriginalAsset original)
     {
-        const string DATA = "data/", DOT = ".";
         using var source = File.OpenRead(original.SourcePath);
-        using var entry = _Entry(zip, DATA + original.Id + DOT + RecipeEnum<AssetFormat>.Name(original.Format));
+        using var entry = _Entry(zip, BundleItem.PathFor(original.Id, original.Format));
         using var digest = SHA256.Create();
         using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
         source.CopyTo(writer);
