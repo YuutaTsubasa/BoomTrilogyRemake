@@ -6,7 +6,9 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class PcmWaveChecks
 {
-    private const int RATE = 8000, MONO = 1, STEREO = 2, FIRST = 1, END = 3, ZERO = 0;
+    private const int RATE = 8000, MONO = 1, STEREO = 2, FIRST = 1, END = 3;
+    private const int NO_CHANNELS = 0, NO_SAMPLE_RATE = 0;
+    private const long EMPTY_LENGTH = 0;
     private const string ONE_SHOT = "524946462800000057415645666d74201000000001000100401f0000803e00000200100064617461040000000080ff7f";
     private const string LOOPED = "524946467400000057415645666d74201000000001000200401f0000007d000004001000646174610c000000ffff0100feff0200fdff0300"
         + "736d706c3c000000000000000000000048e801003c0000000000000000000000000000000100000000000000000000000000000001000000020000000000000000000000";
@@ -37,17 +39,17 @@ public sealed class PcmWaveChecks
     {
         using var stream = new MemoryStream();
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PcmWaveWriter.Write(stream, RATE, STEREO, FRAMES, new(start, end)));
-        Assert.AreEqual((long)ZERO, stream.Length);
+        Assert.AreEqual(EMPTY_LENGTH, stream.Length);
     }
 
     [TestMethod]
     public void InvalidFormatLeavesStreamUntouched()
     {
         using var stream = new MemoryStream();
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PcmWaveWriter.Write(stream, RATE, ZERO, FRAMES));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PcmWaveWriter.Write(stream, ZERO, MONO, FRAMES));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PcmWaveWriter.Write(stream, RATE, NO_CHANNELS, FRAMES));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PcmWaveWriter.Write(stream, NO_SAMPLE_RATE, MONO, FRAMES));
         Assert.ThrowsExactly<ArgumentException>(() => PcmWaveWriter.Write(stream, RATE, STEREO, [short.MaxValue]));
         Assert.ThrowsExactly<OverflowException>(() => PcmWaveWriter.Write(stream, int.MaxValue, STEREO, FRAMES));
-        Assert.AreEqual((long)ZERO, stream.Length);
+        Assert.AreEqual(EMPTY_LENGTH, stream.Length);
     }
 }

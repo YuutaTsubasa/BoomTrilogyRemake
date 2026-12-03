@@ -8,7 +8,10 @@ public readonly record struct SampleLoop(int Start, int End);
 
 public static class PcmWaveWriter
 {
-    private const int ZERO = 0, ONE = 1, FORMAT_SIZE = 16, RIFF_OVERHEAD = 36;
+    private const int FORMAT_SIZE = 16, RIFF_OVERHEAD = 36;
+    private const int SINGLE_LOOP = 1, EXCLUSIVE_END_OFFSET = 1;
+    private const int MIN_CHANNELS = 1, FIRST_FRAME = 0, COMPLETE_FRAME_REMAINDER = 0;
+    private const uint NO_SAMPLER_BYTES = 0;
     private const ushort PCM = 1, SAMPLE_BITS = 16;
     private const int SAMPLER_SIZE = 60, CHUNK_HEADER = 8, MIDDLE_C = 60, NANOSECONDS = 1_000_000_000;
     private const int SAMPLE_BYTES = sizeof(short);
@@ -22,19 +25,19 @@ public static class PcmWaveWriter
     {
         ArgumentNullException.ThrowIfNull(samples);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-        if (channels <= ZERO || channels > ushort.MaxValue / SAMPLE_BYTES)
+        if (channels < MIN_CHANNELS || channels > ushort.MaxValue / SAMPLE_BYTES)
             throw new ArgumentOutOfRangeException(nameof(channels));
 
-        if (samples.Length % channels != ZERO)
+        if (samples.Length % channels != COMPLETE_FRAME_REMAINDER)
             throw new ArgumentException("The last PCM frame is incomplete.", nameof(samples));
 
-        if (loop is {} range && (range.Start < ZERO || range.End <= range.Start || range.End > samples.Length / channels))
+        if (loop is {} range && (range.Start < FIRST_FRAME || range.End <= range.Start || range.End > samples.Length / channels))
             throw new ArgumentOutOfRangeException(nameof(loop));
 
         var align = (ushort)(channels * SAMPLE_BYTES);
         var byteRate = checked((uint)((long)sampleRate * align));
         var dataSize = (uint)samples.Length * SAMPLE_BYTES;
-        var riffSize = checked(dataSize + RIFF_OVERHEAD + (loop.HasValue ? SAMPLER_SIZE + CHUNK_HEADER : (uint)ZERO));
+        var riffSize = checked(dataSize + RIFF_OVERHEAD + (loop.HasValue ? SAMPLER_SIZE + CHUNK_HEADER : NO_SAMPLER_BYTES));
         using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);
         writer.Write(RIFF);
         writer.Write(riffSize);
@@ -66,9 +69,9 @@ public static class PcmWaveWriter
         void Set(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(offset), value);
         Set(PERIOD, NANOSECONDS / sampleRate);
         Set(UNITY_NOTE, MIDDLE_C);
-        Set(LOOP_COUNT, ONE);
+        Set(LOOP_COUNT, SINGLE_LOOP);
         Set(LOOP_START, loop.Start);
-        Set(LOOP_END, loop.End - ONE);
+        Set(LOOP_END, loop.End - EXCLUSIVE_END_OFFSET);
         writer.Write(payload);
     }
 }
