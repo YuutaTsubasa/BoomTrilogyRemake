@@ -2,16 +2,17 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 
 const int SUCCESS = 0, FAILURE = 1;
-const string PATTERN = "*.asset.json";
+const string PATTERN = "*.asset.json", PACK = "pack-share";
 const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1}";
 
-if (args is not [var directory] || !Directory.Exists(directory))
+var directory = args switch { [var root] => root, [PACK, var root, _] => root, _ => null };
+if (directory == null || !Directory.Exists(directory))
 {
-    Console.Error.WriteLine("Usage: Boom.AssetLinks <recipe directory>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}>");
     return FAILURE;
 }
 
-var ids = new HashSet<string>(StringComparer.Ordinal);
+var recipes = new Dictionary<string, AssetLink>(StringComparer.Ordinal);
 var errors = new List<string>();
 try
 {
@@ -36,7 +37,23 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     return FAILURE;
 }
 
-Console.WriteLine($"Validated {ids.Count} asset links.");
+if (args is [PACK, _, var output])
+{
+    try
+    {
+        ShareBundle.Write(output, recipes.Values);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine($"{output}: {ex.Message}");
+        return FAILURE;
+    }
+
+    Console.WriteLine($"Packed {recipes.Count} asset links into {output}.");
+    return SUCCESS;
+}
+
+Console.WriteLine($"Validated {recipes.Count} asset links.");
 return SUCCESS;
 
 void CheckFile(string path)
@@ -46,7 +63,7 @@ void CheckFile(string path)
         using var stream = File.OpenRead(path);
         var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
         link.Validate();
-        if (!ids.Add(link.Id))
+        if (!recipes.TryAdd(link.Id, link))
             errors.Add(string.Format(DUPLICATE_ID, path, link.Id));
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)

@@ -20,6 +20,20 @@ JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3D
 
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
 
+## 建置配方分享包
+
+在專案根目錄用同一套 .NET 11 工具執行：
+
+```sh
+dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare
+```
+
+分享包使用 `.boomshare` 副檔名，目前內部採用 ZIP。工具會先驗證所有配方，再把它們依 ID 排序寫入 `catalog.json`。目錄版本為 1，`mode` 為 `share`，`recipes` 保存完整配方，`items` 為空陣列。配方驗證失敗時會保留上一次成功的輸出。
+
+在相同作業系統與 .NET 版本下，輸入檔改名或移到子目錄後，相同配方仍會建出相同位元組。不同系統的 ZIP 項目可能帶有不同的作業系統與檔案權限資訊。
+
+這一步只需配方與 SDK。原版素材的本機轉換，以及將另製素材加入分享包，留待後續 PR。
+
 ## C# 風格診斷編號
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。
