@@ -12,6 +12,8 @@ internal sealed record OriginalAsset(string Id, AssetFormat Format, string Sourc
         .ToDictionary(RecipeEnum<AssetFormat>.Name, StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> GAME_IDS = Enum.GetValues<Game>().Select(RecipeEnum<Game>.Name).ToHashSet(StringComparer.Ordinal);
 
+    public static bool IsReserved(string id) => GAME_IDS.Contains(id.Split(DOT).First());
+
     public static OriginalAsset[] Load(string manifest)
     {
         var approved = ShareManifest.Read(manifest).Items;
@@ -43,7 +45,7 @@ internal sealed record OriginalAsset(string Id, AssetFormat Format, string Sourc
         if (AssetLink.IdError(id) is string error)
             throw new InvalidDataException($"{path}: {error}");
 
-        if (GAME_IDS.Contains(id.Split(DOT).First()))
+        if (IsReserved(id))
             throw new InvalidDataException($"Game prefix is reserved: {path}");
 
         if (!FORMATS.TryGetValue(Path.GetExtension(path).TrimStart(DOT), out var format))

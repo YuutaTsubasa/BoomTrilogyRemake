@@ -2,86 +2,76 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 
 const int SUCCESS = 0, FAILURE = 1;
-const string PATTERN = "*.asset.json", PACK = "pack-share";
-const string FILE_ERROR = "{0}: {1}", DUPLICATE_ID = "{0}: Duplicate asset ID {1}";
+const string PACK = "pack-share", VERIFY = "verify-share";
 
-var directory = args switch { [var root] => root, [PACK, var root, _] => root, [PACK, var root, _, _] => root, _ => null };
-if (directory == null || !Directory.Exists(directory))
+return args switch
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json]");
+    [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
+    [PACK, var directory, var output] => Pack(directory, output, null),
+    [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
+    [var directory] => Validate(directory),
+    _ => Usage()
+};
+
+static int Usage()
+{
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle>");
     return FAILURE;
 }
 
-var recipes = new Dictionary<string, AssetLink>(StringComparer.Ordinal);
-var errors = new List<string>();
-try
+static int Validate(string directory)
 {
-    var paths = Directory.GetFiles(directory, PATTERN, SearchOption.AllDirectories);
-    if (!paths.Any())
+    return Recipes(directory, links =>
     {
-        Console.Error.WriteLine($"{directory}: No {PATTERN} recipes found.");
-        return FAILURE;
-    }
-
-    Array.Sort(paths, StringComparer.Ordinal);
-    Array.ForEach(paths, CheckFile);
-    if (errors.Any())
-    {
-        errors.ForEach(Console.Error.WriteLine);
-        return FAILURE;
-    }
-}
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-{
-    Console.Error.WriteLine($"{directory}: {ex.Message}");
-    return FAILURE;
+        Console.WriteLine($"Validated {links.Length} asset links.");
+        return SUCCESS;
+    });
 }
 
-if (args is [PACK, _, var output, ..])
+static int Pack(string directory, string output, string? manifest)
 {
-    OriginalAsset[] originals = [];
-    if (args is [PACK, _, _, var manifest])
+    return Recipes(directory, links =>
     {
-        try
-        {
-            originals = OriginalAsset.Load(manifest);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
-        {
-            Console.Error.WriteLine($"{manifest}: {ex.Message}");
+        OriginalAsset[] originals = [];
+        if (manifest != null && Report(manifest, () => originals = OriginalAsset.Load(manifest)) == FAILURE)
             return FAILURE;
-        }
-    }
 
-    try
-    {
-        ShareBundle.Write(output, recipes.Values, originals);
-    }
-    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-    {
-        Console.Error.WriteLine($"{output}: {ex.Message}");
-        return FAILURE;
-    }
-
-    Console.WriteLine($"Packed {recipes.Count} asset links into {output}.");
-    return SUCCESS;
+        return Report(output, () =>
+        {
+            ShareBundle.Write(output, links, originals);
+            Console.WriteLine($"Packed {links.Length} asset links into {output}.");
+        });
+    });
 }
 
-Console.WriteLine($"Validated {recipes.Count} asset links.");
-return SUCCESS;
+static void Verify(string bundle)
+{
+    var catalog = ShareBundleReader.Verify(bundle);
+    Console.WriteLine($"Verified {bundle} (recipes: {catalog.Recipes.Length}, original assets: {catalog.Items.Length}).");
+}
 
-void CheckFile(string path)
+static int Recipes(string directory, Func<AssetLink[], int> run)
+{
+    if (!Directory.Exists(directory))
+        return Usage();
+
+    AssetLink[] links = [];
+    if (Report(directory, () => links = RecipeDirectory.Read(directory)) == FAILURE)
+        return FAILURE;
+
+    return run(links);
+}
+
+static int Report(string source, Action action)
 {
     try
     {
-        using var stream = File.OpenRead(path);
-        var link = JsonSerializer.Deserialize<AssetLink>(stream, AssetLink.JSON);
-        link.Validate();
-        if (!recipes.TryAdd(link.Id, link))
-            errors.Add(string.Format(DUPLICATE_ID, path, link.Id));
+        action();
+        return SUCCESS;
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
     {
-        errors.Add(string.Format(FILE_ERROR, path, ex.Message));
+        Console.Error.WriteLine($"{source}: {ex.Message}");
+        return FAILURE;
     }
 }

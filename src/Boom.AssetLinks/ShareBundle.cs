@@ -7,7 +7,7 @@ namespace Boom.Remake.Assets;
 public static class ShareBundle
 {
     public const string EXTENSION = ".boomshare";
-    private const string INDEX = "catalog.json";
+    internal const string INDEX = "catalog.json";
     private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals)
@@ -24,10 +24,20 @@ public static class ShareBundle
             using (file)
             using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
             {
-                var items = Array.ConvertAll(originals, original => _AddOriginal(zip, original));
+                var total = ShareLimits.EMPTY;
+                var items = Array.ConvertAll(originals, original =>
+                {
+                    var item = _AddOriginal(zip, original, total);
+                    total += item.Length;
+                    return item;
+                });
+                var index = JsonSerializer.SerializeToUtf8Bytes(ShareCatalog.From(recipes, items), AssetLink.JSON);
+                ShareLimits.Check(INDEX, index.Length, ShareLimits.CATALOG);
+                ShareLimits.CheckTotal(total + index.Length);
                 using var stream = _Entry(zip, INDEX);
-                JsonSerializer.Serialize(stream, ShareCatalog.From(recipes, items), AssetLink.JSON);
+                stream.Write(index);
             }
+            ShareLimits.Check(output, new FileInfo(temporary).Length, ShareLimits.ARCHIVE);
             File.Move(temporary, destination, overwrite: true);
         }
         catch
@@ -37,11 +47,12 @@ public static class ShareBundle
         }
     }
 
-    private static BundleItem _AddOriginal(ZipArchive zip, OriginalAsset original)
+    private static BundleItem _AddOriginal(ZipArchive zip, OriginalAsset original, long total)
     {
-        const string DATA = "data/", DOT = ".";
         using var source = File.OpenRead(original.SourcePath);
-        using var entry = _Entry(zip, DATA + original.Id + DOT + RecipeEnum<AssetFormat>.Name(original.Format));
+        ShareLimits.Check(original.SourcePath, source.Length, ShareLimits.ASSET);
+        ShareLimits.CheckTotal(total + source.Length);
+        using var entry = _Entry(zip, BundleItem.PathFor(original.Id, original.Format));
         using var digest = SHA256.Create();
         using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
         source.CopyTo(writer);
