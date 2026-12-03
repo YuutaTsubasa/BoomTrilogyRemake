@@ -14,6 +14,7 @@ public sealed class OriginalAssetChecks
     private const string ORIGINAL = "original", UI = "ui", LABEL = "label.json", ID = "ui.label", PAYLOAD = """{"action":"Choose a game"}""";
     private const string INDEX = "catalog.json", ENTRY = "data/ui.label.json", ITEMS = "items", ASSET_ID = "id";
     private const string FORMAT = "format", JSON = "json", LENGTH = "length", SHA = "sha256", RECIPES = "recipes";
+    private const string READ = "read-share";
     private const int SUCCESS = 0, FAILURE = 1, VERSION = 1;
     private static readonly string APP = Path.Combine(AppContext.BaseDirectory, "Boom.AssetLinks.dll");
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
@@ -32,6 +33,70 @@ public sealed class OriginalAssetChecks
 
     [TestCleanup]
     public void CleanUp() => _directory.Delete(recursive: true);
+
+    [TestMethod]
+    public void ReadsFromBundleAfterSourceIsRemoved()
+    {
+        _Pack().ExpectExit(SUCCESS);
+        var expected = File.ReadAllBytes(Source);
+        File.Delete(Source);
+        using var reader = new ShareBundleReader(Output);
+        var bytes = reader.ReadOriginal(ID);
+        CollectionAssert.AreEqual(expected, bytes);
+        Array.Clear(bytes);
+        CollectionAssert.AreEqual(expected, reader.ReadOriginal(ID));
+        var result = CheckProcess.Dotnet(_directory.FullName, APP, READ, Output, ID);
+        result.ExpectExit(SUCCESS);
+        Assert.AreEqual(PAYLOAD, result.Output);
+    }
+
+    [TestMethod]
+    [DataRow("ui.missing")]
+    [DataRow("rol.icon")]
+    [DataRow("../ui/label")]
+    public void UnavailableAssetWritesOnlyADiagnostic(string id)
+    {
+        _Pack().ExpectExit(SUCCESS);
+        var result = CheckProcess.Dotnet(_directory.FullName, APP, READ, Output, id);
+        result.ExpectExit(FAILURE);
+        Assert.AreEqual(string.Empty, result.Output);
+        Assert.Contains(id, result.Error);
+    }
+
+    [TestMethod]
+    public void ChangedPayloadWritesNoBytes()
+    {
+        const byte SPACE = 0x20;
+        _Pack().ExpectExit(SUCCESS);
+        using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
+        using (var content = archive.GetEntry(ENTRY)!.Open())
+            content.WriteByte(SPACE);
+        var result = CheckProcess.Dotnet(_directory.FullName, APP, READ, Output, ID);
+        result.ExpectExit(FAILURE);
+        Assert.AreEqual(string.Empty, result.Output);
+        Assert.Contains(ENTRY, result.Error);
+    }
+
+    [TestMethod]
+    public void ReadingOneAssetChecksItsOwnDigest()
+    {
+        const string ICON = "ui.icon", FILE = "icon.png";
+        const string PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh1sAAAAASUVORK5CYII=";
+        const byte SPACE = 0x20;
+        var pixel = Convert.FromBase64String(PIXEL);
+        File.WriteAllBytes(Path.Combine(_directory.FullName, ORIGINAL, UI, FILE), pixel);
+        File.WriteAllText(Manifest, JsonSerializer.Serialize(new
+        {
+            version = VERSION, items = new Dictionary<string, string> { [ID] = Digest, [ICON] = Convert.ToHexString(SHA256.HashData(pixel)) }
+        }));
+        _Pack().ExpectExit(SUCCESS);
+        using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
+        using (var label = archive.GetEntry(ENTRY)!.Open())
+            label.WriteByte(SPACE);
+        using var reader = new ShareBundleReader(Output);
+        CollectionAssert.AreEqual(pixel, reader.ReadOriginal(ICON));
+        Assert.ThrowsExactly<InvalidDataException>(() => reader.ReadOriginal(ID));
+    }
 
     [TestMethod]
     public void PackedBytesMatchTheCatalogAndAreReproducible()

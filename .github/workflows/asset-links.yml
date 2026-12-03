@@ -16,3 +16,6 @@ jobs:
       - run: dotnet test -c Release --output Detailed
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare
+      - run: |
+          dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
+          cmp assets/original/ui/library.json artifacts/library.json
