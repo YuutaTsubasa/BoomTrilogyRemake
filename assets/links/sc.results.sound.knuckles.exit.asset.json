@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "sc.results.sound.knuckles.shared-teleporter",
+  "id": "sc.results.sound.knuckles.exit",
   "game": "sc",
   "kind": "sample",
   "source": "/Audio/PLAYER_Knuckles.fsb",

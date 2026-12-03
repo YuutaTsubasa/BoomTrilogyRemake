@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.results.sound.shared.enter-teleporter",
+  "id": "sc.results.sound.shared.exit",
   "game": "sc",
   "kind": "sample",
   "source": "/Audio/PLAYER_Shared.fsb",
   "format": "wav",
   "parameters": {
-    "selector": "enter_teleporter"
+    "selector": "teleporter"
   }
 }

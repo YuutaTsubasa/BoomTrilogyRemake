@@ -93,13 +93,13 @@ public sealed class AssetLinkChecks
     [TestMethod]
     [DataRow("fi.sfx.ring", "/Audio/Global.fsb", "ring_collect_01")]
     [DataRow("sc.sfx.ring", "/Audio/Global.fsb", "ring_collect_01")]
-    [DataRow("sc.results.sound.shared.enter-teleporter", "/Audio/PLAYER_Shared.fsb", "enter_teleporter")]
-    [DataRow("sc.results.sound.shared.teleporter", "/Audio/PLAYER_Shared.fsb", "teleporter")]
-    [DataRow("sc.results.sound.sonic.sonic-jump-03", "/Audio/PLAYER_Sonic_Efforts_EN.fsb", "Sonic_jump_03")]
-    [DataRow("sc.results.sound.tails.tails-win-01", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_win_01")]
-    [DataRow("sc.results.sound.tails.tails-sprintbegin-07", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_sprintbegin_07")]
-    [DataRow("sc.results.sound.knuckles.shared-teleporter", "/Audio/PLAYER_Knuckles.fsb", "shared_teleporter")]
-    [DataRow("sc.results.sound.sticks.sticks-boomerangthrow-05", "/Audio/PLAYER_Sticks_Efforts_EN.fsb", "Sticks_boomerangthrow_05")]
+    [DataRow("sc.results.sound.shared.enter", "/Audio/PLAYER_Shared.fsb", "enter_teleporter")]
+    [DataRow("sc.results.sound.shared.exit", "/Audio/PLAYER_Shared.fsb", "teleporter")]
+    [DataRow("sc.results.sound.sonic.exit", "/Audio/PLAYER_Sonic_Efforts_EN.fsb", "Sonic_jump_03")]
+    [DataRow("sc.results.sound.tails.exit-voice", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_win_01")]
+    [DataRow("sc.results.sound.tails.exit-effort", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_sprintbegin_07")]
+    [DataRow("sc.results.sound.knuckles.exit", "/Audio/PLAYER_Knuckles.fsb", "shared_teleporter")]
+    [DataRow("sc.results.sound.sticks.exit", "/Audio/PLAYER_Sticks_Efforts_EN.fsb", "Sticks_boomerangthrow_05")]
     public void HandheldEffectSelectsItsPcmSource(string id, string bank, string sample)
     {
         const string ID = "id", KIND = "kind", FORMAT = "format", SAMPLE = "sample", WAV = "wav";

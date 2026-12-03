@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "id": "sc.results.sound.tails.tails-win-01",
+  "id": "sc.results.sound.tails.exit-effort",
   "game": "sc",
   "kind": "sample",
   "source": "/Audio/PLAYER_Tails_Efforts_EN.fsb",
   "format": "wav",
   "parameters": {
-    "selector": "Tails_win_01"
+    "selector": "Tails_sprintbegin_07"
   }
 }
