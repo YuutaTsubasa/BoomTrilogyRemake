@@ -1,15 +1,16 @@
 using System.Buffers.Binary;
 using System.Text;
-using Boom.Remake.IO;
 
 namespace Boom.Remake.Assets.Handheld;
 
 public sealed record CardRomFs(string ProductCode, long Offset, long Length)
 {
+    [Flags]
+    private enum PartitionFlags : byte { NoRomFs = 2, NoCrypto = 4 }
     private const int HEADER = 512, MEDIA_UNIT = 512, MAGIC = 0x100, PARTITION = 0x120, WORD = sizeof(uint);
     private const int PRODUCT = 0x150, PRODUCT_BYTES = 16, UNIT_EXPONENT = 0x18e, FLAGS = 0x18f, ROMFS = 0x1b0;
     private const int FIRST_BYTE = 0;
-    private const byte NO_CRYPTO = 4, NO_ROMFS = 2, STANDARD_UNIT = 0;
+    private const byte STANDARD_UNIT = 0;
     private const uint NCSD = 0x4453434e, NCCH = 0x4843434e, IVFC = 0x43465649;
 
     public static CardRomFs Read(Stream card)
@@ -37,7 +38,8 @@ public sealed record CardRomFs(string ProductCode, long Offset, long Length)
         if (_Word(header, MAGIC) != NCCH || header[UNIT_EXPONENT] != STANDARD_UNIT)
             throw new InvalidDataException("Expected a standard NCCH game partition with 512-byte media units.");
 
-        if (!BitHelper.HasFlag(header[FLAGS], NO_CRYPTO) || BitHelper.HasFlag(header[FLAGS], NO_ROMFS))
+        var flags = (PartitionFlags)header[FLAGS];
+        if (!flags.HasFlag(PartitionFlags.NoCrypto) || flags.HasFlag(PartitionFlags.NoRomFs))
             throw new InvalidDataException("Expected a decrypted game partition containing a RomFS.");
 
         var relative = _Bytes(header, ROMFS);
