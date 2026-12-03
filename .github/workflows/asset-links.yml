@@ -12,3 +12,4 @@ jobs:
           dotnet-version: '11.0.x'
       - run: dotnet build src/Boom.AssetLinks -c Release
       - run: python3 tests/test_asset_links.py
+      - run: python3 tests/test_lint.py
