@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.menu.motion",
+  "game": "rol",
+  "kind": "title-motion",
+  "source": "/content/Sonic_Crytek/Movies/UI/start_press_a_view_bg.bk2",
+  "format": "mp4",
+  "parameters": {
+    "selector": "title-background"
+  }
+}
