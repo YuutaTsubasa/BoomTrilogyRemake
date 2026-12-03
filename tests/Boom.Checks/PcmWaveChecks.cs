@@ -6,6 +6,24 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class PcmWaveChecks
 {
+    public enum StereoFixtureField
+    {
+        RiffSize = 4,
+        FormatSize = 16,
+        Channels = 22,
+        ByteRate = 28,
+        BlockAlign = 32,
+        DataSize = 40,
+        SamplerTag = 56,
+        LoopCount = 92,
+        SamplerDataSize = 96,
+        LoopType = 104,
+        LoopStart = 108,
+        LoopEnd = 112,
+        LoopFraction = 116,
+        PlayCount = 120
+    }
+
     private const int RATE = 8000, MONO = 1, STEREO = 2, FIRST = 1, END = 3;
     private const int NO_CHANNELS = 0, NO_SAMPLE_RATE = 0;
     private const long EMPTY_LENGTH = 0;
@@ -40,25 +58,25 @@ public sealed class PcmWaveChecks
     }
 
     [TestMethod]
-    [DataRow(4, 0)]
-    [DataRow(16, 0)]
-    [DataRow(22, 0)]
-    [DataRow(28, 1)]
-    [DataRow(32, 1)]
-    [DataRow(40, 11)]
-    [DataRow(40, 255)]
-    [DataRow(56, 0)]
-    [DataRow(92, 2)]
-    [DataRow(96, 1)]
-    [DataRow(104, 1)]
-    [DataRow(108, 3)]
-    [DataRow(112, 3)]
-    [DataRow(116, 1)]
-    [DataRow(120, 1)]
-    public void CorruptHeaderFrameOrLoopFails(int offset, int replacement)
+    [DataRow(StereoFixtureField.RiffSize, 0)]
+    [DataRow(StereoFixtureField.FormatSize, 0)]
+    [DataRow(StereoFixtureField.Channels, 0)]
+    [DataRow(StereoFixtureField.ByteRate, 1)]
+    [DataRow(StereoFixtureField.BlockAlign, 1)]
+    [DataRow(StereoFixtureField.DataSize, 11)]
+    [DataRow(StereoFixtureField.DataSize, 255)]
+    [DataRow(StereoFixtureField.SamplerTag, 0)]
+    [DataRow(StereoFixtureField.LoopCount, 2)]
+    [DataRow(StereoFixtureField.SamplerDataSize, 1)]
+    [DataRow(StereoFixtureField.LoopType, 1)]
+    [DataRow(StereoFixtureField.LoopStart, 3)]
+    [DataRow(StereoFixtureField.LoopEnd, 3)]
+    [DataRow(StereoFixtureField.LoopFraction, 1)]
+    [DataRow(StereoFixtureField.PlayCount, 1)]
+    public void CorruptHeaderFrameOrLoopFails(StereoFixtureField field, int replacement)
     {
         var bytes = Convert.FromHexString(LOOPED);
-        bytes[offset] = (byte)replacement;
+        bytes[(int)field] = (byte)replacement;
         Assert.ThrowsExactly<InvalidDataException>(() => PcmWaveReader.Read(bytes));
     }
 
