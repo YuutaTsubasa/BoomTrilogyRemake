@@ -8,6 +8,8 @@ return args switch
 {
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
+    [AwbCommand.LIST, var path] => Report(path, () => AwbCommand.Run(path)),
+    [AwbCommand.READ, var path, var wave] => Report(path, () => AwbCommand.Run(path, wave)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
@@ -16,6 +18,7 @@ return args switch
 
 static int Usage()
 {
+    Console.Error.WriteLine("CRI wave banks: list-awb <bank> | read-awb <bank> <wave ID>");
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
     return FAILURE;
 }
