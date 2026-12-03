@@ -18,6 +18,7 @@ public sealed class CardAssetReader : IDisposable
     private readonly FileStream _card;
     private readonly Table _directories, _files;
     private readonly long _data, _dataBytes;
+    public string ProductCode { get; }
 
     public CardAssetReader(string path)
     {
@@ -25,6 +26,7 @@ public sealed class CardAssetReader : IDisposable
         try
         {
             var region = CardRomFs.Read(_card);
+            ProductCode = region.ProductCode;
             Span<byte> ivfc = stackalloc byte[IVFC_BYTES];
             _card.Position = region.Offset;
             _card.ReadExactly(ivfc);
@@ -61,8 +63,24 @@ public sealed class CardAssetReader : IDisposable
 
     public void CopyTo(string path, Stream destination)
     {
-        ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(destination);
+        Read(path, (stream, remaining) =>
+        {
+            var buffer = new byte[(int)Math.Min(remaining, COPY_BUFFER)];
+            var chunks = checked((int)(remaining / COPY_BUFFER + (remaining % COPY_BUFFER == NO_REMAINDER ? NO_REMAINDER : ONE)));
+            Enumerable.Range(START, chunks).Aggregate(remaining, (left, _) =>
+            {
+                var count = (int)Math.Min(left, buffer.Length);
+                stream.ReadExactly(buffer.AsSpan(START, count));
+                destination.Write(buffer, START, count);
+                return left - count;
+            });
+        });
+    }
+
+    internal void Read(string path, Action<Stream, long> consume)
+    {
+        ArgumentNullException.ThrowIfNull(path);
         if (!RecipePath.IsDiscPath(path))
             throw new InvalidDataException("Expected an absolute asset recipe path.");
 
@@ -76,16 +94,7 @@ public sealed class CardAssetReader : IDisposable
                 throw new InvalidDataException("File data lies outside the RomFS.");
 
             _card.Position = _data + file.DataOffset;
-            var remaining = file.Size;
-            var buffer = new byte[(int)Math.Min(remaining, COPY_BUFFER)];
-            var chunks = checked((int)(remaining / COPY_BUFFER + (remaining % COPY_BUFFER == NO_REMAINDER ? NO_REMAINDER : ONE)));
-            Enumerable.Range(START, chunks).Aggregate(remaining, (left, _) =>
-            {
-                var count = (int)Math.Min(left, buffer.Length);
-                _card.ReadExactly(buffer.AsSpan(START, count));
-                destination.Write(buffer, START, count);
-                return left - count;
-            });
+            consume(_card, file.Size);
         }
     }
 

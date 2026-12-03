@@ -6,13 +6,14 @@ using Boom.Remake.Assets.Handheld;
 const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux", INSPECT_CCI = "inspect-cci";
-const string READ_CCI = "read-cci";
+const string READ_CCI = "read-cci", IMPORT_CCI_WAV = "import-cci-wav";
 
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [INSPECT_CCI, var card] => Report(card, () => InspectCard(card)),
     [READ_CCI, var card, var entry] => Report(card, () => ReadCard(card, entry)),
+    [IMPORT_CCI_WAV, var card, var recipe, var directory] => Report(recipe, () => CardWaveImport.Run(card, recipe, directory)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -23,7 +24,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> | inspect-cci <image> | read-cci <image> <asset path>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> | inspect-cci <image> | read-cci <image> <asset path> | import-cci-wav <image> <recipe> <output directory>");
     return FAILURE;
 }
 
