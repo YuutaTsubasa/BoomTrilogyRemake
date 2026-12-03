@@ -1,4 +1,4 @@
-using Boom.Remake.Assets;
+using Boom.Remake.Images;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Display.Checks;

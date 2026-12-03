@@ -1,7 +1,7 @@
 using SDL;
 using static SDL.SDL3;
 
-namespace Boom.Remake.Assets;
+namespace Boom.Remake.Images;
 
 public static unsafe class PngImage
 {
@@ -11,7 +11,7 @@ public static unsafe class PngImage
     private static SDL_PixelFormat _RgbaFormat => BitConverter.IsLittleEndian
         ? SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888 : SDL_PixelFormat.SDL_PIXELFORMAT_RGBA8888;
 
-    public static SurfaceMap Decode(ReadOnlySpan<byte> data)
+    public static RgbaImage Decode(ReadOnlySpan<byte> data)
     {
         fixed (byte* source = data)
         {
@@ -28,7 +28,7 @@ public static unsafe class PngImage
         }
     }
 
-    private static SurfaceMap _ReadRgba(SDL_Surface* image)
+    private static RgbaImage _ReadRgba(SDL_Surface* image)
     {
         var surface = SDL_ConvertSurface(image, _RgbaFormat);
         if (surface == null)
@@ -49,7 +49,7 @@ public static unsafe class PngImage
         finally { SDL_DestroySurface(surface); }
     }
 
-    public static byte[] Encode(SurfaceMap map)
+    public static byte[] Encode(RgbaImage map)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(map.Width);
