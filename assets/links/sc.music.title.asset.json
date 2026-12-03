@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.music.title",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/Music.fev",
+  "format": "wav",
+  "parameters": {
+    "selector": "Music_Title"
+  }
+}

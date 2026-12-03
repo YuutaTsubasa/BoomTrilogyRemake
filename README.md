@@ -18,6 +18,8 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
 
+三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 從 Wii U 的 `music.acb` 選取 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 分別從各自遊戲的 `/Audio/Music.fev` 選取 `Music_Title`。分享包只收錄這三份配方，音訊由本機匯入產生。
+
 `assets/links` 收錄全部九種轉換的範例。sample、camera、hero 與 particle 的 selector 是封包內的曲目、鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。

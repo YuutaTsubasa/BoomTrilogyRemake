@@ -47,6 +47,24 @@ public sealed class AssetLinkChecks
     }
 
     [TestMethod]
+    [DataRow("rol", "/content/Sonic_Crytek/Sounds/music.acb", "G00_01_GP_TitleTheme")]
+    [DataRow("sc", "/Audio/Music.fev", "Music_Title")]
+    [DataRow("fi", "/Audio/Music.fev", "Music_Title")]
+    public void TitleMusicSelectsItsGamesTrack(string game, string bank, string track)
+    {
+        const string TITLE = ".music.title", ID = "id", GAME = "game", KIND = "kind", FORMAT = "format";
+        const string SAMPLE = "sample", WAV = "wav";
+        var id = game + TITLE;
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(game, recipe[GAME]!.GetValue<string>());
+        Assert.AreEqual(SAMPLE, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(bank, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(track, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+        Assert.AreEqual(WAV, recipe[FORMAT]!.GetValue<string>());
+    }
+
+    [TestMethod]
     public void EmptyDirectoryFails() => _Check(_directory.FullName).ExpectExit(FAILURE);
 
     [TestMethod]
