@@ -1,90 +1,102 @@
 using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+[assembly: DoNotParallelize]
 
 namespace Boom.Checks;
 
-internal static class AssetLinkChecks
+[TestClass]
+public sealed class AssetLinkChecks
 {
-    private const string SUFFIX = ".asset.json", ICON = "rol.icon";
+    private const int SUCCESS = 0, FAILURE = 1, EXPECTED_ERRORS = 2;
+    private const string SUFFIX = ".asset.json", ICON = "rol.icon", EMPTY_OBJECT = "{}";
+    private const string FIRST = "a" + SUFFIX, SECOND = "b" + SUFFIX, THIRD = "c" + SUFFIX;
+    private const string SOURCE = "source", PARAMETERS = "parameters", SELECTOR = "selector";
+    private const string DUPLICATE = ": Duplicate asset ID";
     private static readonly string RECIPES = Path.Combine(AppContext.BaseDirectory, "recipes");
     private static readonly string APP = Path.Combine(AppContext.BaseDirectory, "Boom.AssetLinks.dll");
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
-    public static void Run()
+    [TestCleanup]
+    public void CleanUp() => _directory.Delete(recursive: true);
+
+    [TestMethod]
+    public void PublicRecipesPass() => _Check(RECIPES).ExpectExit(SUCCESS);
+
+    [TestMethod]
+    public void EmptyDirectoryFails() => _Check(_directory.FullName).ExpectExit(FAILURE);
+
+    [TestMethod]
+    [DynamicData(nameof(InvalidRecipes.Cases), typeof(InvalidRecipes))]
+    public void InvalidRecipeReportsReason(string id, string change, string reason)
     {
-        var valid = _Check(RECIPES);
-        valid.Expect(valid.ExitCode == 0, "Public recipes should pass.");
-        var temp = Directory.CreateTempSubdirectory();
-        try
-        {
-            var empty = _Check(temp.FullName);
-            empty.Expect(empty.ExitCode == 1, "An empty directory should fail.");
-            _InvalidRecipes(temp.CreateSubdirectory("invalid").FullName);
-            _SchemaAndDuplicates(temp.CreateSubdirectory("schema").FullName);
-            _ExtensionCase(temp.CreateSubdirectory("extensions").FullName);
-            _ErrorOrder(temp.CreateSubdirectory("order").FullName);
-        }
-        finally
-        {
-            temp.Delete(recursive: true);
-        }
+        const string FILE = "invalid" + SUFFIX;
+        var recipe = JsonNode.Parse(_Recipe(id))!.AsObject();
+        Array.ForEach(JsonNode.Parse(change)!.AsObject().ToArray(), field => recipe[field.Key] = field.Value?.DeepClone());
+        _Write(FILE, recipe.ToJsonString());
+        var result = _Check(_directory.FullName);
+        result.ExpectExit(FAILURE);
+        Assert.Contains(FILE, result.Error, StringComparison.Ordinal);
+        Assert.Contains(reason, result.Error, StringComparison.OrdinalIgnoreCase);
     }
 
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow(EMPTY_OBJECT)]
+    public void IncompleteSchemaFails(string document)
+    {
+        _Write(FIRST, document);
+        _Check(_directory.FullName).ExpectExit(FAILURE);
+    }
+
+    [TestMethod]
+    public void DuplicatePropertyFails()
+    {
+        const string VERSION = "\"version\":", REPEATED = "\"version\": 1, \"version\":";
+        _Write(FIRST, _Recipe(ICON).Replace(VERSION, REPEATED));
+        _Check(_directory.FullName).ExpectExit(FAILURE);
+    }
+
+    [TestMethod]
+    public void DuplicateInSubdirectoryFails()
+    {
+        const string NESTED = "sub";
+        _Write(FIRST, _Recipe(ICON));
+        var nested = _directory.CreateSubdirectory(NESTED);
+        File.WriteAllText(Path.Combine(nested.FullName, SECOND), _Recipe(ICON));
+        var result = _Check(_directory.FullName);
+        result.ExpectExit(FAILURE);
+        Assert.Contains(SECOND + DUPLICATE, result.Error);
+    }
+
+    [TestMethod]
+    [DataRow("rol.title.i1")]
+    [DataRow("fi.title.texture-ba51df7b")]
+    public void UppercaseExtensionsPass(string id)
+    {
+        var link = JsonNode.Parse(_Recipe(id))!;
+        link[SOURCE] = link[SOURCE]!.GetValue<string>().ToUpperInvariant();
+        var options = link[PARAMETERS]!;
+        options[SELECTOR] = options[SELECTOR]!.GetValue<string>().ToUpperInvariant();
+        _Write(id + SUFFIX, link.ToJsonString());
+        _Check(_directory.FullName).ExpectExit(SUCCESS);
+    }
+
+    [TestMethod]
+    public void FileErrorsUsePathOrder()
+    {
+        _Write(THIRD, _Recipe(ICON));
+        _Write(SECOND, _Recipe(ICON));
+        _Write(FIRST, EMPTY_OBJECT);
+        var result = _Check(_directory.FullName);
+        result.ExpectExit(FAILURE);
+        var lines = result.Error.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.HasCount(EXPECTED_ERRORS, lines);
+        Assert.Contains(FIRST, lines.First());
+        Assert.Contains(THIRD + DUPLICATE, lines.Last());
+    }
+
+    private void _Write(string filename, string contents) => File.WriteAllText(Path.Combine(_directory.FullName, filename), contents);
     private static CheckProcess _Check(string directory) => CheckProcess.Dotnet(directory, APP, directory);
     private static string _Recipe(string id) => File.ReadAllText(Path.Combine(RECIPES, id + SUFFIX));
-
-    private static void _InvalidRecipes(string directory)
-    {
-        var path = Path.Combine(directory, "invalid" + SUFFIX);
-        foreach (var (id, change, reason) in InvalidRecipes.Cases())
-        {
-            var recipe = JsonNode.Parse(_Recipe(id))!.AsObject();
-            foreach (var field in JsonNode.Parse(change)!.AsObject())
-                recipe[field.Key] = field.Value?.DeepClone();
-            File.WriteAllText(path, recipe.ToJsonString());
-            var result = _Check(directory);
-            result.Expect(result.ExitCode == 1 && result.Error.Contains(Path.GetFileName(path), StringComparison.Ordinal)
-                && result.Error.Contains(reason, StringComparison.OrdinalIgnoreCase), $"Expected {reason} for {id} with {change}.");
-        }
-    }
-
-    private static void _SchemaAndDuplicates(string directory)
-    {
-        var path = Path.Combine(directory, "a" + SUFFIX);
-        var original = _Recipe(ICON);
-        foreach (var invalid in new[] { "null", "{}", original.Replace("\"version\":", "\"version\": 1, \"version\":") })
-        {
-            File.WriteAllText(path, invalid);
-            var result = _Check(directory);
-            result.Expect(result.ExitCode == 1, "Malformed schema should fail.");
-        }
-        File.WriteAllText(path, original);
-        var nested = Directory.CreateDirectory(Path.Combine(directory, "sub"));
-        File.WriteAllText(Path.Combine(nested.FullName, "b" + SUFFIX), original);
-        var duplicate = _Check(directory);
-        duplicate.Expect(duplicate.ExitCode == 1 && duplicate.Error.Contains("b.asset.json: Duplicate asset ID"), "Expected a nested duplicate.");
-    }
-
-    private static void _ExtensionCase(string directory)
-    {
-        foreach (var id in new[] { "rol.title.i1", "fi.title.texture-ba51df7b" })
-        {
-            var link = JsonNode.Parse(_Recipe(id))!;
-            link["source"] = link["source"]!.GetValue<string>().ToUpperInvariant();
-            var options = link["parameters"]!;
-            options["selector"] = options["selector"]!.GetValue<string>().ToUpperInvariant();
-            File.WriteAllText(Path.Combine(directory, id + SUFFIX), link.ToJsonString());
-        }
-        var result = _Check(directory);
-        result.Expect(result.ExitCode == 0, "Uppercase extensions should pass.");
-    }
-
-    private static void _ErrorOrder(string directory)
-    {
-        File.WriteAllText(Path.Combine(directory, "c" + SUFFIX), _Recipe(ICON));
-        File.WriteAllText(Path.Combine(directory, "b" + SUFFIX), _Recipe(ICON));
-        File.WriteAllText(Path.Combine(directory, "a" + SUFFIX), "{}");
-        var result = _Check(directory);
-        var lines = result.Error.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        result.Expect(result.ExitCode == 1 && lines.Length == 2 && lines[0].Contains("a.asset.json")
-            && lines[1].Contains("c.asset.json: Duplicate asset ID"), "Expected both errors in filename order.");
-    }
 }

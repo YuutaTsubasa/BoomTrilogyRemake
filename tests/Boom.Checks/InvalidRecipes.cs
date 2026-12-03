@@ -1,13 +1,19 @@
 namespace Boom.Checks;
 
-internal static class InvalidRecipes
+public static class InvalidRecipes
 {
-    public static (string Recipe, string Change, string Reason)[] Cases() =>
+    private const int MAX_ID_LENGTH = 100, ONE_OVER_LIMIT = 1;
+    private const string PREFIX = "rol.";
+    private const char SEGMENT_CHARACTER = 'a';
+    private static readonly string LONG_ID = PREFIX + new string(SEGMENT_CHARACTER, MAX_ID_LENGTH - PREFIX.Length + ONE_OVER_LIMIT);
+    public static IEnumerable<(string Recipe, string Change, string Reason)> Cases => EXAMPLES;
+
+    private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
         ("rol.icon", """{"id":"sc.icon"}""", "id must start"),
         ("rol.icon", """{"id":"rol..icon"}""", "id"),
-        ("rol.icon", """{"id":"rol.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""", "exceeds"),
+        ("rol.icon", $$"""{"id":"{{LONG_ID}}"}""", "exceeds"),
         ("rol.icon", """{"game":"unknown"}""", "Game"),
         ("rol.icon", """{"kind":1}""", "AssetKind"),
         ("rol.icon", """{"source":"/a/../b.tga"}""", "source"),

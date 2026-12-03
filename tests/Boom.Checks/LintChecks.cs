@@ -1,31 +1,50 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Checks;
 
-internal static class LintChecks
+[TestClass]
+public sealed class LintChecks
 {
-    public static void Run()
+    private const string PROJECT = "Lint.csproj", EXTENSION = ".cs";
+    private const string DIAGNOSTIC = @"(?<file>\w+)\.cs\(\d+,\d+\).*?\b(?<rule>[A-Z]+\d+)\b";
+    private const string FILE = "file", RULE = "rule";
+    private static readonly Lazy<CheckProcess> BUILD = new(_BuildExamples);
+
+    public static IEnumerable<(string Name, string? Rule)> Cases => LintExamples.Cases().Select(row => (row.Name, row.Rule));
+
+    [TestMethod]
+    [DynamicData(nameof(Cases))]
+    public void CompilerReportsExpectedRule(string name, string? rule)
     {
+        const int REJECTED = 1;
+        var result = BUILD.Value;
+        result.ExpectExit(REJECTED);
+        var actual = Regex.Matches(result.Output, DIAGNOSTIC)
+            .Where(match => match.Groups[FILE].Value == name)
+            .Select(match => match.Groups[RULE].Value).Distinct().ToArray();
+        string[] expected = rule is null ? [] : [rule];
+        CollectionAssert.AreEquivalent(expected, actual, result.Output);
+    }
+
+    private static CheckProcess _BuildExamples()
+    {
+        const string ANALYZER = "Boom.Analyzers.dll", BUILD_COMMAND = "build", NO_SERVER = "--disable-build-servers";
+        const string SINGLE_NODE = "-m:1", SKIP_AUDIT = "-p:NuGetAudit=false", INCLUDE = "Include", ANALYZER_ITEM = "Analyzer";
+        const string PROJECT_ELEMENT = "Project", SDK = "Sdk", DOTNET = "Microsoft.NET.Sdk", PROPERTIES = "PropertyGroup";
+        const string FRAMEWORK = "TargetFramework", NET11 = "net11.0", NULLABLE = "Nullable", ENABLE = "enable", ITEMS = "ItemGroup";
         var temp = Directory.CreateTempSubdirectory();
         try
         {
-            var analyzer = Path.Combine(AppContext.BaseDirectory, "Boom.Analyzers.dll");
-            var project = new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
-                new XElement("PropertyGroup", new XElement("TargetFramework", "net11.0"), new XElement("Nullable", "enable")),
-                new XElement("ItemGroup", new XElement("Analyzer", new XAttribute("Include", analyzer))));
-            project.Save(Path.Combine(temp.FullName, "Lint.csproj"));
-            var expected = new HashSet<(string File, string Id)>();
-            foreach (var (name, body, rule) in LintExamples.Cases())
-            {
-                File.WriteAllText(Path.Combine(temp.FullName, name + ".cs"), $"class {name}\n{{\n{body}\n}}");
-                if (rule != null)
-                    expected.Add((name, rule));
-            }
-            var result = CheckProcess.Dotnet(temp.FullName, "build", "--disable-build-servers", "-m:1", "-p:NuGetAudit=false");
-            var found = Regex.Matches(result.Output, @"(\w+)\.cs\(\d+,\d+\).*?\b([A-Z]+\d+)\b")
-                .Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToHashSet();
-            result.Expect(result.ExitCode != 0 && expected.SetEquals(found), "Unexpected compiler diagnostics.");
+            var analyzer = Path.Combine(AppContext.BaseDirectory, ANALYZER);
+            var project = new XElement(PROJECT_ELEMENT, new XAttribute(SDK, DOTNET),
+                new XElement(PROPERTIES, new XElement(FRAMEWORK, NET11), new XElement(NULLABLE, ENABLE)),
+                new XElement(ITEMS, new XElement(ANALYZER_ITEM, new XAttribute(INCLUDE, analyzer))));
+            project.Save(Path.Combine(temp.FullName, PROJECT));
+            Array.ForEach(LintExamples.Cases(), example => File.WriteAllText(Path.Combine(temp.FullName, example.Name + EXTENSION),
+                $"class {example.Name}\n{{\n{example.Body}\n}}"));
+            return CheckProcess.Dotnet(temp.FullName, BUILD_COMMAND, NO_SERVER, SINGLE_NODE, SKIP_AUDIT);
         }
         finally
         {

@@ -2,7 +2,10 @@ namespace Boom.Checks;
 
 internal static class LintExamples
 {
-    public static (string Name, string Body, string? Rule)[] Cases() =>
+    private const int OVER_LINE_LIMIT = 401;
+    public static (string Name, string Body, string? Rule)[] Cases() => EXAMPLES;
+
+    private static readonly (string Name, string Body, string? Rule)[] EXAMPLES =
     [
         ("Number", "public static int Run() => 123;", "YTS0001"),
         ("Comment", "// comment", "YTS0002"),
@@ -16,7 +19,7 @@ internal static class LintExamples
         ("Pragma", "#pragma warning disable YTS0009\npublic void Run(bool b) { while (b) {} }", "YTS0010"),
         ("Bitwise", "public int Run(int x, int y) => x & y;", "YTS0011"),
         ("Early", "public void Run(bool b) { if (b) System.Console.WriteLine(); }", "YTS0012"),
-        ("LongFile", new string('\n', 401), "YTS0013"),
+        ("LongFile", new string('\n', OVER_LINE_LIMIT), "YTS0013"),
         ("Guard", "public static void Run() { throw new System.Exception(); }", "YTS0014"),
         ("MagicChar", "const char VALUE = 'a'; public static bool Match(char c) => c == 'x';", "YTS0015"),
         ("MagicString", """public static bool Match(string s) => s is "rol" or "fi";""", "YTS0015"),
