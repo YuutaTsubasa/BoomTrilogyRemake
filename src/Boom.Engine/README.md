@@ -11,3 +11,12 @@
 `new RoadChase(road)` 從跑道起點開始，也可以傳入 `ChaseRide` 接續途中存檔。每秒呼叫 60 次 `Step(new ChaseInput(side, jump))`，其中 `side` 從 −1 到 1，`jump` 表示這一格的跳躍輸入。用 `Feet` 取得角色在傾斜路面上的世界座標，`Frame` 提供相機與角色方向。抵達跑道末端時 `Finished` 變成 true，保留最後狀態供關卡接手。
 
 新存檔的開場可用 `Boom.AssetLinks read-lyric-opening <mission.xml> > opening.json` 匯出。工具從出生點所在區域沿著 GameReady、開場影片結束和傳送節點找出目的地，再選出該處觸發的跑道。遊戲讀取 `ChaseOpening.Read(stream)`，播放 `Movie` 指定的影片。影片結束後播放 `Music` 指定的音樂（若有），以 `Road` 識別載入跑道，呼叫 `BeginChase(road)` 後就能從原版指定的位置接受第一格玩家輸入。
+
+兩個匯入指令也可以直接讀取光碟裡含有 `pbxml` 簽名的二進位任務。以下範例在支援二進位重新導向的 shell 中，以提供 `read-wux` 與 `read-cry` 的素材工具匯出原始項目，再產生開場與跑道 JSON。
+
+```powershell
+Boom.AssetLinks read-wux <image> <disc-key-file> <common-key-file> /content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream > tomb.stream
+Boom.AssetLinks read-cry tomb.stream levels/level01_lyricstomb/mission_mission0.xml > mission.pbxml
+Boom.AssetLinks read-lyric-opening mission.pbxml > opening.json
+Boom.AssetLinks read-lyric-road mission.pbxml S01_Road_01 > chase-road.json
+```

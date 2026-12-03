@@ -18,7 +18,7 @@ public static class CryOpeningImporter
 
     public static ChaseOpening Read(Stream mission)
     {
-        var document = XDocument.Load(mission);
+        var document = CryMissionDocument.Read(mission);
         try
         {
             var scene = new CryOpeningScene(document);
