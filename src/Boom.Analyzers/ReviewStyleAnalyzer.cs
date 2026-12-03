@@ -9,10 +9,10 @@ namespace Boom.Remake.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
 {
-    private static readonly DiagnosticDescriptor FILE_SIZE = _Rule("BOOM001", "Keep source files within 400 lines");
-    private static readonly DiagnosticDescriptor GUARDED_THROW = _Rule("BOOM002", "Guard the throw with a decision");
-    private static readonly DiagnosticDescriptor MAGIC_LITERAL = _Rule("BOOM003", "Give the literal a domain name");
-    private static readonly DiagnosticDescriptor MORE_ROOM = _Rule("BOOM004", "Leave a blank line after the guard");
+    private static readonly DiagnosticDescriptor FILE_SIZE = _Rule("YTS0013", "Keep source files within 400 lines");
+    private static readonly DiagnosticDescriptor GUARDED_THROW = _Rule("YTS0014", "Guard the throw with a decision");
+    private static readonly DiagnosticDescriptor MAGIC_LITERAL = _Rule("YTS0015", "Give the literal a domain name");
+    private static readonly DiagnosticDescriptor MORE_ROOM = _Rule("YTS0016", "Leave a blank line after the guard");
     private const int MAX_LINES = 400;
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [FILE_SIZE, GUARDED_THROW, MAGIC_LITERAL, MORE_ROOM];

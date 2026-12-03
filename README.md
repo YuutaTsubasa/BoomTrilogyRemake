@@ -17,3 +17,15 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 `assets/links` 收錄全部七種轉換的範例。sample、camera、hero 與 particle 的 selector 是封包內的曲目、鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 命令列測試另需 Python 3.9 以上。執行 `dotnet build src/Boom.AssetLinks -c Release` 後，使用 `python tests/test_asset_links.py` 可重跑驗證。測試只讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
+
+## C# 風格診斷編號
+
+編譯器用同一組 `YTS` 加四位數字識別專案的風格規則。新增規則沿用下一個可用編號，既有編號與規則的對應保持固定。若沿用較早分支的診斷設定，可依下表更新。
+
+| 目前編號 | 原編號 | 規則（依編號順序） |
+| --- | --- | --- |
+| YTS0001–YTS0003 | FRR001–FRR003 | 數值常數、原始碼註解、UTF-8 常值 |
+| YTS0004–YTS0007 | FRR004–FRR007 | 常數命名、巢狀型別順序、私有方法命名、私有欄位命名 |
+| YTS0008–YTS0010 | FRR008–FRR010 | for／foreach、while／do、抑制 while 診斷的 pragma |
+| YTS0011–YTS0012 | FRR011–FRR012 | 位元運算、提前返回 |
+| YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
