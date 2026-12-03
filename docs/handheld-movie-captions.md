@@ -8,3 +8,9 @@
 | --- | ---: | ---: | ---: | --- |
 | Shattered Crystal | 19 | 2.700 秒 | 80.100 秒 | Amy、Lyric、Sonic |
 | Fire & Ice | 11 | 0.500 秒 | 113.900 秒 | Eggman、Amy、Sonic、Tails |
+
+## 從卡匣建立字幕檔
+
+以 `import-cci <card> assets/links/sc.movie.intro.captions.en.asset.json <output-directory>` 匯入 Shattered Crystal 英語字幕。Fire & Ice 使用 `fi.movie.intro.captions.en.asset.json`。兩份配方的 `selector` 都是 `English`。其他已驗證的原版字串表為 `French`、`German`、`Italian`、`Japanese`、`Spanish`，可用不同 asset ID 各自匯出。
+
+產物是包含 `startMilliseconds`、`endMilliseconds`、`speaker` 及 `text` 的 JSON 陣列。用 `pack-local` 將配方與產物裝入本機包後，執行端即可用配方的 ID 讀出完整台詞。

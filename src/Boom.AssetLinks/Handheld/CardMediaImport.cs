@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets.Handheld;
@@ -18,7 +19,7 @@ internal static class CardMediaImport
             && (link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase) || link.Source.EndsWith(FEV, StringComparison.OrdinalIgnoreCase)))
             return link;
 
-        return !waveOnly && link.Kind is AssetKind.Texture or AssetKind.SoundEvent
+        return !waveOnly && link.Kind is AssetKind.Texture or AssetKind.SoundEvent or AssetKind.MovieCaptions
             ? link : throw new InvalidDataException($"Unsupported card conversion for {link.Id}.");
     }
 
@@ -29,6 +30,14 @@ internal static class CardMediaImport
         if (card.ProductCode.Length != expected.Length + REGION_LENGTH || !card.ProductCode.StartsWith(expected, StringComparison.Ordinal))
             throw new InvalidDataException($"Card {card.ProductCode} does not match recipe {link.Id}.");
 
+        if (link.Kind == AssetKind.MovieCaptions)
+        {
+            var script = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
+            var strings = HandheldStringTable.Read(card.Read(MovieCaptionRecipe.Strings(link), _Metadata));
+            var captions = HandheldMovieCaptions.Read(script, strings);
+            return destination => JsonSerializer.Serialize(destination, captions, AssetLink.JSON);
+        }
+
         if (link.Kind == AssetKind.Texture)
         {
             var texture = card.Read(link.Source, (source, length) => AsanTexture.Read(source, length, link.Parameters.Selector!));
@@ -37,7 +46,7 @@ internal static class CardMediaImport
 
         if (link.Kind == AssetKind.SoundEvent)
         {
-            var project = new FevEventProject(card.Read(link.Source, _Project));
+            var project = new FevEventProject(card.Read(link.Source, _Metadata));
             var source = project.Read(link.Parameters.Selector!);
             return new PcmEvent(link.Parameters.WaveId!, source.Bank, source.Sample, source.Mode).Write;
         }
@@ -52,7 +61,7 @@ internal static class CardMediaImport
         var name = link.Parameters.Selector!;
         if (path.EndsWith(FEV, StringComparison.OrdinalIgnoreCase))
         {
-            var project = new FevMusicProject(card.Read(path, _Project));
+            var project = new FevMusicProject(card.Read(path, _Metadata));
             name = project.Sample(name);
             var directory = path[..(path.LastIndexOf(SLASH) + AFTER_SEPARATOR)];
             path = directory + project.Bank + FSB;
@@ -60,10 +69,10 @@ internal static class CardMediaImport
         return card.Read(path, (source, length) => Fsb5DspBank.ReadSample(source, length, name));
     }
 
-    private static byte[] _Project(Stream source, long length)
+    private static byte[] _Metadata(Stream source, long length)
     {
         if (length > Array.MaxLength)
-            throw new InvalidDataException("FEV metadata exceeds the maximum .NET array length.");
+            throw new InvalidDataException("Card metadata exceeds the maximum .NET array length.");
 
         var bytes = new byte[(int)length];
         source.ReadExactly(bytes);
