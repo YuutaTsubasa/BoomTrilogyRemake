@@ -18,7 +18,7 @@ internal static class AtomicFile
         }
     }
 
-    public static void Write(string path, Action<Stream> write)
+    public static void Write(string path, Action<FileStream> write)
     {
         var destination = Path.GetFullPath(path);
         var parent = Directory.CreateDirectory(Path.GetDirectoryName(destination)!);

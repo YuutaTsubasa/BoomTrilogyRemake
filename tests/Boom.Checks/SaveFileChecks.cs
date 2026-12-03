@@ -13,6 +13,7 @@ public sealed class SaveFileChecks
     private const int FIRST = 0, SAVES = 32;
     private const string OLD_SAVE = """{"Version":1,"State":{"Level":"shore","Position":{"X":1,"Y":0,"Z":0}}}""";
     private const string UNKNOWN_VERSION = """{"Version":2,"State":{}}""", EMPTY_STATE = """{"Version":1,"State":null}""";
+    private const string TRUNCATED = """{"Version":1,"State":""";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 
     [TestCleanup]
@@ -40,6 +41,18 @@ public sealed class SaveFileChecks
         Directory.CreateDirectory(Path.GetDirectoryName(file.Path)!);
         File.WriteAllText(file.Path, content);
         Assert.ThrowsExactly<InvalidDataException>(() => file.Read());
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow(TRUNCATED)]
+    public void EmptyOrTruncatedSaveReportsInvalidDataAndRetainsTheParserError(string content)
+    {
+        var path = Path.Combine(_root.FullName, SLOT);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => new SaveFile<Checkpoint>(path).Read());
+        Assert.IsInstanceOfType<System.Text.Json.JsonException>(error.InnerException);
     }
 
     [TestMethod]
