@@ -13,10 +13,16 @@ public sealed partial class LyricGeometryChecks
     private const string PAINT = "paint", PAINT_MTL = "objects/characters/1_heroes/sonic/paint.mtl", DIFFUSE = "art/paint.dds";
     private const string SKIN_FILE = "objects/characters/1_heroes/sonic/sonic.chr", MOTION_FILE = "animations/characters/1_heroes/sonic/sonic.dba";
     private const string GLOBAL_SOURCE = "/content/Sonic_Crytek/global_textures.wiiu.stream", HERO_SOURCE = "/content/Sonic_Crytek/heroes.wiiu.stream";
+    private const string ENEMY_RECIPE = "commando-swordsman", ENEMY_NAME = "commando_swordsman";
+    private const string ENEMY_MODEL = "objects/characters/3_grunts/commando_swordsman/commando_swordsman.chr";
+    private const string ENEMY_MOTION = "animations/characters/3_grunts/commando_swordsman/commando_swordsman.dba";
+    private const string ENEMY_PAINT = "objects/characters/3_grunts/commando_swordsman/paint.mtl";
     private const string SKIN_MATERIAL = """<Material Shader="brb_illum"><Textures><Texture Map="Diffuse" File="art/paint.tif"/></Textures></Material>""";
 
     [TestMethod]
-    public void BakesTheOriginalCharacterMotionAndSharedSkinTextureFromOneRecipe()
+    [DataRow(SONIC, SONIC, SKIN_FILE, MOTION_FILE, PAINT_MTL)]
+    [DataRow(ENEMY_RECIPE, ENEMY_NAME, ENEMY_MODEL, ENEMY_MOTION, ENEMY_PAINT)]
+    public void BakesTheOriginalCharacterMotionAndSharedSkinTextureFromOneRecipe(string recipeId, string actorName, string modelPath, string motionPath, string materialPath)
     {
         var skin = CryCharacterSkinChecks.SkinFixture();
         var chunks = CryVisibleMeshChecks.MeshFixture(INDEX_WIDTH, true);
@@ -34,11 +40,11 @@ public sealed partial class LyricGeometryChecks
         chunks[MATERIAL_CHUNK] = new(FIRST, name);
         var chr = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
         byte[] image = [INDEX_WIDTH, MODEL_NODE];
-        byte[] local = [..STREAM_MAGIC, ..Entry(SKIN_FILE, chr), ..Entry(PAINT_MTL, Encoding.UTF8.GetBytes(SKIN_MATERIAL))];
+        byte[] local = [..STREAM_MAGIC, ..Entry(modelPath, chr), ..Entry(materialPath, Encoding.UTF8.GetBytes(SKIN_MATERIAL))];
         byte[] global = [..STREAM_MAGIC, ..Entry(DIFFUSE, image)];
-        byte[] heroes = [..STREAM_MAGIC, ..Entry(MOTION_FILE, DbaLibraryChecks.BindClip(ROOT_JOINT, COOK_END))];
+        byte[] heroes = [..STREAM_MAGIC, ..Entry(motionPath, DbaLibraryChecks.BindClip(ROOT_JOINT, COOK_END))];
         var opened = new List<string>();
-        using var recipe = _HeroRecipe(SONIC);
+        using var recipe = _HeroRecipe(recipeId);
         using var output = new MemoryStream();
         LyricHeroCook.Bake(recipe, path =>
         {
@@ -50,7 +56,7 @@ public sealed partial class LyricGeometryChecks
             return image;
         }, output);
         CollectionAssert.AreEqual(new[] { TOMB, GLOBAL_SOURCE, HERO_SOURCE }, opened);
-        var actor = LyricHeroAsset.Read(SONIC, output.ToArray())!;
+        var actor = LyricHeroAsset.Read(actorName, output.ToArray())!;
         Assert.AreEqual(PAINT, actor.Parts.Single().Material);
         Assert.AreEqual(DIFFUSE, actor.Parts.Single().DiffuseImage!.Name);
         Assert.AreEqual((uint)ROOT_JOINT, actor.Bones.First().Id);
