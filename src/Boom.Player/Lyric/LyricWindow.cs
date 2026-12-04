@@ -8,7 +8,7 @@ using static SDL.SDL3;
 namespace Boom.Remake.Player.Lyric;
 
 public enum LyricEnd { Left, Closed, Cleared }
-public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End);
+public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End, string? Music);
 
 public static unsafe class LyricWindow
 {
@@ -31,7 +31,7 @@ public static unsafe class LyricWindow
         var clock = SDL_GetTicksNS();
         var lag = NO_LAG;
         Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).First(_ => Frame());
-        return new(session.Ticks, session.Run.Phase, end);
+        return new(session.Ticks, session.Run.Phase, end, music.Playing);
 
         bool Frame()
         {
