@@ -11,7 +11,7 @@ internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, i
     private const string DDS = "MSFT_texture_dds", PNG_MIME = "image/png", DDS_MIME = "image/vnd-ms.dds";
     private const string MASK = "MASK", OPAQUE = "OPAQUE", BLEND = "BLEND";
     private const string VERSION = "version", LIT = "lit", CUTOUT = "cutout", SCALE = "scale", OFFSET = "offset", BEAM = "beam", GLASS = "glass", WATER = "water";
-    private const int ZERO = 0, ONE = 1;
+    private const int NONMETALLIC = 0, FULL_ROUGHNESS = 1, NO_EFFECT = 0, SURFACE_SCHEMA = 1;
     internal static JsonSerializerOptions JsonOptions { get; } = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private readonly Dictionary<string, int> _textureIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _materialIds = new(StringComparer.Ordinal);
@@ -27,12 +27,12 @@ internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, i
             return material;
 
         var surface = part.Surface ?? throw new InvalidDataException($"Missing resolved Wii U material {name}.");
-        var pbr = new Dictionary<string, object> { [METALLIC] = ZERO, [ROUGHNESS] = ONE };
+        var pbr = new Dictionary<string, object> { [METALLIC] = NONMETALLIC, [ROUGHNESS] = FULL_ROUGHNESS };
         if (part.DiffuseImage is {} diffuse)
             pbr[BASE_TEXTURE] = new { index = _Texture(diffuse) };
-        var alphaMode = surface.Glass.HasValue || surface.Water != null || surface.Beam > ZERO ? BLEND : surface.Cutout > ZERO ? MASK : OPAQUE;
+        var alphaMode = surface.Glass.HasValue || surface.Water != null || surface.Beam > NO_EFFECT ? BLEND : surface.Cutout > NO_EFFECT ? MASK : OPAQUE;
         var water = surface.Water;
-        var fields = new Dictionary<string, object?> { [VERSION] = ONE, [LIT] = surface.Lit, [CUTOUT] = surface.Cutout,
+        var fields = new Dictionary<string, object?> { [VERSION] = SURFACE_SCHEMA, [LIT] = surface.Lit, [CUTOUT] = surface.Cutout,
             [SCALE] = new[] { surface.Scale.X, surface.Scale.Y }, [OFFSET] = new[] { surface.Offset.X, surface.Offset.Y },
             [BEAM] = surface.Beam, [GLASS] = surface.Glass, [WATER] = water == null ? null : new { color = _Vector(water.Color), specular = _Vector(water.Specular),
                 speed = water.Speed, tiling = water.Tiling, bump = water.Bump, power = water.Power, bias = water.Bias } };

@@ -25,8 +25,13 @@ internal static class CryMeshStreams
     public static Vector3[] Vectors(CryModelChunk stream) => _Read(stream, VECTOR, at => new Vector3(
         stream.Float(at), stream.Float(at + WORD), stream.Float(at + WORD + WORD)));
 
-    public static Vector2[] Coordinates(CryModelChunk stream) => _Read(stream, WORD + WORD, at => new Vector2(
-        stream.Float(at), stream.Float(at + WORD)));
+    public static Vector2[] Coordinates(CryModelChunk stream)
+    {
+        if (stream.Data.Length < HEADER || stream.Int(STRIDE) < WORD + WORD)
+            throw new InvalidDataException("Truncated CryEngine texture coordinates.");
+
+        return _Read(stream, stream.Int(STRIDE), at => new Vector2(stream.Float(at), stream.Float(at + WORD)));
+    }
 
     public static int[] Elements(CryModelChunk stream)
     {
