@@ -56,9 +56,12 @@ public sealed class SceneChecks
     [TestMethod]
     public unsafe void NearSurfaceWinsInEitherDrawOrderAndFollowsAPosedMesh()
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(VULKAN)))
+        var driver = Environment.GetEnvironmentVariable(VULKAN);
+        if (string.IsNullOrEmpty(driver))
             Assert.Inconclusive(NO_VULKAN);
 
+        var previous = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, SDL.SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO), SDL_GetError());
         try
         {
@@ -86,7 +89,14 @@ public sealed class SceneChecks
             byte[] Capture(SceneInstance[] instances) => SceneCapture.Rgba(gpu, SIDE, SIDE, (commands, target, width, height) =>
                 renderer.Render(commands, target, width, height, view, instances));
         }
-        finally { SDL_QuitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO); }
+        finally
+        {
+            SDL_QuitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO);
+            if (previous == null)
+                SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+            else
+                SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, previous, SDL.SDL_HintPriority.SDL_HINT_OVERRIDE);
+        }
     }
 
     private static void _AssertPixel(byte[] rgba, int column, byte[] expected)
