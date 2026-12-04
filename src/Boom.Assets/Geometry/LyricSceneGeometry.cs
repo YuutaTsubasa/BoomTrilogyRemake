@@ -17,7 +17,7 @@ public static class LyricSceneGeometry
     private const string NORMAL = "NORMAL", UV = "TEXCOORD_0", INDICES = "indices";
     private const string VEC3 = "VEC3", VEC2 = "VEC2", MODE = "mode";
     private const char SEPARATOR = '/';
-    private const int SEPARATOR_LENGTH = 1, TRIANGLES = 4, CORNERS = 3, ZERO = 0;
+    private const int SEPARATOR_LENGTH = 1, TRIANGLES = 4, CORNERS = 3, WHOLE_TRIANGLES = 0;
 
     public static IReadOnlyDictionary<string, CryPart[]> Read(string level, ReadOnlyMemory<byte> bytes) =>
         GlbData.Open(level, bytes, data => _Meshes(level, data));
@@ -54,7 +54,7 @@ public static class LyricSceneGeometry
             var count = data.Count(position);
             var indices = primitive.GetProperty(INDICES);
             var elements = data.Count(indices);
-            if (primitive.TryGetProperty(MODE, out var mode) && mode.GetInt32() != TRIANGLES || elements % CORNERS != ZERO)
+            if (primitive.TryGetProperty(MODE, out var mode) && mode.GetInt32() != TRIANGLES || elements % CORNERS != WHOLE_TRIANGLES)
                 throw new InvalidDataException("Expected indexed level triangles.");
 
             return new(material[prefix.Length..separator], slot, Attribute(vectors, position, VEC3, count),
