@@ -10,7 +10,7 @@ internal sealed class CryTerrainOctree(string[] models, string[] plants, Immutab
     private const int BOX_MIN = 4, BOX_MAX = 16, MODEL = 36, MATRIX = 44, LAYER = 28, WORD = sizeof(float);
     private const int BRUSH = 1, BRUSH_BYTES = 104, DECAL = 7, DECAL_BYTES = 120, PLANT = 2, PLANT_BYTES = 64, VOLUME = 22, VOLUME_BYTES = 96;
     private const int PLANT_SCALE = 56, ANGLE_Z = 61, ANGLE_X = 62, ANGLE_Y = 63, Y = 1, Z = 2, W = 3, ROW = 4, THIRD_ROW = 8;
-    private const float FULL = 1f, ZERO = 0f, BYTE_TO_RADIANS = MathF.Tau / 256f;
+    private const float AFFINE_W = 1f, BASIS_W = 0f, BYTE_TO_RADIANS = MathF.Tau / 256f;
 
     public int Read(ReadOnlyMemory<byte> bytes, int start, int limit)
     {
@@ -74,8 +74,8 @@ internal sealed class CryTerrainOctree(string[] models, string[] plants, Immutab
         float Float(int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes.Span[(start + offset)..]);
         Vector3 Vector(int offset) => new(Float(offset), Float(offset + WORD), Float(offset + WORD + WORD));
         float C(int index) => Float(MATRIX + WORD * index);
-        Matrix4x4 Matrix() => new(C(FIRST), C(ROW), C(THIRD_ROW), ZERO, C(Y), C(ROW + Y), C(THIRD_ROW + Y), ZERO,
-            C(Z), C(ROW + Z), C(THIRD_ROW + Z), ZERO, C(W), C(ROW + W), C(THIRD_ROW + W), FULL);
+        Matrix4x4 Matrix() => new(C(FIRST), C(ROW), C(THIRD_ROW), BASIS_W, C(Y), C(ROW + Y), C(THIRD_ROW + Y), BASIS_W,
+            C(Z), C(ROW + Z), C(THIRD_ROW + Z), BASIS_W, C(W), C(ROW + W), C(THIRD_ROW + W), AFFINE_W);
     }
 
     private static int _Int(ReadOnlyMemory<byte> bytes, int at) => BinaryPrimitives.ReadInt32LittleEndian(bytes.Span[at..]);

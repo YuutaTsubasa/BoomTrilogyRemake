@@ -5,7 +5,7 @@ namespace Boom.Remake.Assets;
 internal static class CryCollisionPrimitives
 {
     private const int CENTER = 136, EXTENT = 148, FIRST = 0, NEXT = 1, SIDES = 16, LATITUDES = 4, COMPONENT = sizeof(float);
-    private const float HALF_PI = MathF.PI / 2f, AXIS_LIMIT = .8f, ZERO = 0f;
+    private const float HALF_PI = MathF.PI / 2f, AXIS_LIMIT = .8f, SPHERE_CENTER = 0f, CAP_CENTER_RADIUS = 0f;
 
     public static CryCollisionShape? Read(CryPhysicsData data) => data.Kind switch
     {
@@ -40,12 +40,12 @@ internal static class CryCollisionPrimitives
         var axis = sphere ? Vector3.UnitZ : Vector3.Normalize(data.Vector(afterCenter));
         var radiusAt = sphere ? afterCenter : afterCenter + CryPhysicsData.VECTOR_BYTES;
         var radius = data.Float(radiusAt);
-        var height = sphere ? ZERO : data.Float(radiusAt + COMPONENT);
+        var height = sphere ? SPHERE_CENTER : data.Float(radiusAt + COMPONENT);
         var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(axis.Z) < AXIS_LIMIT ? Vector3.UnitZ : Vector3.UnitX, axis));
         var y = Vector3.Cross(axis, x);
         var rings = new List<(float Height, float Radius)>();
         if (data.Kind == CryPhysicsData.CYLINDER)
-            rings.AddRange([(-height, ZERO), (-height, radius), (height, radius), (height, ZERO)]);
+            rings.AddRange([(-height, CAP_CENTER_RADIUS), (-height, radius), (height, radius), (height, CAP_CENTER_RADIUS)]);
         else
         {
             rings.AddRange(Enumerable.Range(FIRST, LATITUDES + NEXT).Select(i => Arc(i - LATITUDES, -height)));
