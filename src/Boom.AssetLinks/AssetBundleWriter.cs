@@ -9,6 +9,18 @@ internal static class AssetBundleWriter
     private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals, string? imported)
+        => _Write(output, recipes, originals, imported, null);
+
+    internal static void WriteFromShare(string output, string source, string imported)
+    {
+        if (Path.GetFullPath(output).Equals(Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The output must be separate from the source share bundle.");
+
+        using var share = new BundleArchive(source, CatalogMode.Share);
+        _Write(output, share.Catalog.Recipes, [], imported, share);
+    }
+
+    private static void _Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals, string? imported, BundleArchive? share)
     {
         const string DOT = ".";
         var mode = imported == null ? CatalogMode.Share : CatalogMode.Local;
@@ -43,6 +55,13 @@ internal static class AssetBundleWriter
                     total += item.Length;
                     items.Add(item);
                 });
+                if (share != null)
+                    Array.ForEach(share.Catalog.Items, item =>
+                    {
+                        using var entry = _Entry(zip, BundleItem.PathFor(item.Id, item.Format));
+                        share.CopyOriginal(item.Id, entry);
+                        items.Add(item);
+                    });
                 var index = JsonSerializer.SerializeToUtf8Bytes(ShareCatalog.From(recipes, items.ToArray(), mode), AssetLink.JSON);
                 ShareLimits.Check(ShareCatalog.INDEX, index.Length, ShareLimits.CATALOG);
                 if (mode == CatalogMode.Share)

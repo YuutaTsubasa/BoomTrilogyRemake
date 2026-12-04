@@ -13,9 +13,9 @@ return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
-    [LocalCommands.PACK, var directory, var imported] => Pack(directory, LocalBundleReader.DEFAULT_FILE, null, imported),
-    [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
-    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
+    [LocalCommands.PACK, var directory, var imported] => PackLocal(directory, imported, LocalBundleReader.DEFAULT_FILE),
+    [LocalCommands.PACK, var directory, var imported, var output] => PackLocal(directory, imported, output),
+    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => PackLocal(directory, imported, output, manifest),
     [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
     [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
     [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
@@ -43,6 +43,17 @@ static void InspectWux(string path)
     image.ReadExactly(product);
     var code = System.Text.Encoding.ASCII.GetString(product).TrimEnd(char.MinValue);
     Console.WriteLine($"Wii U product {code}, {image.Length} logical bytes, {image.SectorSize} bytes per sector.");
+}
+
+static int PackLocal(string source, string imported, string output, string? manifest = null)
+{
+    if (!File.Exists(source))
+        return Pack(source, output, manifest, imported);
+
+    if (manifest != null)
+        return LocalCommands.Usage();
+
+    return Report(output, () => AssetBundleWriter.WriteFromShare(output, source, imported));
 }
 
 static int Validate(string directory)
