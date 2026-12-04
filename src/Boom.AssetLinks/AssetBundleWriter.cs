@@ -10,10 +10,11 @@ internal static class AssetBundleWriter
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals, string? imported)
     {
-        const string LOCAL_EXTENSION = ".assets.zip", DOT = ".";
+        const string DOT = ".";
         var mode = imported == null ? CatalogMode.Share : CatalogMode.Local;
-        var extension = imported == null ? ShareBundle.EXTENSION : LOCAL_EXTENSION;
-        if (!output.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        var extension = mode == CatalogMode.Share ? ShareBundle.EXTENSION : LocalBundleReader.EXTENSION;
+        var legacy = mode == CatalogMode.Local && output.EndsWith(LocalBundleReader.LEGACY_EXTENSION, StringComparison.OrdinalIgnoreCase);
+        if (!legacy && !output.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Bundle names must end in {extension}.");
 
         var destination = Path.GetFullPath(output);
@@ -32,8 +33,9 @@ internal static class AssetBundleWriter
                     var sorted = recipes.OrderBy(recipe => recipe.Id, StringComparer.Ordinal).ToArray();
                     Array.ForEach(sorted, recipe =>
                     {
-                        var path = Path.Combine(imported, recipe.Id + DOT + RecipeEnum<AssetFormat>.Name(recipe.Format));
-                        items.Add(_Add(zip, recipe.Id, recipe.Format, path, null, mode, total));
+                        var format = RecipeEnum<AssetFormat>.Name(recipe.Format);
+                        var path = Path.Combine(imported, recipe.Id + DOT + format);
+                        items.Add(_Add(zip, recipe.Id, format, path, null, mode, total));
                     });
                 }
                 Array.ForEach(originals, original =>
@@ -60,7 +62,7 @@ internal static class AssetBundleWriter
         }
     }
 
-    private static BundleItem _Add(ZipArchive zip, string id, AssetFormat format, string path, string? expectedHash, CatalogMode mode, long total)
+    private static BundleItem _Add(ZipArchive zip, string id, string format, string path, string? expectedHash, CatalogMode mode, long total)
     {
         using var source = File.OpenRead(path);
         ShareLimits.Check(path, source.Length, ShareLimits.ASSET);

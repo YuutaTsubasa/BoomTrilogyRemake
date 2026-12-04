@@ -80,6 +80,8 @@ dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/bo
 
 分享清單的 `version` 為 1。`items` 將預計分享的 ID 對應到檔案的 SHA-256。可用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 計算雜湊。Git 會保留 `assets/original/` 中檔案的原始位元組。
 
+分享包與本機包都可原封收錄清單中的自製文字（`.txt`）、字型（`.ttf`）、音訊（`.ogg`）及圖片（`.webp`）。
+
 分享包將核對過的內容寫入 `data/<id>.<format>`，並在 `items` 依 ID 列出格式、位元組數與 SHA-256。檔案內容變動、漏列、缺檔或 ID 衝突都會使建置失敗，保留上一次成功的輸出。從 ROM 匯入素材的步驟留待後續 PR。
 
 收到分享包後，可直接驗證封包：

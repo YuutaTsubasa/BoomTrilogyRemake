@@ -13,6 +13,7 @@ return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
+    [LocalCommands.PACK, var directory, var imported] => Pack(directory, LocalBundleReader.DEFAULT_FILE, null, imported),
     [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
     [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
     [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),

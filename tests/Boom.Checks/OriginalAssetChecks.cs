@@ -205,7 +205,7 @@ public sealed class OriginalAssetChecks
     [TestMethod]
     [DataRow("ui.label.json")]
     [DataRow("bad name.json")]
-    [DataRow("label.txt")]
+    [DataRow("label.exe")]
     public void RejectedSourceIncludesItsPath(string name)
     {
         var invalid = Path.Combine(_directory.FullName, ORIGINAL, name);
