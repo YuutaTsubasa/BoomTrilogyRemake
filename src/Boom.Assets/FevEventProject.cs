@@ -4,7 +4,7 @@ using System.Text;
 namespace Boom.Remake.Assets;
 
 public enum PcmEventMode { Once, Repeat }
-public sealed record class FevSoundEvent(string Bank, string Sample, PcmEventMode Mode);
+public readonly record struct FevSoundEvent(string Bank, string Sample, PcmEventMode Mode);
 
 public sealed class FevEventProject
 {
