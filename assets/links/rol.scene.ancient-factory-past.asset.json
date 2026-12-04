@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.ancient-factory-past",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/level03_ancientfactorypast.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}

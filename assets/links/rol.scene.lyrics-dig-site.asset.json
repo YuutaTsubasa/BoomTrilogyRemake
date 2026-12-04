@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.lyrics-dig-site",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/level04_lyricsdigsite.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
