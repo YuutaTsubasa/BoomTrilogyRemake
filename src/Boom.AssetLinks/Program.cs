@@ -7,6 +7,7 @@ const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux";
 
 const string HELP = "--help";
+const string LIST_CRY = "list-cry";
 
 return args switch
 {
@@ -25,6 +26,7 @@ return args switch
     [FstListing.READ, var image, var key, var partition, var partitionKey, var entry] => Report(image, () => FstListing.Copy(image, key, entry, partition, partitionKey)),
     [FstListing.IMAGE, var image, var key, var partition, var partitionKey] => Report(image, () => FstListing.PrintImage(image, key, partition, partitionKey)),
     [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
+    [LIST_CRY, var archive] => Report(archive, () => ListCry(archive)),
     [var directory] => Validate(directory),
     _ => Help()
 };
@@ -126,8 +128,16 @@ static int Help(bool requested = false)
 {
     var status = Usage();
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
+    Console.Error.WriteLine("Wii U CryEngine entries: list-cry <local .stream file>");
     Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
     Console.Error.WriteLine("Wii U file data: read-wux <image> <disc-key-file> [partition partition-key-file] <asset path>");
     Console.Error.WriteLine("Wii U game assets: list-wux <image> <disc-key-file> <common-key-file> | read-wux <image> <disc-key-file> <common-key-file> <asset path>");
     return requested ? SUCCESS : status;
+}
+
+static void ListCry(string archive)
+{
+    var entries = CryArchive.Read(File.ReadAllBytes(archive));
+    Array.ForEach(entries.ToArray(), entry =>
+        Console.WriteLine($"{entry.Variant}\t{entry.Stored.Length}\t{entry.ExpandedLength}\t{entry.Name}"));
 }
