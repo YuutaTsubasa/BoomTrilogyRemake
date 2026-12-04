@@ -44,3 +44,11 @@ Boom.Player capture-lyric opening.boomassets 1500 chase.png
 ```
 
 數字是從追逐開頭起算的 60 Hz 模擬步數。抵達首戰後改用首戰的鏡頭。
+
+要即時遊玩，開一個 Vulkan 視窗：
+
+```powershell
+Boom.Player play-lyric opening.boomassets
+```
+
+模擬固定 60 Hz，按鍵見 README 的「關卡操作」。Esc 或手把 Start 離開，關掉視窗也會結束。目前影片直接跳過，也還沒有聲音。
