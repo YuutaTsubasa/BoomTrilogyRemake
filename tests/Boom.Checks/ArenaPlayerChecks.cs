@@ -18,8 +18,8 @@ public sealed class ArenaPlayerChecks
         public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => player;
     }
 
-    private const int FIRST = 1, NEXT = 2, NO_RINGS = 0, NONE = 0, LANDING = 240;
-    private const float FLOOR = 0f, FULL = 1f, SPEED = 10f, LOW_CEILING = 1.55f, HEAD = 1.45f, TOLERANCE = .00001f;
+    private const int FIRST = 1, NEXT = 2, NO_RINGS = 0, NONE = 0, LANDING = 240, GLIDE = 30;
+    private const float STEP = 1f / RoadChase.HERTZ, FLOOR = 0f, FULL = 1f, SPEED = 10f, LOW_CEILING = 1.55f, HEAD = 1.45f, TOLERANCE = .00001f;
     private const string MOVIE = "last film", SONIC = "Sonic", NODES = "</Nodes>", EDGES = "</Edges>";
     private const string CONTROL_NODE = """<Node Id="14" Class="BRB:CharacterSetInput"/></Nodes>""";
     private const string CONTROL_WIRING = """
@@ -91,20 +91,23 @@ public sealed class ArenaPlayerChecks
 
         var tails = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) { Hero = LyricHero.Tails }.Move(idle with { Jump = true }, FIELD);
         var hold = idle with { HoldJump = true };
-        var peak = _Fall(tails, idle);
-        var hovering = Enumerable.Range(FIRST, ArenaPlayer.HOVER_TICKS).Aggregate(peak, (player, _) => player.Move(hold, FIELD));
-        Assert.AreEqual(ArenaPlayer.HOVER_TICKS, hovering.HoverTicks);
-        Assert.AreEqual(ArenaPlayer.HOVER_LIFT, hovering.FallSpeed);
-        Assert.IsGreaterThan(peak.Feet.Z, hovering.Feet.Z);
-        var spent = hovering.Move(hold, FIELD);
-        Assert.IsLessThan(ArenaPlayer.HOVER_LIFT, spent.FallSpeed);
-        Assert.AreEqual(ArenaPlayer.HOVER_TICKS, spent.HoverTicks);
-        var sonic = _Fall(new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true).Move(idle with { Jump = true }, FIELD), idle).Move(hold, FIELD);
-        Assert.IsLessThan(FLOOR, sonic.FallSpeed);
+        var gliding = Enumerable.Range(FIRST, GLIDE).Aggregate(tails, (player, _) => player.Move(hold, FIELD));
+        Assert.IsTrue(gliding.Gliding);
+        Assert.AreEqual(ArenaPlayer.GLIDE_DESCENT, gliding.FallSpeed);
+        var held = gliding.Move(hold, FIELD);
+        Assert.AreEqual(ArenaPlayer.GLIDE_DESCENT * STEP, held.Feet.Z - gliding.Feet.Z, TOLERANCE);
+        var released = held.Move(idle, FIELD);
+        Assert.IsFalse(released.Gliding);
+        Assert.IsLessThan(ArenaPlayer.GLIDE_DESCENT, released.FallSpeed);
+        var sonic = Enumerable.Range(FIRST, GLIDE).Aggregate(new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true).Move(idle with { Jump = true }, FIELD),
+            (player, _) => player.Move(hold, FIELD));
+        Assert.IsFalse(sonic.Gliding);
+        Assert.IsLessThan(ArenaPlayer.GLIDE_DESCENT, sonic.FallSpeed);
 
+        var spent = Enumerable.Range(FIRST, GLIDE).Aggregate(held, (player, _) => player.Move(hold, FIELD));
         var landed = Enumerable.Range(FIRST, LANDING).Aggregate(spent, (player, _) => player.Move(idle, FIELD));
         Assert.IsTrue(landed.Grounded);
-        Assert.AreEqual(NONE, landed.HoverTicks);
+        Assert.IsFalse(landed.Gliding);
         Assert.IsFalse(landed.TripleJumpUsed);
         Assert.AreEqual(LyricHero.Tails, landed.Hero);
     }
