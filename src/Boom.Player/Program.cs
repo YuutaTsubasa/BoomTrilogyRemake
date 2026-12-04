@@ -6,8 +6,14 @@ using Boom.Remake.Player.Lyric;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
 const string CAPTURE_LYRIC = "capture-lyric";
-if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture] && int.TryParse(tickText, out var ticks))
+if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture])
 {
+    if (!LyricCapture.TryTicks(tickText, out var ticks))
+    {
+        Console.Error.WriteLine("Usage: Boom.Player capture-lyric <local.boomassets> <ticks, 0 or more> <out.png>");
+        return FAILURE;
+    }
+
     try
     {
         using var lyric = new LocalBundleReader(bundlePath);

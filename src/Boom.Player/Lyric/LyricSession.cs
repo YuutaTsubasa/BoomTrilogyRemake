@@ -7,6 +7,7 @@ public sealed class LyricSession(OpeningRun run)
 {
     public const string CHASE_CLIP = "run_fast", ARENA_RUN_CLIP = "run_16", ARENA_IDLE_CLIP = "combat_idle";
     private const float STILL = 1e-6f;
+    private const int FIRST = 0;
     public OpeningRun Run => run;
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
     public int Ticks { get; private set; }
@@ -32,5 +33,15 @@ public sealed class LyricSession(OpeningRun run)
         if (chasing && run.Phase == OpeningPhase.Chase && Moving)
             Forward = Vector3.Normalize(moved);
         Ticks++;
+    }
+
+    public void Advance(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        Enumerable.Range(FIRST, ticks).Aggregate(this, (session, _) =>
+        {
+            session.Step(default, default);
+            return session;
+        });
     }
 }
