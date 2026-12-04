@@ -6,6 +6,7 @@ namespace Boom.Testing;
 public static class SaveWorker
 {
     public const string ARCHIVE = "archive", WRITE = "write", STAGED = "staged";
+    public const string READ = "read", OPENED = "opened", CONTINUE = "continue";
     public const string SLOT = "slot.json", BACKUP = "archive.json", CHECKPOINT = "checkpoint.json";
     private const int SUCCESS = 0, FAILED = 1;
 
@@ -25,6 +26,13 @@ public static class SaveWorker
 
     private static void _Run(string[] args)
     {
+        if (args is [READ])
+        {
+            var fingerprint = AtomicFile.Read(SLOT, _ReadSnapshot) ?? throw new FileNotFoundException("Missing save slot.");
+            Console.WriteLine(fingerprint);
+            return;
+        }
+
         if (args is [ARCHIVE])
         {
             if (!AtomicFile.MoveIf(SLOT, BACKUP, _Confirm))
@@ -34,7 +42,7 @@ public static class SaveWorker
         }
 
         if (args is not [WRITE])
-            throw new ArgumentException("Expected archive or write.");
+            throw new ArgumentException("Expected archive, read or write.");
 
         AtomicFile.Write(SLOT, output =>
         {
@@ -49,5 +57,14 @@ public static class SaveWorker
         var fingerprint = Convert.ToHexString(SHA256.HashData(slot));
         Console.WriteLine(fingerprint);
         return Console.ReadLine() == fingerprint;
+    }
+
+    private static string _ReadSnapshot(Stream slot)
+    {
+        Console.WriteLine(OPENED);
+        if (Console.ReadLine() != CONTINUE)
+            throw new IOException("Snapshot read was interrupted.");
+
+        return Convert.ToHexString(SHA256.HashData(slot));
     }
 }
