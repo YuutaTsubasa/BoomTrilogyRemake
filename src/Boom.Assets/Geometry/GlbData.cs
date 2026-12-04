@@ -65,13 +65,16 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
         return binary.Slice(offset, view.GetProperty(LENGTH_BYTES).GetInt32());
     }
 
-    public T[] Read<T>(JsonElement index, string type, int component, int count) where T : unmanaged
+    public T[] Read<T>(JsonElement index, string type, int component, int count) where T : unmanaged =>
+        Read<T>(index.GetInt32(), type, component, count);
+
+    public T[] Read<T>(int index, string type, int component, int count) where T : unmanaged
     {
-        var accessor = _accessors[index.GetInt32()];
+        var accessor = _accessors[index];
         var view = accessor.GetProperty(VIEW).GetInt32();
         var bytes = View(view);
         if (accessor.GetProperty(ACCESSOR_TYPE).GetString() != type || accessor.GetProperty(COMPONENT).GetInt32() != component
-            || Count(index) != count || bytes.Length != checked(count * Unsafe.SizeOf<T>())
+            || accessor.GetProperty(COUNT).GetInt32() != count || bytes.Length != checked(count * Unsafe.SizeOf<T>())
             || accessor.TryGetProperty(OFFSET, out var offset) && offset.GetInt32() != START
             || accessor.TryGetProperty(NORMALIZED, out var normalized) && normalized.GetBoolean()
             || accessor.TryGetProperty(SPARSE, out _) || _views[view].TryGetProperty(STRIDE, out _))

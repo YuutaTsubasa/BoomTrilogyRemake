@@ -21,12 +21,12 @@ public static class LyricSceneGeometry
     private const int SEPARATOR_LENGTH = 1, TRIANGLES = 4, CORNERS = 3, WHOLE_TRIANGLES = 0;
 
     public static IReadOnlyDictionary<string, CryPart[]> Read(string level, ReadOnlyMemory<byte> bytes) =>
-        GlbData.Open(level, bytes, data => _Meshes(level, data));
+        GlbData.Open(level, bytes, data => Meshes(level, data));
 
     public static LyricSceneAsset ReadScene(string level, ReadOnlyMemory<byte> bytes) =>
-        GlbData.Open(level, bytes, data => new LyricSceneAsset(_Meshes(level, data), LyricBrushLayout.Read(data.Root)));
+        GlbData.Open(level, bytes, data => new LyricSceneAsset(Meshes(level, data), LyricBrushLayout.Read(data.Root)));
 
-    private static Dictionary<string, CryPart[]> _Meshes(string level, GlbData data)
+    internal static Dictionary<string, CryPart[]> Meshes(string level, GlbData data)
     {
         var root = data.Root;
         var scene = root.GetProperty(SCENES)[root.GetProperty(ACTIVE_SCENE).GetInt32()];
