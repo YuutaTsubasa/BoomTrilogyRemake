@@ -29,6 +29,8 @@ public readonly record struct HandheldTextureScroll
     private HandheldTextureScroll(Axis u, Axis v) => (_u, _v) = (u, v);
 
     public bool ScrollsHorizontally => _u.Speed != ZERO;
+    public IEnumerable<double> CyclesPerSecond => new[] { _u, _v }.Where(axis => axis.Speed != ZERO)
+        .Select(axis => Math.Abs((double)axis.Speed) / axis.Limit);
 
     public Vector2 At(double seconds) => new(_u.At(seconds), _v.At(seconds));
 

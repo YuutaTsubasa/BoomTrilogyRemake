@@ -15,6 +15,7 @@ public sealed class HandheldTextureScrollChecks
     private const byte U = 0, UNSUPPORTED = 2;
     private const float START = 0f, EARLY = .125f, U_EARLY = .1875f, V_EARLY = .75f, SECOND = 1f, U_SECOND = 1.5f, V_SECOND = .5f;
     private const float BEFORE = -.25f, U_BEFORE = 1.625f, FULL_CYCLE = 4f;
+    private const double U_HERTZ = .75, V_HERTZ = .5;
 
     [TestMethod]
     public void WrapsBothAxesBeforeQuantizing()
@@ -25,6 +26,16 @@ public sealed class HandheldTextureScrollChecks
         Assert.AreEqual(new Vector2(U_SECOND, V_SECOND), motion.At(SECOND));
         Assert.AreEqual(new Vector2(U_BEFORE, START), motion.At(BEFORE));
         Assert.AreEqual(Vector2.Zero, motion.At(FULL_CYCLE));
+    }
+
+    [TestMethod]
+    public void ReportsThePositiveRepeatRateOfEachActiveAxis()
+    {
+        var u = Convert.FromHexString(CONTINUOUS_U);
+        var v = Convert.FromHexString(STEPPED_V);
+        CollectionAssert.AreEqual(new[] { U_HERTZ, V_HERTZ }, HandheldTextureScroll.Read([u, v]).CyclesPerSecond.ToArray());
+        CollectionAssert.AreEqual(new[] { V_HERTZ }, HandheldTextureScroll.Read([v]).CyclesPerSecond.ToArray());
+        Assert.IsEmpty(default(HandheldTextureScroll).CyclesPerSecond.ToArray());
     }
 
     [TestMethod]
