@@ -8,8 +8,9 @@ namespace Boom.Remake.Player;
 
 internal sealed unsafe class MenuGamepads : IDisposable
 {
+    private sealed record Pad(nint Handle, MenuStick Stick);
     private const int FIRST = 0;
-    private readonly Dictionary<SDL_JoystickID, nint> _handles = [];
+    private readonly Dictionary<SDL_JoystickID, Pad> _pads = [];
     private readonly bool _ready;
     private SDL_JoystickID? _active;
     public MenuControls Controls { get; private set; } = MenuControls.KEYBOARD;
@@ -30,21 +31,28 @@ internal sealed unsafe class MenuGamepads : IDisposable
     public MenuInput? Read(SDL_Event evt)
     {
         var type = (SDL_EventType)evt.type;
-        if (type == SDL_EventType.SDL_EVENT_KEY_DOWN)
+        if (type is SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
             _Keyboard();
         if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED && _ready)
             _Open(evt.gdevice.which);
-        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED && _handles.Remove(evt.gdevice.which, out var removed))
+        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED && _pads.Remove(evt.gdevice.which, out var removed))
         {
-            SDL_CloseGamepad((SDL_Gamepad*)removed);
+            SDL_CloseGamepad((SDL_Gamepad*)removed.Handle);
             if (_active == evt.gdevice.which)
                 _Keyboard();
         }
-        if (type != SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN || !_handles.TryGetValue(evt.gbutton.which, out var handle))
+        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION && (SDL_GamepadAxis)evt.gaxis.axis == SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX
+            && _pads.TryGetValue(evt.gaxis.which, out var axisPad) && axisPad.Stick.Move(evt.gaxis.value, SDL_GetTicks()) is {} move)
+        {
+            _Activate(evt.gaxis.which, axisPad);
+            return move;
+        }
+
+        if (type != SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN || !_pads.TryGetValue(evt.gbutton.which, out var pad))
             return null;
 
         var button = (SDL_GamepadButton)evt.gbutton.button;
-        var label = SDL_GetGamepadButtonLabel((SDL_Gamepad*)handle, button);
+        var label = SDL_GetGamepadButtonLabel((SDL_Gamepad*)pad.Handle, button);
         MenuInput? action = label switch
         {
             SDL_GAMEPAD_BUTTON_LABEL_A or SDL_GAMEPAD_BUTTON_LABEL_CROSS => MenuInput.Confirm,
@@ -63,35 +71,47 @@ internal sealed unsafe class MenuGamepads : IDisposable
         };
         if (action.HasValue)
         {
-            _active = evt.gbutton.which;
-            Controls = SDL_GetGamepadButtonLabel((SDL_Gamepad*)handle, SDL_GAMEPAD_BUTTON_SOUTH) == SDL_GAMEPAD_BUTTON_LABEL_CROSS
-                ? MenuControls.PLAY_STATION : MenuControls.GAMEPAD;
+            pad.Stick.Suspend();
+            _Activate(evt.gbutton.which, pad);
         }
         return action;
     }
 
+    public MenuInput? Repeat() => _active is {} id ? _pads[id].Stick.Repeat(SDL_GetTicks()) : null;
+
+    private void _Activate(SDL_JoystickID id, Pad pad)
+    {
+        if (_active is {} previous && previous != id)
+            _pads[previous].Stick.Suspend();
+        _active = id;
+        Controls = SDL_GetGamepadButtonLabel((SDL_Gamepad*)pad.Handle, SDL_GAMEPAD_BUTTON_SOUTH) == SDL_GAMEPAD_BUTTON_LABEL_CROSS
+            ? MenuControls.PLAY_STATION : MenuControls.GAMEPAD;
+    }
+
     private void _Keyboard()
     {
+        if (_active is {} id && _pads.TryGetValue(id, out var pad))
+            pad.Stick.Suspend();
         _active = null;
         Controls = MenuControls.KEYBOARD;
     }
 
     private void _Open(SDL_JoystickID id)
     {
-        if (_handles.ContainsKey(id))
+        if (_pads.ContainsKey(id))
             return;
 
         var pad = SDL_OpenGamepad(id);
         if (pad == null)
             return;
 
-        _handles.Add(id, (nint)pad);
+        _pads.Add(id, new((nint)pad, new()));
     }
 
     public void Dispose()
     {
-        Array.ForEach(_handles.Values.ToArray(), handle => SDL_CloseGamepad((SDL_Gamepad*)handle));
-        _handles.Clear();
+        Array.ForEach(_pads.Values.ToArray(), pad => SDL_CloseGamepad((SDL_Gamepad*)pad.Handle));
+        _pads.Clear();
         if (!_ready)
             return;
 

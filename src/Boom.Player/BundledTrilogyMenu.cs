@@ -69,14 +69,13 @@ public static unsafe class BundledTrilogyMenu
                     redraw = false;
                 }
                 music?.Finished();
-                SDL_Event evt;
-                if (!SDL_WaitEventTimeout(&evt, moving ? MOVING_MS : IDLE_MS))
-                    return false;
+                SDL_Event evt = default;
+                var received = SDL_WaitEventTimeout(&evt, moving ? MOVING_MS : IDLE_MS);
 
                 var type = (SDL_EventType)evt.type;
                 if (type is SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
                     redraw = true;
-                var input = pads.Read(evt) ?? _Input(evt, window);
+                var input = (received ? pads.Read(evt) ?? _Input(evt, window) : null) ?? pads.Repeat();
                 if (scene.Controls != pads.Controls)
                 {
                     scene.Controls = pads.Controls;
