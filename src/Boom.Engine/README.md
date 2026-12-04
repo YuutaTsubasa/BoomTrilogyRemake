@@ -27,7 +27,11 @@ Boom.AssetLinks read-lyric-road mission.pbxml S01_Road_01 > chase-road.json
 
 同一份任務中的 `brbJumpPadRoad` 可以把玩家從跑道彈向連結的目標。以 `read-lyric-launch-pad <mission.xml> <pad name>` 匯出開場使用的強制弧線跳台。每格移動前將跑道上的角色位置交給 `ChaseLaunchPad.Launch(feet)`，碰到觸發範圍時會得到 `ChaseFlight`。用 `At(frame)` 取得從起點（第 0 格）到目標（第 `Frames` 格）的世界座標，抵達後可依目標在下一條跑道上的最近距離接回。
 
+有 `Area` 的跳台採用任務內的 `BoxMin` 和 `BoxMax`。開場彈射圈缺少這兩項時，沿用已驗證實驗版的碰撞盒，平面半徑 2.25 公尺、半深 1 公尺，沿深度再加上角色碰撞半徑 0.34 公尺。這三個數值來自重製版的互動與地面碰撞實作。
+
 ## 開場操作回放
+
+彈射圈將角色送到它連結的固定目標。落地時對齊第二條跑道離目標最近的取樣點並將橫移歸零，玩家從跑道中央重新換線。
 
 `OpeningChase` 使用開場、第一條跑道、彈射圈與落地跑道四份素材。呼叫 `Step(input)` 會依角色當前位置處理走跑、起跳與落地，用 `Feet` 與 `Changed` 可取得角色位置與狀態更新。`ChaseSegment.Write(stream)` 能在跑道上或飛行中存檔；將 `ChaseSegment.Read(stream)` 的結果傳入建構子即可接續。
 
