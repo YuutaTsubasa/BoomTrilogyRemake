@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.sunken-ruins-road",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/road_h2-r5.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
