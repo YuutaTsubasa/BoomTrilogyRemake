@@ -123,3 +123,5 @@ Boom.AssetLinks cook-lyric-hero assets/links/rol.model.sonic.asset.json C:/games
 ```powershell
 Boom.AssetLinks cook-lyric-hero assets/links/rol.model.sonic.asset.json "C:/games/Rise of Lyric.wux" "C:/games/Rise of Lyric.disckey" C:/games/wiiu-common.key > Sonic.glb
 ```
+
+墳墓首戰的劍士使用 `rol.model.commando-swordsman.asset.json`。以 `cook-lyric-character` 取代 `cook-lyric-hero`，可用同樣的 WUX 或來源目錄將劍士的網格、材質與戰鬥動畫寫成 GLB。

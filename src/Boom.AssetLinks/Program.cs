@@ -5,7 +5,7 @@ using Boom.Remake.Assets.Lyric;
 using Boom.Remake.Assets.WiiU;
 
 const int SUCCESS = 0, FAILURE = 1;
-const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero";
+const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero", COOK_CHARACTER = "cook-lyric-character";
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux";
 
@@ -18,9 +18,9 @@ const string OPENING = "read-lyric-opening";
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
-    [COOK_HERO, var recipe, var image, var discKey, var commonKey] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
+    [COOK_HERO or COOK_CHARACTER, var recipe, var image, var discKey, var commonKey] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
         reader => CookLinkedMotion(recipe, reader.Read))),
-    [COOK_HERO, var recipe, var root] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root))),
+    [COOK_HERO or COOK_CHARACTER, var recipe, var root] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root))),
     [COOK_MOTION, var recipe, var image, var discKey, var commonKey, var rig] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
         reader => CookLinkedMotion(recipe, reader.Read, rig))),
     [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root), rig)),
@@ -49,6 +49,7 @@ return args switch
 
 static int Usage()
 {
+    Console.Error.WriteLine("Stage character bake: cook-lyric-character <character.asset.json> <disc root | image.wux disc.key common.key>");
     Console.Error.WriteLine("Party hero WUX bake: cook-lyric-hero <hero.asset.json> <image.wux> <disc key file> <common key file>");
     Console.Error.WriteLine("Party hero bake: cook-lyric-hero <hero.asset.json> <extracted disc root> (writes GLB to stdout)");
     Console.Error.WriteLine("Animation WUX recipe: cook-lyric-motion <hero.asset.json> <image.wux> <disc key file> <common key file> <bind rig.glb>");
