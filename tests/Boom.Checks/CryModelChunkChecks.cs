@@ -9,7 +9,7 @@ public sealed class CryModelChunkChecks
 {
     private const string MODEL = "43727954656B0000000000000000000014000000"
         + "02000000"
-        + "0B00CCCC00000000400000002A0000001E000000"
+        + "0B00CCCC31080000400000002A0000001E000000"
         + "0000CCCC000000005E0000000700000010000000"
         + "00000000000000000000000000000000"
         + "FFFFFFFE3FC00000FEDC41005859"
@@ -19,6 +19,7 @@ public sealed class CryModelChunkChecks
     private const int NODE_ID = 42, MESH_ID = 7, SHORT_AT = 8, TEXT_AT = 10, TEXT_LENGTH = 4;
     private const int NEGATIVE = -1, OVERLAP = 63, TOO_SHORT = 15, EXPECTED_INT = -2, EXPECTED_SHORT = 0xFEDC;
     private const uint NODE = 0xCCCC000B;
+    private const int NODE_VERSION = 0x0831, MESH_VERSION = 0;
     private const float EXPECTED_FLOAT = 1.5f;
     private const string NAME = "A", SUFFIX = "XY";
     private const int SUFFIX_AT = 12, SUFFIX_LENGTH = 2;
@@ -29,6 +30,8 @@ public sealed class CryModelChunkChecks
         var model = CryModelChunks.Read(Convert.FromHexString(MODEL));
         var node = model[NODE_ID];
         Assert.AreEqual(NODE, node.Type);
+        Assert.AreEqual(NODE_VERSION, node.Version);
+        Assert.AreEqual(MESH_VERSION, model[MESH_ID].Version);
         Assert.AreEqual(EXPECTED_INT, node.Int(INT_AT));
         Assert.AreEqual(EXPECTED_FLOAT, node.Float(FLOAT_AT));
         Assert.AreEqual(EXPECTED_SHORT, node.UInt16(SHORT_AT));
