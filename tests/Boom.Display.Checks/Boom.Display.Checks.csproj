@@ -1,4 +1,9 @@
 <Project Sdk="MSTest.Sdk/4.5.3">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Boom.Player/Boom.Player.csproj" />
+    <None Include="../../assets/links/fi.title.sonic-logo.asset.json;../../assets/links/fi.music.title.asset.json"
+          Link="recipes/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <PropertyGroup>
     <TestingExtensionsProfile>None</TestingExtensionsProfile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
