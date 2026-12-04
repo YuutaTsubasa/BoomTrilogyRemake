@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.river-voyage",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/vehicle_h1-bo.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
