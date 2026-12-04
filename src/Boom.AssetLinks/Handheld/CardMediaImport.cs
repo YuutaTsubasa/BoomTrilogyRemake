@@ -13,7 +13,7 @@ internal static class CardMediaImport
     public static AssetLink Recipe(string recipe, bool waveOnly)
     {
         var link = RecipeDirectory.ReadFile(recipe);
-        if (!waveOnly && link.Kind == AssetKind.LevelIndex)
+        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.CampaignMap)
             return link;
 
         if (link.Game == Game.Rol)
@@ -70,6 +70,17 @@ internal static class CardMediaImport
             var project = new FevEventProject(card.Read(link.Source, _Metadata));
             var source = project.Read(link.Parameters.Selector!);
             return new PcmEvent(link.Parameters.WaveId!, source.Bank, source.Sample, source.Mode).Write;
+        }
+
+        if (link.Kind == AssetKind.CampaignMap)
+        {
+            const string LISTING = "/Scripts/LevelList.xmb", RECORDS = "/Scripts/LevelRecords.xmb", ENGLISH = "/GUI/Strings_English.str";
+            var graph = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
+            var levels = CardLevelDirectory.Read(card, HandheldScriptReader.Read(card.Read(LISTING, _Metadata)));
+            var strings = HandheldStringTable.Read(card.Read(ENGLISH, _Metadata));
+            IEnumerable<HandheldScriptNode>? records = link.Game == Game.Sc ? HandheldScriptReader.Read(card.Read(RECORDS, _Metadata)) : null;
+            var map = HandheldCampaignMap.Read(graph, levels, strings.Resolve, records);
+            return output => JsonSerializer.Serialize(output, map, AssetLink.JSON);
         }
 
         if (link.Kind == AssetKind.LevelIndex)
