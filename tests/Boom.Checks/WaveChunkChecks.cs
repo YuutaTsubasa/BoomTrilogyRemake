@@ -15,6 +15,9 @@ public sealed class WaveChunkChecks
     private const string JUNK = "4a554e4b01000000ff00", LIST = "4c49535404000000494e464f";
     private const string LOOP = "736d706c3c0000000000000000000000000000003c0000000000000000000000000000000100000000000000"
         + "000000000000000000000000010000000000000000000000";
+    private const string TUNING = "0000000000000000000000003c000000000000000000000000000000";
+    private const string NO_LOOPS = "736d706c24000000" + TUNING + "0000000000000000";
+    private const string NO_LOOPS_WITH_DATA = "736d706c25000000" + TUNING + "0000000001000000ff00";
     private static readonly short[] SAMPLES = [short.MinValue, short.MaxValue];
 
     [TestMethod]
@@ -37,6 +40,24 @@ public sealed class WaveChunkChecks
     }
 
     [TestMethod]
+    [DataRow(FORMAT + DATA + NO_LOOPS)]
+    [DataRow(FORMAT + NO_LOOPS_WITH_DATA + DATA)]
+    public void SamplerWithNoLoopsPreservesTheEntireWave(string chunks)
+    {
+        var input = _Wave(chunks);
+        Check(PcmWaveReader.Read(input));
+        Check(PcmWaveReader.Read(input.AsSpan()));
+
+        static void Check(PcmWave wave)
+        {
+            Assert.IsNull(wave.Loop);
+            CollectionAssert.AreEqual(SAMPLES, wave.Samples);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(FORMAT + DATA + "736d706c24000000" + TUNING + "0100000000000000")]
+    [DataRow(FORMAT + DATA + "736d706c24000000" + TUNING + "0000000001000000")]
     [DataRow(FORMAT + DATA + EMPTY)]
     [DataRow(FORMAT + FORMAT + DATA)]
     [DataRow(FORMAT + DATA + LOOP + LOOP)]

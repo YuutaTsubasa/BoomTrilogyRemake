@@ -11,6 +11,7 @@ public static class PcmWaveReader
     private const int CHANNELS = 2, RATE = 4, BYTE_RATE = 8, ALIGN = 12, BITS = 14;
     private const int PCM = 1, SAMPLE_BITS = 16, SAMPLE_BYTES = sizeof(short), MIN_CHANNELS = 1, MIN_RATE = 1, FRAME_REMAINDER = 0;
     private const int SAMPLER_HEADER = 8, SAMPLER_SIZE = 60, LOOP_COUNT = 36, EXTRA_BYTES = 40, NO_EXTRA_DATA = 0, TYPE = 48, START = 52, END = 56;
+    private const int SAMPLER_FIELDS = 36, NO_LOOPS = 0;
     private const int FRACTION = 60, PLAY_COUNT = 64, SINGLE_LOOP = 1, FORWARD = 0, WHOLE_FRAME = 0, INFINITE = 0, END_OFFSET = 1;
     private static readonly byte[] SAMPLER = "smpl"u8.ToArray();
 
@@ -56,6 +57,14 @@ public static class PcmWaveReader
     {
         if (chunk.IsEmpty)
             return null;
+
+        if (chunk.Length >= SAMPLER_HEADER + SAMPLER_FIELDS && _Word(chunk, LOOP_COUNT) == NO_LOOPS)
+        {
+            if (_Word(chunk, EXTRA_BYTES) != chunk.Length - SAMPLER_HEADER - SAMPLER_FIELDS)
+                throw new InvalidDataException("Invalid WAV sampler data length.");
+
+            return null;
+        }
 
         if (chunk.Length != SAMPLER_HEADER + SAMPLER_SIZE || !chunk.StartsWith(SAMPLER) || _Word(chunk, CHUNK_SIZE) != SAMPLER_SIZE
             || _Word(chunk, LOOP_COUNT) != SINGLE_LOOP || _Word(chunk, EXTRA_BYTES) != NO_EXTRA_DATA || _Word(chunk, TYPE) != FORWARD
