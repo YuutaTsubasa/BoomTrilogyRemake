@@ -1,13 +1,17 @@
 using System.Text.Json;
+using System.Xml;
 using Boom.Remake.Assets;
+using Boom.Remake.Assets.Lyric;
 
 const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
+const string ROAD = "read-lyric-road";
 
 return args switch
 {
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
+    [ROAD, var mission, var road] => Report(mission, () => ReadRoad(mission, road)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
@@ -16,7 +20,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | read-lyric-road <mission.xml> <road name>");
     return FAILURE;
 }
 
@@ -60,6 +64,14 @@ static void Read(string bundle, string id)
     output.Write(bytes);
 }
 
+static void ReadRoad(string mission, string road)
+{
+    using var input = File.OpenRead(mission);
+    var definition = CryRoadImporter.Read(input, road);
+    using var output = Console.OpenStandardOutput();
+    definition.Write(output);
+}
+
 static int Recipes(string directory, Func<AssetLink[], int> run)
 {
     if (!Directory.Exists(directory))
@@ -79,7 +91,7 @@ static int Report(string source, Action action)
         action();
         return SUCCESS;
     }
-    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or XmlException)
     {
         Console.Error.WriteLine($"{source}: {ex.Message}");
         return FAILURE;
