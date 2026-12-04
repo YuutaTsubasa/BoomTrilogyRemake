@@ -169,22 +169,26 @@ internal sealed class BundleArchive : IDisposable
     private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
-        var model = item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id) ? new byte[checked((int)item.Length)] : null;
         using var stream = entry.Open();
+        if (item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id))
+        {
+            using var digest = SHA256.Create();
+            using var sink = new CryptoStream(Stream.Null, digest, CryptoStreamMode.Write, leaveOpen: true);
+            GlbData.CopyValidated(item.Id, stream, checked((int)item.Length), sink);
+            sink.FlushFinalBlock();
+            _CheckDigest(item, digest.Hash!);
+            return;
+        }
+
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var blocks = (int)(item.Length / buffer.Length);
-        Enumerable.Range(START, blocks).ToList().ForEach(block => Append(block, buffer.Length));
-        Append(blocks, (int)(item.Length % buffer.Length));
+        Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
+        Append((int)(item.Length % buffer.Length));
         _ExpectEnd(stream, entry.FullName);
         _CheckDigest(item, hash.GetHashAndReset());
-        if (model == null)
-            return;
-
-        GlbData.Validate(item.Id, model);
-
-        void Append(int block, int size)
+        void Append(int size)
         {
-            var bytes = model == null ? buffer.AsSpan(START, size) : model.AsSpan(block * buffer.Length, size);
+            var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
         }
