@@ -41,9 +41,17 @@ internal sealed unsafe class MenuGamepads : IDisposable
             if (_active == evt.gdevice.which)
                 _Keyboard();
         }
-        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION && (SDL_GamepadAxis)evt.gaxis.axis == SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX
-            && _pads.TryGetValue(evt.gaxis.which, out var axisPad) && axisPad.Stick.Move(evt.gaxis.value, SDL_GetTicks()) is {} move)
+        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION && _pads.TryGetValue(evt.gaxis.which, out var axisPad))
         {
+            var move = (SDL_GamepadAxis)evt.gaxis.axis switch
+            {
+                SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX => axisPad.Stick.Move(evt.gaxis.value, SDL_GetTicks()),
+                SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY => axisPad.Stick.MoveVertical(evt.gaxis.value, SDL_GetTicks()),
+                _ => null
+            };
+            if (move == null)
+                return null;
+
             _Activate(evt.gaxis.which, axisPad);
             return move;
         }

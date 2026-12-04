@@ -12,7 +12,9 @@ namespace Boom.Display.Checks;
 public sealed unsafe partial class TrilogyPickerChecks
 {
     [TestMethod]
-    public void VirtualPadNavigatesAndCancelsDeletionBeforeOpeningTheExistingFile()
+    [DataRow(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX)]
+    [DataRow(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY)]
+    public void VirtualPadNavigatesAndCancelsDeletionBeforeOpeningTheExistingFile(SDL_GamepadAxis axis)
     {
         const string TITLE = "Pad input", SAVES = "pad-saves", KEY = "crystal", DATA = "isolated save", ENABLED = "1";
         const ushort BUTTONS = (ushort)SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1, AXES = (ushort)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT;
@@ -41,12 +43,12 @@ public sealed unsafe partial class TrilogyPickerChecks
                 SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH];
             using var bindings = SDL_GetGamepadBindings(pad);
             Assert.IsNotNull(bindings);
-            var horizontal = Enumerable.Range(FIRST, bindings.Count).Select(i => bindings[i])
+            var movement = Enumerable.Range(FIRST, bindings.Count).Select(i => bindings[i])
                 .Single(binding => binding.output_type == SDL_GamepadBindingType.SDL_GAMEPAD_BINDTYPE_AXIS
-                    && binding.output.axis.axis == SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX);
-            Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, horizontal.input.axis.axis, short.MaxValue));
+                    && binding.output.axis.axis == axis);
+            Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, movement.input.axis.axis, short.MaxValue));
             SDL_UpdateJoysticks();
-            Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, horizontal.input.axis.axis, CENTER));
+            Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, movement.input.axis.axis, CENTER));
             SDL_UpdateJoysticks();
             var buttons = Enumerable.Range(FIRST, bindings.Count).Select(i => bindings[i])
                 .Where(binding => binding.output_type == SDL_GamepadBindingType.SDL_GAMEPAD_BINDTYPE_BUTTON)

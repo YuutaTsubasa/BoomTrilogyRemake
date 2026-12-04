@@ -25,6 +25,25 @@ public sealed class MenuStickChecks
     }
 
     [TestMethod]
+    public void HoldingADiagonalMovesOnceAndReleasingTheActiveAxisChangesDirection()
+    {
+        var stick = new MenuStick();
+        Assert.AreEqual(MenuInput.Previous, stick.MoveVertical(short.MinValue, START));
+        Assert.IsNull(stick.Move(short.MaxValue, START));
+        Assert.IsNull(stick.MoveVertical(-HALF, START));
+        Assert.AreEqual(MenuDirection.Up, stick.Direction);
+        Assert.AreEqual(MenuInput.Next, stick.MoveVertical(-DRIFT, START));
+        Assert.AreEqual(MenuDirection.Right, stick.Direction);
+        Assert.IsNull(stick.Repeat(BEFORE_REPEAT));
+        Assert.AreEqual(MenuInput.Next, stick.Repeat(FIRST_REPEAT));
+        Assert.IsNull(stick.Move(DRIFT, FIRST_REPEAT));
+        Assert.IsNull(stick.Direction);
+        Assert.IsNull(stick.Repeat(LATE));
+        Assert.AreEqual(MenuInput.Next, stick.MoveVertical(short.MaxValue, LATE));
+        Assert.AreEqual(MenuDirection.Down, stick.Direction);
+    }
+
+    [TestMethod]
     public void ReleasingReversingAndChangingInputDoNotRepeatTheOldDirection()
     {
         var stick = new MenuStick();
