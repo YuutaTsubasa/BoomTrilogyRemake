@@ -36,4 +36,10 @@ try {
 finally {
     Pop-Location
     if ([IO.File]::Exists($snapshot)) { [IO.File]::Delete($snapshot) }
+    if ([IO.Directory]::Exists($staging)) {
+        $partial = Get-Item -LiteralPath $staging
+        if ($partial.Parent.FullName -eq $work.FullName -and $partial.Name -eq $buildId) {
+            Remove-Item -LiteralPath $partial.FullName -Recurse -Force
+        }
+    }
 }
