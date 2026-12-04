@@ -14,7 +14,7 @@ public static class CryRoadImporter
 
     public static RoadDefinition Read(Stream mission, string name)
     {
-        var matches = XDocument.Load(mission).Descendants(OBJECT)
+        var matches = CryMissionDocument.Read(mission).Descendants(OBJECT)
             .Where(node => (string?)node.Attribute(TYPE) == ROAD && (string?)node.Attribute(NAME) == name)
             .Take(AMBIGUOUS).ToArray();
         if (matches is not [var road])

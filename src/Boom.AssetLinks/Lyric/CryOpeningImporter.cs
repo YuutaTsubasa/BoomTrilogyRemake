@@ -18,7 +18,7 @@ public static class CryOpeningImporter
 
     public static ChaseOpening Read(Stream mission)
     {
-        var document = XDocument.Load(mission);
+        var document = CryMissionDocument.Read(mission);
         var scene = new CryOpeningScene(document);
         var graphs = scene.Entities.Select(entity => entity.Element(GRAPH))
             .Where(graph => (string?)graph?.Attribute(ENABLED) == ON).Select(graph => _Edges(graph!)).ToArray();
