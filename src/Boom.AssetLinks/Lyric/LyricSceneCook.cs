@@ -30,10 +30,13 @@ public static class LyricSceneCook
         using var source = new MemoryStream(Required(prefix + MISSION).ToArray(), writable: false);
         var mission = CryMissionDocument.Read(source);
         var placed = brushes.Concat(CryMissionGeometry.Read(mission));
-        Write(level, CryEnvironmentLight.Read(mission), placed, [RING], path => Read(path.Replace(LEVEL, prefix, StringComparison.OrdinalIgnoreCase)), Material, Read, output, missing);
+        Write(level, CryEnvironmentLight.Read(mission), placed, [RING], Read, Material, Read, output, missing);
 
-        ReadOnlyMemory<byte>? Read(string path) => archives.Select(a => a.Value.TryGetValue(path, out var entry) ? (CryArchiveEntry?)entry : null)
-            .FirstOrDefault(e => e != null)?.Decode();
+        ReadOnlyMemory<byte>? Read(string path)
+        {
+            var name = path.Replace(LEVEL, prefix, StringComparison.OrdinalIgnoreCase);
+            return archives.Select(a => a.Value.TryGetValue(name, out var entry) ? (CryArchiveEntry?)entry : null).FirstOrDefault(e => e != null)?.Decode();
+        }
         ReadOnlyMemory<byte> Required(string path) => Read(path) ?? throw new InvalidDataException($"Missing Wii U level asset {path}.");
 
         XElement? Material(string path)
