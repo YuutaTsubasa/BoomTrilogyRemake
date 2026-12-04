@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.movie.arena-exit",
+  "game": "rol",
+  "kind": "movie",
+  "source": "/content/Sonic_Crytek/Movies/L01-10.bk2",
+  "format": "mp4",
+  "parameters": {}
+}

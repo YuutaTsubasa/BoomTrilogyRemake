@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.movie.intro",
+  "game": "rol",
+  "kind": "movie",
+  "source": "/content/Sonic_Crytek/Movies/L01-01_merge.bk2",
+  "format": "mp4",
+  "parameters": {}
+}
