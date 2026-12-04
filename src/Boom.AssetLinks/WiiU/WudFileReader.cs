@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 namespace Boom.Remake.Assets.WiiU;
 
-public sealed class WudFileReader : IDisposable
+public sealed partial class WudFileReader : IDisposable
 {
     private const byte RAW = 0, RAW_STREAM = 1;
     private const int START = 0, BLOCK = 16, ROUND_UP = BLOCK - 1, CHUNK = 128 * 1024, CHUNK_ROUND_UP = CHUNK - 1;
@@ -44,7 +44,7 @@ public sealed class WudFileReader : IDisposable
         if (file.Offset > section.Length - file.Length || section.Offset > _partitionLength)
             throw new InvalidDataException($"File exceeds its Wii U section: {path}");
 
-        if (section.HashType is not (RAW or RAW_STREAM))
+        if (section.HashType is not (RAW or RAW_STREAM or INTERLEAVED))
             throw new InvalidDataException($"Unsupported Wii U section hash mode {section.HashType}.");
 
         if (file.Length == START)
@@ -52,9 +52,16 @@ public sealed class WudFileReader : IDisposable
 
         var physicalEnd = Table.Sections.Where(s => s.Offset > section.Offset)
             .Select(s => s.Offset).Append(_partitionLength).Min();
+        var available = physicalEnd - section.Offset;
+        if (section.HashType == INTERLEAVED)
+        {
+            _CopyInterleaved(_partitionStart + section.Offset, available, file, destination);
+            return;
+        }
+
         var aligned = file.Offset / BLOCK * BLOCK;
         var end = (file.Offset + file.Length + ROUND_UP) / BLOCK * BLOCK;
-        if (end > physicalEnd - section.Offset)
+        if (end > available)
             throw new InvalidDataException($"Encrypted file exceeds its Wii U section: {path}");
 
         _CopyLinear(_partitionStart + section.Offset, file, aligned, end, destination);

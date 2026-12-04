@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Boom.Checks;
 
 [TestClass]
-public sealed class WudFileReaderChecks
+public sealed partial class WudFileReaderChecks
 {
     private const int SECTOR = 0x8000, DATA_SECTOR = 2, DATA_SECTORS = 5, BLOCK = 16, RAW_STREAM = 1;
     private const int FIRST = 0, ONE = 1, INDEX = 1, AFTER_CHAIN = 23, TEST_LENGTH = 140003;
@@ -60,7 +60,7 @@ public sealed class WudFileReaderChecks
         Assert.AreEqual((long)FIRST, output.Length);
     }
 
-    private static MemoryStream _Image(byte[] payload, int offset, int length, int sectors)
+    private static MemoryStream _Image(byte[] payload, int offset, int length, int sectors, byte mode = RAW_STREAM)
     {
         const uint VOLUME_MAGIC = 0xcc93a4f5, TABLE_MAGIC = 0x46535400;
         const int SECTOR_SIZE = 4, SIZE = 0x14, LOCATION = 0x18, SECTION_COUNT = 8, HEADER = 32;
@@ -74,7 +74,7 @@ public sealed class WudFileReaderChecks
         var section = HEADER + INDEX * SECTION_BYTES;
         Put(table, section, DATA_SECTOR);
         Put(table, section + SECTION_LENGTH, sectors);
-        table[section + MODE] = RAW_STREAM;
+        table[section + MODE] = mode;
         table[ROOT] = ONE;
         Put(table, ROOT + ENTRY_SIZE, ENTRIES);
         Put(table, FILE + OFFSET, offset);
