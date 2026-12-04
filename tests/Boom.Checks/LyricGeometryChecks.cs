@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Boom.Checks;
 
 [TestClass]
-public sealed class LyricGeometryChecks
+public sealed partial class LyricGeometryChecks
 {
     private const string LEVEL = "example", MESH = "objects/arch.cgf", MATERIAL = "stone/trim";
     private const int SLOT = 7, FIRST = 0, SECOND = 1, THIRD = 2, WORD = 4, HEADER_BYTES = 28, BUFFER_BYTES = 102;

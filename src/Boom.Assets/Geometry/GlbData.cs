@@ -90,4 +90,13 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
 
         return indices;
     }
+
+    public static T Packed<T>(JsonElement value) where T : unmanaged
+    {
+        var values = value.EnumerateArray().Select(item => item.GetSingle()).ToArray();
+        if (values.Length != Unsafe.SizeOf<T>() / WORD || !values.All(float.IsFinite))
+            throw new InvalidDataException("Invalid packed float field.");
+
+        return MemoryMarshal.Cast<float, T>(values)[START];
+    }
 }

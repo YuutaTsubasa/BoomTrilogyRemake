@@ -6,6 +6,7 @@ namespace Boom.Remake.Assets;
 
 public sealed record CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices)
 {
+    public LyricSurface? Surface { get; init; }
     public LyricDiffuseImage? DiffuseImage { get; init; }
 }
 
@@ -63,7 +64,7 @@ public static class LyricSceneGeometry
             return new(material[prefix.Length..separator], slot, Attribute(vectors, position, VEC3, count),
                 Attribute(vectors, attributes.GetProperty(NORMAL), VEC3, count),
                 Attribute(coords, attributes.GetProperty(UV), VEC2, count), data.Indices(indices, elements, count))
-                { DiffuseImage = images.ForMaterial(binding) };
+                { DiffuseImage = images.ForMaterial(binding), Surface = LyricSurface.FromMaterial(binding) };
         }
 
         T[] Attribute<T>(Dictionary<int, T[]> cache, JsonElement index, string type, int count) where T : unmanaged
