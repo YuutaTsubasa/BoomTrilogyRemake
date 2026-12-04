@@ -66,7 +66,7 @@ public static unsafe class BundledOpeningMovie
                 var type = (SDL_EventType)evt.type;
                 if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle))
                     ended = PlaybackEnd.Closed;
-                if (pads.Read(evt) is MenuInput.Confirm or MenuInput.Back || type == SDL_EventType.SDL_EVENT_KEY_DOWN && !evt.key.repeat
+                if (pads.Read(evt) is MenuInput.Confirm or MenuInput.Back || window.IsKeyPress(evt)
                     && evt.key.scancode is SDL_Scancode.SDL_SCANCODE_ESCAPE or SDL_Scancode.SDL_SCANCODE_RETURN or SDL_Scancode.SDL_SCANCODE_SPACE)
                     ended = PlaybackEnd.Skipped;
                 return ended != PlaybackEnd.Completed;
