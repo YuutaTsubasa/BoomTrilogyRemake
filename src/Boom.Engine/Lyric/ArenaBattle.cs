@@ -6,7 +6,7 @@ public sealed record ArenaBattleEvents(ImmutableArray<ArenaSpawn> Spawned, strin
 
 public sealed class ArenaBattle(ArenaBattlePlan plan)
 {
-    private const int START = 0, ONE = 1;
+    private const int ARRIVAL_TICK = 0, TICK_STEP = 1;
     private ImmutableHashSet<ArenaEnemyId> _defeated = [];
     private int? _reinforcedAt;
     private int? _clearedAt;
@@ -21,9 +21,9 @@ public sealed class ArenaBattle(ArenaBattlePlan plan)
             return new([]);
 
         var previous = Tick;
-        var tick = checked(previous + ONE);
+        var tick = checked(previous + TICK_STEP);
         var phase = _reinforcedAt.HasValue ? plan.Reinforcements : plan.Opening;
-        var available = phase.Enemies.Where(spawn => (long)spawn.ActivationTick + (_reinforcedAt ?? START) + spawn.DelayTicks <= previous)
+        var available = phase.Enemies.Where(spawn => (long)spawn.ActivationTick + (_reinforcedAt ?? ARRIVAL_TICK) + spawn.DelayTicks <= previous)
             .Select(spawn => spawn.Id).ToHashSet();
         var deaths = defeated.ToImmutableHashSet();
         if (!deaths.IsSubsetOf(available) || deaths.Overlaps(_defeated))
