@@ -14,12 +14,13 @@ internal sealed unsafe class PortableTitleMovie : TitleMovie
     private int _index = UNREAD;
     public PlayerTexture Texture { get; }
 
-    public PortableTitleMovie(SDL_Renderer* renderer, byte[] clip)
+    public PortableTitleMovie(SDL_Renderer* renderer, LocalMovieFile file)
     {
-        _count = TitleSamples.Count(clip);
-        _file = new(clip);
+        _file = file;
         try
         {
+            using var input = File.OpenRead(file.FilePath);
+            _count = TitleSamples.Count(input);
             _Open(TimeSpan.Zero);
             Texture = new(renderer, _frames);
         }
@@ -65,7 +66,7 @@ internal sealed unsafe class PortableTitleMovie : TitleMovie
     public void Dispose()
     {
         Texture?.Dispose();
-        _pipe?.Dispose();
-        _file.Dispose();
+        try { _pipe?.Dispose(); }
+        finally { _file.Dispose(); }
     }
 }
