@@ -13,7 +13,7 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor GUARDED_THROW = _Rule("YTS0014", "Guard the throw with a decision");
     private static readonly DiagnosticDescriptor MAGIC_LITERAL = _Rule("YTS0015", "Give the literal a domain name");
     private static readonly DiagnosticDescriptor MORE_ROOM = _Rule("YTS0016", "Leave a blank line after the guard");
-    private static readonly DiagnosticDescriptor RECORD_KIND = _Rule("YTS0018", "Use 'readonly record struct' for small values or explicitly declare 'record class' for reference semantics");
+    private static readonly DiagnosticDescriptor RECORD_KIND = _Rule("YTS0018", "Use a record struct for values or a class for reference types");
     private const int MAX_LINES = 400;
     private const int NO_LINES = 0, ONE_LINE = 1;
     private const string CATEGORY = "Style", WRITE = "Write", WRITE_LINE = "WriteLine";
@@ -36,8 +36,7 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private static void _RecordKind(SyntaxNodeAnalysisContext context)
     {
         var record = (RecordDeclarationSyntax)context.Node;
-        if (record.ClassOrStructKeyword.IsKind(SyntaxKind.None))
-            context.ReportDiagnostic(Diagnostic.Create(RECORD_KIND, record.Keyword.GetLocation()));
+        context.ReportDiagnostic(Diagnostic.Create(RECORD_KIND, record.Keyword.GetLocation()));
     }
 
     private static DiagnosticDescriptor _Rule(string id, string message) =>

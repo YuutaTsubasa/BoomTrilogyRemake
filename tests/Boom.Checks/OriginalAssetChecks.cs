@@ -35,6 +35,17 @@ public sealed class OriginalAssetChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
+    public void PacksAndVerifiesApprovedOriginalWithoutRecipes()
+    {
+        const string VERIFY = "verify-share";
+        var links = _directory.CreateSubdirectory(RECIPES).FullName;
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, links, Output, Manifest).ExpectExit(SUCCESS);
+        CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output).ExpectExit(SUCCESS);
+        using var reader = new ShareBundleReader(Output);
+        CollectionAssert.AreEqual(File.ReadAllBytes(Source), reader.ReadOriginal(ID));
+    }
+
+    [TestMethod]
     public void ReadsFromBundleAfterSourceIsRemoved()
     {
         _Pack().ExpectExit(SUCCESS);
@@ -205,7 +216,7 @@ public sealed class OriginalAssetChecks
     [TestMethod]
     [DataRow("ui.label.json")]
     [DataRow("bad name.json")]
-    [DataRow("label.txt")]
+    [DataRow("label.exe")]
     public void RejectedSourceIncludesItsPath(string name)
     {
         var invalid = Path.Combine(_directory.FullName, ORIGINAL, name);

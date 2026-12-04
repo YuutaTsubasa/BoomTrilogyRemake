@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Boom.Remake.Assets;
 
-public sealed record class CryModelChunk(uint Type, ReadOnlyMemory<byte> Data)
+public readonly record struct CryModelChunk(uint Type, ReadOnlyMemory<byte> Data)
 {
     private const byte TERMINATOR = 0;
     private const int MISSING = -1;

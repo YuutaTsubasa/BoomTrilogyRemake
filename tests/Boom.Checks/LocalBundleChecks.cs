@@ -9,7 +9,7 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class LocalBundleChecks
 {
-    private const string PACK = "pack-local", VERIFY = "verify-local", READ = "read-local", BUNDLE = "boom.assets.zip";
+    private const string PACK = "pack-local", VERIFY = "verify-local", READ = "read-local", BUNDLE = "boom.boomassets", LEGACY = "boom.assets.zip";
     private const string RECIPES = "recipes", RECIPE = "sc.campaign.map.asset.json", ID = "sc.campaign.map", PAYLOAD = "sc.campaign.map.json";
     private const string CONTENT = "{}", INDEX = "catalog.json", ITEMS = "items", FORMAT = "format";
     private const int OK = 0, FAILURE = 1;
@@ -27,6 +27,24 @@ public sealed class LocalBundleChecks
 
     [TestCleanup]
     public void CleanUp() => _directory.Delete(recursive: true);
+
+    [TestMethod]
+    public void LocalBuildUsesOnlyApprovedOriginalWhenRecipesAreEmpty()
+    {
+        const string ORIGINAL = "original", LABEL = "label", FILE = "label.json", MANIFEST = "share.json";
+        const int VERSION = 1;
+        var empty = _directory.CreateSubdirectory(RECIPES).FullName;
+        var source = Path.Combine(_directory.CreateSubdirectory(ORIGINAL).FullName, FILE);
+        var manifest = Path.Combine(_directory.FullName, MANIFEST);
+        File.WriteAllText(source, CONTENT);
+        var bytes = File.ReadAllBytes(source);
+        File.WriteAllText(manifest, JsonSerializer.Serialize(new { version = VERSION,
+            items = new Dictionary<string, string> { [LABEL] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) } }));
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, empty, empty, Output, manifest).ExpectExit(OK);
+        using var reader = new LocalBundleReader(Output);
+        reader.Verify();
+        CollectionAssert.AreEqual(bytes, reader.Read(LABEL));
+    }
 
     [TestMethod]
     public void RuntimeReadsByIdAfterInputsRemoved()
@@ -56,10 +74,13 @@ public sealed class LocalBundleChecks
     [DataRow("format", "format differs")]
     [DataRow("extra", "Game prefix is reserved")]
     [DataRow("digest", "SHA-256 mismatch")]
+    [DataRow("null-item", "$.items[0]")]
+    [DataRow("missing-length", "length")]
     public void RejectsInconsistentCatalogs(string change, string diagnostic)
     {
         const string MISSING = "missing", EXTRA = "extra", DIGEST = "digest", XML = "xml", NEW_ID = "sc.unlisted", SHA = "sha256", ID_KEY = "id";
         const int SHA_LENGTH = 64;
+        const string NULL_ITEM = "null-item", MISSING_LENGTH = "missing-length", LENGTH = "length";
         const char ZERO = '0';
         using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
         {
@@ -75,6 +96,8 @@ public sealed class LocalBundleChecks
                 case FORMAT: item[FORMAT] = XML; break;
                 case EXTRA: item[ID_KEY] = NEW_ID; break;
                 case DIGEST: item[SHA] = new string(ZERO, SHA_LENGTH); break;
+                case NULL_ITEM: items.Clear(); items.Add((JsonNode?)null); break;
+                case MISSING_LENGTH: item.AsObject().Remove(LENGTH); break;
             }
             index.Delete();
             using var replacement = archive.CreateEntry(INDEX).Open();
@@ -83,6 +106,22 @@ public sealed class LocalBundleChecks
         var failed = CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output);
         failed.ExpectExit(FAILURE);
         Assert.Contains(diagnostic, failed.Error);
+    }
+
+    [TestMethod]
+    public void DefaultNameAndExplicitLegacyNameProduceIdenticalArchives()
+    {
+        var expected = File.ReadAllBytes(Output);
+        File.Delete(Output);
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName).ExpectExit(OK);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(Output));
+        var legacy = Path.Combine(_directory.FullName, LEGACY);
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName, legacy).ExpectExit(OK);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(legacy));
+        CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, legacy).ExpectExit(OK);
+        var read = CheckProcess.Dotnet(_directory.FullName, APP, READ, legacy, ID);
+        read.ExpectExit(OK);
+        Assert.AreEqual(CONTENT, read.Output);
     }
 
     private CheckProcess _Pack() => CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName, Output);

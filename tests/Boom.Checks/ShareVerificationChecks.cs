@@ -67,12 +67,15 @@ public sealed class ShareVerificationChecks
     }
 
     [TestMethod]
-    public void EmptyRecipeListHasItsOwnDiagnostic()
+    public void EmptyCatalogHasItsOwnDiagnostic()
     {
         const string MESSAGE = "at least one recipe";
         var catalog = _Catalog();
         catalog[RECIPES]!.AsArray().Clear();
-        _Reject(catalog, MESSAGE);
+        catalog[ITEMS]!.AsArray().Clear();
+        var result = _Verify(catalog, []);
+        result.ExpectExit(FAILURE);
+        Assert.Contains(MESSAGE, result.Error);
     }
 
     [TestMethod]

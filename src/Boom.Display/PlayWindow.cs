@@ -37,9 +37,15 @@ public sealed unsafe class PlayWindow : IDisposable
         finally { SDL_DestroyRenderer(renderer); }
     }
 
+    public bool IsKeyPress(SDL_Event evt) => (SDL_EventType)evt.type == SDL_EventType.SDL_EVENT_KEY_DOWN
+        && !evt.key.repeat && Handle != null && evt.key.windowID == SDL_GetWindowID(Handle);
+
     public static bool Quit(SDL_Event evt, PlayWindow? shared)
     {
-        if ((SDL_EventType)evt.type != SDL_EventType.SDL_EVENT_QUIT)
+        var type = (SDL_EventType)evt.type;
+        var windowClose = type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED
+            && shared != null && shared.Handle != null && evt.window.windowID == SDL_GetWindowID(shared.Handle);
+        if (type != SDL_EventType.SDL_EVENT_QUIT && !windowClose)
             return false;
 
         if (shared != null)

@@ -88,8 +88,8 @@ internal sealed class BundleArchive : IDisposable
         if (catalog.Mode != mode)
             throw new InvalidDataException($"Expected CatalogMode {mode}, found {catalog.Mode}.");
 
-        if (!catalog.Recipes.Any())
-            throw new InvalidDataException("The catalog must contain at least one recipe.");
+        if (!catalog.Recipes.Any() && !catalog.Items.Any())
+            throw new InvalidDataException("The catalog must contain at least one recipe or original asset.");
 
         var recipes = new Dictionary<string, AssetFormat>(StringComparer.Ordinal);
         Array.ForEach(catalog.Recipes, recipe =>
@@ -144,21 +144,21 @@ internal sealed class BundleArchive : IDisposable
     private static void _CheckItem(BundleItem item, HashSet<string> ids, Dictionary<string, AssetFormat> recipes, CatalogMode mode)
     {
         const int SHA256_DIGITS = SHA256.HashSizeInBytes * 2;
-        if (item == null)
-            throw new InvalidDataException("Null item in the share catalog.");
-
         if (AssetLink.IdError(item.Id) is string error)
             throw new InvalidDataException($"Original asset '{item.Id}': {error}");
 
         if (!ids.Add(item.Id))
             throw new InvalidDataException($"Duplicate original asset ID {item.Id}.");
 
+        if (!BundleItem.SupportsFormat(item.Format))
+            throw new InvalidDataException($"Unsupported bundle item format for {item.Id}: {item.Format}.");
+
         if (AssetLink.IsReserved(item.Id))
         {
             if (mode == CatalogMode.Share || !recipes.Remove(item.Id, out var format))
                 throw new InvalidDataException($"Game prefix is reserved: {item.Id}.");
 
-            if (item.Format != format)
+            if (item.Format != RecipeEnum<AssetFormat>.Name(format))
                 throw new InvalidDataException($"Converted asset format differs from recipe {item.Id}.");
         }
         ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
