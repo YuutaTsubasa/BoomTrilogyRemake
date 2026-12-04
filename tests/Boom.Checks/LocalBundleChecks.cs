@@ -29,6 +29,24 @@ public sealed class LocalBundleChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
+    public void LocalBuildUsesOnlyApprovedOriginalWhenRecipesAreEmpty()
+    {
+        const string ORIGINAL = "original", LABEL = "label", FILE = "label.json", MANIFEST = "share.json";
+        const int VERSION = 1;
+        var empty = _directory.CreateSubdirectory(RECIPES).FullName;
+        var source = Path.Combine(_directory.CreateSubdirectory(ORIGINAL).FullName, FILE);
+        var manifest = Path.Combine(_directory.FullName, MANIFEST);
+        File.WriteAllText(source, CONTENT);
+        var bytes = File.ReadAllBytes(source);
+        File.WriteAllText(manifest, JsonSerializer.Serialize(new { version = VERSION,
+            items = new Dictionary<string, string> { [LABEL] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) } }));
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, empty, empty, Output, manifest).ExpectExit(OK);
+        using var reader = new LocalBundleReader(Output);
+        reader.Verify();
+        CollectionAssert.AreEqual(bytes, reader.Read(LABEL));
+    }
+
+    [TestMethod]
     public void RuntimeReadsByIdAfterInputsRemoved()
     {
         File.Delete(Path.Combine(_directory.FullName, RECIPE));

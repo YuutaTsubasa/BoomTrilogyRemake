@@ -4,11 +4,11 @@ namespace Boom.Remake.Assets;
 
 internal static class RecipeDirectory
 {
-    public static AssetLink[] Read(string directory)
+    public static AssetLink[] Read(string directory, bool allowEmpty)
     {
         const string PATTERN = "*.asset.json";
         var paths = Directory.GetFiles(directory, PATTERN, SearchOption.AllDirectories);
-        if (!paths.Any())
+        if (!allowEmpty && !paths.Any())
             throw new InvalidDataException($"No {PATTERN} recipes found.");
 
         var recipes = new Dictionary<string, AssetLink>(StringComparer.Ordinal);

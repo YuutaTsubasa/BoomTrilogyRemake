@@ -88,8 +88,8 @@ internal sealed class BundleArchive : IDisposable
         if (catalog.Mode != mode)
             throw new InvalidDataException($"Expected CatalogMode {mode}, found {catalog.Mode}.");
 
-        if (!catalog.Recipes.Any())
-            throw new InvalidDataException("The catalog must contain at least one recipe.");
+        if (!catalog.Recipes.Any() && !catalog.Items.Any())
+            throw new InvalidDataException("The catalog must contain at least one recipe or original asset.");
 
         var recipes = new Dictionary<string, AssetFormat>(StringComparer.Ordinal);
         Array.ForEach(catalog.Recipes, recipe =>

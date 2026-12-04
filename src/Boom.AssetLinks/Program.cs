@@ -55,18 +55,16 @@ static int Validate(string directory)
 
 static int Pack(string directory, string output, string? manifest, string? imported = null)
 {
-    return Recipes(directory, links =>
-    {
-        OriginalAsset[] originals = [];
-        if (manifest != null && Report(manifest, () => originals = OriginalAsset.Load(manifest)) == FAILURE)
-            return FAILURE;
+    OriginalAsset[] originals = [];
+    if (manifest != null && Report(manifest, () => originals = OriginalAsset.Load(manifest)) == FAILURE)
+        return FAILURE;
 
-        return Report(output, () =>
+    return Recipes(directory, links =>
+        Report(output, () =>
         {
             AssetBundleWriter.Write(output, links, originals, imported);
             Console.WriteLine($"Packed {links.Length} asset links into {output}.");
-        });
-    });
+        }), allowEmpty: originals.Any());
 }
 
 static void Verify(string bundle)
@@ -84,13 +82,13 @@ static void Read(string bundle, string id)
     output.Write(bytes);
 }
 
-static int Recipes(string directory, Func<AssetLink[], int> run)
+static int Recipes(string directory, Func<AssetLink[], int> run, bool allowEmpty = false)
 {
     if (!Directory.Exists(directory))
         return Usage();
 
     AssetLink[] links = [];
-    if (Report(directory, () => links = RecipeDirectory.Read(directory)) == FAILURE)
+    if (Report(directory, () => links = RecipeDirectory.Read(directory, allowEmpty)) == FAILURE)
         return FAILURE;
 
     return run(links);
