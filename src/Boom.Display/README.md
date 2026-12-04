@@ -16,4 +16,6 @@ Linux CI 另外在 Xvfb 虛擬顯示器用 Mesa 軟體 Vulkan 跑視窗交接測
 
 關卡進入時以視窗的 `Handle` 建立 `using var pad = new LevelGamepad(window.Handle)`。逐一將 SDL 事件交給 `Handle`。每個模擬步可用 `Pressed` 讀取新按鍵、`Held` 讀取長按、`Axis` 讀取排除死區後的搖桿值。完成該步後呼叫 `FinishStep()`，因此即使兩幀之間按下又放開也能觸發一次。用完先釋放手把，再關閉視窗。
 
+鍵盤用 `new LevelKeyboard(window.Handle)`，同樣把事件交給 `Handle`，以 `Held`、`Pressed` 讀取掃描碼，每步結束呼叫 `FinishStep()`。按住時的自動重複不算新按鍵。視窗失焦會清除按住與尚未消費的按鍵，失焦期間的按鍵不會補算。
+
 同時連接多支手把時，第一支按鍵或推動搖桿超過死區的手把取得控制權，拔除後其他手把可接手。視窗失焦會清除尚未消費的按鍵，失焦期間回傳中立輸入。
