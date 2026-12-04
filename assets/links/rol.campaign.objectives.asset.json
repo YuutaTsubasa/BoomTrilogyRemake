@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.campaign.objectives",
+  "game": "rol",
+  "kind": "objective-index",
+  "source": "/content/Sonic_Crytek/global.wiiu.stream",
+  "format": "json",
+  "parameters": {}
+}
