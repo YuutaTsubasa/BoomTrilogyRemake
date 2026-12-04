@@ -47,13 +47,13 @@ public static unsafe class BundleMediaScreen
                 return false;
 
             var type = (SDL_EventType)evt.type;
-            if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle))
+            if (PlayWindow.Quit(evt, window))
             {
                 end = PlaybackEnd.Closed;
                 return true;
             }
 
-            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && evt.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE)
+            if (window.IsKeyPress(evt) && evt.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE)
             {
                 end = PlaybackEnd.Skipped;
                 return true;
