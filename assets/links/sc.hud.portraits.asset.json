@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.hud.portraits",
+  "game": "sc",
+  "kind": "texture",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "CharSelect_C.tga"
+  }
+}
