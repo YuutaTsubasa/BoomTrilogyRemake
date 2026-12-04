@@ -16,7 +16,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind == AssetKind.TreasureIndex)
+        if (!waveOnly && link.Kind is AssetKind.TreasureIndex or AssetKind.WeatherFilter)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -53,6 +53,15 @@ internal static class CardMediaImport
         {
             var texture = card.Read(link.Source, (source, length) => AsanTexture.Read(source, length, link.Parameters.Selector!));
             return destination => destination.Write(PngImage.Encode(texture));
+        }
+
+        if (link.Kind == AssetKind.WeatherFilter)
+        {
+            var zones = card.Read(link.Source, (source, length) => HandheldWeatherArchive.Read(source, length, link.Parameters.Selector!));
+            if (zones is [])
+                throw new InvalidDataException($"No placed weather filter {link.Parameters.Selector} for {link.Id}.");
+
+            return destination => HandheldWeatherCatalog.Write(destination, zones);
         }
 
         if (link.Kind == AssetKind.TreasureIndex)

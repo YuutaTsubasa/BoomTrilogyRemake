@@ -11,6 +11,9 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("sc.beach.weather", """{"parameters":{"selector":"../other"}}""", "selector"),
+        ("sc.beach.weather", """{"format":"png"}""", "format"),
+        ("sc.beach.weather", """{"source":"/Other/All_Combined.asan.cooked"}""", "source"),
         ("sc.movie.intro", """{"parameters":{"selector":"track"}}""", "selector"),
         ("sc.movie.intro", """{"source":"/Movies/MOV01_FireIceIntro.moflex"}""", "opening movie"),
         ("fi.movie.intro", """{"format":"wav"}""", "format"),
