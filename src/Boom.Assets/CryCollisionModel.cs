@@ -13,9 +13,8 @@ public sealed record CryCollisionShape(ImmutableArray<Vector3> Vertices, Immutab
 public static class CryCollisionModel
 {
     private const uint NODE = 0xcccc000b, MESH = 0xcccc0000, PHYSICS = 0xcccc0018;
-    private const int NODE_MESH = 64, NODE_MATERIAL = 76, NODE_MATRIX = 84, PHYSICS_LINK = 92, MATERIAL_NAME = 8, NAME_BYTES = 128;
-    private const int X = 0, Y = 1, Z = 2, ROW = 4, THIRD_ROW = 8, TRANSLATION = 12, USED_COMPONENTS = 15, COMPONENT = sizeof(float);
-    private const float CM_TO_METRES = .01f, AFFINE_W = 1f, BASIS_W = 0f;
+    private const int NODE_MESH = 64, NODE_MATERIAL = 76, PHYSICS_LINK = 92, MATERIAL_NAME = 8, NAME_BYTES = 128;
+    private const int COMPONENT = sizeof(float);
 
     public static ImmutableArray<CryCollisionShape> Read(ReadOnlyMemory<byte> model)
     {
@@ -40,10 +39,7 @@ public static class CryCollisionModel
             if (shape == null)
                 return null;
 
-            if (node.Data.Length < NODE_MATRIX + USED_COMPONENTS * COMPONENT)
-                throw new InvalidDataException("Truncated node transform.");
-
-            var transform = _Transform(node);
+            var transform = CryMeshStreams.NodeTransform(node);
             var vertices = shape.Vertices.Select(vertex => Vector3.Transform(vertex, transform)).ToImmutableArray();
             if (vertices.Any(vertex => !float.IsFinite(vertex.X) || !float.IsFinite(vertex.Y) || !float.IsFinite(vertex.Z)))
                 throw new InvalidDataException("Non-finite physics vertices or node transform.");
@@ -59,12 +55,5 @@ public static class CryCollisionModel
                 Material = material?.Text(MATERIAL_NAME, NAME_BYTES) ?? string.Empty
             };
         }).OfType<CryCollisionShape>().ToImmutableArray();
-    }
-
-    private static Matrix4x4 _Transform(CryModelChunk node)
-    {
-        float At(int component) => node.Float(NODE_MATRIX + component * COMPONENT);
-        return new(At(X), At(Y), At(Z), BASIS_W, At(ROW), At(ROW + Y), At(ROW + Z), BASIS_W, At(THIRD_ROW), At(THIRD_ROW + Y), At(THIRD_ROW + Z), BASIS_W,
-            At(TRANSLATION) * CM_TO_METRES, At(TRANSLATION + Y) * CM_TO_METRES, At(TRANSLATION + Z) * CM_TO_METRES, AFFINE_W);
     }
 }
