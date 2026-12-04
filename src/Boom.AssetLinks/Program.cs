@@ -15,6 +15,8 @@ return args switch
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
+    [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
+    [INSPECT_WUX] => WuxUsage(),
     [var directory] => Validate(directory),
     _ => Usage()
 };
@@ -25,7 +27,7 @@ static int Usage()
     return FAILURE;
 }
 
-static void InspectWux(string path)
+static void InspectWux(string path, string? keyFile = null)
 {
     const int PRODUCT_BYTES = 22;
     using var image = new WuxStream(path);
@@ -33,6 +35,24 @@ static void InspectWux(string path)
     image.ReadExactly(product);
     var code = System.Text.Encoding.ASCII.GetString(product).TrimEnd(char.MinValue);
     Console.WriteLine($"Wii U product {code}, {image.Length} logical bytes, {image.SectorSize} bytes per sector.");
+    if (keyFile == null)
+        return;
+
+    const int KEY_BYTES = 16;
+    using var key = File.OpenRead(keyFile);
+    if (key.Length != KEY_BYTES)
+        throw new InvalidDataException("Expected a 16-byte disc key file.");
+
+    Span<byte> bytes = stackalloc byte[KEY_BYTES];
+    key.ReadExactly(bytes);
+    try
+    {
+        Array.ForEach(WudPartition.Read(image, bytes), partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
+    }
+    finally
+    {
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
+    }
 }
 
 static void InspectCard(string path)
@@ -106,4 +126,10 @@ static int Report(string source, Action action)
         Console.Error.WriteLine($"{source}: {ex.Message}");
         return FAILURE;
     }
+}
+
+static int WuxUsage()
+{
+    Console.Error.WriteLine("Usage: inspect-wux <image> [disc-key-file]");
+    return FAILURE;
 }
