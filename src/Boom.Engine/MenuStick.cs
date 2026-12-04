@@ -1,29 +1,52 @@
 namespace Boom.Remake.Engine;
 
+public enum MenuDirection { Left, Right, Up, Down }
+
 public sealed class MenuStick
 {
     private const int CENTER = 0, PRESS = 16000, RELEASE = 10000;
     private const ulong INITIAL_MS = 400, REPEAT_MS = 150;
-    private MenuInput? _direction;
+    private short _x, _y;
     private ulong? _repeatAt;
+    public MenuDirection? Direction { get; private set; }
 
     public MenuInput? Move(short x, ulong now)
     {
-        var distance = Math.Abs((int)x);
-        var direction = x < CENTER ? MenuInput.Previous : MenuInput.Next;
-        if (distance <= RELEASE || distance < PRESS && direction != _direction)
+        _x = x;
+        return _Update(now);
+    }
+
+    public MenuInput? MoveVertical(short y, ulong now)
+    {
+        _y = y;
+        return _Update(now);
+    }
+
+    private MenuInput? _Update(ulong now)
+    {
+        var held = Direction switch
         {
-            _direction = null;
+            MenuDirection.Left => -_x, MenuDirection.Right => _x,
+            MenuDirection.Up => -_y, MenuDirection.Down => _y, _ => CENTER
+        };
+        if (held > RELEASE)
+            return null;
+
+        var horizontal = Math.Abs((int)_x);
+        var vertical = Math.Abs((int)_y);
+        if (Math.Max(horizontal, vertical) < PRESS)
+        {
+            Direction = null;
             Suspend();
             return null;
         }
 
-        if (distance < PRESS || direction == _direction)
-            return null;
-
-        _direction = direction;
+        if (horizontal >= vertical)
+            Direction = _x < CENTER ? MenuDirection.Left : MenuDirection.Right;
+        else
+            Direction = _y < CENTER ? MenuDirection.Up : MenuDirection.Down;
         _repeatAt = now + INITIAL_MS;
-        return direction;
+        return _Action();
     }
 
     public MenuInput? Repeat(ulong now)
@@ -32,8 +55,15 @@ public sealed class MenuStick
             return null;
 
         _repeatAt = now + REPEAT_MS;
-        return _direction;
+        return _Action();
     }
 
     public void Suspend() => _repeatAt = null;
+
+    private MenuInput? _Action() => Direction switch
+    {
+        MenuDirection.Left or MenuDirection.Up => MenuInput.Previous,
+        MenuDirection.Right or MenuDirection.Down => MenuInput.Next,
+        _ => null
+    };
 }
