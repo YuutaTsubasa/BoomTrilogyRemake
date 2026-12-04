@@ -8,6 +8,8 @@ public sealed record CryModelChunk(uint Type, ReadOnlyMemory<byte> Data)
     private const byte TERMINATOR = 0;
     private const int MISSING = -1;
 
+    public int Version { get; init; }
+
     public int Int(int at) => BinaryPrimitives.ReadInt32BigEndian(Data.Span[at..]);
     public float Float(int at) => BinaryPrimitives.ReadSingleBigEndian(Data.Span[at..]);
     public int UInt16(int at) => BinaryPrimitives.ReadUInt16BigEndian(Data.Span[at..]);
@@ -56,7 +58,7 @@ public static class CryModelChunks
 
             var type = BinaryPrimitives.ReadUInt32LittleEndian(model.Span[entry..]);
             var payload = model.Slice(offset + CHUNK_HEADER, length - CHUNK_HEADER);
-            if (!result.TryAdd(Word(entry + CHUNK_ID), new(type, payload)))
+            if (!result.TryAdd(Word(entry + CHUNK_ID), new(type, payload) { Version = Word(entry + WORD) }))
                 throw new InvalidDataException("Duplicate CryTek chunk ID.");
 
             return result;
