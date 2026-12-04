@@ -1,27 +1,61 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Assets.Lyric;
+using Boom.Remake.Assets.WiiU;
 
 const int SUCCESS = 0, FAILURE = 1;
 const string COOK_MOTION = "cook-lyric-motion";
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
+const string INSPECT_WUX = "inspect-wux";
+
+const string HELP = "--help";
+const string LIST_CRY = "list-cry";
+const string READ_CRY = "read-cry";
 
 return args switch
 {
+    [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
+    [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
+    [INSPECT_WUX] => WuxUsage(),
+    [HELP] => Help(requested: true),
+    [FstListing.IMAGE, var image, var key] => Report(image, () => FstListing.PrintImage(image, key)),
+    [FstListing.IMAGE, var image, var key, var common] => Report(image, () => FstListing.Game(image, key, common)),
+    [FstListing.READ, var image, var key, var common, var entry] => Report(image, () => FstListing.Game(image, key, common, entry)),
+    [FstListing.READ, var image, var key, var entry] => Report(image, () => FstListing.Copy(image, key, entry)),
+    [FstListing.READ, var image, var key, var partition, var partitionKey, var entry] => Report(image, () => FstListing.Copy(image, key, entry, partition, partitionKey)),
+    [FstListing.IMAGE, var image, var key, var partition, var partitionKey] => Report(image, () => FstListing.PrintImage(image, key, partition, partitionKey)),
+    [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
+    [LIST_CRY, var archive] => Report(archive, () => ListCry(archive)),
+    [READ_CRY, var archive, var name] => Report(archive, () => ReadCry(archive, name)),
     [var directory] => Validate(directory),
-    _ => Usage()
+    _ => Help()
 };
 
 static int Usage()
 {
     Console.Error.WriteLine("Animation bake: cook-lyric-motion <bind rig.glb> <source.dba> (writes GLB to stdout)");
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image>");
     return FAILURE;
+}
+
+static void InspectWux(string path, string? keyFile = null)
+{
+    const int PRODUCT_BYTES = 22;
+    using var image = new WuxStream(path);
+    Span<byte> product = stackalloc byte[PRODUCT_BYTES];
+    image.ReadExactly(product);
+    var code = System.Text.Encoding.ASCII.GetString(product).TrimEnd(char.MinValue);
+    Console.WriteLine($"Wii U product {code}, {image.Length} logical bytes, {image.SectorSize} bytes per sector.");
+    if (keyFile == null)
+        return;
+
+    var partitions = WudKeyFile.Read(keyFile, key => WudPartition.Read(image, key));
+    Array.ForEach(partitions, partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
 }
 
 static void CookMotion(string rig, string database)
@@ -73,7 +107,7 @@ static void Read(string bundle, string id)
 static int Recipes(string directory, Func<AssetLink[], int> run)
 {
     if (!Directory.Exists(directory))
-        return Usage();
+        return Help();
 
     AssetLink[] links = [];
     if (Report(directory, () => links = RecipeDirectory.Read(directory)) == FAILURE)
@@ -94,4 +128,38 @@ static int Report(string source, Action action)
         Console.Error.WriteLine($"{source}: {ex.Message}");
         return FAILURE;
     }
+}
+
+static int WuxUsage()
+{
+    Console.Error.WriteLine("Usage: inspect-wux <image> [disc-key-file]");
+    return FAILURE;
+}
+
+static int Help(bool requested = false)
+{
+    var status = Usage();
+    Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
+    Console.Error.WriteLine("Wii U CryEngine entries: list-cry <local .stream file>");
+    Console.Error.WriteLine("Wii U CryEngine payload: read-cry <local .stream file> <asset name>");
+    Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
+    Console.Error.WriteLine("Wii U file data: read-wux <image> <disc-key-file> [partition partition-key-file] <asset path>");
+    Console.Error.WriteLine("Wii U game assets: list-wux <image> <disc-key-file> <common-key-file> | read-wux <image> <disc-key-file> <common-key-file> <asset path>");
+    return requested ? SUCCESS : status;
+}
+
+static void ListCry(string archive)
+{
+    var entries = CryArchive.Read(File.ReadAllBytes(archive));
+    Array.ForEach(entries.ToArray(), entry =>
+        Console.WriteLine($"{entry.Variant}\t{entry.Stored.Length}\t{entry.ExpandedLength}\t{entry.Name}"));
+}
+
+static void ReadCry(string archive, string name)
+{
+    var entries = CryArchive.Read(File.ReadAllBytes(archive));
+    var match = CryArchive.DefaultAssets(entries).FirstOrDefault(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new FileNotFoundException($"No CryEngine asset named {name}.", name);
+    using var output = Console.OpenStandardOutput();
+    output.Write(match.Decode().Span);
 }
