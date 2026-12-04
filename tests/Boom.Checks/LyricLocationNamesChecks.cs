@@ -10,16 +10,16 @@ public sealed class LyricLocationNamesChecks
 {
     private const int START = 0, HEADER = 16, WORD = sizeof(uint), UNIT = sizeof(char), COLUMNS = 2, MAPPED = 22;
     private const string TEXT = "場所", ROAD = "road_h2-r5", DESTINATION = "level05_sunkenruins", UNNAMED = "vehicle_09-bi";
-    private const uint ISLAND = 0xad824059;
+    private const uint SUNKEN_RUINS = 0xad824059;
     private static readonly uint[] IDS = [0xaaef8440, 0x26333e9a, 0x33e6d5fa, 0x44e1e56c, 0xc1f456af, 0xda8570cf, 0xbf3a6f20,
-        0x4a6ff55e, ISLAND, 0x348b11e3, 0xaee1164a, 0x438c2175, 0xa4340c72, 0xc4f38597];
+        0x4a6ff55e, SUNKEN_RUINS, 0x348b11e3, 0xaee1164a, 0x438c2175, 0xa4340c72, 0xc4f38597];
 
     [TestMethod]
     public void ReadsTheLocalizedUtf16ValueAndResolvesRoadsToTheirDestination()
     {
         var names = LyricLocationNames.Read(_Table());
         Assert.HasCount(MAPPED, names);
-        Assert.AreEqual(TEXT + Array.IndexOf(IDS, ISLAND), names[ROAD]);
+        Assert.AreEqual(TEXT + Array.IndexOf(IDS, SUNKEN_RUINS), names[ROAD]);
         Assert.AreEqual(names[ROAD], names[DESTINATION]);
         Assert.IsFalse(names.ContainsKey(UNNAMED));
     }
