@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.mystery-island-road",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/road_h2-r7.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}

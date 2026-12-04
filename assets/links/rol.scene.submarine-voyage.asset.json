@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.submarine-voyage",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/vehicle_06-su.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
