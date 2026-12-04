@@ -6,28 +6,18 @@ namespace Boom.Remake.Player;
 internal sealed unsafe class MenuArtwork : IDisposable
 {
     private const string BACKGROUND = ".menu.background", LOGO = ".menu.logo", MOTION = ".menu.motion";
-    private readonly PlayerTexture _still;
-    private MenuMovie? _movie;
-    public PlayerTexture Background => _movie?.Texture ?? _still;
-    public bool Animated => _movie != null;
+    private const string FILE_MOTION = ".menu.files-motion";
+    public MenuAnimation Background { get; }
     public PlayerTexture Logo { get; }
-    public PlayerTexture Files { get; }
+    public MenuAnimation Files { get; }
 
-    private MenuArtwork(SDL_Renderer* renderer, byte[] background, byte[] logo, byte[] files, byte[]? movie)
+    private MenuArtwork(SDL_Renderer* renderer, LocalBundleReader bundle, MenuGame game, byte[] background, byte[] logo, byte[] files)
     {
-        _still = new(renderer, background);
+        Background = new(renderer, background, bundle, game.Id + MOTION);
         try
         {
             Logo = new(renderer, logo);
-            Files = new(renderer, files);
-            if (movie != null)
-            {
-                try { _movie = new(renderer, movie); }
-                catch (Exception error) when (error is DllNotFoundException or InvalidDataException or SharpGen.Runtime.SharpGenException)
-                {
-                    Console.Error.WriteLine($"Title movie decoder unavailable: {error.Message}");
-                }
-            }
+            Files = new(renderer, files, bundle, game.HasCardAtlas ? null : game.Id + FILE_MOTION);
         }
         catch
         {
@@ -38,25 +28,12 @@ internal sealed unsafe class MenuArtwork : IDisposable
 
     public static MenuArtwork? Load(SDL_Renderer* renderer, LocalBundleReader bundle, MenuGame game) =>
         bundle.TryRead(game.Id + BACKGROUND, out var background) && bundle.TryRead(game.Id + LOGO, out var logo) && bundle.TryRead(game.FilesId, out var files)
-            ? new(renderer, background, logo, files, OperatingSystem.IsWindows() && bundle.TryRead(game.Id + MOTION, out var movie) ? movie : null) : null;
-
-    public bool Advance(TimeSpan clock)
-    {
-        try { return _movie?.Update(clock) ?? false; }
-        catch (Exception error) when (error is InvalidDataException or SharpGen.Runtime.SharpGenException)
-        {
-            Console.Error.WriteLine($"Title movie frame unavailable: {error.Message}");
-            _movie?.Dispose();
-            _movie = null;
-            return true;
-        }
-    }
+            ? new(renderer, bundle, game, background, logo, files) : null;
 
     public void Dispose()
     {
         Files?.Dispose();
-        _movie?.Dispose();
         Logo?.Dispose();
-        _still.Dispose();
+        Background.Dispose();
     }
 }

@@ -37,19 +37,19 @@ internal sealed unsafe class MenuScene : IDisposable
 
     public bool Available(int game) => _art[game] != null;
 
-    public bool Advance(float[] widths, TimeSpan time)
+    private IEnumerable<MenuAnimation> _Visible(TrilogyMenu menu, float[] widths)
     {
-        var changed = false;
-        Array.ForEach(GAMES, i =>
-        {
-            if (widths[i] > FIRST && _art[i]?.Advance(time) == true)
-                changed = true;
-        });
-        return changed;
+        if (menu.Page == MenuPage.Slots && !MenuGame.ALL[menu.Game].HasCardAtlas && _art[menu.Game] is {} current)
+            return [current.Files];
+
+        return GAMES.Where(i => widths[i] > FIRST && _art[i] != null).Select(i => _art[i]!.Background);
     }
 
-    public bool Animating(float[] widths) =>
-        Array.Exists(GAMES, i => widths[i] > FIRST && _art[i]?.Animated == true);
+    public bool Advance(TrilogyMenu menu, float[] widths, TimeSpan time) =>
+        _Visible(menu, widths).Aggregate(false, (changed, layer) => layer.Advance(time) || changed);
+
+    public int Wait(TrilogyMenu menu, float[] widths, TimeSpan time, int limit) =>
+        _Visible(menu, widths).Aggregate(limit, (wait, layer) => layer.Wait(time, wait));
 
     public void Draw(TrilogyMenu menu, float[] widths, string? snapshot = null)
     {

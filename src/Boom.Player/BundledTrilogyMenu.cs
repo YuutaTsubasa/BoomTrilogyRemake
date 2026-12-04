@@ -24,7 +24,7 @@ public static unsafe class BundledTrilogyMenu
         {
             using var scene = new MenuScene(renderer, bundle, saves);
             var widths = Enumerable.Range(FIRST, TrilogyMenu.GAMES).Select(i => MenuPainter.WIDTH * menu.PanelShare(i)).ToArray();
-            scene.Advance(widths, time);
+            scene.Advance(menu, widths, time);
             scene.Draw(menu, widths, png);
             return true;
         });
@@ -63,7 +63,7 @@ public static unsafe class BundledTrilogyMenu
                     moving = moving || widths[i] != target;
                     redraw = true;
                 });
-                var frameChanged = scene.Advance(widths, movieClock.Elapsed);
+                var frameChanged = scene.Advance(menu, widths, movieClock.Elapsed);
                 if (redraw || frameChanged)
                 {
                     scene.Draw(menu, widths);
@@ -71,7 +71,7 @@ public static unsafe class BundledTrilogyMenu
                 }
                 music?.Finished();
                 SDL_Event evt;
-                if (!SDL_WaitEventTimeout(&evt, moving || scene.Animating(widths) ? MOVING_MS : IDLE_MS))
+                if (!SDL_WaitEventTimeout(&evt, scene.Wait(menu, widths, movieClock.Elapsed, moving ? MOVING_MS : IDLE_MS)))
                     return false;
 
                 var type = (SDL_EventType)evt.type;

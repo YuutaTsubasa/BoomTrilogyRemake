@@ -67,6 +67,14 @@ internal sealed unsafe class MenuMovie : IDisposable
         return true;
     }
 
+    public int Wait(TimeSpan time, int limit)
+    {
+        const int MIN_WAIT = 1;
+        var at = time.Ticks % _duration;
+        var remaining = at < _start ? START_TIME : TimeSpan.FromTicks(_end - at).TotalMilliseconds;
+        return (int)Math.Clamp(Math.Ceiling(remaining), MIN_WAIT, limit);
+    }
+
     private void _Present(long target)
     {
         if (!Enumerable.Range(FIRST_SAMPLE, MAX_PREROLL_SAMPLES).Any(_ => _Read(target)))

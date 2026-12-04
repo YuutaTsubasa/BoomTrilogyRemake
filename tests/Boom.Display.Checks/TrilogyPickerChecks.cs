@@ -69,7 +69,10 @@ public sealed unsafe class TrilogyPickerChecks
     }
 
     [TestMethod]
-    public void BundledMovieAdvancesAndLoopsAtItsOwnDuration()
+    [DataRow(0, MenuPage.Library)]
+    [DataRow(1, MenuPage.Slots)]
+    [DataRow(2, MenuPage.Slots)]
+    public void BundledMovieAdvancesAndLoopsAtItsOwnDuration(int game, MenuPage page)
     {
         const string WINDOWS_REQUIRED = "Windows Media Foundation is required for this decoder.";
         if (!OperatingSystem.IsWindows())
@@ -80,7 +83,7 @@ public sealed unsafe class TrilogyPickerChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack(motion: true));
-        var menu = new TrilogyMenu(FIRST, new int[TrilogyMenu.GAMES]);
+        var menu = new TrilogyMenu(game, new int[TrilogyMenu.GAMES], page);
         byte[] Preview(string file, int ms)
         {
             var path = Path.Combine(_directory.FullName, file);
