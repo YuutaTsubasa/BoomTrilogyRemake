@@ -68,7 +68,10 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
     public T[] Read<T>(JsonElement index, string type, int component, int count) where T : unmanaged =>
         Read<T>(index.GetInt32(), type, component, count);
 
-    public T[] Read<T>(int index, string type, int component, int count) where T : unmanaged
+    public T[] Read<T>(int index, string type, int component, int count) where T : unmanaged =>
+        MemoryMarshal.Cast<byte, T>(PackedBytes<T>(index, type, component, count).Span).ToArray();
+
+    public ReadOnlyMemory<byte> PackedBytes<T>(int index, string type, int component, int count) where T : unmanaged
     {
         var accessor = _accessors[index];
         var view = accessor.GetProperty(VIEW).GetInt32();
@@ -80,7 +83,7 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
             || accessor.TryGetProperty(SPARSE, out _) || _views[view].TryGetProperty(STRIDE, out _))
             throw new InvalidDataException("Unsupported packed GLB accessor.");
 
-        return MemoryMarshal.Cast<byte, T>(bytes.Span).ToArray();
+        return bytes;
     }
 
     public int[] Indices(JsonElement index, int count, int vertices)

@@ -7,6 +7,8 @@ public sealed record Bone(uint Id, string Name, int Parent, Matrix4x4 LocalBind,
 
 public sealed record LyricHeroAsset(Bone[] Bones, VertexSkin[] Vertices, CryPart[] Parts)
 {
+    public CryClip[]? Clips { get; init; }
+
     private const string NODES = "nodes", NAME = "name", SKIN = "skin", SKINS = "skins", MARKER = "boomHeroRig", EXTRAS = "extras";
     private const string MESH = "mesh", MESHES = "meshes", PRIMITIVES = "primitives", ATTRIBUTES = "attributes";
     private const string JOINTS = "joints", ID = "jointId", LOCAL = "localBind", INVERSE = "inverseBindMatrices";
@@ -24,7 +26,8 @@ public sealed record LyricHeroAsset(Bone[] Bones, VertexSkin[] Vertices, CryPart
         if (marker.GetInt32() != VERSION)
             throw new InvalidDataException("Unsupported Wii U hero rig.");
 
-        var bones = ReadJoints(data, nodes, data.Root.GetProperty(SKINS)[body.GetProperty(SKIN).GetInt32()]);
+        var rig = data.Root.GetProperty(SKINS)[body.GetProperty(SKIN).GetInt32()];
+        var bones = ReadJoints(data, nodes, rig);
         var mesh = data.Root.GetProperty(MESHES)[body.GetProperty(MESH).GetInt32()];
         if (mesh.GetProperty(NAME).GetString() != name)
             throw new InvalidDataException("Mismatched Wii U hero mesh.");
@@ -43,7 +46,7 @@ public sealed record LyricHeroAsset(Bone[] Bones, VertexSkin[] Vertices, CryPart
             || streams.Skip(REMAINING).Any(other => !VertexSkin.Read(data, other, count).AsSpan().SequenceEqual(skin)))
             throw new InvalidDataException("Inconsistent Wii U hero skin.");
 
-        return new LyricHeroAsset(bones, skin, parts);
+        return new LyricHeroAsset(bones, skin, parts) { Clips = GlbMotionLibrary.Read(data, extras, rig, bones) };
     });
 
     internal static Bone[] ReadJoints(GlbData data, JsonElement nodes, JsonElement skin)
