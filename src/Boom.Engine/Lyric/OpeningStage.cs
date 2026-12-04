@@ -6,10 +6,12 @@ namespace Boom.Remake.Engine.Lyric;
 
 [method: JsonConstructor]
 public readonly record struct OpeningStage(int Version, ChaseOpening Opening, RoadDefinition FirstRoad, ChaseLaunchPad LaunchPad,
-    RoadDefinition SecondRoad, ImmutableArray<ChaseFilmCue> Films, ChaseRings Rings, ArenaBattlePlan Battle, ArenaTerrain Terrain)
+    RoadDefinition SecondRoad, ImmutableArray<ChaseFilmCue> Films, ChaseRings Rings, ArenaBattlePlan Battle, ArenaTerrain Terrain,
+    ImmutableArray<LevelCheckpoint> Checkpoints = default)
 {
     public const string ASSET_ID = "rol.opening.lyrics-tomb";
     public const int SCHEMA = 1;
+    public ImmutableArray<LevelCheckpoint> Checkpoints { get; init; } = Checkpoints.IsDefault ? [] : Checkpoints;
     private static readonly JsonSerializerOptions JSON = new(RoadDefinition.JSON) { RespectNullableAnnotations = true };
 
     public static OpeningStage Read(Stream input)
@@ -26,5 +28,5 @@ public readonly record struct OpeningStage(int Version, ChaseOpening Opening, Ro
     public ChaseStory Begin(ChaseStoryState? saved = null) => new(Opening,
         new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider), Films, saved, Rings);
 
-    public ArenaSession EnterArena(ChaseStory story) => ArenaSession.FromChase(story, Battle);
+    public ArenaSession EnterArena(ChaseStory story) => ArenaSession.FromChase(story, Battle, Checkpoints);
 }
