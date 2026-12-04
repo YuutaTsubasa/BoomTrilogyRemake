@@ -52,13 +52,16 @@ JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3D
 
 ## 從卡匣配方匯入 WAV
 
-建置工具後，可將一份 3DS 的 FSB 取樣配方直接匯出成 WAV。假設手上有 Shattered Crystal 拾環配方與對應的解密卡匣映像：
+建置工具後，可將一份 3DS 的 FSB 取樣或 FEV 音樂事件配方匯出成 WAV。以下使用 Shattered Crystal 配方與對應的解密卡匣映像。
 
 ```sh
 dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci-wav "Shattered Crystal.cci" assets/links/sc.sfx.ring.asset.json artifacts/audio
+dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci-wav "Shattered Crystal.cci" assets/links/sc.music.title.asset.json artifacts/audio
 ```
 
-成功後會產生 `artifacts/audio/sc.sfx.ring.wav`。指令核對配方的遊戲及卡匣產品碼，從 `source` 指定的 RomFS 檔案讀取 FSB5 目錄，跳到 selector 對應的壓縮取樣，保留原本的取樣率、聲道、PCM 和選用的循環區間。每份 WAV 完整寫入後才會取代輸出目錄中的同名檔案。這個匯入指令目前接受兩款 3DS 遊戲的 DSP ADPCM FSB 來源；標題音樂配方使用 FEV 事件，另需事件解析。
+成功後會產生 `artifacts/audio/sc.sfx.ring.wav` 與 `artifacts/audio/sc.music.title.wav`。指令核對遊戲與卡匣產品碼，讀取 FSB5 目錄，再跳到指定的壓縮取樣。輸出的 WAV 保留原本的取樣率、聲道、PCM 與循環區間，完整寫入後才會取代同名檔案。
+
+對 `/Audio/Music.fev`，selector 是事件名。匯入器讀取 FMOD Designer 的 RIFF 專案版本 `0x00450000`，經簡單音樂事件的定義索引取得取樣，並開啟該專案宣告的同目錄 FSB。兩款掌機遊戲的標題曲都使用 `Music_Title`。本指令支援單一音源庫、每個音樂定義至多一個波形的配置。多層音效演出需由各自的事件播放器處理。
 
 ## 建置配方分享包
 
