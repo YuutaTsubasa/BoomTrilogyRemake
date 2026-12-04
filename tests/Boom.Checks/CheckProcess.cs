@@ -6,15 +6,14 @@ internal sealed record CheckProcess(int ExitCode, string Output, string Error)
 {
     private const string DOTNET = "dotnet";
 
-    public static CheckProcess Dotnet(string directory, params string[] arguments)
+    public static CheckProcess Dotnet(string directory, params string[] arguments) =>
+        Run(new ProcessStartInfo(DOTNET) { WorkingDirectory = directory }, arguments);
+
+    public static CheckProcess Run(ProcessStartInfo start, params string[] arguments)
     {
-        var start = new ProcessStartInfo(DOTNET)
-        {
-            WorkingDirectory = directory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.UseShellExecute = false;
         Array.ForEach(arguments, start.ArgumentList.Add);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start dotnet.");
         var output = process.StandardOutput.ReadToEndAsync();
