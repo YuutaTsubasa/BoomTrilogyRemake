@@ -73,6 +73,42 @@ public sealed class LyricGeometryChecks
         Assert.AreEqual(dds ? UV_BYTES : POSITION_BYTES, image.Bytes.Length);
     }
 
+    private const string ORIGINAL_NODE = "\"nodes\":[{\"mesh\":0}]";
+    private const string BRUSH_NODES = """
+        "nodes":[{"name":"example","children":[1,2],"extras":{"boomBrushLayout":1}},
+         {"mesh":0,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,2,3,4,1],
+          "extras":{"boomBrush":{"min":[1,2,3],"max":[3,4,5],"layer":7}}},{"mesh":0}]
+        """;
+
+    [TestMethod]
+    public void ReadsStaticPlacementsInMissionCoordinatesAndLeavesDynamicPropsToTheGame()
+    {
+        const int Y = 3, Z = 4;
+        var glb = _File(DOCUMENT.Replace(ORIGINAL_NODE, BRUSH_NODES, StringComparison.Ordinal));
+        var scene = LyricSceneGeometry.ReadScene(LEVEL, glb);
+        var brush = scene.Brushes!.Single();
+        Assert.AreEqual(MESH, brush.Path);
+        Assert.AreEqual(SLOT, brush.Layer);
+        Assert.AreEqual(new Vector3(THIRD, Y, Z), brush.Transform.Translation);
+        Assert.AreEqual(new Vector3(SECOND, THIRD, Y), brush.Minimum);
+        Assert.IsTrue(scene.Meshes.ContainsKey(brush.Path));
+    }
+
+    [TestMethod]
+    public void OlderSceneCanUseTheOriginalTerrainLayout() =>
+        Assert.IsNull(LyricSceneGeometry.ReadScene(LEVEL, _File(DOCUMENT)).Brushes);
+
+    [TestMethod]
+    [DataRow("\"layer\":7", "\"layer\":\"seven\"")]
+    [DataRow("\"min\":[1,2,3]", "\"min\":[30,2,3]")]
+    [DataRow("\"boomBrushLayout\":1", "\"boomBrushLayout\":2")]
+    public void RejectsAnInvalidBundledBrush(string before, string after)
+    {
+        var nodes = BRUSH_NODES.Replace(before, after, StringComparison.Ordinal);
+        var glb = _File(DOCUMENT.Replace(ORIGINAL_NODE, nodes, StringComparison.Ordinal));
+        Assert.ThrowsExactly<InvalidDataException>(() => LyricSceneGeometry.ReadScene(LEVEL, glb));
+    }
+
     private static byte[] _File(string json)
     {
         const int POSITION_X = 12, INDICES = 96;
