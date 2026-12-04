@@ -89,6 +89,14 @@ Boom.AssetLinks cook-lyric-arena level01_lyricstomb.wiiu.stream assets/cook/rol.
 
 第一個參數也接受已解出的目錄，目錄內保留原版 `levels/` 和 `objects/` 的相對路徑。配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
 
+要從新遊戲重現開場追逐與第一場戰鬥，可使用本機的美版關卡封裝執行
+
+```text
+Boom.AssetLinks check-lyric-opening level01_lyricstomb.wiiu.stream assets/cook/rol.opening-arena.json
+```
+
+檢查會在記憶體中準備場地、自行產生一般操作，並在影片事件出現時模擬完播。追逐應於第 3,636 格帶著 38 環抵達場地。地面路線與二段跳重擊路線各自從這個狀態出發，應在 493 與 469 格後擊敗七名敵人，各以 18 環進入 `L01-10`。這些格數是本機可玩實驗版的比對基準。
+
 已抵達場地的追逐存檔可直接接入戰鬥回放：
 
 ```text
