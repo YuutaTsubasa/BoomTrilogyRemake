@@ -9,9 +9,9 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class LevelExitChecks
 {
-    private const string HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit trigger", WALK = "walk trigger", RETURN = "return";
-    private const int TRIGGERED = 2, SAVEPOINT = 20, LEVEL_START = 0, MISSING = 21;
-    private const float FIRST = 1f, SECOND = 2f, THIRD = 3f, INSIDE = 4f, OUTSIDE = 6f, LIFT = 10f, TURNED = 1.5707964f, TOLERANCE = .0001f;
+    private const string HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit trigger", WALK = "walk trigger", NEAR = "near trigger", DIG_SITE = "Level04_LyricsDigSite", RETURN = "return";
+    private const int TRIGGERED = 3, SAVEPOINT = 20, LEVEL_START = 0, MISSING = 21;
+    private const float NEAR_X = 50f, FIRST = 1f, SECOND = 2f, THIRD = 3f, INSIDE = 4f, OUTSIDE = 6f, LIFT = 10f, TURNED = 1.5707964f, TOLERANCE = .0001f;
     private const string MISSION = """
         <Mission>
           <Entity EntityId="1" Name="exit trigger" EntityClass="AreaTrigger" EntityGuid="exit"/>
@@ -22,6 +22,7 @@ public sealed class LevelExitChecks
           <Entity EntityId="6" Name="return" EntityClass="brbCheckpoint" Pos="10,20,30" Rotate="0.70710677,0,0,-0.70710677">
             <Properties i__checkpoint_num="20" b__offset_localspace="0" vector_CheckpointOffset="0,0,10"/>
           </Entity>
+          <Entity EntityId="9" Name="near trigger" EntityClass="ProximityTrigger" EntityGuid="near" Pos="50,0,0"><Properties DimX="4" DimY="4" DimZ="4"/></Entity>
           <Entity EntityId="8" Name="start" EntityClass="SpawnPoint" Pos="1,2,3"/>
           <Entity EntityId="7" EntityClass="Controller"><FlowGraph enabled="1"><Nodes>
             <Node Id="1" Class="entity:AreaTrigger" EntityGUID_64="exit"/>
@@ -31,11 +32,18 @@ public sealed class LevelExitChecks
             <Node Id="5" Class="BRB:Save:LaunchLevel"><Inputs LevelName="Road_H1-R2" SavepointNumber="0"/></Node>
             <Node Id="6" Class="Time:FrameDelay"/>
             <Node Id="7" Class="BRB:Save:LaunchLevel"><Inputs LevelName="Hub02_SeasideVillage" SavepointNumber="0"/></Node>
+            <Node Id="8" Class="entity:ProximityTrigger" EntityGUID_64="near"/>
+            <Node Id="9" Class="Time:Delay"/>
+            <Node Id="10" Class="Image:ScreenFader"/>
+            <Node Id="11" Class="BRB:Save:LaunchLevel"><Inputs LevelName="Level04_LyricsDigSite" SavepointNumber="0"/></Node>
           </Nodes><Edges>
             <Edge nodeIn="2" nodeOut="1" portIn="Play" portOut="Enter" enabled="1"/>
             <Edge nodeIn="3" nodeOut="2" portIn="Update" portOut="Done" enabled="1"/>
             <Edge nodeIn="5" nodeOut="4" portIn="Update" portOut="Enter" enabled="1"/>
             <Edge nodeIn="7" nodeOut="6" portIn="Update" portOut="out" enabled="1"/>
+            <Edge nodeIn="9" nodeOut="8" portIn="in" portOut="Enter" enabled="1"/>
+            <Edge nodeIn="10" nodeOut="9" portIn="FadeOut" portOut="out" enabled="1"/>
+            <Edge nodeIn="11" nodeOut="10" portIn="Update" portOut="FadedOut" enabled="1"/>
           </Edges></FlowGraph></Entity>
         </Mission>
         """;
@@ -52,6 +60,9 @@ public sealed class LevelExitChecks
         Assert.AreEqual((ROAD, LEVEL_START, (string?)null), (walk.Level, walk.Savepoint, walk.Movie));
         Assert.IsTrue(film.Reached(new(INSIDE, INSIDE, INSIDE)));
         Assert.IsFalse(film.Reached(new(OUTSIDE, INSIDE, INSIDE)));
+        var near = exits.Single(exit => exit.Trigger == NEAR);
+        Assert.AreEqual(DIG_SITE, near.Level);
+        Assert.IsTrue(near.Reached(new(NEAR_X, LEVEL_START, LEVEL_START)));
     }
 
     [TestMethod]

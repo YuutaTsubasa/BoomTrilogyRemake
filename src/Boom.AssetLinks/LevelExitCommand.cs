@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets;
 
 internal static class LevelExitCommand
 {
-    public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival", COOK = "cook-lyric-level", ROAM = "check-lyric-level";
+    public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival", COOK = "cook-lyric-level", ROAM = "check-lyric-level", WORLD = "check-lyric-world";
     private const int FIRST_FRAME = 0;
     private const string SPACE = " ", NONE = "-", MISSING = "No checkpoint with that save point number.";
 
@@ -14,7 +14,7 @@ internal static class LevelExitCommand
     {
         const int FAILURE = 1;
         Console.Error.WriteLine("Level changes: read-lyric-exits <mission.xml> | read-lyric-arrival <mission.xml> <save point>");
-        Console.Error.WriteLine("Level stages: cook-lyric-level <level archive> <recipe.json> | check-lyric-level <stage.json> <save point> <frames>");
+        Console.Error.WriteLine("Level stages: cook-lyric-level <level archive> <recipe.json> | check-lyric-level <stage.json> <save point> <frames> | check-lyric-world <stage directory>");
         return FAILURE;
     }
 
@@ -49,5 +49,27 @@ internal static class LevelExitCommand
         Enumerable.Range(FIRST_FRAME, steps).ToList().ForEach(_ => roam.Step(default));
         Console.WriteLine(string.Join(SPACE, (object[])[roam.Stage.Level, roam.Respawn.Name, roam.Respawn.Spawn, roam.Player.Feet, roam.Player.Grounded,
             roam.Stage.Terrain.Faces.Length, roam.Stage.Exits.Length, roam.Stage.Arrivals.Length]));
+    }
+
+    public static void World(string directory)
+    {
+        const string STAGES = "*.json", MISSING_LEVEL = "no stage", MISSING_ARRIVAL = "no save point", NO_GROUND = "no ground", OK = "ok";
+        const float BELOW = 20f;
+        var stages = Directory.GetFiles(directory, STAGES).Select(path => { using var input = File.OpenRead(path); return LevelStage.Read(input); })
+            .ToDictionary(stage => stage.Level, StringComparer.OrdinalIgnoreCase);
+        Array.ForEach([.. stages.Values.SelectMany(stage => stage.Exits.Select(exit => (stage, exit)))], item =>
+        {
+            var (stage, exit) = item;
+            var box = exit.Areas.First();
+            var ground = stage.Terrain.Height(box.Position, box.Position.Z + box.Min.Z - BELOW, box.Position.Z + box.Max.Z);
+            var state = !stages.TryGetValue(exit.Level, out var next)
+                ? MISSING_LEVEL
+                : !next.Arrivals.Any(arrival => arrival.Savepoint == exit.Savepoint)
+                    ? MISSING_ARRIVAL
+                    : ground == null
+                        ? NO_GROUND
+                        : OK;
+            Console.WriteLine(string.Join(SPACE, (object[])[stage.Level, exit.Trigger, exit.Level, exit.Savepoint, exit.Movie ?? NONE, ground?.ToString(CultureInfo.InvariantCulture) ?? NONE, state]));
+        });
     }
 }

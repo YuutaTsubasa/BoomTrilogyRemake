@@ -8,11 +8,14 @@ namespace Boom.Remake.Assets.Lyric;
 
 public static class CryLevelExitImporter
 {
-    private const string LAUNCH = "BRB:Save:LaunchLevel", FILM = "Animations:PlayBinkFMV", TRIGGER = "entity:AreaTrigger", UPDATE = "Update", DONE = "Done";
-    private const string PLAY = "Play", ENTER = "Enter", INPUTS = "Inputs", LEVEL = "LevelName", SAVEPOINT = "SavepointNumber", VIDEO = "video";
+    private const string LAUNCH = "BRB:Save:LaunchLevel", FILM = "Animations:PlayBinkFMV", TRIGGER = "entity:AreaTrigger", UPDATE = "Update";
+    private const string ENTER = "Enter", INPUTS = "Inputs", LEVEL = "LevelName", SAVEPOINT = "SavepointNumber", VIDEO = "video";
     private const string GUID = "EntityGUID_64", NAME = "Name", ID = "EntityId", AREA = "Area", TARGETS = "Entities", ENTITY = "Entity", TARGET_ID = "Id";
     private const string MIN = "BoxMin", MAX = "BoxMax", CLASS = "EntityClass", CHECKPOINT = "brbCheckpoint", PROPERTIES = "Properties";
-    private const int LEVEL_START = 0, SINGLE = 1;
+    private const int LEVEL_START = 0, SINGLE = 1, CHAIN = 8, NEXT = 1;
+    private const string PROXIMITY = "entity:ProximityTrigger";
+    private static readonly HashSet<string> PASS_THROUGH = [FILM, "Time:Delay", "Time:FrameDelay", "Logic:Once", "Logic:Any", "Image:ScreenFader", "Animations:PlaySequence"];
+    private static readonly HashSet<string> CONTROLS = ["Disable", "Enable", "Reset", "Close", "Open", "Hide", "Show", "Stop", "Cancel", "Get", "Condition", "entityId"];
     private const string SPAWN = "SpawnPoint";
     private const string NUMBER = "i__checkpoint_num", OFFSET = "vector_CheckpointOffset", LOCAL = "b__offset_localspace", ON = "1";
 
@@ -51,17 +54,30 @@ public static class CryLevelExitImporter
 
     private static LevelExit? _Exit(CryFlowEdge[] edges, CryFlowEdge launch, CryMissionScene scene)
     {
-        var film = launch.Out == DONE && CryFlowGraph.Kind(launch.From) == FILM ? launch.From : null;
-        var enters = film == null ? [launch] : edges.Where(edge => edge.To == film && edge.In == PLAY).ToArray();
-        if (enters is not [var enter] || enter.Out != ENTER || CryFlowGraph.Kind(enter.From) != TRIGGER
-            || scene.Find((string?)enter.From.Attribute(GUID)) is not {} trigger || (string?)trigger.Attribute(ID) is not string id)
+        if (_Trace(edges, launch, null, CHAIN) is not var (enter, movie) || scene.Find((string?)enter.From.Attribute(GUID)) is not {} trigger
+            || (string?)trigger.Attribute(ID) is not string id)
             return null;
 
         var inputs = launch.To.Element(INPUTS);
-        var areas = scene.Entities.Where(node => node.Element(AREA)?.Element(TARGETS)?.Elements(ENTITY).Any(target => (string?)target.Attribute(TARGET_ID) == id) == true)
-            .Select(node => _Box(node, scene)).OfType<ChaseTrigger>().ToImmutableArray();
+        var areas = CryFlowGraph.Kind(enter.From) == PROXIMITY ? [.. scene.Gate(trigger) is {} gate ? [gate] : Array.Empty<ChaseTrigger>()]
+            : scene.Entities.Where(node => node.Element(AREA)?.Element(TARGETS)?.Elements(ENTITY).Any(target => (string?)target.Attribute(TARGET_ID) == id) == true)
+                .Select(node => _Box(node, scene)).OfType<ChaseTrigger>().ToImmutableArray();
         return areas.IsEmpty || (string?)inputs?.Attribute(LEVEL) is not string level ? null
-            : new((string?)trigger.Attribute(NAME) ?? id, areas, (string?)film?.Element(INPUTS)?.Attribute(VIDEO), level, _Number(inputs.Attribute(SAVEPOINT)) ?? LEVEL_START);
+            : new((string?)trigger.Attribute(NAME) ?? id, areas, movie, level, _Number(inputs.Attribute(SAVEPOINT)) ?? LEVEL_START);
+    }
+
+    private static (CryFlowEdge Enter, string? Movie)? _Trace(CryFlowEdge[] edges, CryFlowEdge edge, string? movie, int depth)
+    {
+        var kind = CryFlowGraph.Kind(edge.From);
+        if ((kind == TRIGGER || kind == PROXIMITY) && edge.Out == ENTER)
+            return (edge, movie);
+
+        if (depth == LEVEL_START || kind is null || !PASS_THROUGH.Contains(kind))
+            return null;
+
+        var film = movie ?? (kind == FILM ? (string?)edge.From.Element(INPUTS)?.Attribute(VIDEO) : null);
+        return edges.Where(source => source.To == edge.From && !CONTROLS.Contains(source.In))
+            .Select(source => _Trace(edges, source, film, depth - NEXT)).FirstOrDefault(found => found.HasValue);
     }
 
     private static ChaseTrigger? _Box(XElement node, CryMissionScene scene)

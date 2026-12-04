@@ -40,3 +40,5 @@ Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 換關：原版在任務的流程圖裡用 `BRB:Save:LaunchLevel` 換關，參數是目標關卡名與 `SavepointNumber`。`read-lyric-exits <mission.xml>` 列出由區域觸發的換關（`entity:AreaTrigger` 的 Enter 直接接到 LaunchLevel，或中間先播一段 `PlayBinkFMV`），連同觸發它的 AreaBox。由對話或任務流程觸發的換關不在其中。`read-lyric-arrival <mission.xml> <save point>` 印出抵達位置：目標關卡裡 `i__checkpoint_num` 等於該號碼的 `brbCheckpoint`，加上它的 `vector_CheckpointOffset`。
 
 關卡舞台：`cook-lyric-level <level archive> <recipe.json>` 把一整個關卡做成 `LevelStage`（整關的 `terrain.dat`／`indoor.dat` 筆刷碰撞、配方列出的任務幾何、換關出口、所有存檔點的抵達位置；存檔點 0 沒有對應檢查點時用關卡的 `SpawnPoint`）。配方只有 `level` 與 `staticEntities`。`check-lyric-level <stage.json> <save point> <frames>` 從該存檔點站上去、不操作跑指定格數，印出落地位置。
+
+換關的觸發鏈：從 LaunchLevel 往回追最多 8 個節點，只經過延遲、單次、任一、淡出、播放影片與播放 sequence 這些傳遞節點，追到 `entity:AreaTrigger` 或 `entity:ProximityTrigger` 的 Enter 為止；路上最靠近換關的影片就是換關前播的影片。由頭目、收集品或故事條件觸發的換關不在其中。`check-lyric-world <stage directory>` 讀一個資料夾裡做好的關卡舞台，逐一檢查每個出口：目標關卡在不在、目標存檔點有沒有抵達位置、出口範圍裡有沒有地面。
