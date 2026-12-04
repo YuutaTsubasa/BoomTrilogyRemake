@@ -7,6 +7,9 @@ using Boom.Remake.Assets.WiiU;
 
 const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero", COOK_CHARACTER = "cook-lyric-character";
 const int SUCCESS = 0, FAILURE = 1;
+if (args is [] or [LocalCommands.HELP])
+    LocalCommands.Usage();
+
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string ROAD = "read-lyric-road";
 const string OPENING = "read-lyric-opening";
@@ -34,6 +37,11 @@ return args switch
     [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root), rig)),
     [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
+    [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
+    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
+    [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
+    [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
+    [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [ROAD, var mission, var road] => Report(mission, () => ReadRoad(mission, road)),
     [OPENING, var mission] => Report(mission, () => ReadOpening(mission)),
@@ -131,7 +139,7 @@ static int Validate(string directory)
     });
 }
 
-static int Pack(string directory, string output, string? manifest)
+static int Pack(string directory, string output, string? manifest, string? imported = null)
 {
     return Recipes(directory, links =>
     {
@@ -141,7 +149,7 @@ static int Pack(string directory, string output, string? manifest)
 
         return Report(output, () =>
         {
-            ShareBundle.Write(output, links, originals);
+            AssetBundleWriter.Write(output, links, originals, imported);
             Console.WriteLine($"Packed {links.Length} asset links into {output}.");
         });
     });
