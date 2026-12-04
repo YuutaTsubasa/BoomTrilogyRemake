@@ -56,10 +56,10 @@ public static unsafe class LyricWindow
                 return true;
             }
 
-            renderer.Pose(visuals.Sonic, visuals.SonicVertices(session.Clip, session.Seconds));
-            var instances = visuals.Scenery.Append(new SceneInstance(visuals.Sonic, LyricVisuals.Placement(session.Run.Feet, session.Heading))).ToArray();
             gpu.Present((commands, target, width, height) =>
             {
+                renderer.Pose(visuals.Sonic, visuals.SonicVertices(session.Clip, session.Seconds));
+                var instances = visuals.Scenery.Append(new SceneInstance(visuals.Sonic, LyricVisuals.Placement(session.Run.Feet, session.Heading))).ToArray();
                 var (eye, look) = session.Camera;
                 var view = LyricCamera.Look(eye, look, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
