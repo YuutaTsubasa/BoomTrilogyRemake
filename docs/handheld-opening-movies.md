@@ -31,3 +31,15 @@ $decoder = (Get-Command ffmpeg.exe).Source
 $licenseFile = Join-Path (Split-Path (Split-Path $decoder)) LICENSE
 dotnet publish src/Boom.Player -c Release -r win-x64 --self-contained true "-p:BoomFfmpeg=$decoder" "-p:BoomFfmpegLicense=$licenseFile" -o artifacts/player
 ```
+
+
+### Linux 離線播放器
+
+在目標 Linux 架構上準備 C 編譯工具、GNU Make、GNU coreutils、tar、xz。x86-64 另需要 NASM。從 [FFmpeg 官方發布頁](https://ffmpeg.org/download.html) 取得 9.1 的原始碼壓縮檔。先發布播放器，再用一個空的工作目錄建置解碼器。
+
+```sh
+dotnet publish src/Boom.Player -c Release -r linux-x64 --self-contained true -o artifacts/player
+bash tools/build-linux-movie-decoder.sh ffmpeg-9.1.tar.xz artifacts/ffmpeg-build artifacts/player
+```
+
+腳本核對原始碼 SHA-256，建置供本機 MP4 播放的 FFmpeg 程式。它讀取 H.264 和 AAC，輸出播放器需要的 YUV 影格與 PCM 音訊。完成後，播放器會找到旁邊的 `ffmpeg`。`licenses/ffmpeg/` 收錄該執行檔對應的完整 FFmpeg 原始碼、授權和建置腳本；製作發布封包時請一併保留。Linux 可攜性取決於用來編譯的架構與系統函式庫，請在支援的最舊發行版建置並實測。
