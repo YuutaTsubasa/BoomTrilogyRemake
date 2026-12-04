@@ -48,3 +48,5 @@ Boom.AssetLinks read-lyric-road mission.pbxml S01_Road_02 > landing-road.json
 Boom.Replay run-chase opening.json chase-road.json launch.json landing-road.json inputs.json > save.json
 Boom.Replay run-chase opening.json chase-road.json launch.json landing-road.json next-inputs.json save.json > next-save.json
 ```
+
+追逐過程中的影片由關卡的空間觸發區啟動。`read-lyric-chase-film <mission.pbxml> <movie name>` 將對應的區域、延遲與完播後的音樂匯出。執行時以 `ChaseFilmCue.Read(stream)` 載入，將每格移動前後的世界座標交給 `Enter(before, after, tick)`。玩家進入區域時會取得應播放的 tick；一直留在區域內時不會重複觸發。
