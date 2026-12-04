@@ -81,6 +81,8 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 
 從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。角色抵達下一個檢查點時可更新 `session.Checkpoint`。戰鬥影片與接續音樂由 `session.Fight` 提供。
 
+播放器要從頭玩完開場時，用 `new OpeningRun(stage, saved)` 把兩段接在一起。每格呼叫 `Step(chaseInput, arenaInput)`：追逐階段只讀第一個，抵達後自動換成戰鬥場，只讀第二個。`Movie` 不是空值時模擬暫停，播完呼叫 `FinishMovie()`。`Phase` 依序是 `Chase`、`Arena`、`Cleared`；看完戰鬥結束的影片後進入 `Cleared`，不再前進。`Music` 和 `Feet` 會依目前階段取自追逐或戰鬥場。`check-lyric-opening-bundle` 也透過它跑完整段開場。
+
 `ArenaTerrain` 可直接作為這段場地。將已套用世界變換的碰撞三角形與各生成點的追擊多邊形交給建構子，再用 `Write` 烘焙。遊戲讀回 `ArenaTerrain.Read` 後，就能在本機查詢地面、天花板、牆面和追擊邊界。三角形使用 Z 軸向上的遊戲世界座標，頂點依碰撞面朝向排列。追擊多邊形會自動從最後一點閉合到第一點。
 
 從自己的 Wii U 關卡封裝產生開場戰鬥場地時，執行
