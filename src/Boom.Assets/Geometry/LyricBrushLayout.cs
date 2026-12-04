@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace Boom.Remake.Assets;
@@ -15,7 +14,7 @@ internal static class LyricBrushLayout
     private const string SCENES = "scenes", ACTIVE_SCENE = "scene", NODES = "nodes", CHILDREN = "children", EXTRAS = "extras";
     private const string LAYOUT = "boomBrushLayout", BOUNDS = "boomBrush";
     private const string MESHES = "meshes", MESH = "mesh", NAME = "name", MATRIX = "matrix", LAYER = "layer", MIN = "min", MAX = "max";
-    private const int FIRST = 0, ONE_ROOT = 1, VERSION = 1, FLOAT_BYTES = sizeof(float);
+    private const int FIRST = 0, ONE_ROOT = 1, VERSION = 1;
 
     public static Brush[]? Read(JsonElement root)
     {
@@ -40,21 +39,12 @@ internal static class LyricBrushLayout
                     return null;
 
                 var path = names[node.GetProperty(MESH).GetInt32()] ?? throw new InvalidDataException("Missing brush model.");
-                var min = _Packed<Vector3>(brush.GetProperty(MIN));
-                var max = _Packed<Vector3>(brush.GetProperty(MAX));
+                var min = GlbData.Packed<Vector3>(brush.GetProperty(MIN));
+                var max = GlbData.Packed<Vector3>(brush.GetProperty(MAX));
                 if (Vector3.Min(min, max) != min)
                     throw new InvalidDataException("Inverted bounds for " + path);
 
-                return new Brush(path, min, max, _Packed<Matrix4x4>(node.GetProperty(MATRIX)), brush.GetProperty(LAYER).GetInt32());
+                return new Brush(path, min, max, GlbData.Packed<Matrix4x4>(node.GetProperty(MATRIX)), brush.GetProperty(LAYER).GetInt32());
             }).OfType<Brush>().ToArray();
-    }
-
-    private static T _Packed<T>(JsonElement value) where T : unmanaged
-    {
-        var values = value.EnumerateArray().Select(item => item.GetSingle()).ToArray();
-        if (values.Length != System.Runtime.CompilerServices.Unsafe.SizeOf<T>() / FLOAT_BYTES || !values.All(float.IsFinite))
-            throw new InvalidDataException("Invalid brush transform or bounds.");
-
-        return MemoryMarshal.Cast<float, T>(values)[FIRST];
     }
 }
