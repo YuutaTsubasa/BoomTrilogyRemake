@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets;
 public static class HandheldStageTag
 {
     private const int CLASS = 1, COUNT = 9, OFFSETS = 13, VALUES = 15, TABLE = 29;
-    private const int WORD = sizeof(uint), SHORT = sizeof(ushort), MISSING = -1;
+    private const int WORD = sizeof(uint), UINT16_BYTES = sizeof(ushort), MISSING = -1;
     private const int FIRST = 0;
     private const uint DAMAGE_VOLUME = 0xbbf9fa56, DAMAGE_TYPE = 0xb32db729, WATER = 2;
     private const uint HINT = 0x5b2a3ed4, HEADER_KEY = 0x7ec7d68d, MESSAGE_KEY = 0x63b68be7;
@@ -49,7 +49,7 @@ public static class HandheldStageTag
         var count = ReadWord(COUNT);
         var offsets = ReadShort(OFFSETS);
         var values = ReadShort(VALUES);
-        if (values < offsets || values > payload.Length - TABLE || count > offsets / WORD || count > (values - offsets) / SHORT)
+        if (values < offsets || values > payload.Length - TABLE || count > offsets / WORD || count > (values - offsets) / UINT16_BYTES)
             throw new InvalidDataException("Invalid handheld TAG2 attribute table.");
 
         var indices = Enumerable.Range(FIRST, (int)count);
@@ -67,6 +67,6 @@ public static class HandheldStageTag
 
         uint ReadWord(int at) => BinaryPrimitives.ReadUInt32LittleEndian(payload.Span[at..]);
         int ReadShort(int at) => BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[at..]);
-        int ValueOffset(int i) => ReadShort(TABLE + offsets + i * SHORT);
+        int ValueOffset(int i) => ReadShort(TABLE + offsets + i * UINT16_BYTES);
     }
 }
