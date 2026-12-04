@@ -10,6 +10,8 @@ public sealed class CryArchiveChecks
 {
     private const int START = 0, ONE = 1, TWO = 2, THREE = 3, HEADER = 16, EXPANDED = 4, VARIANT = 12;
     private const int DEFAULT_VARIANT = -1, PLATFORM = 5;
+    private const char ARCHIVE_SEPARATOR = '/';
+    private const string ALL_FILES = "*";
     private const string UPPER_NAME = "Example", LOWER_NAME = "example", EMPTY_NAME = "Empty";
     private static readonly byte[] SIGNATURE = "strm"u8.ToArray();
     private static readonly byte[] PAYLOAD = [TWO, THREE];
@@ -53,6 +55,13 @@ public sealed class CryArchiveChecks
         byte[] archive = [.. SIGNATURE, .. _Entry(UPPER_NAME, packed, expanded, PLATFORM)];
         Assert.ThrowsExactly<InvalidDataException>(() => CryArchive.Read(archive));
     }
+
+    internal static byte[] PackDirectory(string root) =>
+        [..SIGNATURE, ..Directory.EnumerateFiles(root, ALL_FILES, SearchOption.AllDirectories).SelectMany(file =>
+        {
+            var bytes = File.ReadAllBytes(file);
+            return _Entry(Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, ARCHIVE_SEPARATOR), START, bytes.Length, DEFAULT_VARIANT, bytes);
+        })];
 
     private static byte[] _Entry(string name, int packed, int expanded, int variant, byte[]? payload = null)
     {

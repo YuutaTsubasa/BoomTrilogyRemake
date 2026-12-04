@@ -81,13 +81,13 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 
 `ArenaTerrain` 可直接作為這段場地。將已套用世界變換的碰撞三角形與各生成點的追擊多邊形交給建構子，再用 `Write` 烘焙。遊戲讀回 `ArenaTerrain.Read` 後，就能在本機查詢地面、天花板、牆面和追擊邊界。三角形使用 Z 軸向上的遊戲世界座標，頂點依碰撞面朝向排列。追擊多邊形會自動從最後一點閉合到第一點。
 
-從自己解出的 Wii U 關卡檔案產生開場戰鬥場地時，保留原版 `levels/` 和 `objects/` 的相對路徑，然後執行
+從自己的 Wii U 關卡封裝產生開場戰鬥場地時，執行
 
 ```text
-Boom.AssetLinks cook-lyric-arena extracted assets/cook/rol.opening-arena.json > terrain.json
+Boom.AssetLinks cook-lyric-arena level01_lyricstomb.wiiu.stream assets/cook/rol.opening-arena.json > terrain.json
 ```
 
-配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
+第一個參數也接受已解出的目錄，目錄內保留原版 `levels/` 和 `objects/` 的相對路徑。配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
 
 已抵達場地的追逐存檔可直接接入戰鬥回放：
 

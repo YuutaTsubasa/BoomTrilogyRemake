@@ -31,6 +31,7 @@ public sealed class ArenaTerrainCookChecks
     private const string END_NODES = "</Nodes>", END_EDGES = "</Edges>", END_MISSION = "</Mission>";
     private const string PREFIX = "levels/test", LAND = "terrain", TERRAIN = "terrain.dat", MISSION = "mission_mission0.xml", AREAS = "areasmission0.bai", MODEL = "a.cgf";
     private const int AREA_VERSION = 23, AREA_HEADER = 28, FACES = 2, HEIGHT = 3, ZERO = 0;
+    private const string ARCHIVE = "level.stream";
 
     [TestMethod]
     public void CombinesAnOutdoorPhysicsMeshAndAStaticMissionEntityInWorldCoordinates()
@@ -54,6 +55,14 @@ public sealed class ArenaTerrainCookChecks
             Assert.IsEmpty(cooked.Leashes);
             Assert.AreEqual((float)HEIGHT, cooked.Height(new(FACES, FACES, ZERO), ZERO, HEIGHT));
             Assert.AreEqual((float)ZERO, cooked.Height(Vector3.UnitX, ZERO, HEIGHT));
+            var archive = Path.Combine(root.FullName, ARCHIVE);
+            File.WriteAllBytes(archive, CryArchiveChecks.PackDirectory(root.FullName));
+            recipe.Position = ZERO;
+            using var fromArchive = new MemoryStream();
+            ArenaTerrainCook.Read(archive, recipe).Write(fromArchive);
+            using var fromFiles = new MemoryStream();
+            cooked.Write(fromFiles);
+            CollectionAssert.AreEqual(fromFiles.ToArray(), fromArchive.ToArray());
         }
         finally
         {
