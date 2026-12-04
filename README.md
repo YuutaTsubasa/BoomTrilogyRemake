@@ -116,7 +116,9 @@ C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一�
 
 YTS0001 與 YTS0015 共用具名常值的判斷，允許常數、靜態唯讀欄位、列舉值和 attribute 引數。插值字串中的固定文字也受 YTS0015 檢查。組合已命名值的純插值、例外訊息及主控台診斷文字可以直接使用。
 
-YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法中。素材掃描器決定哪些檔案屬性需要略過，再以 `CombineFlags` 組合這些旗標。
+YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法中，也檢查布林運算式中的 `|`、`&`、`^` 及其複合指定形式。累計布林結果可寫成 `hit = hit || contact`。素材掃描器決定哪些檔案屬性需要略過，再以 `CombineFlags` 組合這些旗標。
+
+YTS0017 檢查巢狀條件運算式。每一層的 `?` 和 `:` 各自放在行首並對齊，內層增加四個空格或一個 tab。單層條件運算式可寫在同一行。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 
@@ -129,3 +131,4 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0008–YTS0010 | FRR008–FRR010 | for／foreach、while／do、抑制 while 診斷的 pragma |
 | YTS0011–YTS0012 | FRR011–FRR012 | 位元運算、提前返回 |
 | YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
+| YTS0017 | | 巢狀條件運算式的換行與縮排 |
