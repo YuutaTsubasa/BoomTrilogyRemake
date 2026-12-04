@@ -83,6 +83,14 @@ internal static class AssetBundleWriter
             ConvertedJson.Validate(id, content);
             writer.Write(content);
         }
+        else if (ConvertedGlb.Matches(id, format))
+        {
+            var length = source.Length;
+            ConvertedGlb.CopyMetadata(id, source, length, writer);
+            source.CopyTo(writer);
+            if (source.Position != length)
+                throw new InvalidDataException($"GLB length changed while packing {id}.");
+        }
         else
             source.CopyTo(writer);
         writer.FlushFinalBlock();
