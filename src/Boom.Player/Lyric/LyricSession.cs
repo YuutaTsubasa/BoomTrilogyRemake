@@ -11,6 +11,7 @@ public sealed class LyricSession
     public const string CHASE_CLIP = "run_fast", ARENA_RUN_CLIP = "run_16", ARENA_IDLE_CLIP = "combat_idle";
     public const string ENEMY_RUN_CLIP = "nav_run_forward", ENEMY_IDLE_CLIP = "nav_idle";
     private const float STILL = 1e-6f;
+    private const int FIRST = 0;
     private readonly OpeningStage _stage;
     public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
@@ -51,6 +52,16 @@ public sealed class LyricSession
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
+    }
+
+    public void Advance(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        Enumerable.Range(FIRST, ticks).Aggregate(this, (session, _) =>
+        {
+            session.Step(default, default);
+            return session;
+        });
     }
 
     private static LyricEnemy _Enemy(ArenaSwordsman enemy, ImmutableDictionary<ArenaEnemyId, ArenaSwordsman> before)

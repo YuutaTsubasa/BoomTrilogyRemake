@@ -1,3 +1,4 @@
+using System.Globalization;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Scene;
@@ -7,16 +8,17 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Player.Lyric;
 
-internal static unsafe class LyricCapture
+public static unsafe class LyricCapture
 {
     private const uint WIDTH = 1280, HEIGHT = 720;
-    private const int START = 0;
+
+    public static bool TryTicks(string text, out int ticks) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out ticks);
 
     public static void Run(LocalBundleReader bundle, int ticks, string output)
     {
         using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
         var session = new LyricSession(OpeningStage.Read(data));
-        Array.ForEach(Enumerable.Range(START, ticks).ToArray(), _ => session.Step(default, default));
+        session.Advance(ticks);
         var run = session.Run;
 
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO))

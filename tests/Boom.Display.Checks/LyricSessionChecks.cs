@@ -14,6 +14,37 @@ public sealed class LyricSessionChecks
     private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f, FORWARD = 1, CLOSE = 1e-4f, GROUND = 96;
 
     [TestMethod]
+    public void CaptureTicksRejectSignsAndAdvanceStepsWithoutAnArrayOfTicks()
+    {
+        const string NEGATIVE = "-1", SIGNED = "+3", WORDS = "ten", CAPTURE = "1500";
+        const int CAPTURE_TICKS = 1500, MANY = 1000, ARRAY_OF_TICKS = MANY * sizeof(int);
+        Assert.IsFalse(LyricCapture.TryTicks(NEGATIVE, out _));
+        Assert.IsFalse(LyricCapture.TryTicks(SIGNED, out _));
+        Assert.IsFalse(LyricCapture.TryTicks(WORDS, out _));
+        Assert.IsTrue(LyricCapture.TryTicks(CAPTURE, out var ticks));
+        Assert.AreEqual(CAPTURE_TICKS, ticks);
+
+        var session = new LyricSession(_Stage());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => session.Advance(-NEXT));
+        session.Advance(ZERO);
+        Assert.AreEqual(ZERO, session.Ticks);
+        new LyricSession(_Stage()).Advance(MANY);
+        _StepEach(new LyricSession(_Stage()), MANY);
+
+        var stepped = new LyricSession(_Stage());
+        var advanced = new LyricSession(_Stage());
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        _StepEach(stepped, MANY);
+        var each = GC.GetAllocatedBytesForCurrentThread() - start;
+        start = GC.GetAllocatedBytesForCurrentThread();
+        advanced.Advance(MANY);
+        var whole = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.AreEqual(stepped.Ticks, advanced.Ticks);
+        Assert.AreEqual(stepped.Run.Feet, advanced.Run.Feet);
+        Assert.IsLessThan(ARRAY_OF_TICKS, whole - each);
+    }
+
+    [TestMethod]
     public void SessionSkipsMoviesFollowsTheRoadAndPicksArenaClips()
     {
         var session = new LyricSession(_Stage());
@@ -50,6 +81,15 @@ public sealed class LyricSessionChecks
         Assert.AreEqual(LyricSession.ARENA_RUN_CLIP, session.Clip);
         var ahead = new Vector3(MathF.Sin(session.Heading), MathF.Cos(session.Heading), ZERO);
         Assert.IsLessThan(ZERO, Vector3.Dot(session.Camera.Eye - session.Run.Feet, ahead));
+    }
+
+    private static void _StepEach(LyricSession session, int ticks)
+    {
+        if (ticks == ZERO)
+            return;
+
+        session.Step(default, default);
+        _StepEach(session, ticks - NEXT);
     }
 
     private static OpeningStage _Stage()
