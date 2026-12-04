@@ -1,6 +1,6 @@
 namespace Boom.Remake.Assets;
 
-public sealed record FireIceLevelTargets(uint Rings, float Seconds)
+public readonly record struct FireIceLevelTargets(uint Rings, float Seconds)
 {
     private const string LEVEL = "Level", NAME = "Name", PATH = "Path", ID = "Id";
     private const uint RING_TARGET = 1504644722, TIME_TARGET = 3747484206;
