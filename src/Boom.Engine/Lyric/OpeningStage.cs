@@ -1,0 +1,27 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+
+namespace Boom.Remake.Engine.Lyric;
+
+public sealed record OpeningStage(int Version, ChaseOpening Opening, RoadDefinition FirstRoad, ChaseLaunchPad LaunchPad,
+    RoadDefinition SecondRoad, ImmutableArray<ChaseFilmCue> Films, ChaseRings Rings, ArenaBattlePlan Battle, ArenaTerrain Terrain)
+{
+    public const int SCHEMA = 1;
+    private static readonly JsonSerializerOptions JSON = new(RoadDefinition.JSON) { RespectNullableAnnotations = true };
+
+    public static OpeningStage Read(Stream input)
+    {
+        var stage = JsonSerializer.Deserialize<OpeningStage>(input, JSON);
+        if (stage == null || stage.Version != SCHEMA || stage.Films.IsDefaultOrEmpty || stage.Films.Any(f => f == null))
+            throw new InvalidDataException("Invalid Wii U opening stage or unsupported version.");
+
+        return stage;
+    }
+
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, JSON);
+
+    public ChaseStory Begin(ChaseStoryState? saved = null) => new(Opening,
+        new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider), Films, saved, Rings);
+
+    public ArenaSession EnterArena(ChaseStory story) => ArenaSession.FromChase(story, Battle);
+}

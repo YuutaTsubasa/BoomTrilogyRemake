@@ -10,13 +10,13 @@ public sealed class RoadChase : Simulation<ChaseRide, ChaseInput>
     private readonly RoadDefinition _road;
 
     public RoadFrame Frame => _road.Path.At(State.Distance);
-    public Vector3 Feet
+    public Vector3 Feet => FeetAt(State);
+
+    public Vector3 FeetAt(ChaseRide state)
     {
-        get
-        {
-            var frame = Frame;
-            return frame.Position + frame.Right * State.Lane + frame.Up * State.Lift;
-        }
+        _Validate(_road, state);
+        var frame = _road.Path.At(state.Distance);
+        return frame.Position + frame.Right * state.Lane + frame.Up * state.Lift;
     }
     public bool Finished => State.Distance == _road.Path.Length;
 

@@ -103,6 +103,8 @@ public sealed class CryCollisionChecks
         return physics;
     }
 
+    internal static byte[] EmbeddedModel() => _Model(_Mesh());
+
     private static byte[] _Physics(int kind)
     {
         var blob = new byte[PHYSICS_BYTES];

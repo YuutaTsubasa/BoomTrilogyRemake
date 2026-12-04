@@ -2,18 +2,26 @@ using System.Text.Json;
 using System.Xml;
 using Boom.Remake.Assets;
 using Boom.Remake.Assets.Lyric;
+using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Assets.WiiU;
 
-const int SUCCESS = 0, FAILURE = 1;
 const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero", COOK_CHARACTER = "cook-lyric-character";
+const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
+const string ROAD = "read-lyric-road";
+const string OPENING = "read-lyric-opening";
+const string LAUNCH_PAD = "read-lyric-launch-pad";
+const string CHASE_FILM = "read-lyric-chase-film";
+const string CHASE_RINGS = "read-lyric-rings";
+const string ARENA = "read-lyric-arena";
+const string BATTLE = "read-lyric-battle";
+const string COOK_ARENA = "cook-lyric-arena";
+const string CHECK_OPENING = "check-lyric-opening", COOK_OPENING = "cook-lyric-opening";
 const string INSPECT_WUX = "inspect-wux";
 
 const string HELP = "--help";
 const string LIST_CRY = "list-cry";
 const string READ_CRY = "read-cry";
-const string ROAD = "read-lyric-road";
-const string OPENING = "read-lyric-opening";
 
 return args switch
 {
@@ -29,6 +37,15 @@ return args switch
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [ROAD, var mission, var road] => Report(mission, () => ReadRoad(mission, road)),
     [OPENING, var mission] => Report(mission, () => ReadOpening(mission)),
+    [LAUNCH_PAD, var mission, var pad] => Report(mission, () => ReadLaunchPad(mission, pad)),
+    [CHASE_FILM, var mission, var movie] => Report(mission, () => ReadChaseFilm(mission, movie)),
+    [CHASE_RINGS, var mission, .. var layers] => Report(mission, () => ReadChaseRings(mission, layers)),
+    [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
+    [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
+    [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
+    [CHECK_OPENING, var cooked] => Report(cooked, () => CheckCookedOpening(cooked)),
+    [COOK_OPENING, var source, var recipe] => Report(recipe, () => CookOpening(source, recipe)),
+    [CHECK_OPENING, var source, var recipe] => Report(recipe, () => CheckOpening(source, recipe)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
@@ -57,6 +74,14 @@ static int Usage()
     Console.Error.WriteLine("Animation bake: cook-lyric-motion <bind rig.glb> <source.dba> (writes GLB to stdout)");
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image>");
     Console.Error.WriteLine("Opening geometry: read-lyric-road <mission.xml> <road name> | read-lyric-opening <mission.xml>");
+    Console.Error.WriteLine("Chase launch pads: read-lyric-launch-pad <mission.xml> <pad name>");
+    Console.Error.WriteLine("Chase movie cues: read-lyric-chase-film <mission.xml> <movie name>");
+    Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
+    Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
+    Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
+    Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
+    Console.Error.WriteLine("Offline opening: cook-lyric-opening <level .stream or extracted root> <recipe> | check-lyric-opening <cooked.json>");
+    Console.Error.WriteLine("Opening play check: check-lyric-opening <level .stream or extracted root> <recipe>");
     return FAILURE;
 }
 
@@ -151,6 +176,73 @@ static void ReadOpening(string mission)
     var opening = CryOpeningImporter.Read(input);
     using var output = Console.OpenStandardOutput();
     opening.Write(output);
+}
+
+static void ReadLaunchPad(string mission, string name)
+{
+    using var input = File.OpenRead(mission);
+    var pad = CryLaunchPadImporter.Read(input, name);
+    using var output = Console.OpenStandardOutput();
+    pad.Write(output);
+}
+
+static void ReadChaseFilm(string mission, string movie)
+{
+    using var input = File.OpenRead(mission);
+    var cue = CryChaseFilmImporter.Read(input, movie);
+    using var output = Console.OpenStandardOutput();
+    cue.Write(output);
+}
+
+static void ReadChaseRings(string mission, string[] layers)
+{
+    using var input = File.OpenRead(mission);
+    var rings = CryChaseRingImporter.Read(input, layers);
+    using var output = Console.OpenStandardOutput();
+    rings.Write(output);
+}
+
+static void ReadArena(string mission, string movie)
+{
+    using var input = File.OpenRead(mission);
+    var plan = CryArenaImporter.Read(input, movie);
+    using var output = Console.OpenStandardOutput();
+    plan.Write(output);
+}
+
+static void ReadBattle(string mission, string movie)
+{
+    using var input = File.OpenRead(mission);
+    var plan = CryBattleImporter.Read(input, movie);
+    using var output = Console.OpenStandardOutput();
+    plan.Write(output);
+}
+
+static void CookArena(string root, string recipe)
+{
+    using var input = File.OpenRead(recipe);
+    var terrain = ArenaTerrainCook.Read(root, input);
+    using var output = Console.OpenStandardOutput();
+    terrain.Write(output);
+}
+
+static void CookOpening(string source, string recipe)
+{
+    using var input = File.OpenRead(recipe);
+    using var output = Console.OpenStandardOutput();
+    OpeningStageCook.Read(source, input).Write(output);
+}
+
+static void CheckCookedOpening(string file)
+{
+    using var input = File.OpenRead(file);
+    OpeningPlayCheck.Run(OpeningStage.Read(input), Console.Out);
+}
+
+static void CheckOpening(string source, string recipe)
+{
+    using var input = File.OpenRead(recipe);
+    OpeningPlayCheck.Run(OpeningStageCook.Read(source, input), Console.Out);
 }
 
 static int Recipes(string directory, Func<AssetLink[], int> run)
