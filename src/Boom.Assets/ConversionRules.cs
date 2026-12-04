@@ -7,6 +7,7 @@ internal static class ConversionRules
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
     private const string ENGLISH_TEXT = "/content/Sonic_Crytek/english_xml.wiiu.stream";
+    private const string GLOBAL_ARCHIVE = "/content/Sonic_Crytek/global.wiiu.stream";
     private const string SC_MAP = "/Scripts/Levels/Frontend/Map/LevelParams.xmb", FI_MAP = "/Scripts/Levels/WorldMap/Frontend/LevelParams.xmb";
     private static readonly Dictionary<(AssetKind Kind, Game Game), string> CAMPAIGN_SOURCES = new()
     {
@@ -37,9 +38,10 @@ internal static class ConversionRules
         switch (link.Kind)
         {
             case AssetKind.LocationNames:
-                if (link.Game != Game.Rol || link.Format != AssetFormat.Json || link.Source != ENGLISH_TEXT
+            case AssetKind.ObjectiveIndex:
+                if (link.Game != Game.Rol || link.Format != AssetFormat.Json || link.Source != (link.Kind == AssetKind.LocationNames ? ENGLISH_TEXT : GLOBAL_ARCHIVE)
                     || link.Parameters != new ImportOptions())
-                    throw new InvalidDataException("Expected the Wii U English location-name table without parameters.");
+                    throw new InvalidDataException("Expected the original Wii U campaign metadata archive without parameters.");
 
                 break;
             case AssetKind.Image: _Image(link); break;
