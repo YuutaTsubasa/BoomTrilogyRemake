@@ -8,6 +8,12 @@ Boom.AssetLinks verify-local boom.boomassets
 Boom.AssetLinks read-local boom.boomassets fi.title.sonic-logo > logo.png
 ```
 
+已有分享包時，可用它提供配方與自製素材。把 `.boomshare` 和已轉檔目錄複製到建置機即可。打包器在串流複製每份自製素材時核對長度與 SHA-256，成功後才替換輸出包。
+
+```shell
+Boom.AssetLinks pack-local boom.boomshare imported boom.boomassets
+```
+
 完成匯入後，打包、驗證與執行時讀取都只需現代格式檔或執行包。播放器可透過 `LocalBundleReader.Read(id)` 讀取通過長度與 SHA-256 檢查的內容。單筆素材的讀取上限為 256 MiB。包內可包含多筆素材，總容量可超過分享包的 512 MiB 上限。
 
 執行 `Boom.AssetLinks pack-local recipes imported` 會在目前目錄產生 `boom.boomassets`。舊版的 `.assets.zip` 可直接驗證與讀取，既有腳本也可繼續指定這個輸出副檔名。
