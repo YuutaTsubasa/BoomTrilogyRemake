@@ -1,3 +1,4 @@
+using Boom.Remake.Assets;
 using SDL;
 using static SDL.SDL3;
 
@@ -16,6 +17,13 @@ internal sealed unsafe class PlayerTexture : IDisposable
         Handle = SDL_CreateTexture(renderer, SDL_PixelFormat.SDL_PIXELFORMAT_NV12, SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, width, height);
         if (Handle == null)
             throw new IOException(SDL_GetError());
+    }
+
+    public PlayerTexture(SDL_Renderer* renderer, YuvMovieFrames frames)
+    {
+        Width = frames.Width;
+        Height = frames.Height;
+        Handle = YuvTexture.Create(renderer, frames);
     }
 
     public PlayerTexture(SDL_Renderer* renderer, byte[] png)

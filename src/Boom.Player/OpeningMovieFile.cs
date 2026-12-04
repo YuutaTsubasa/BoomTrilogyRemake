@@ -4,31 +4,20 @@ using Boom.Remake.Assets;
 
 namespace Boom.Remake.Player;
 
-internal sealed class OpeningMovieFile : IDisposable
+internal sealed class OpeningMovieFile(byte[] bytes) : IDisposable
 {
     private const int FIRST = 0, BLOCK = 65536, MAX_AUDIO = 64 * 1024 * 1024, NEXT = 1;
     private const int RATE = 24000, STEREO = 2;
     private const int FRAME_BYTES = sizeof(short) * STEREO;
-    private const string INPUT = "opening.mp4";
-    private static readonly string[] VIDEO = ["-map", "0:v:0", "-an", "-threads:v", "1", "-pix_fmt", "yuv420p", "-f", "yuv4mpegpipe"];
     private static readonly string[] AUDIO = ["-map", "0:a:0", "-vn", "-ar", RATE.ToString(CultureInfo.InvariantCulture), "-ac",
         STEREO.ToString(CultureInfo.InvariantCulture), "-c:a", "pcm_s16le", "-f", "s16le"];
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
-    private readonly string _path;
-    private bool _disposed;
+    private readonly LocalMovieFile _file = new(bytes);
 
-    public OpeningMovieFile(byte[] bytes)
-    {
-        _path = Path.Combine(_directory.FullName, INPUT);
-        try { File.WriteAllBytes(_path, bytes); }
-        catch { Dispose(); throw; }
-    }
-
-    public MoviePipe Video() => new(_path, VIDEO);
+    public MoviePipe Video() => _file.Video();
 
     public PcmWave Audio()
     {
-        using var pipe = new MoviePipe(_path, AUDIO);
+        using var pipe = _file.Decode(AUDIO);
         using var pcm = new MemoryStream();
         var block = new byte[BLOCK];
         Enumerable.InfiniteSequence(FIRST, NEXT).First(_ =>
@@ -53,13 +42,5 @@ internal sealed class OpeningMovieFile : IDisposable
         return new(RATE, STEREO, samples, null);
     }
 
-    public void Dispose()
-    {
-        if (_disposed)
-            return;
-
-        _disposed = true;
-        File.Delete(_path);
-        _directory.Delete();
-    }
+    public void Dispose() => _file.Dispose();
 }
