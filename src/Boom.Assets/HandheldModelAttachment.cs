@@ -4,8 +4,8 @@ namespace Boom.Remake.Assets;
 
 public sealed record HandheldModelAttachment(string Actor, string Model, string Parent, string? Joint)
 {
-    private const uint SPAWN = 0x38b9625a, ATTACH = 0x37e1f1c4;
-    private const uint MODEL = 0x000107e5, ACTOR = 0x8a93973f, PARENT = 0x93116591, JOINT = 0x00255bf3;
+    private static readonly uint SPAWN = HandheldNameHash.Compute("SpawnObject"), ATTACH = HandheldNameHash.Compute("AttachObject");
+    private static readonly uint MODEL = HandheldNameHash.Compute("Def"), ACTOR = HandheldNameHash.Compute("Object"), PARENT = HandheldNameHash.Compute("Target"), JOINT = HandheldNameHash.Compute("Part");
     private const int FIRST_ATTACHMENT = 0;
 
     public static ImmutableArray<HandheldModelAttachment> ReadFrame(params HandheldScriptNode[] commands)
@@ -16,7 +16,7 @@ public sealed record HandheldModelAttachment(string Actor, string Model, string 
         var order = FIRST_ATTACHMENT;
         void Apply(HandheldScriptNode node)
         {
-            if (node.Kind is not (SPAWN or ATTACH))
+            if (node.Kind != SPAWN && node.Kind != ATTACH)
                 return;
 
             var actor = Required(ACTOR);
