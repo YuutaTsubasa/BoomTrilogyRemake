@@ -11,7 +11,7 @@ namespace Boom.Display.Checks;
 [DoNotParallelize]
 public sealed unsafe class LevelGamepadChecks
 {
-    private sealed class VirtualPad : IDisposable
+    internal sealed class VirtualPad : IDisposable
     {
         private readonly SDL_JoystickID _id;
         private SDL_Joystick* _joystick;
@@ -28,8 +28,10 @@ public sealed unsafe class LevelGamepadChecks
             Assert.IsTrue(_joystick != null);
         }
 
-        public void Button(bool down) => Assert.IsTrue(SDL_SetJoystickVirtualButton(_joystick, (int)SDL_GAMEPAD_BUTTON_SOUTH, down));
-        public void Axis(short value) => Assert.IsTrue(SDL_SetJoystickVirtualAxis(_joystick, (int)SDL_GAMEPAD_AXIS_LEFTX, value));
+        public void Button(bool down) => Button(SDL_GAMEPAD_BUTTON_SOUTH, down);
+        public void Button(SDL_GamepadButton button, bool down) => Assert.IsTrue(SDL_SetJoystickVirtualButton(_joystick, (int)button, down));
+        public void Axis(short value) => Axis(SDL_GAMEPAD_AXIS_LEFTX, value);
+        public void Axis(SDL_GamepadAxis axis, short value) => Assert.IsTrue(SDL_SetJoystickVirtualAxis(_joystick, (int)axis, value));
 
         public void Dispose()
         {
