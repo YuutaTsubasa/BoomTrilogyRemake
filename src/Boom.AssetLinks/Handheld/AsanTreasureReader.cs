@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets.Handheld;
 
 public static class AsanTreasureReader
 {
-    private const string WORLD = "ASWW", FORM = "FORM", PROFILE = "PROF", INSTANCE = "GINS", HEADER = "GINH", TAG = "TAG2";
+    private const string INSTANCE = "GINS", HEADER = "GINH", TAG = "TAG2";
     private const string BLUEPRINT = "BlueprintBoxA", SHARD = "CrystalShardBoxA", PAINTING = "PaintingItemPod", HAMMER = "HammerItemPod", JUNK = "JunkItemPod";
     private const int FLAGS = 50, NAME = 62, NAME_BYTES = 32, PLACED_BIT = 0, FLAG_WIDTH = 1, START = 0, MISSING = -1;
     private const int CLASS = 1, COUNT = 9, OFFSETS = 13, VALUES = 15, TABLE = 29, WORD = sizeof(uint), SHORT = sizeof(ushort);
@@ -15,12 +15,11 @@ public static class AsanTreasureReader
 
     public static Dictionary<string, string> Read(Stream source, long length)
     {
-        var chunks = new AsanChunks(source);
-        var file = new Chunk(string.Empty, source.Position, length);
-        var form = chunks.Child(chunks.Child(file, WORLD), FORM);
-        var items = new Dictionary<string, string>();
-        var instances = chunks.Children(form).Where(c => c.Tag == PROFILE).SelectMany(chunks.Children).Where(c => c.Tag == INSTANCE);
-        Array.ForEach(instances.ToArray(), instance =>
+        var chunks = new HandheldArchiveDirectory(source, length);
+        var instances = chunks.World().Where(c => c.Tag == INSTANCE);
+        return instances.Aggregate(new Dictionary<string, string>(), ReadInstance);
+
+        Dictionary<string, string> ReadInstance(Dictionary<string, string> items, HandheldChunkRegion instance)
         {
             var header = chunks.Child(instance, HEADER);
             if (header.Bytes < NAME + NAME_BYTES)
@@ -30,11 +29,11 @@ public static class AsanTreasureReader
             source.Position = header.Offset;
             source.ReadExactly(fields);
             if (BitHelper.ReadField(BinaryPrimitives.ReadUInt32LittleEndian(fields[FLAGS..]), PLACED_BIT, FLAG_WIDTH) == START)
-                return;
+                return items;
 
             var kind = chunks.Children(instance).Where(c => c.Tag == TAG).Select(c => _Kind(source, c)).FirstOrDefault(value => value != null);
             if (kind is null)
-                return;
+                return items;
 
             var name = fields[NAME..];
             var end = name.IndexOf((byte)START);
@@ -43,11 +42,11 @@ public static class AsanTreasureReader
                 throw new InvalidDataException($"Treasure {key} has conflicting prefabs.");
 
             items[key] = kind;
-        });
-        return items;
+            return items;
+        }
     }
 
-    private static string? _Kind(Stream source, Chunk tag)
+    private static string? _Kind(Stream source, HandheldChunkRegion tag)
     {
         if (tag.Bytes < CLASS + WORD)
             throw new InvalidDataException("Truncated scene tag.");
