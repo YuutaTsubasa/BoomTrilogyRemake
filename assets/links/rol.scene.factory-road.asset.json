@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.factory-road",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/road_h1-r2.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
