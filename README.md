@@ -50,6 +50,16 @@ JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3D
 
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
 
+## 從卡匣配方匯入 WAV
+
+建置工具後，可將一份 3DS 的 FSB 取樣配方直接匯出成 WAV。假設手上有 Shattered Crystal 拾環配方與對應的解密卡匣映像：
+
+```sh
+dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci-wav "Shattered Crystal.cci" assets/links/sc.sfx.ring.asset.json artifacts/audio
+```
+
+成功後會產生 `artifacts/audio/sc.sfx.ring.wav`。指令核對配方的遊戲及卡匣產品碼，從 `source` 指定的 RomFS 檔案讀取 FSB5 目錄，跳到 selector 對應的壓縮取樣，保留原本的取樣率、聲道、PCM 和選用的循環區間。每份 WAV 完整寫入後才會取代輸出目錄中的同名檔案。這個匯入指令目前接受兩款 3DS 遊戲的 DSP ADPCM FSB 來源；標題音樂配方使用 FEV 事件，另需事件解析。
+
 ## 建置配方分享包
 
 在專案根目錄用同一套 .NET 11 工具執行：

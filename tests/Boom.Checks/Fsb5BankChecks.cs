@@ -13,6 +13,17 @@ public sealed class Fsb5BankChecks
         NextSampleOffset = 138, FirstNameOffset = 242, SecondNameEnd = 253
     }
 
+    private sealed class CountedStream(byte[] data) : MemoryStream(data)
+    {
+        public int BytesRead { get; private set; }
+        public override int Read(Span<byte> buffer)
+        {
+            var read = base.Read(buffer);
+            BytesRead += read;
+            return read;
+        }
+    }
+
     private const string HEADER = "465342350100000002000000b60000000c00000030000000060000000000000000000000000000000000000000000000000000000000000000000000";
     private const string MONO_HEADER = "110000000c00000009000004007d00001100000601000000020000005c00000e";
     private const string STEREO_HEADER = "a100000008000000b800000e", NAMES = "080000000a00000041004200";
@@ -25,7 +36,7 @@ public sealed class Fsb5BankChecks
     [TestMethod]
     public void ReadsNamedLoopsAndAdvancesToNextAlignedSample()
     {
-        var bank = new Fsb5DspBank(_Fixture());
+        var bank = new Fsb5DspBank(Fixture());
         CollectionAssert.AreEqual(new[] { FIRST, SECOND }, bank.Names.ToArray());
         var mono = bank.ReadSample(LOWERCASE);
         Assert.AreEqual(RATE, mono.SampleRate);
@@ -43,11 +54,25 @@ public sealed class Fsb5BankChecks
     [TestMethod]
     public void FirstSampleWinsWhenNamesRepeatIgnoringCase()
     {
-        var bytes = _Fixture();
+        var bytes = Fixture();
         bytes[SECOND_NAME] = (byte)LOWERCASE.Single();
         var bank = new Fsb5DspBank(bytes);
         Assert.AreEqual(FIRST, bank.Names.Single());
         CollectionAssert.AreEqual(MONO_PCM, bank.ReadSample(FIRST).Samples);
+    }
+
+    [TestMethod]
+    public void ReadsOnlyTheMetadataAndRequestedBlocksWithinAnEmbeddedBank()
+    {
+        const int PREFIX = 7, SUFFIX = 4, SKIPPED_AUDIO_BYTES = 40;
+        var bank = Fixture();
+        using var stream = new CountedStream([.. new byte[PREFIX], .. bank, .. new byte[SUFFIX]]);
+        stream.Position = PREFIX;
+        var wave = Fsb5DspBank.ReadSample(stream, bank.Length, FIRST);
+        CollectionAssert.AreEqual(MONO_PCM, wave.Samples);
+        Assert.AreEqual(bank.Length - SKIPPED_AUDIO_BYTES, stream.BytesRead);
+        stream.Position = PREFIX;
+        Assert.ThrowsExactly<InvalidDataException>(() => Fsb5DspBank.ReadSample(stream, bank.Length - SUFFIX, SECOND));
     }
 
     [TestMethod]
@@ -67,12 +92,12 @@ public sealed class Fsb5BankChecks
     [DataRow(ByteField.SecondNameEnd, 1)]
     public void RejectsBrokenBankBoundaries(ByteField field, int value)
     {
-        var bytes = _Fixture();
+        var bytes = Fixture();
         bytes[(int)field] = checked((byte)value);
         Assert.ThrowsExactly<InvalidDataException>(() => new Fsb5DspBank(bytes));
     }
 
-    private static byte[] _Fixture() =>
+    internal static byte[] Fixture() =>
         [.. Convert.FromHexString(HEADER + MONO_HEADER), .. new byte[CHANNEL_METADATA], .. Convert.FromHexString(STEREO_HEADER),
          .. new byte[STEREO * CHANNEL_METADATA], .. Convert.FromHexString(NAMES + AUDIO)];
 }
