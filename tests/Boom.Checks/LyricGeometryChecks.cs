@@ -109,11 +109,11 @@ public sealed partial class LyricGeometryChecks
         Assert.ThrowsExactly<InvalidDataException>(() => LyricSceneGeometry.ReadScene(LEVEL, glb));
     }
 
-    private static byte[] _File(string json)
+    private static byte[] _File(string json, int length = BUFFER_BYTES, Action<byte[]>? populate = null)
     {
         const int POSITION_X = 12, INDICES = 96;
         var text = Encoding.UTF8.GetBytes(json.PadRight(Align(json.Length), SPACE));
-        var bytes = new byte[Align(BUFFER_BYTES)];
+        var bytes = new byte[Align(length)];
         using (var data = new BinaryWriter(new MemoryStream(bytes)))
         {
             data.Seek(POSITION_X, SeekOrigin.Begin);
@@ -123,6 +123,7 @@ public sealed partial class LyricGeometryChecks
             data.Write((ushort)SECOND);
             data.Write((ushort)THIRD);
         }
+        populate?.Invoke(bytes);
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write(MAGIC);
