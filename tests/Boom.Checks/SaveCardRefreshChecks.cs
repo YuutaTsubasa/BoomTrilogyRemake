@@ -57,6 +57,55 @@ public sealed class SaveCardRefreshChecks
         Assert.AreEqual(FileQuestion.Delete, files.Apply(menu, MenuInput.Delete, true).Question);
     }
 
+    [TestMethod]
+    [DataRow("lyric")]
+    [DataRow("crystal")]
+    [DataRow("fire-ice")]
+    public void DeleteKeepsAReplacementWithTheSameVisibleProgress(string gameKey)
+    {
+        const string LEVEL = "Current", CHECKPOINT = "Checkpoint", ARCHIVES = "*.removed-*.json";
+        var selected = new SaveSlotFiles(_root.FullName, gameKey, FIRST);
+        var save = new SaveFile<Dictionary<string, string>>(selected.Path);
+        save.Write(new() { [LEVEL] = BEFORE, [CHECKPOINT] = BEFORE });
+        var replace = false;
+        var files = new MenuSaveSlots(_root.FullName, GAMES, ReadProgress);
+        var menu = new TrilogyMenu(Array.IndexOf(GAMES, gameKey), [FIRST, FIRST, FIRST], MenuPage.Slots);
+
+        replace = true;
+        menu = Delete(menu);
+        Assert.AreEqual(AFTER, save.Read()?[CHECKPOINT]);
+        Assert.IsNotNull(files.Message);
+        Assert.IsEmpty(_root.GetFiles(ARCHIVES));
+
+        Delete(menu);
+        Assert.IsNull(save.Read());
+        Assert.IsNull(files.Message);
+        var archived = new SaveFile<Dictionary<string, string>>(_root.GetFiles(ARCHIVES).Single().FullName);
+        Assert.AreEqual(AFTER, archived.Read()?[CHECKPOINT]);
+
+        SaveCardProgress? ReadProgress(SaveSlotFiles slot)
+        {
+            var progress = SaveCardProgress.Read(slot);
+            if (replace && slot.Path == selected.Path)
+            {
+                replace = false;
+                save.Write(new() { [LEVEL] = BEFORE, [CHECKPOINT] = AFTER });
+            }
+            return progress;
+        }
+
+        TrilogyMenu Delete(TrilogyMenu slots)
+        {
+            var first = files.Apply(slots, MenuInput.Delete, true);
+            Assert.AreEqual(FileQuestion.Delete, first.Question);
+            var second = Yes(first);
+            Assert.AreEqual(FileQuestion.ConfirmDeletion, second.Question);
+            return Yes(second);
+        }
+
+        TrilogyMenu Yes(TrilogyMenu prompt) => files.Apply(files.Apply(prompt, MenuInput.Next, true), MenuInput.Confirm, true);
+    }
+
     private MenuSaveSlots _Menu() => new(_root.FullName, GAMES, slot =>
         new SaveFile<string>(slot.Path).Read() is {} label ? new(null, label) : null);
 
