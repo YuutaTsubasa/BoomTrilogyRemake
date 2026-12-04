@@ -14,6 +14,8 @@ Shattered Crystal 和 Fire & Ice 可用 `dotnet run --project src/Boom.AssetLink
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
 
+`inspect-wux <映像路徑> <本機 disc key 檔案>` 另外讀取 WUD 分割表，顯示 SI、GM 等分割區的名稱與邏輯位元組位置。金鑰參數為本機的 16 位元組檔案路徑。
+
 每個 WUX 讀取器各自維護讀取位置和索引快取。若要平行匯入多個檔案，每個工作開啟自己的讀取器。
 
 ```sh
@@ -27,6 +29,8 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 標題與選檔貼圖使用具名 ID。Shattered Crystal 的七張貼圖包含 `sc.title.sonic-logo` 與 `sc.title.sonic-logo-taglines`。Fire & Ice 的五張貼圖包含 `fi.title.char-select-blizzard` 與 `fi.title.char-select-fire`。每份配方的 `source` 指定前端封包，`parameters.selector` 指定該封包內的原始貼圖名稱。
 
 Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
+
+自行從 Wii U 映像匯入標題音樂時，請先安裝 FFmpeg，並在執行匯入工具的終端機輸入 `ffmpeg -version` 確認指令可用。遊戲從本機素材包播放轉好的 WAV。[Wii U 音樂匯入指令](docs/cri-wave-banks.md)
 
 三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
 
