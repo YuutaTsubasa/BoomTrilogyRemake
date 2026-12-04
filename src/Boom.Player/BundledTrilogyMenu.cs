@@ -12,6 +12,7 @@ public static unsafe class BundledTrilogyMenu
     private const int FIRST = 0, NEXT = 1, MOVING_MS = 15, IDLE_MS = 65;
     private const float EASE = 12, SNAP = .35f, FULL = 1;
     private const string TITLE = "Sonic Boom", MUSIC = ".music.title";
+    private const string EVENT = ".event";
 
     public static TrilogyMenu Run(PlayWindow window, LocalBundleReader bundle, string saves, TrilogyMenu? initial = null)
     {
@@ -19,11 +20,12 @@ public static unsafe class BundledTrilogyMenu
         return window.Render(TITLE, (_, renderer) => _Run(window, renderer, bundle, saves, menu));
     }
 
-    public static void Preview(PlayWindow window, LocalBundleReader bundle, string saves, TrilogyMenu menu, string png) =>
+    public static void Preview(PlayWindow window, LocalBundleReader bundle, string saves, TrilogyMenu menu, string png, TimeSpan time = default) =>
         window.Render(TITLE, (_, renderer) =>
         {
             using var scene = new MenuScene(renderer, bundle, saves);
             var widths = Enumerable.Range(FIRST, TrilogyMenu.GAMES).Select(i => MenuPainter.WIDTH * menu.PanelShare(i)).ToArray();
+            scene.Advance(menu, widths, time);
             scene.Draw(menu, widths, png);
             return true;
         });
@@ -36,6 +38,7 @@ public static unsafe class BundledTrilogyMenu
         try
         {
             var widths = Array.ConvertAll(indices, Target);
+            var movieClock = Stopwatch.StartNew();
             var clock = Stopwatch.StartNew();
             var redraw = true;
             SetMusic();
@@ -61,14 +64,15 @@ public static unsafe class BundledTrilogyMenu
                     moving = moving || widths[i] != target;
                     redraw = true;
                 });
-                if (redraw)
+                var frameChanged = scene.Advance(menu, widths, movieClock.Elapsed);
+                if (redraw || frameChanged)
                 {
                     scene.Draw(menu, widths);
                     redraw = false;
                 }
                 music?.Finished();
                 SDL_Event evt;
-                if (!SDL_WaitEventTimeout(&evt, moving ? MOVING_MS : IDLE_MS))
+                if (!SDL_WaitEventTimeout(&evt, scene.Wait(menu, widths, movieClock.Elapsed, moving ? MOVING_MS : IDLE_MS)))
                     return false;
 
                 var type = (SDL_EventType)evt.type;
@@ -95,10 +99,14 @@ public static unsafe class BundledTrilogyMenu
         {
             music?.Dispose();
             music = null;
-            if (!scene.Available(menu.Game) || !bundle.TryRead(MenuGame.ALL[menu.Game].Id + MUSIC, out var bytes))
+            if (!scene.Available(menu.Game))
                 return;
 
-            music = new(PcmWaveReader.Read(bytes), repeat: true);
+            var title = MenuGame.ALL[menu.Game].Id + MUSIC;
+            if (bundle.TryReadSoundEvent(title + EVENT, out var sound))
+                music = new(sound.Wave, sound.Event.Mode);
+            else if (bundle.TryRead(title, out var bytes))
+                music = new(PcmWaveReader.Read(bytes), PcmEventMode.Repeat);
         }
     }
 

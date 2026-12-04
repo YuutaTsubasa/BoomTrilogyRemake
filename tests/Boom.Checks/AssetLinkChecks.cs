@@ -91,6 +91,27 @@ public sealed class AssetLinkChecks
     }
 
     [TestMethod]
+    [DataRow("fi.sfx.ring", "/Audio/Global.fsb", "ring_collect_01")]
+    [DataRow("sc.sfx.ring", "/Audio/Global.fsb", "ring_collect_01")]
+    [DataRow("sc.results.sound.shared.enter", "/Audio/PLAYER_Shared.fsb", "enter_teleporter")]
+    [DataRow("sc.results.sound.shared.exit", "/Audio/PLAYER_Shared.fsb", "teleporter")]
+    [DataRow("sc.results.sound.sonic.exit", "/Audio/PLAYER_Sonic_Efforts_EN.fsb", "Sonic_jump_03")]
+    [DataRow("sc.results.sound.tails.exit-voice", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_win_01")]
+    [DataRow("sc.results.sound.tails.exit-effort", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_sprintbegin_07")]
+    [DataRow("sc.results.sound.knuckles.exit", "/Audio/PLAYER_Knuckles.fsb", "shared_teleporter")]
+    [DataRow("sc.results.sound.sticks.exit", "/Audio/PLAYER_Sticks_Efforts_EN.fsb", "Sticks_boomerangthrow_05")]
+    public void HandheldEffectSelectsItsPcmSource(string id, string bank, string sample)
+    {
+        const string ID = "id", KIND = "kind", FORMAT = "format", SAMPLE = "sample", WAV = "wav";
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(SAMPLE, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(bank, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(sample, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+        Assert.AreEqual(WAV, recipe[FORMAT]!.GetValue<string>());
+    }
+
+    [TestMethod]
     public void DuplicatePropertyFails()
     {
         const string VERSION = "\"version\":", REPEATED = "\"version\": 1, \"version\":";

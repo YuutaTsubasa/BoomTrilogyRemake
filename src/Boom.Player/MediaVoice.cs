@@ -19,12 +19,12 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     public long QueuedFrames { get; private set; }
 
-    public MediaVoice(PcmWave wave, bool repeat = false)
+    public MediaVoice(PcmWave wave, PcmEventMode mode = PcmEventMode.Once)
     {
         _channels = wave.Channels;
         _chunk = Math.Clamp(wave.SampleRate / QUARTERS_PER_SECOND, MIN_FRAMES, Math.Max(MIN_FRAMES, MAX_BUFFER_SAMPLES / _channels));
         _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * SAMPLE_BYTES);
-        _playback = repeat ? PcmPlayback.Repeat(wave) : PcmPlayback.PlayOnce(wave);
+        _playback = PcmPlayback.FromEvent(wave, mode);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
             throw new IOException(SDL_GetError());
 
@@ -42,7 +42,7 @@ internal sealed unsafe class MediaVoice : IDisposable
                 throw new IOException(SDL_GetError());
 
             _devicePeriod = TimeSpan.FromSeconds((double)frames / device.freq);
-            if (repeat)
+            if (mode == PcmEventMode.Repeat)
                 _repeatBuffer = new short[checked(_chunk * _channels)];
             _Queue();
             if (!SDL_ResumeAudioStreamDevice(_stream))

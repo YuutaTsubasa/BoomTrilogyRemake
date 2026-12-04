@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.sound.sonic.exit",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/PLAYER_Sonic_Efforts_EN.fsb",
+  "format": "wav",
+  "parameters": {
+    "selector": "Sonic_jump_03"
+  }
+}

@@ -35,7 +35,7 @@ internal static unsafe class MenuPainter
             var full = menu.Page != MenuPage.Library && index == menu.Game;
             if (art[index] is {} layer)
             {
-                _Background(renderer, layer.Background, panel);
+                _Background(renderer, layer.Background.Texture, panel);
                 if (menu.Page != MenuPage.Slots || !full)
                     _Logo(renderer, layer.Logo, panel, full, game.HasCardAtlas);
             }
@@ -55,7 +55,7 @@ internal static unsafe class MenuPainter
             _Box(renderer, new() { x = left - GAP, w = GAP, h = HEIGHT }, NAVY, byte.MaxValue);
         });
         if (menu.Page == MenuPage.Slots && art[menu.Game] is {} selected)
-            _Slots(renderer, selected.Files, font, menu.Slot, saves[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
+            _Slots(renderer, selected.Files.Texture, font, menu.Slot, saves[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
         _Box(renderer, new() { y = HEIGHT - FOOTER, w = WIDTH, h = FOOTER }, NAVY, FOOTER_ALPHA);
         var legend = menu.Page switch { MenuPage.Library => CONTROLS, MenuPage.Title => TITLE, _ => FILES };
         font.Draw(renderer, legend, WIDTH * HALF, HEIGHT - FOOTER + (FOOTER - TEXT_SIZE) * HALF, TEXT_SIZE);

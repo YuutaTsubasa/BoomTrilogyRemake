@@ -27,6 +27,9 @@ internal static class ConversionRules
     public static void Validate(AssetLink link)
     {
         var options = link.Parameters;
+        if (link.Kind != AssetKind.SoundEvent && options.WaveId != null)
+            throw new InvalidDataException("waveId is only supported by sound-event.");
+
         if (link.Kind != AssetKind.TitleLayer && options.Milliseconds.HasValue)
             throw new InvalidDataException("milliseconds is only supported by title-layer.");
 
@@ -45,6 +48,10 @@ internal static class ConversionRules
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.Texture: _Texture(link); break;
             case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
+            case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
+            case AssetKind.Movie: _Movie(link); break;
+            case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
+            case AssetKind.TitleMotion: TitleLayer.ValidateMotion(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
@@ -57,6 +64,16 @@ internal static class ConversionRules
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _Movie(AssetLink link)
+    {
+        const string SC = "/Movies/MOV_Intro.moflex", FI = "/Movies/MOV01_FireIceIntro.moflex";
+        if ((link.Game, link.Source) is not ((Game.Sc, SC) or (Game.Fi, FI)))
+            throw new InvalidDataException("A movie recipe must point to the opening movie for the selected handheld game.");
+
+        _Format(link, AssetFormat.Mp4);
+        _Selector(link, required: false);
     }
 
     private static void _IgcActor(AssetLink link)

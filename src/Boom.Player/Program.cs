@@ -18,7 +18,7 @@ try
         args = [MENU, !File.Exists(packaged) && File.Exists(legacy) ? legacy : packaged];
     }
 
-    if (args is [PREVIEW, var previewPath, var code, var pageName, var number, var png, .. var optional] && optional is [] or [_])
+    if (args is [PREVIEW, var previewPath, var code, var pageName, var number, var png, .. var optional] && optional is [] or [_] or [_, _])
     {
         var game = Array.FindIndex(MenuGame.ALL, item => item.Id == code);
         if (game < FIRST_GAME || !Enum.TryParse<MenuPage>(pageName, ignoreCase: true, out var page) || page is not (MenuPage.Library or MenuPage.Title or MenuPage.Slots)
@@ -29,7 +29,15 @@ try
         selected[game] = slot - FIRST_SLOT;
         using var library = new LocalBundleReader(previewPath);
         using var preview = new PlayWindow(TITLE, WIDTH, HEIGHT, SDL.SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        BundledTrilogyMenu.Preview(preview, library, SaveDirectory(optional), new(game, selected, page), png);
+        var time = TimeSpan.Zero;
+        if (optional is [_, var timestamp])
+        {
+            if (!int.TryParse(timestamp, out var milliseconds) || milliseconds < FIRST_GAME)
+                throw new InvalidDataException("Expected a nonnegative preview time in milliseconds.");
+
+            time = TimeSpan.FromMilliseconds(milliseconds);
+        }
+        BundledTrilogyMenu.Preview(preview, library, SaveDirectory(optional), new(game, selected, page), png, time);
         return SUCCESS;
     }
 
@@ -37,15 +45,29 @@ try
     {
         using var library = new LocalBundleReader(menuPath);
         using var menuWindow = new PlayWindow(TITLE, WIDTH, HEIGHT);
-        var state = BundledTrilogyMenu.Run(menuWindow, library, SaveDirectory(rest));
+        var directory = SaveDirectory(rest);
+        var state = BundledTrilogyMenu.Run(menuWindow, library, directory);
         if (state.Page == MenuPage.Play)
-            Console.WriteLine($"Selected {MenuGame.ALL[state.Game].Name}, {MenuGame.ALL[state.Game].SaveName(state.Slot)}.");
+        {
+            var selected = MenuGame.ALL[state.Game];
+            var file = selected.SaveName(state.Slot);
+            if (!File.Exists(Path.Combine(directory, file)) && BundledOpeningMovie.Play(menuWindow, library, selected.Id) is {} opening)
+            {
+                OpeningCommands.Report(selected.Id, opening);
+                if (opening.End == PlaybackEnd.Closed)
+                    return SUCCESS;
+            }
+            Console.WriteLine($"Selected {selected.Name}, {file}.");
+        }
         return SUCCESS;
     }
 
+    if (OpeningCommands.Run(args, TITLE, WIDTH, HEIGHT))
+        return SUCCESS;
+
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine("Usage: Boom.Player menu <bundle> [save directory] | menu-preview <bundle> <game> <page> <slot> <output.png> [save directory] | <bundle> <PNG asset ID> <WAV asset ID>");
+        Console.Error.WriteLine("Usage: Boom.Player menu <bundle> [save directory] | menu-preview <bundle> <game> <page> <slot> <output.png> [save directory [milliseconds]] | <bundle> <PNG asset ID> <WAV asset ID>");
         return FAILURE;
     }
 

@@ -51,6 +51,11 @@ internal static class AssetBundleWriter
             }
             if (mode == CatalogMode.Share)
                 ShareLimits.Check(output, new FileInfo(temporary).Length, ShareLimits.ARCHIVE);
+            else if (recipes.Any(link => link.Kind == AssetKind.SoundEvent))
+            {
+                using var local = new LocalBundleReader(temporary);
+                local.VerifyEventLinks();
+            }
             File.Move(temporary, destination, overwrite: true);
         }
         catch

@@ -8,6 +8,16 @@ internal static class TitleLayer
     private const string FRAME = "title-background", LYRIC_LOGO = "title-logo";
     private const int FIRST_MILLISECOND = 0;
 
+    public static void ValidateMotion(AssetLink link)
+    {
+        if (link.Format != AssetFormat.Mp4)
+            throw new InvalidDataException("title-motion format must be mp4.");
+
+        if ((link.Game, link.Source, link.Parameters.Selector) is not
+            ((Game.Rol, MOVIE, FRAME) or (Game.Sc, CRYSTAL, CAMERA or FILES) or (Game.Fi, FIRE, CAMERA or FILES)))
+            throw new InvalidDataException($"Unsupported title-motion source or selector for {link.Id}.");
+    }
+
     public static void Validate(AssetLink link)
     {
         if (link.Format != AssetFormat.Png)

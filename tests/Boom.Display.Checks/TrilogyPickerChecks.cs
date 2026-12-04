@@ -17,10 +17,21 @@ public sealed unsafe class TrilogyPickerChecks
     private const string BUNDLE = "menu.assets.zip", PACK = "pack-local", TOOL = "Boom.AssetLinks.dll", DUMMY = "dummy";
     private const int WIDTH = 384, HEIGHT = 216, ATLAS_WIDTH = 1024, ATLAS_HEIGHT = 512, FIRST = 0, OK = 0, RATE = 8000, MONO = 1, FRAMES = 16;
     private const string DOT = ".";
+    private const string MP4 = "mp4", FIXTURES = "Fixtures", PATTERN_MOVIE = "test-pattern.mp4";
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
     [TestCleanup]
     public void CleanUp() => _directory.Delete(recursive: true);
+
+    [TestMethod]
+    public void AMenuBundleWithoutMoviesCanStillSelectANewFile()
+    {
+        const string GAME = "sc", TITLE = "Opening";
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_Pack());
+        Assert.IsNull(BundledOpeningMovie.Play(window, bundle, GAME));
+    }
 
     [TestMethod]
     public void KeyboardRoutesAllNineFilesWithoutWritingSaves()
@@ -67,19 +78,54 @@ public sealed unsafe class TrilogyPickerChecks
         Assert.IsTrue(SDL_PushEvent(&evt));
     }
 
-    private string _Pack()
+    [TestMethod]
+    [DataRow(0, MenuPage.Library)]
+    [DataRow(1, MenuPage.Slots)]
+    [DataRow(2, MenuPage.Slots)]
+    public void BundledMovieAdvancesAndLoopsAtItsOwnDuration(int game, MenuPage page)
+    {
+        const string DECODER_REQUIRED = "No title movie decoder on this platform.";
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+            Assert.Inconclusive(DECODER_REQUIRED);
+
+        const string TITLE = "Trilogy", START = "start.png", MOVED = "moved.png", LOOP = "loop.png";
+        const int NEXT_FRAME_MS = 17, MID_MS = 1250, LOOP_MS = 2000;
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_Pack(motion: true));
+        var menu = new TrilogyMenu(game, new int[TrilogyMenu.GAMES], page);
+        byte[] Preview(string file, int ms)
+        {
+            var path = Path.Combine(_directory.FullName, file);
+            BundledTrilogyMenu.Preview(window, bundle, _directory.FullName, menu, path, TimeSpan.FromMilliseconds(ms));
+            return File.ReadAllBytes(path);
+        }
+        var first = Preview(START, FIRST);
+        Assert.IsFalse(first.SequenceEqual(Preview(MOVED, NEXT_FRAME_MS)));
+        Assert.IsFalse(first.SequenceEqual(Preview(MOVED, MID_MS)));
+        CollectionAssert.AreEqual(first, Preview(LOOP, LOOP_MS));
+    }
+
+    private string _Pack(bool motion = false)
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, MENU);
-        var links = Path.Combine(fixtures, LINKS);
+        var links = _directory.CreateSubdirectory(LINKS).FullName;
         var texture = SDL_CreateSurface(ATLAS_WIDTH, ATLAS_HEIGHT, SDL_PixelFormat.SDL_PIXELFORMAT_RGBA8888);
         Assert.IsTrue(texture != null);
         try
         {
-            Array.ForEach(Directory.GetFiles(links, PATTERN), file =>
+            Array.ForEach(Directory.GetFiles(Path.Combine(fixtures, LINKS), PATTERN), file =>
             {
                 var recipe = JsonNode.Parse(File.ReadAllText(file))!;
-                var path = Path.Combine(_directory.FullName, (string)recipe[ID]! + DOT + (string)recipe[FORMAT]!);
-                if ((string)recipe[FORMAT]! == PNG)
+                var format = (string)recipe[FORMAT]!;
+                if (format == MP4 && !motion)
+                    return;
+
+                File.Copy(file, Path.Combine(links, Path.GetFileName(file)));
+                var path = Path.Combine(_directory.FullName, (string)recipe[ID]! + DOT + format);
+                if (format == MP4)
+                    File.Copy(Path.Combine(AppContext.BaseDirectory, FIXTURES, PATTERN_MOVIE), path);
+                else if (format == PNG)
                     Assert.IsTrue(SDL_SavePNG(texture, path));
                 else
                 {
