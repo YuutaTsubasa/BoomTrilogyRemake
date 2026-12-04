@@ -10,10 +10,11 @@ internal static class AssetBundleWriter
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals, string? imported)
     {
-        const string LOCAL_EXTENSION = ".assets.zip", DOT = ".";
+        const string DOT = ".";
         var mode = imported == null ? CatalogMode.Share : CatalogMode.Local;
-        var extension = imported == null ? ShareBundle.EXTENSION : LOCAL_EXTENSION;
-        if (!output.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        var extension = mode == CatalogMode.Share ? ShareBundle.EXTENSION : LocalBundleReader.EXTENSION;
+        var legacy = mode == CatalogMode.Local && output.EndsWith(LocalBundleReader.LEGACY_EXTENSION, StringComparison.OrdinalIgnoreCase);
+        if (!legacy && !output.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Bundle names must end in {extension}.");
 
         var destination = Path.GetFullPath(output);
