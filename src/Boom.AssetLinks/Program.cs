@@ -11,6 +11,7 @@ return args switch
     [AwbCommand.LIST, var path] => Report(path, () => AwbCommand.Run(path)),
     [AwbCommand.READ, var path, var wave] => Report(path, () => AwbCommand.Run(path, wave)),
     [AwbCommand.LIST or AwbCommand.READ, ..] => AwbCommand.Usage(),
+    [AcbCommand.LIST, var path] => Report(path, () => AcbCommand.List(path)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
