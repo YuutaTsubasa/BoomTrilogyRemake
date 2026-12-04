@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public sealed record CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices)
+public readonly record struct CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices)
 {
     public LyricSurface? Surface { get; init; }
     public LyricDiffuseImage? DiffuseImage { get; init; }

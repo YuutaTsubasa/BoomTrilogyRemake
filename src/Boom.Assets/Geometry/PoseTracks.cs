@@ -2,10 +2,10 @@ using System.Numerics;
 
 namespace Boom.Remake.Assets;
 
-public sealed record CryClip(string Path, float Rate, int Start, int End, Lazy<PoseClip> Pose);
-public sealed partial record PoseClip(uint Id, float Frames, Dictionary<uint, JointTracks> Tracks);
+public readonly record struct CryClip(string Path, float Rate, int Start, int End, Lazy<PoseClip> Pose);
+public readonly partial record struct PoseClip(uint Id, float Frames, Dictionary<uint, JointTracks> Tracks);
 
-public sealed record KeyTrack(float[] Frames, Vector4[] Values)
+public readonly record struct KeyTrack(float[] Frames, Vector4[] Values)
 {
     private const int ONE = 1, FIRST_KEY = 0;
     public Vector4 Sample(float frame, bool rotation)
@@ -30,7 +30,7 @@ public sealed record KeyTrack(float[] Frames, Vector4[] Values)
     }
 }
 
-public sealed record JointTracks(KeyTrack? Translation, KeyTrack? Rotation, KeyTrack? Scale = null)
+public readonly record struct JointTracks(KeyTrack? Translation, KeyTrack? Rotation, KeyTrack? Scale = null)
 {
     private const float FIRST_FRAME = 0;
 

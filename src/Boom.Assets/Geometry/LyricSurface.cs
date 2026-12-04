@@ -3,13 +3,17 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public sealed record Liquid(Vector3 Color, Vector3 Specular, float Speed, float Tiling, float Bump, float Power, float Bias);
+public readonly record struct Liquid(Vector3 Color, Vector3 Specular, float Speed, float Tiling, float Bump, float Power, float Bias);
 
-public sealed partial record LyricSurface(float Cutout, Vector2 Scale, Vector2 Offset, Liquid? Water, float Beam, float? Glass)
+public readonly partial record struct LyricSurface(float Cutout, Vector2 Scale, Vector2 Offset, Liquid? Water, float Beam, float? Glass)
 {
     public bool Lit { get; init; } = true;
 
-    public Vector2[] Map(Vector2[] uv) => Scale == Vector2.One && Offset == Vector2.Zero ? uv : Array.ConvertAll(uv, v => v * Scale + Offset);
+    public Vector2[] Map(Vector2[] uv)
+    {
+        var (scale, offset) = (Scale, Offset);
+        return scale == Vector2.One && offset == Vector2.Zero ? uv : Array.ConvertAll(uv, v => v * scale + offset);
+    }
 
     private const string EXTRAS = "extras", SURFACE = "boomSurface", VERSION = "version", LIT = "lit", CUTOUT_VALUE = "cutout";
     private const string SCALE = "scale", OFFSET = "offset", BEAM = "beam", GLASS = "glass", WATER = "water";

@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 internal sealed class MotionGlbWriter : IDisposable
 {
-    private sealed record Field(int Offset, int Length, int Count, string Type, float? Min, float? Max);
+    private readonly record struct Field(int Offset, int Length, int Count, string Type, float? Min, float? Max);
     private const int EMBEDDED_BUFFER = 0, FIRST_FIELD = 0;
     private const string BUFFER = "buffer", BUFFERS = "buffers", VIEWS = "bufferViews", ACCESSORS = "accessors", ANIMATIONS = "animations";
     private const string LENGTH = "byteLength", OFFSET = "byteOffset", VIEW = "bufferView", TYPE = "type", COMPONENT = "componentType";

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Boom.Remake.Assets;
 
-public sealed record CryCharacterSkin(Bone[] Bones, VertexSkin[] Vertices)
+public readonly record struct CryCharacterSkin(Bone[] Bones, VertexSkin[] Vertices)
 {
     public const uint BONE_DESCRIPTORS = 0xacdc0000, INTERNAL_VERTICES = 0xacdc0005, EXTERNAL_VERTEX_MAP = 0xacdc0006;
     private const int PREFIX = 32, BONE_BYTES = 584, BIND = 264, NAME = 312, NAME_BYTES = 256, PARENT = 572;

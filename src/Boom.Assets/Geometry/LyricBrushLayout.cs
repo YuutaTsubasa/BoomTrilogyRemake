@@ -3,11 +3,11 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public sealed record Brush(string Path, Vector3 Minimum, Vector3 Maximum, Matrix4x4 Transform, int Layer = Brush.BASE_LAYER)
+public readonly record struct Brush(string Path, Vector3 Minimum, Vector3 Maximum, Matrix4x4 Transform, int Layer = Brush.BASE_LAYER)
 {
     public const int BASE_LAYER = 0;
 }
-public sealed record LyricSceneAsset(IReadOnlyDictionary<string, CryPart[]> Meshes, Brush[]? Brushes);
+public readonly record struct LyricSceneAsset(IReadOnlyDictionary<string, CryPart[]> Meshes, Brush[]? Brushes);
 
 internal static class LyricBrushLayout
 {
@@ -33,7 +33,7 @@ internal static class LyricBrushLayout
         var names = root.GetProperty(MESHES).EnumerateArray().Select(mesh => mesh.GetProperty(NAME).GetString()).ToArray();
         var entries = nodes.EnumerateArray().ToArray();
         return level.GetProperty(CHILDREN).EnumerateArray().Select(child => entries[child.GetInt32()])
-            .Select(node =>
+            .Select<JsonElement, Brush?>(node =>
             {
                 if (!node.TryGetProperty(EXTRAS, out var properties) || !properties.TryGetProperty(BOUNDS, out var brush))
                     return null;

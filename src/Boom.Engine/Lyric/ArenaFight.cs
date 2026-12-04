@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Boom.Remake.Engine.Lyric;
 
-public sealed record ArenaFightFrame(ArenaBattleEvents Events, bool Respawn);
+public readonly record struct ArenaFightFrame(ArenaBattleEvents Events, bool Respawn);
 
 public sealed class ArenaFight
 {
@@ -36,23 +36,26 @@ public sealed class ArenaFight
         var reach = stompLanded ? STOMP_REACH : STRIKE_REACH;
         var active = _Active().ToArray();
         var target = active.Where(enemy => enemy.Delay == READY && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach)
-            .MinBy(enemy => Vector3.DistanceSquared(feet, enemy.Position));
+            .OrderBy(enemy => Vector3.DistanceSquared(feet, enemy.Position)).Select(enemy => (ArenaSwordsman?)enemy).FirstOrDefault();
         var updated = Enemies.ToBuilder();
         var defeats = ImmutableArray.CreateBuilder<ArenaEnemyId>();
         var hit = false;
         Array.ForEach(active, enemy =>
         {
-            var damage = stompLanded && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach ? STOMP_DAMAGE
-                : attack && enemy == target ? HIT_DAMAGE : NO_DAMAGE;
+            var damage = stompLanded && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach
+                ? STOMP_DAMAGE
+                : attack && enemy == target
+                    ? HIT_DAMAGE
+                    : NO_DAMAGE;
             var (next, contact) = enemy.Advance(feet, damage, terrain);
-            hit |= contact;
+            hit = hit || contact;
             if (next == null)
             {
                 updated.Remove(enemy.Spawn.Id);
                 defeats.Add(enemy.Spawn.Id);
             }
             else
-                updated[enemy.Spawn.Id] = next;
+                updated[enemy.Spawn.Id] = next.Value;
         });
 
         var events = _battle.Step(defeats);

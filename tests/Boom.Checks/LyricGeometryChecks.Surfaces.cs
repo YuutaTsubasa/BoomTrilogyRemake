@@ -17,8 +17,7 @@ public sealed partial class LyricGeometryChecks
     {
         const float CUTOUT = 0.3f, BEAM = 0.09f, GLASS = 0.4f, U = 0.5f, V = 0.25f;
         const float HORIZONTAL = 2, VERTICAL = 3, BUMP = 4, POWER = 5, BIAS = 6;
-        var surface = _Surface(SURFACE);
-        Assert.IsNotNull(surface);
+        var surface = _Surface(SURFACE)!.Value;
         Assert.IsFalse(surface.Lit);
         Assert.AreEqual(CUTOUT, surface.Cutout);
         Assert.AreEqual(BEAM, surface.Beam);

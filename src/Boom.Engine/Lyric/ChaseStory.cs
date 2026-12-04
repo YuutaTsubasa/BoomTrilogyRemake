@@ -64,6 +64,6 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
 
         var arrival = _films[movie].Arrival;
         return state with { Tick = next, Rider = rider, Movie = movie, Scheduled = scheduled.Remove(movie), Played = state.Played.Add(movie), Rings = rings,
-            ExitMovie = arrival != null ? movie : state.ExitMovie, ExitAt = arrival != null ? checked(state.Tick + arrival.DelayTicks) : state.ExitAt };
+            ExitMovie = arrival != null ? movie : state.ExitMovie, ExitAt = arrival is {} landing ? checked(state.Tick + landing.DelayTicks) : state.ExitAt };
     }
 }

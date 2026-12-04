@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.Json;
 using Boom.Remake.Engine.Lyric;
 
@@ -5,7 +6,8 @@ namespace Boom.Remake.Replays;
 
 public static class ArenaReplay
 {
-    private sealed record InputRun(int Ticks, float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false);
+    [method: JsonConstructor]
+    private readonly record struct InputRun(int Ticks, float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false);
     private const int START = 0;
     private static readonly JsonSerializerOptions JSON = new()
     {
@@ -15,15 +17,15 @@ public static class ArenaReplay
 
     public static void Run(ChaseStoryState story, ChaseFilmCue ending, ArenaBattlePlan plan, ArenaTerrain terrain, Stream commands, Stream output)
     {
-        if (!story.Arrived || story.Movie != null || story.ExitMovie != ending.Movie || ending.Arrival == null || story.Rings == null)
+        if (!story.Arrived || story.Movie != null || story.ExitMovie != ending.Movie || ending.Arrival is not {} arrival || story.Rings == null)
             throw new InvalidDataException("Expected an arrived chase save and its matching exit movie.");
 
         var inputs = JsonSerializer.Deserialize<InputRun[]>(commands, JSON);
-        if (inputs == null || inputs.Any(run => run == null || run.Ticks <= START || !float.IsFinite(run.Forward)
+        if (inputs == null || inputs.Any(run => run.Ticks <= START || !float.IsFinite(run.Forward)
             || !float.IsFinite(run.Side) || !float.IsFinite(run.Turn)))
             throw new InvalidDataException("Expected positive arena input durations and finite movement axes.");
 
-        var session = new ArenaSession(ending.Arrival, story.Rings.Count, plan);
+        var session = new ArenaSession(arrival, story.Rings.Count, plan);
         var fight = session.Fight;
         string? played = null;
         Array.ForEach(inputs, run =>

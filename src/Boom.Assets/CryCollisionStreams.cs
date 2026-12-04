@@ -6,8 +6,12 @@ internal static class CryCollisionStreams
 
     public static CryCollisionShape Read(IReadOnlyDictionary<int, CryModelChunk> chunks, CryModelChunk mesh)
     {
-        var positions = chunks.GetValueOrDefault(mesh.Int(CryMeshStreams.POSITIONS)) ?? throw new InvalidDataException("Missing shared collision positions.");
-        var indices = chunks.GetValueOrDefault(mesh.Int(CryMeshStreams.INDICES)) ?? throw new InvalidDataException("Missing shared collision indices.");
+        if (!chunks.TryGetValue(mesh.Int(CryMeshStreams.POSITIONS), out var positions))
+            throw new InvalidDataException("Missing shared collision positions.");
+
+        if (!chunks.TryGetValue(mesh.Int(CryMeshStreams.INDICES), out var indices))
+            throw new InvalidDataException("Missing shared collision indices.");
+
         var vertices = CryMeshStreams.Vectors(positions);
         var elements = CryMeshStreams.Elements(indices);
         var source = new CryCollisionShape([..vertices], [..elements]);

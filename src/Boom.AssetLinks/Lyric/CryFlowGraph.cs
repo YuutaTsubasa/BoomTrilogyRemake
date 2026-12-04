@@ -2,7 +2,7 @@ using System.Xml.Linq;
 
 namespace Boom.Remake.Assets.Lyric;
 
-internal sealed record CryFlowEdge(XElement From, string Out, XElement To, string In);
+internal readonly record struct CryFlowEdge(XElement From, string Out, XElement To, string In);
 
 internal static class CryFlowGraph
 {

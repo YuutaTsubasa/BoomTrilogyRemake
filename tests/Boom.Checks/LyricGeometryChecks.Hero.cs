@@ -72,7 +72,7 @@ public sealed partial class LyricGeometryChecks
         Assert.AreEqual(FIRST_FRAME, clip.Start);
         Assert.AreEqual(LAST_FRAME, clip.End);
         Assert.IsFalse(clip.Pose.IsValueCreated);
-        var track = clip.Pose.Value.Tracks[HIP].Translation!;
+        var track = clip.Pose.Value.Tracks[HIP].Translation!.Value;
         CollectionAssert.AreEqual(new float[] { FIRST, SECOND }, track.Frames);
         CollectionAssert.AreEqual(new[] { Vector4.Zero, Vector4.UnitX }, track.Values);
         Assert.AreEqual(Vector4.UnitX * HALF_SECOND, track.Sample(HALF_SECOND, false));

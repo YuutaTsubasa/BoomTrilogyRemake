@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Boom.Remake.Assets.WiiU;
 
-public sealed partial record WudPartition
+public readonly partial record struct WudPartition
 {
     private const uint VOLUME_MAGIC = 0xcc93a4f5;
     private const int HEADER_BYTES = 0x20, VOLUME_SECTOR_SIZE = 4, FST_SIZE = 0x14, FST_SECTOR = 0x18;

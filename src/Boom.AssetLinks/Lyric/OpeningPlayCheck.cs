@@ -5,7 +5,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 internal static class OpeningPlayCheck
 {
-    private sealed record Route(string Name, bool Airborne, int Ticks, Vector3 Feet);
+    private readonly record struct Route(string Name, bool Airborne, int Ticks, Vector3 Feet);
     private const string END = "L01-10";
     private const string MUSIC = "Sounds:music_level_01:L01_05_GP_DiscoveredPath";
     private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 38, SWING_PERIOD = 12, EXIT_RINGS = 18;
@@ -61,8 +61,8 @@ internal static class OpeningPlayCheck
     private static ArenaInput _Pursue(ArenaSession session, int tick)
     {
         var player = session.Player;
-        var closest = session.Fight.Visible.MinBy(enemy => Vector3.DistanceSquared(enemy.Position, player.Feet));
-        var delta = closest == null ? Vector3.Zero : closest.Position - player.Feet;
+        var closest = session.Fight.Visible.OrderBy(enemy => Vector3.DistanceSquared(enemy.Position, player.Feet)).Select(enemy => (Vector3?)enemy.Position).FirstOrDefault();
+        var delta = closest is {} position ? position - player.Feet : Vector3.Zero;
         var direction = new Vector2(delta.X, delta.Y);
         direction = direction.LengthSquared() > POSITIVE ? Vector2.Normalize(direction) : Vector2.Zero;
         var forward = new Vector2(MathF.Sin(player.Heading), MathF.Cos(player.Heading));

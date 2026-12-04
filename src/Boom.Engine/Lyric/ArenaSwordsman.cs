@@ -9,7 +9,7 @@ public interface IArenaTerrain
     Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player);
 }
 
-public sealed record ArenaSwordsman(ArenaSpawn Spawn, Vector3 Position, float Heading, int Health, int Delay, int Cooldown, float FallSpeed)
+public readonly record struct ArenaSwordsman(ArenaSpawn Spawn, Vector3 Position, float Heading, int Health, int Delay, int Cooldown, float FallSpeed)
 {
     internal const string KIND = "BrbCommando|Swordsman";
     private const int FULL_HEALTH = 3, ATTACK_COOLDOWN = 65, HIT_PAUSE = 18, TICK = 1, READY = 0;

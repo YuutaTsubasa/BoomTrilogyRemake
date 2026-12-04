@@ -24,6 +24,16 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
 
+Shattered Crystal 的八個冒險關卡各自收錄下列三張圖集。同一張圖集從八個封包匯出的 PNG 逐位元組相同，因此配方統一從 Seaside Beach 取材。
+
+| 素材 ID | 封包內的貼圖 | 遊戲用途 |
+| --- | --- | --- |
+| `sc.hud.rings` | `RingSilhouette_C.tga` | HUD 的金環計數圖示 |
+| `sc.hud.portraits` | `CharSelect_C.tga` | Sonic、Tails、Knuckles 與 Sticks 的頭像，繪製時依角色網格的 UV 取圖 |
+| `sc.results.icons` | `CounterIcons_C.tga` | 結算畫面的 Sonic Badge 與 Token 圖示 |
+
+這三份配方提供圖集的像素。頭像網格的 UV、旋轉與分片方式，以及結算圖示的切圖區域，目前仍由本機遊戲端提供。後續的版面配方會與圖集使用相同的素材 ID 來定位像素。
+
 三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
 
 匯入 `sample` 為 WAV 時，若來源含有循環點，就在 RIFF 的 `smpl` 區塊寫入一段向前無限循環（`type`、`fraction`、`playCount` 均為 0）。起點與終點都是從 0 起算的取樣格，每格包含同一時刻的所有聲道。WAV 的終點**包含**最後一格，因此來源區間 `[start, end)` 要寫成 `start` 與 `end - 1`。Rise of Lyric 標題曲寫入的起訖格為 0 與 3,972,413。
@@ -34,11 +44,19 @@ Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也�
 
 C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRate, channels, samples, loop)` 寫出這種 WAV。`samples` 是依聲道交錯排列的 `short[]`，`loop` 是可省略的 `SampleLoop(start, end)`，其中 `end` 為最後一格的下一格。寫入從串流目前的位置開始，呼叫端負責關閉串流。
 
-遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
+掌機 FSB5 音源的 DSP ADPCM 資料可用 `DspAdpcmDecoder.Decode(data, frames, coefficients)` 解成上述 PCM。每個聲道提供 16 個有號預測係數，聲道之間以兩個位元組交錯。呼叫時從該取樣的第一個 DSP 區塊開始，傳入取樣格總數，末尾編碼區塊的填充不計入輸出。
 
-`assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回 16 位元 PCM WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。讀取器依 RIFF 區塊長度尋找 `fmt `、`data` 和 `smpl`，可直接讀取 FFmpeg 帶有 `LIST` 中繼資料的檔案。它會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
+
+每次拾環用 `PcmPlayback.PlayOnce(wave)` 建立獨立播放位置。標題曲用 `PcmPlayback.Repeat(wave)`，第一次從曲首開始，到達循環終點後回到循環起點。播放端呼叫 `Next(maximumFrames)` 取得一段可直接送入音訊佇列的交錯樣本。參數以完整取樣格計算，每次最多讀到當前區段的末端。需要更多格時繼續讀取，直到填滿佇列或收到空區段。空音檔在兩種模式下都會立即結束。
+
+音訊回呼若要一次填滿緩衝區，可呼叫 `Fill(Span<short> destination)`。提供能容納整數格交錯聲道的獨立緩衝區。回傳值是寫入的格數，單次音效播完時會保留緩衝區剩餘內容，循環播放則會自行跨過循環邊界。`Fill` 與 `Next` 使用同一個播放位置。
+
+`assets/links` 收錄各項轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
+
+掌機的可玩角色各有一份 GLB 配方。`sc.model.*` 從 Seaside Beach 取出 Sonic、Tails、Knuckles 與 Sticks，`fi.model.*` 從 Kodiak 第一區取出這四位角色及 Amy。selector 對應封包裡的角色名，例如 `fi.model.amy` 指定 `Amy`。
 
 使用 .NET 11 SDK 執行 `dotnet test -c Release`，即可用 MSTest 建置並逐案測試命令列工具。第一次執行會從 NuGet 還原測試框架。測試讀取公開配方，並在暫存目錄產生錯誤案例。一次檢查多份配方時，工具會依檔案路徑順序列出每份失敗的原因。
 
@@ -64,6 +82,8 @@ dotnet run --project src/Boom.AssetLinks -- pack-share assets/links artifacts/bo
 
 分享清單的 `version` 為 1。`items` 將預計分享的 ID 對應到檔案的 SHA-256。可用 PowerShell 的 `Get-FileHash` 或 Linux 的 `sha256sum` 計算雜湊。Git 會保留 `assets/original/` 中檔案的原始位元組。
 
+分享包與本機包都可原封收錄清單中的自製文字（`.txt`）、字型（`.ttf`）、音訊（`.ogg`）及圖片（`.webp`）。
+
 分享包將核對過的內容寫入 `data/<id>.<format>`，並在 `items` 依 ID 列出格式、位元組數與 SHA-256。檔案內容變動、漏列、缺檔或 ID 衝突都會使建置失敗，保留上一次成功的輸出。從 ROM 匯入素材的步驟留待後續 PR。
 
 收到分享包後，可直接驗證封包：
@@ -88,13 +108,21 @@ C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一�
 
 遊戲端可直接參照 `src/Boom.Assets/Boom.Assets.csproj`。同一個讀取器可供多個執行緒共用，會依序讀取與驗證各項內容。需要預設素材時，可用 `reader.TryReadOriginal(id, out var bytes)`。有效 ID 缺少內容時回傳 `false`，內容損毀或 ID 格式錯誤時會拋出例外。
 
+### 讀取掌機版語系表
+
+`HandheldStringTable.Read(bytes)` 可從記憶體讀取 Shattered Crystal 與 Fire & Ice 的 SSTR 字串表。遊戲的場景資料會以 `$名稱` 指向翻譯文字。呼叫 `table.Resolve(token, fallback)` 可取得對應字串。整個翻譯值若為另一個 `$名稱`，會繼續解析，最多追蹤 32 層。缺少鍵、遇到循環或超過上限時會傳回備用文字。句子中內嵌的按鍵提示會保留給顯示層排版。執行單元測試只需要專案內建的合成資料。
+
 ## C# 風格診斷編號
 
 素材工具和測試專案都在建置時載入同一套 Analyzer。測試另外編譯一組 C# 範例，逐案核對每個檔案回報的診斷編號。
 
 YTS0001 與 YTS0015 共用具名常值的判斷，允許常數、靜態唯讀欄位、列舉值和 attribute 引數。插值字串中的固定文字也受 YTS0015 檢查。組合已命名值的純插值、例外訊息及主控台診斷文字可以直接使用。
 
-YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法中。素材掃描器決定哪些檔案屬性需要略過，再以 `CombineFlags` 組合這些旗標。
+YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法中，也檢查布林運算式中的 `|`、`&`、`^` 及其複合指定形式。累計布林結果可寫成 `hit = hit || contact`。素材掃描器決定哪些檔案屬性需要略過，再以 `CombineFlags` 組合這些旗標。
+
+YTS0017 檢查巢狀條件運算式。每一層的 `?` 和 `:` 各自放在行首並對齊，內層增加四個空格或一個 tab。單層條件運算式可寫在同一行。
+
+小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 
@@ -107,6 +135,7 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0008–YTS0010 | FRR008–FRR010 | for／foreach、while／do、抑制 while 診斷的 pragma |
 | YTS0011–YTS0012 | FRR011–FRR012 | 位元運算、提前返回 |
 | YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
+| YTS0017 | | 巢狀條件運算式的換行與縮排 |
 
 ### 烘焙 Wii U 角色
 

@@ -6,7 +6,7 @@ namespace Boom.Remake.Engine.Lyric;
 
 public sealed class ArenaTerrain : IArenaPlayerTerrain
 {
-    private sealed record Face(ArenaTriangle Shape, int Index);
+    private readonly record struct Face(ArenaTriangle Shape, int Index);
     private sealed class Bounds
     {
         private const int LEAF_SIZE = 12, HALF = 2;

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Boom.Remake.Assets.WiiU;
 
-public sealed record CryArchiveEntry(string Name, short Variant, int ExpandedLength, bool Compressed, ReadOnlyMemory<byte> Stored);
+public readonly record struct CryArchiveEntry(string Name, short Variant, int ExpandedLength, bool Compressed, ReadOnlyMemory<byte> Stored);
 
 public static class CryArchive
 {
@@ -24,7 +24,7 @@ public static class CryArchive
 
     public static IEnumerable<CryArchiveEntry> DefaultAssets(IEnumerable<CryArchiveEntry> entries) =>
         entries.GroupBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.FirstOrDefault(entry => entry.Variant < START) ?? group.First());
+            .Select(group => group.FirstOrDefault(entry => entry.Variant < START, group.First()));
 
     private static CryArchiveEntry _Next(ReadOnlyMemory<byte> data, ref int position)
     {

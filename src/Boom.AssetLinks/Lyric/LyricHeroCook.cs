@@ -19,7 +19,7 @@ public static class LyricHeroCook
         LyricBindRig.Write(link.Name, Required(link.Model), materials.Resolve, png, bind);
         LyricMotionCook.Write(output, bind.GetBuffer().AsMemory(FIRST, checked((int)bind.Length)), Required(link.Database), link.Name);
 
-        ReadOnlyMemory<byte>? Read(string path) => archives.Select(a => a.Value.GetValueOrDefault(path)).FirstOrDefault(e => e != null)?.Decode();
+        ReadOnlyMemory<byte>? Read(string path) => archives.Select(a => a.Value.TryGetValue(path, out var entry) ? (CryArchiveEntry?)entry : null).FirstOrDefault(e => e != null)?.Decode();
         ReadOnlyMemory<byte> Required(string path) => Read(path) ?? throw new InvalidDataException($"Missing Wii U hero asset {path}.");
 
         XElement? Material(string path)

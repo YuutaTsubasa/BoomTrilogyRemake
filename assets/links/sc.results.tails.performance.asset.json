@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.tails.performance",
+  "game": "sc",
+  "kind": "adventure-performance",
+  "source": "/Levels/IGCCharacters/Tails/All_Combined.asan.cooked",
+  "format": "json",
+  "parameters": {
+    "selector": "Tails"
+  }
+}

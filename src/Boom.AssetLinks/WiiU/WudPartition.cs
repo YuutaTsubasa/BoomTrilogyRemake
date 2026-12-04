@@ -4,15 +4,18 @@ using System.Text;
 
 namespace Boom.Remake.Assets.WiiU;
 
-public sealed partial record WudPartition(string Name, long Offset)
+public readonly partial record struct WudPartition(string Name, long Offset)
 {
     private const int TABLE_START = 0x18000, SECTOR_BYTES = 0x8000, KEY_BYTES = 16, COUNT = 0x1c;
     private const int ENTRIES = 0x800, ENTRY_BYTES = 0x80, NAME_BYTES = 0x1f, SECTOR_FIELD = 0x20;
     private const int FIRST = 0, MIN_COUNT = 1;
     private const uint TABLE_MAGIC = 0xcca6e67b;
 
-    internal long End(IEnumerable<WudPartition> partitions, long imageLength) => partitions.Where(part => part.Offset > Offset)
-        .Select(part => part.Offset).DefaultIfEmpty(imageLength).Min();
+    internal long End(IEnumerable<WudPartition> partitions, long imageLength)
+    {
+        var offset = Offset;
+        return partitions.Where(part => part.Offset > offset).Select(part => part.Offset).DefaultIfEmpty(imageLength).Min();
+    }
 
     public static WudPartition[] Read(Stream image, ReadOnlySpan<byte> discKey)
     {

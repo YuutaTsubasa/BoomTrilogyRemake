@@ -9,11 +9,24 @@ internal static class AssetBundleWriter
     private static readonly DateTimeOffset ZIP_DOS_EPOCH = new(new DateTime(1980, 1, 1), TimeSpan.Zero);
 
     internal static void Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals, string? imported)
+        => _Write(output, recipes, originals, imported, null);
+
+    internal static void WriteFromShare(string output, string source, string imported)
     {
-        const string LOCAL_EXTENSION = ".assets.zip", DOT = ".";
+        if (Path.GetFullPath(output).Equals(Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The output must be separate from the source share bundle.");
+
+        using var share = new BundleArchive(source, CatalogMode.Share);
+        _Write(output, share.Catalog.Recipes, [], imported, share);
+    }
+
+    private static void _Write(string output, IEnumerable<AssetLink> recipes, OriginalAsset[] originals, string? imported, BundleArchive? share)
+    {
+        const string DOT = ".";
         var mode = imported == null ? CatalogMode.Share : CatalogMode.Local;
-        var extension = imported == null ? ShareBundle.EXTENSION : LOCAL_EXTENSION;
-        if (!output.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        var extension = mode == CatalogMode.Share ? ShareBundle.EXTENSION : LocalBundleReader.EXTENSION;
+        var legacy = mode == CatalogMode.Local && output.EndsWith(LocalBundleReader.LEGACY_EXTENSION, StringComparison.OrdinalIgnoreCase);
+        if (!legacy && !output.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Bundle names must end in {extension}.");
 
         var destination = Path.GetFullPath(output);
@@ -32,8 +45,9 @@ internal static class AssetBundleWriter
                     var sorted = recipes.OrderBy(recipe => recipe.Id, StringComparer.Ordinal).ToArray();
                     Array.ForEach(sorted, recipe =>
                     {
-                        var path = Path.Combine(imported, recipe.Id + DOT + RecipeEnum<AssetFormat>.Name(recipe.Format));
-                        items.Add(_Add(zip, recipe.Id, recipe.Format, path, null, mode, total));
+                        var format = RecipeEnum<AssetFormat>.Name(recipe.Format);
+                        var path = Path.Combine(imported, recipe.Id + DOT + format);
+                        items.Add(_Add(zip, recipe.Id, format, path, null, mode, total));
                     });
                 }
                 Array.ForEach(originals, original =>
@@ -42,6 +56,13 @@ internal static class AssetBundleWriter
                     total += item.Length;
                     items.Add(item);
                 });
+                if (share != null)
+                    Array.ForEach(share.Catalog.Items, item =>
+                    {
+                        using var entry = _Entry(zip, BundleItem.PathFor(item.Id, item.Format));
+                        share.CopyOriginal(item.Id, entry);
+                        items.Add(item);
+                    });
                 var index = JsonSerializer.SerializeToUtf8Bytes(ShareCatalog.From(recipes, items.ToArray(), mode), AssetLink.JSON);
                 ShareLimits.Check(ShareCatalog.INDEX, index.Length, ShareLimits.CATALOG);
                 if (mode == CatalogMode.Share)
@@ -51,6 +72,11 @@ internal static class AssetBundleWriter
             }
             if (mode == CatalogMode.Share)
                 ShareLimits.Check(output, new FileInfo(temporary).Length, ShareLimits.ARCHIVE);
+            else if (recipes.Any(link => link.Format == AssetFormat.Xml))
+            {
+                using var archive = ZipFile.OpenRead(temporary);
+                ConvertedXml.Validate(archive, recipes);
+            }
             File.Move(temporary, destination, overwrite: true);
         }
         catch
@@ -60,7 +86,7 @@ internal static class AssetBundleWriter
         }
     }
 
-    private static BundleItem _Add(ZipArchive zip, string id, AssetFormat format, string path, string? expectedHash, CatalogMode mode, long total)
+    private static BundleItem _Add(ZipArchive zip, string id, string format, string path, string? expectedHash, CatalogMode mode, long total)
     {
         using var source = File.OpenRead(path);
         ShareLimits.Check(path, source.Length, ShareLimits.ASSET);
@@ -69,8 +95,21 @@ internal static class AssetBundleWriter
         using var entry = _Entry(zip, BundleItem.PathFor(id, format));
         using var digest = SHA256.Create();
         using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
-        if (format == AssetFormat.Glb && AssetLink.IsReserved(id))
-            GlbData.CopyValidated(id, source, checked((int)source.Length), writer);
+        if (ConvertedJson.Matches(id, format))
+        {
+            var content = new byte[checked((int)source.Length)];
+            source.ReadExactly(content);
+            ConvertedJson.Validate(id, content);
+            writer.Write(content);
+        }
+        else if (ConvertedGlb.Matches(id, format))
+        {
+            var length = source.Length;
+            ConvertedGlb.CopyMetadata(id, source, length, writer);
+            source.CopyTo(writer);
+            if (source.Position != length)
+                throw new InvalidDataException($"GLB length changed while packing {id}.");
+        }
         else
             source.CopyTo(writer);
         writer.FlushFinalBlock();

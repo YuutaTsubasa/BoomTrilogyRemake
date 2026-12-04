@@ -35,24 +35,25 @@ public static class CryVisibleMesh
             if (indices.Length % TRIANGLE != FIRST || indices.Any(i => (uint)i >= vertices.Length))
                 throw new InvalidDataException("Invalid visible CryEngine triangle indices.");
 
-            var normals = _Normals(chunks.GetValueOrDefault(mesh.Int(CryMeshStreams.NORMALS)), transform, vertices, indices);
-            var uvStream = chunks.GetValueOrDefault(mesh.Int(CryMeshStreams.UV));
-            var uv = uvStream != null && uvStream.Data.Length >= CryMeshStreams.HEADER && uvStream.Int(CryMeshStreams.COUNT) == vertices.Length
+            var normals = _Normals(chunks.TryGetValue(mesh.Int(CryMeshStreams.NORMALS), out var normalStream) ? normalStream : null, transform, vertices, indices);
+            var uv = chunks.TryGetValue(mesh.Int(CryMeshStreams.UV), out var uvStream) && uvStream.Data.Length >= CryMeshStreams.HEADER && uvStream.Int(CryMeshStreams.COUNT) == vertices.Length
                 ? CryMeshStreams.Coordinates(uvStream) : new Vector2[vertices.Length];
-            var material = chunks.GetValueOrDefault(node.Int(NODE_MATERIAL));
-            if (material != null && material.Data.Length < MAT_NAME + MAT_LENGTH)
+            var hasMaterial = chunks.TryGetValue(node.Int(NODE_MATERIAL), out var material);
+            if (hasMaterial && material.Data.Length < MAT_NAME + MAT_LENGTH)
                 throw new InvalidDataException("Truncated visible mesh material.");
 
-            var name = material?.Text(MAT_NAME, MAT_LENGTH) ?? string.Empty;
-            var subsets = chunks.GetValueOrDefault(mesh.Int(CryMeshStreams.SUBSETS)) ?? throw new InvalidDataException("Missing visible mesh subsets.");
+            var name = hasMaterial ? material.Text(MAT_NAME, MAT_LENGTH) : string.Empty;
+            if (!chunks.TryGetValue(mesh.Int(CryMeshStreams.SUBSETS), out var subsets))
+                throw new InvalidDataException("Missing visible mesh subsets.");
+
             return CryMeshStreams.Ranges(subsets, indices.Length).Select(range => new CryPart(name, range.Material, vertices, normals, uv,
                 indices.AsSpan(range.Start, range.Count).ToArray())).ToArray();
         }
     }
 
-    private static Vector3[] _Normals(CryModelChunk? stream, Matrix4x4 transform, Vector3[] vertices, int[] indices)
+    private static Vector3[] _Normals(CryModelChunk? normals, Matrix4x4 transform, Vector3[] vertices, int[] indices)
     {
-        if (stream != null && stream.Data.Length >= CryMeshStreams.HEADER && stream.Int(CryMeshStreams.COUNT) == vertices.Length &&
+        if (normals is {} stream && stream.Data.Length >= CryMeshStreams.HEADER && stream.Int(CryMeshStreams.COUNT) == vertices.Length &&
             stream.Int(CryMeshStreams.STRIDE) == CryMeshStreams.VECTOR && Matrix4x4.Invert(transform, out var inverse))
         {
             var normalMatrix = Matrix4x4.Transpose(inverse);

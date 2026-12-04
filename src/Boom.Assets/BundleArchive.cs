@@ -8,11 +8,13 @@ namespace Boom.Remake.Assets;
 internal sealed class BundleArchive : IDisposable
 {
     private const int START = 0, END_OF_STREAM = -1;
+    private const int BUFFER_SIZE = 64 * 1024;
     private readonly ZipArchive _archive;
     private readonly ShareCatalog _catalog;
     private readonly Dictionary<string, BundleItem> _items;
     private readonly Lock _gate = new();
     private bool _disposed;
+    internal ShareCatalog Catalog => _catalog;
 
     public BundleArchive(string path, CatalogMode mode)
     {
@@ -58,21 +60,20 @@ internal sealed class BundleArchive : IDisposable
             }
 
             var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
-            var content = _ReadBytes(entry);
-            _CheckDigest(item, SHA256.HashData(content));
-            bytes = content;
+            bytes = _ReadItem(entry, item);
             return true;
         }
     }
 
     internal ShareCatalog VerifyAll()
     {
-        const int BUFFER_SIZE = 64 * 1024;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
             Array.ForEach(_catalog.Items, item => _CopyVerified(_archive, item, buffer, Stream.Null));
+            if (_catalog.Mode == CatalogMode.Local)
+                ConvertedXml.Validate(_archive, _catalog.Recipes);
             return _catalog;
         }
     }
@@ -81,15 +82,15 @@ internal sealed class BundleArchive : IDisposable
     {
         var index = archive.GetEntry(ShareCatalog.INDEX) ?? throw new InvalidDataException($"Missing {ShareCatalog.INDEX}.");
         ShareLimits.Check(index.FullName, index.Length, ShareLimits.CATALOG);
-        var catalog = JsonSerializer.Deserialize<ShareCatalog>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
+        var catalog = JsonSerializer.Deserialize<ShareCatalog?>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
         if (catalog.Version != ShareCatalog.VERSION)
             throw new InvalidDataException($"Unsupported catalog version {catalog.Version}. Expected {ShareCatalog.VERSION}.");
 
         if (catalog.Mode != mode)
             throw new InvalidDataException($"Expected CatalogMode {mode}, found {catalog.Mode}.");
 
-        if (!catalog.Recipes.Any())
-            throw new InvalidDataException("The catalog must contain at least one recipe.");
+        if (!catalog.Recipes.Any() && !catalog.Items.Any())
+            throw new InvalidDataException("The catalog must contain at least one recipe or original asset.");
 
         var recipes = new Dictionary<string, AssetFormat>(StringComparer.Ordinal);
         Array.ForEach(catalog.Recipes, recipe =>
@@ -144,21 +145,21 @@ internal sealed class BundleArchive : IDisposable
     private static void _CheckItem(BundleItem item, HashSet<string> ids, Dictionary<string, AssetFormat> recipes, CatalogMode mode)
     {
         const int SHA256_DIGITS = SHA256.HashSizeInBytes * 2;
-        if (item == null)
-            throw new InvalidDataException("Null item in the share catalog.");
-
         if (AssetLink.IdError(item.Id) is string error)
             throw new InvalidDataException($"Original asset '{item.Id}': {error}");
 
         if (!ids.Add(item.Id))
             throw new InvalidDataException($"Duplicate original asset ID {item.Id}.");
 
+        if (!BundleItem.SupportsFormat(item.Format))
+            throw new InvalidDataException($"Unsupported bundle item format for {item.Id}: {item.Format}.");
+
         if (AssetLink.IsReserved(item.Id))
         {
             if (mode == CatalogMode.Share || !recipes.Remove(item.Id, out var format))
                 throw new InvalidDataException($"Game prefix is reserved: {item.Id}.");
 
-            if (item.Format != format)
+            if (item.Format != RecipeEnum<AssetFormat>.Name(format))
                 throw new InvalidDataException($"Converted asset format differs from recipe {item.Id}.");
         }
         ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
@@ -166,34 +167,56 @@ internal sealed class BundleArchive : IDisposable
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
+    internal void CopyOriginal(string id, Stream destination)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _CopyVerified(_archive, _items[id], new byte[BUFFER_SIZE], destination);
+        }
+    }
+
     private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
-        using var stream = entry.Open();
-        if (item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id))
+        if (ConvertedJson.Matches(item.Id, item.Format))
         {
-            using var digest = SHA256.Create();
-            using var sink = new CryptoStream(destination, digest, CryptoStreamMode.Write, leaveOpen: true);
-            GlbData.CopyValidated(item.Id, stream, checked((int)item.Length), sink);
-            sink.FlushFinalBlock();
-            _CheckDigest(item, digest.Hash!);
+            destination.Write(_ReadItem(entry, item));
             return;
         }
 
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var blocks = (int)(item.Length / buffer.Length);
+        using var stream = entry.Open();
+        using var hash = SHA256.Create();
+        using var writer = new CryptoStream(destination, hash, CryptoStreamMode.Write, leaveOpen: true);
+        var remaining = ConvertedGlb.Matches(item.Id, item.Format)
+            ? ConvertedGlb.CopyMetadata(item.Id, stream, item.Length, writer) : item.Length;
+        var blocks = (int)(remaining / buffer.Length);
         Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
-        Append((int)(item.Length % buffer.Length));
+        Append((int)(remaining % buffer.Length));
         _ExpectEnd(stream, entry.FullName);
-        _CheckDigest(item, hash.GetHashAndReset());
+        writer.FlushFinalBlock();
+        _CheckDigest(item, hash.Hash!);
 
         void Append(int size)
         {
             var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
-            hash.AppendData(bytes);
-            destination.Write(bytes);
+            writer.Write(bytes);
         }
+    }
+
+    private static byte[] _ReadItem(ZipArchiveEntry entry, BundleItem item)
+    {
+        var content = _ReadBytes(entry);
+        _CheckDigest(item, SHA256.HashData(content));
+        if (ConvertedJson.Matches(item.Id, item.Format))
+            ConvertedJson.Validate(item.Id, content);
+        else if (ConvertedGlb.Matches(item.Id, item.Format))
+        {
+            using var stream = new MemoryStream(content, writable: false);
+            ConvertedGlb.CopyMetadata(item.Id, stream, content.Length, Stream.Null);
+        }
+        return content;
     }
 
     private static void _CheckDigest(BundleItem item, byte[] digest)

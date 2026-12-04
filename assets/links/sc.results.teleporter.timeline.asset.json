@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.teleporter.timeline",
+  "game": "sc",
+  "kind": "particle-timeline",
+  "source": "/Scripts/Props/Common/TeleporterA/Director.xmb",
+  "format": "json",
+  "parameters": {
+    "selector": "OnEndLevelTeleport"
+  }
+}

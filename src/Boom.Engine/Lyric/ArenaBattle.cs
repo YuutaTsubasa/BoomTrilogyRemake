@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace Boom.Remake.Engine.Lyric;
 
-public sealed record ArenaBattleEvents(ImmutableArray<ArenaSpawn> Spawned, string? Movie = null);
+public readonly record struct ArenaBattleEvents(ImmutableArray<ArenaSpawn> Spawned, string? Movie = null);
 
 public sealed class ArenaBattle(ArenaBattlePlan plan)
 {

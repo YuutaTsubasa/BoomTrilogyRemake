@@ -7,7 +7,6 @@ public static class CryPayload
 
     public static ReadOnlyMemory<byte> Decode(this CryArchiveEntry entry)
     {
-        ArgumentNullException.ThrowIfNull(entry);
         if (!entry.Compressed)
             return entry.Stored.Length == entry.ExpandedLength ? entry.Stored : throw new InvalidDataException("Invalid raw CryEngine length.");
 

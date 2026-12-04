@@ -32,10 +32,10 @@ public sealed class DbaLibraryChecks
         var pose = clip.Pose.Value;
         Assert.AreEqual((float)TWO, pose.Frames);
         var tracks = pose.Tracks[JOINT];
-        CollectionAssert.AreEqual(new float[] { ZERO, TWO }, tracks.Translation!.Frames);
-        CollectionAssert.AreEqual(new Vector4[] { Vector4.UnitX, Vector4.UnitY }, tracks.Translation.Values);
-        CollectionAssert.AreEqual(tracks.Translation.Frames, tracks.Rotation!.Frames);
-        Assert.IsTrue(tracks.Rotation.Values.All(q => Vector4.Distance(q, Vector4.UnitW) < TOLERANCE));
+        CollectionAssert.AreEqual(new float[] { ZERO, TWO }, tracks.Translation!.Value.Frames);
+        CollectionAssert.AreEqual(new Vector4[] { Vector4.UnitX, Vector4.UnitY }, tracks.Translation!.Value.Values);
+        CollectionAssert.AreEqual(tracks.Translation!.Value.Frames, tracks.Rotation!.Value.Frames);
+        Assert.IsTrue(tracks.Rotation!.Value.Values.All(q => Vector4.Distance(q, Vector4.UnitW) < TOLERANCE));
         Assert.IsNull(tracks.Scale);
     }
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json;
@@ -7,8 +8,9 @@ namespace Boom.Remake.Assets.Lyric;
 
 public static class ArenaTerrainCook
 {
-    private sealed record Recipe(string Level, string PrecedingMovie, float HorizontalRadius, ImmutableArray<string> StaticEntities);
-    private sealed record Placement(string Path, Matrix4x4 Transform);
+    [method: JsonConstructor]
+    private readonly record struct Recipe(string Level, string PrecedingMovie, float HorizontalRadius, ImmutableArray<string> StaticEntities);
+    private readonly record struct Placement(string Path, Matrix4x4 Transform);
     private const string MISSION = "mission_mission0.xml", AREAS = "areasmission0.bai", TERRAIN = "terrain/terrain.dat", INDOOR = "terrain/indoor.dat";
     private const string LEVEL = "%level%/", LEVELS = "levels/", SEPARATOR = "/", NAME = "Name", GEOMETRY = "Geometry", CAMERA = "camera_blocker", SHADOW = "_shadow";
     private const int FIRST = 0, SECOND = 1, THIRD = 2, CORNERS = 3;
@@ -20,7 +22,7 @@ public static class ArenaTerrainCook
     internal static ArenaTerrain Read(ArenaCookSource source, Stream recipeFile)
     {
         var recipe = JsonSerializer.Deserialize<Recipe>(recipeFile, JSON);
-        if (recipe == null || string.IsNullOrWhiteSpace(recipe.Level) || !RecipePath.IsFileName(recipe.Level) || string.IsNullOrWhiteSpace(recipe.PrecedingMovie)
+        if (string.IsNullOrWhiteSpace(recipe.Level) || !RecipePath.IsFileName(recipe.Level) || string.IsNullOrWhiteSpace(recipe.PrecedingMovie)
             || !float.IsFinite(recipe.HorizontalRadius) || recipe.HorizontalRadius <= FIRST || recipe.StaticEntities.IsDefault
             || recipe.StaticEntities.Any(string.IsNullOrWhiteSpace) || recipe.StaticEntities.Distinct(StringComparer.Ordinal).Count() != recipe.StaticEntities.Length)
             throw new InvalidDataException("Invalid opening arena terrain recipe.");

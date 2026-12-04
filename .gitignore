@@ -8,8 +8,9 @@ __work__/
 *.wux
 *.key
 *.disckey
-*.assets.zip
-*.boomshare
+*.[aA][sS][sS][eE][tT][sS].[zZ][iI][pP]
+*.[bB][oO][oO][mM][aA][sS][sS][eE][tT][sS]
+*.[bB][oO][oO][mM][sS][hH][aA][rR][eE]
 artifacts/
 .idea/
 .vs/

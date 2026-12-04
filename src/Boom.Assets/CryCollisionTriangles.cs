@@ -20,17 +20,17 @@ internal static class CryCollisionTriangles
         var mapping = Map(vertexCount);
         var foreign = Map(faceCount);
         var indexed = foreign != null && !flags.HasFlag(MeshFlags.Serialized);
-        var external = indexed || flags.HasFlag(MeshFlags.Shared) ? sharedMesh() : null;
+        CryCollisionShape? external = indexed || flags.HasFlag(MeshFlags.Shared) ? sharedMesh() : null;
         var indexCount = faceCount * CORNERS;
         var indexAt = external == null ? _End(data, offset, vertexCount, CryPhysicsData.VECTOR_BYTES) : offset;
         var slotsAt = indexed ? indexAt : _End(data, indexAt, indexCount, HALF);
-        if (external != null && external.Vertices.Length < vertexCount)
+        if (external is {} shared && shared.Vertices.Length < vertexCount)
             throw new InvalidDataException("Missing shared physics vertices.");
 
         var vertices = external?.Vertices ?? Enumerable.Range(FIRST, vertexCount).Select(i => data.Vector(offset + i * CryPhysicsData.VECTOR_BYTES)).ToImmutableArray();
         var elements = Enumerable.Range(FIRST, indexCount).Select(i =>
         {
-            var index = indexed ? At(external!.Indices, foreign![i / CORNERS] * CORNERS + i % CORNERS) : data.Short(indexAt + i * HALF);
+            var index = indexed ? At(external!.Value.Indices, foreign![i / CORNERS] * CORNERS + i % CORNERS) : data.Short(indexAt + i * HALF);
             return mapping == null ? index : At(mapping, index);
         }).ToImmutableArray();
         if (elements.Any(index => (uint)index >= vertices.Length))
@@ -38,7 +38,7 @@ internal static class CryCollisionTriangles
 
         var shape = new CryCollisionShape(vertices, elements);
         if (indexed)
-            return external!.FaceSlots is {} slots ? shape with { FaceSlots = [..foreign!.Select(index => At(slots, index))] } : shape;
+            return external!.Value.FaceSlots is {} slots ? shape with { FaceSlots = [..foreign!.Select(index => At(slots, index))] } : shape;
 
         if (data.Byte(slotsAt) == FIRST)
             return shape;

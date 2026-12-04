@@ -5,7 +5,7 @@ namespace Boom.Remake.Engine.Lyric;
 
 public sealed class ArenaLeash
 {
-    private sealed record Edge(Vector2 A, Vector2 Delta, float LengthSquared);
+    private readonly record struct Edge(Vector2 A, Vector2 Delta, float LengthSquared);
     private const float EMPTY = 0f, FULL = 1f;
     private const int NEXT = 1, POLYGON = 3;
     private readonly Edge[] _edges;

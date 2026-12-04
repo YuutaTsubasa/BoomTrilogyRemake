@@ -1,10 +1,12 @@
+using System.Text.Json.Serialization;
 using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json;
 
 namespace Boom.Remake.Engine.Lyric;
 
-public sealed record ChaseRing(string Name, Vector3 Position);
+[method: JsonConstructor]
+public readonly record struct ChaseRing(string Name, Vector3 Position);
 
 public sealed class ChaseRings
 {
@@ -13,7 +15,7 @@ public sealed class ChaseRings
 
     public ChaseRings(ImmutableArray<ChaseRing> items)
     {
-        if (items.IsDefault || items.Any(ring => ring == null || string.IsNullOrWhiteSpace(ring.Name)
+        if (items.IsDefault || items.Any(ring => string.IsNullOrWhiteSpace(ring.Name)
             || !float.IsFinite(ring.Position.X) || !float.IsFinite(ring.Position.Y) || !float.IsFinite(ring.Position.Z))
             || items.Select(ring => ring.Name).Distinct(StringComparer.Ordinal).Count() != items.Length)
             throw new InvalidDataException("Expected uniquely named chase rings with finite positions.");

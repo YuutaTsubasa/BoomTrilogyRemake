@@ -47,6 +47,24 @@ public sealed class AssetLinkChecks
     }
 
     [TestMethod]
+    [DataRow("sc.hud.rings", "RingSilhouette_C.tga")]
+    [DataRow("sc.hud.portraits", "CharSelect_C.tga")]
+    [DataRow("sc.results.icons", "CounterIcons_C.tga")]
+    public void AdventureAtlasSelectsItsTextureFromSeasideBeach(string id, string selector)
+    {
+        const string ID = "id", GAME = "game", KIND = "kind", FORMAT = "format";
+        const string SC = "sc", TEXTURE = "texture", PNG = "png";
+        const string BEACH = "/Levels/Coast/Beach01/All_Combined.asan.cooked";
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(SC, recipe[GAME]!.GetValue<string>());
+        Assert.AreEqual(TEXTURE, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(BEACH, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(selector, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+        Assert.AreEqual(PNG, recipe[FORMAT]!.GetValue<string>());
+    }
+
+    [TestMethod]
     [DataRow("rol", "/content/Sonic_Crytek/Sounds/music.acb", "G00_01_GP_TitleTheme")]
     [DataRow("sc", "/Audio/Music.fev", "Music_Title")]
     [DataRow("fi", "/Audio/Music.fev", "Music_Title")]
@@ -62,6 +80,31 @@ public sealed class AssetLinkChecks
         Assert.AreEqual(bank, recipe[SOURCE]!.GetValue<string>());
         Assert.AreEqual(track, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
         Assert.AreEqual(WAV, recipe[FORMAT]!.GetValue<string>());
+    }
+
+    [TestMethod]
+    [DataRow("sc", "Sonic")]
+    [DataRow("sc", "Tails")]
+    [DataRow("sc", "Knuckles")]
+    [DataRow("sc", "Sticks")]
+    [DataRow("fi", "Sonic")]
+    [DataRow("fi", "Tails")]
+    [DataRow("fi", "Knuckles")]
+    [DataRow("fi", "Sticks")]
+    [DataRow("fi", "Amy")]
+    public void PlayableHeroSelectsItsModel(string game, string hero)
+    {
+        const string ID = "id", GAME = "game", KIND = "kind", FORMAT = "format", SC = "sc";
+        const string MODEL = ".model.", HERO = "hero", GLB = "glb";
+        const string BEACH = "/Levels/Coast/Beach01/All_Combined.asan.cooked", KODIAK = "/Levels/Kodiak01/ZoneA/All_Combined.asan.cooked";
+        var id = game + MODEL + hero.ToLowerInvariant();
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(game, recipe[GAME]!.GetValue<string>());
+        Assert.AreEqual(HERO, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(game == SC ? BEACH : KODIAK, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(GLB, recipe[FORMAT]!.GetValue<string>());
+        Assert.AreEqual(hero, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
     }
 
     [TestMethod]
@@ -88,6 +131,27 @@ public sealed class AssetLinkChecks
     {
         _Write(FIRST, document);
         _Check(_directory.FullName).ExpectExit(FAILURE);
+    }
+
+    [TestMethod]
+    [DataRow("fi.sfx.ring", "/Audio/Global.fsb", "ring_collect_01")]
+    [DataRow("sc.sfx.ring", "/Audio/Global.fsb", "ring_collect_01")]
+    [DataRow("sc.results.sound.shared.enter", "/Audio/PLAYER_Shared.fsb", "enter_teleporter")]
+    [DataRow("sc.results.sound.shared.exit", "/Audio/PLAYER_Shared.fsb", "teleporter")]
+    [DataRow("sc.results.sound.sonic.exit", "/Audio/PLAYER_Sonic_Efforts_EN.fsb", "Sonic_jump_03")]
+    [DataRow("sc.results.sound.tails.exit-voice", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_win_01")]
+    [DataRow("sc.results.sound.tails.exit-effort", "/Audio/PLAYER_Tails_Efforts_EN.fsb", "Tails_sprintbegin_07")]
+    [DataRow("sc.results.sound.knuckles.exit", "/Audio/PLAYER_Knuckles.fsb", "shared_teleporter")]
+    [DataRow("sc.results.sound.sticks.exit", "/Audio/PLAYER_Sticks_Efforts_EN.fsb", "Sticks_boomerangthrow_05")]
+    public void HandheldEffectSelectsItsPcmSource(string id, string bank, string sample)
+    {
+        const string ID = "id", KIND = "kind", FORMAT = "format", SAMPLE = "sample", WAV = "wav";
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(SAMPLE, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(bank, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(sample, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+        Assert.AreEqual(WAV, recipe[FORMAT]!.GetValue<string>());
     }
 
     [TestMethod]
@@ -135,6 +199,45 @@ public sealed class AssetLinkChecks
         Assert.HasCount(EXPECTED_ERRORS, lines);
         Assert.Contains(FIRST, lines.First());
         Assert.Contains(THIRD + DUPLICATE, lines.Last());
+    }
+
+    [TestMethod]
+    [DataRow("Sonic")]
+    [DataRow("Tails")]
+    [DataRow("Knuckles")]
+    [DataRow("Sticks")]
+    public void ResultsPerformerHasMatchingActorAndMotion(string hero)
+    {
+        const string ROOT = "sc.results.", MODEL = ".model", MOTION = ".performance", ID = "id", KIND = "kind";
+        const string ACTOR = "igc-actor", PERFORMANCE = "adventure-performance";
+        var prefix = ROOT + hero.ToLowerInvariant();
+        Check(prefix + MODEL, ACTOR);
+        Check(prefix + MOTION, PERFORMANCE);
+
+        void Check(string id, string kind)
+        {
+            var recipe = JsonNode.Parse(_Recipe(id))!;
+            Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+            Assert.AreEqual(kind, recipe[KIND]!.GetValue<string>());
+            Assert.AreEqual(hero, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+        }
+    }
+
+    [TestMethod]
+    [DataRow("sc.results.sonic.model", "sc", "/Levels/IGCCharacters/Shadow/All_Combined.asan.cooked", "Shadow")]
+    [DataRow("sc.results.sonic.model", "fi", "/Levels/IGCCharacters/Amy_Map/All_Combined.asan.cooked", "Amy")]
+    [DataRow("sc.results.teleporter.timeline", "sc", "/Scripts/Actors/Enemies/MorTar/Director.xmb", "MorTar_Destroy")]
+    [DataRow("sc.results.teleporter.timeline", "fi", "/Scripts/Actors/Enemies/ChargerA/Director.xmb", "ChargerA_Attack_Collide")]
+    public void OtherHandheldActorsAndEventsCanUseTheirOwnArchive(string template, string game, string source, string selector)
+    {
+        const string ID = "id", GAME = "game", TEST_ID = ".test";
+        var recipe = JsonNode.Parse(_Recipe(template))!;
+        recipe[ID] = game + TEST_ID;
+        recipe[GAME] = game;
+        recipe[SOURCE] = source;
+        recipe[PARAMETERS]![SELECTOR] = selector;
+        _Write(FIRST, recipe.ToJsonString());
+        _Check(_directory.FullName).ExpectExit(SUCCESS);
     }
 
     private void _Write(string filename, string contents) => File.WriteAllText(Path.Combine(_directory.FullName, filename), contents);

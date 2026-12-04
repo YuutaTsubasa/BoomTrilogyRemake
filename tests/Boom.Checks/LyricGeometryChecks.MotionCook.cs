@@ -23,9 +23,9 @@ public sealed partial class LyricGeometryChecks
         var clip = cooked.Clips!.Single();
         Assert.AreEqual((COOK_START, COOK_END), (clip.Start, clip.End));
         var track = clip.Pose.Value.Tracks[HIP];
-        Assert.AreEqual(CHANNEL_KEYS, track.Rotation!.Frames.Length);
-        CollectionAssert.AreEqual(new float[] { FIRST, COOK_LAST_KEY }, track.Translation!.Frames);
-        CollectionAssert.AreEqual(new Vector4[] { Vector4.UnitX, Vector4.UnitY }, track.Translation.Values);
+        Assert.AreEqual(CHANNEL_KEYS, track.Rotation!.Value.Frames.Length);
+        CollectionAssert.AreEqual(new float[] { FIRST, COOK_LAST_KEY }, track.Translation!.Value.Frames);
+        CollectionAssert.AreEqual(new Vector4[] { Vector4.UnitX, Vector4.UnitY }, track.Translation!.Value.Values);
         Assert.ThrowsExactly<InvalidDataException>(() => LyricMotionCook.Write(Stream.Null, output.ToArray(), database));
     }
 

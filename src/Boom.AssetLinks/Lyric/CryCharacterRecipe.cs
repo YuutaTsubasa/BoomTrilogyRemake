@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets.Lyric;
 
-internal sealed record CryCharacterRecipe(string Archive, string Name, string Model, string Database)
+internal readonly record struct CryCharacterRecipe(string Archive, string Name, string Model, string Database)
 {
     private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", AMY = "Amy";
     private const string HERO = "objects/characters/1_heroes/{0}/{0}.chr", OBJECTS = "objects/", ANIMATIONS = "animations/", DBA = ".dba";

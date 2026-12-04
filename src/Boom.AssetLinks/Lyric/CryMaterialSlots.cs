@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets.Lyric;
 public sealed class CryMaterialSlots(string model, Func<string, XElement?> readMaterial, Func<string, ReadOnlyMemory<byte>?> readTexture,
     Action<string>? missingMaterial = null)
 {
-    private sealed record Slot(bool Visible, string? Diffuse, LyricSurface Surface);
+    private readonly record struct Slot(bool Visible, string? Diffuse, LyricSurface Surface);
     private const string MTL = ".mtl", DDS = ".dds", NO_DRAW = "nodraw", SHADOW = "brb_shadowonly", SUBS = "SubMaterials", MATERIAL = "Material";
     private const string SHADER = "Shader", OPACITY = "Opacity", TEXTURES = "Textures", TEXTURE = "Texture", MAP = "Map", DIFFUSE = "Diffuse", FILE = "File";
     private const char BACKSLASH = '\\', SLASH = '/';
@@ -33,7 +33,7 @@ public sealed class CryMaterialSlots(string model, Func<string, XElement?> readM
             _materials.Add(material, slots);
         }
 
-        var slot = (uint)part.Slot < slots.Length ? slots[part.Slot] : null;
+        Slot? slot = (uint)part.Slot < slots.Length ? slots[part.Slot] : null;
         if (slot?.Visible == false)
             return null;
 

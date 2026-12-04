@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Boom.Remake.Assets;
 
-public sealed record CryCollisionShape(ImmutableArray<Vector3> Vertices, ImmutableArray<int> Indices)
+public readonly record struct CryCollisionShape(ImmutableArray<Vector3> Vertices, ImmutableArray<int> Indices)
 {
     public string Material { get; init; } = string.Empty;
     public int DefaultSlot { get; init; }
@@ -19,7 +19,7 @@ public static class CryCollisionModel
     public static ImmutableArray<CryCollisionShape> Read(ReadOnlyMemory<byte> model)
     {
         var chunks = CryModelChunks.Read(model);
-        return chunks.Values.Where(chunk => chunk.Type == NODE).Select(node =>
+        return chunks.Values.Where(chunk => chunk.Type == NODE).Select<CryModelChunk, CryCollisionShape?>(node =>
         {
             if (node.Data.Length < NODE_MESH + COMPONENT)
                 throw new InvalidDataException("Truncated model node.");
@@ -34,9 +34,9 @@ public static class CryCollisionModel
                 return null;
 
             var data = new CryPhysicsData(physics.Data);
-            var shape = data.Kind == CryPhysicsData.MESH
+            var decoded = data.Kind == CryPhysicsData.MESH
                 ? CryCollisionTriangles.Read(data, () => CryCollisionStreams.Read(chunks, mesh)) : CryCollisionPrimitives.Read(data);
-            if (shape == null)
+            if (decoded is not {} shape)
                 return null;
 
             var transform = CryMeshStreams.NodeTransform(node);
@@ -44,15 +44,15 @@ public static class CryCollisionModel
             if (vertices.Any(vertex => !float.IsFinite(vertex.X) || !float.IsFinite(vertex.Y) || !float.IsFinite(vertex.Z)))
                 throw new InvalidDataException("Non-finite physics vertices or node transform.");
 
-            var material = chunks.GetValueOrDefault(node.Int(NODE_MATERIAL));
-            if (material != null && material.Data.Length < MATERIAL_NAME + NAME_BYTES)
+            var hasMaterial = chunks.TryGetValue(node.Int(NODE_MATERIAL), out var material);
+            if (hasMaterial && material.Data.Length < MATERIAL_NAME + NAME_BYTES)
                 throw new InvalidDataException("Truncated physics material.");
 
             return shape with
             {
                 Vertices = vertices,
                 DefaultSlot = data.DefaultSlot,
-                Material = material?.Text(MATERIAL_NAME, NAME_BYTES) ?? string.Empty
+                Material = hasMaterial ? material.Text(MATERIAL_NAME, NAME_BYTES) : string.Empty
             };
         }).OfType<CryCollisionShape>().ToImmutableArray();
     }

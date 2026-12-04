@@ -2,7 +2,12 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public sealed record LyricDiffuseImage(string Name, bool IsDds, ReadOnlyMemory<byte> Bytes);
+public sealed class LyricDiffuseImage(string name, bool isDds, ReadOnlyMemory<byte> bytes)
+{
+    public string Name { get; } = name;
+    public bool IsDds { get; } = isDds;
+    public ReadOnlyMemory<byte> Bytes { get; } = bytes;
+}
 
 internal sealed class LyricDiffuseImages(GlbData data)
 {

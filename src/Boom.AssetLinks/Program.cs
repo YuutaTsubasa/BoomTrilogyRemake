@@ -38,8 +38,9 @@ return args switch
     [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root), rig)),
     [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
-    [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
-    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
+    [LocalCommands.PACK, var directory, var imported] => PackLocal(directory, imported, LocalBundleReader.DEFAULT_FILE),
+    [LocalCommands.PACK, var directory, var imported, var output] => PackLocal(directory, imported, output),
+    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => PackLocal(directory, imported, output, manifest),
     [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
     [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
     [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
@@ -59,6 +60,9 @@ return args switch
     [CHECK_OPENING_BUNDLE, var bundle] => Report(bundle, () => CheckOpeningBundle(bundle)),
     [COOK_OPENING, var source, var recipe] => Report(recipe, () => CookOpening(source, recipe)),
     [CHECK_OPENING, var source, var recipe] => Report(recipe, () => CheckOpening(source, recipe)),
+    [AwbCommand.LIST, var path] => Report(path, () => AwbCommand.Run(path)),
+    [AwbCommand.READ, var path, var wave] => Report(path, () => AwbCommand.Run(path, wave)),
+    [AwbCommand.LIST or AwbCommand.READ, ..] => AwbCommand.Usage(),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
@@ -137,6 +141,17 @@ static void CookMotion(string rig, string database)
     LyricMotionCook.Write(output, File.ReadAllBytes(rig), File.ReadAllBytes(database));
 }
 
+static int PackLocal(string source, string imported, string output, string? manifest = null)
+{
+    if (!File.Exists(source))
+        return Pack(source, output, manifest, imported);
+
+    if (manifest != null)
+        return LocalCommands.Usage();
+
+    return Report(output, () => AssetBundleWriter.WriteFromShare(output, source, imported));
+}
+
 static int Validate(string directory)
 {
     return Recipes(directory, links =>
@@ -148,18 +163,16 @@ static int Validate(string directory)
 
 static int Pack(string directory, string output, string? manifest, string? imported = null)
 {
-    return Recipes(directory, links =>
-    {
-        OriginalAsset[] originals = [];
-        if (manifest != null && Report(manifest, () => originals = OriginalAsset.Load(manifest)) == FAILURE)
-            return FAILURE;
+    OriginalAsset[] originals = [];
+    if (manifest != null && Report(manifest, () => originals = OriginalAsset.Load(manifest)) == FAILURE)
+        return FAILURE;
 
-        return Report(output, () =>
+    return Recipes(directory, links =>
+        Report(output, () =>
         {
             AssetBundleWriter.Write(output, links, originals, imported);
             Console.WriteLine($"Packed {links.Length} asset links into {output}.");
-        });
-    });
+        }), allowEmpty: originals.Any());
 }
 
 static void Verify(string bundle)
@@ -284,13 +297,13 @@ static void CheckOpening(string source, string recipe)
     OpeningPlayCheck.Run(OpeningStageCook.Read(source, input), Console.Out);
 }
 
-static int Recipes(string directory, Func<AssetLink[], int> run)
+static int Recipes(string directory, Func<AssetLink[], int> run, bool allowEmpty = false)
 {
     if (!Directory.Exists(directory))
         return Help();
 
     AssetLink[] links = [];
-    if (Report(directory, () => links = RecipeDirectory.Read(directory)) == FAILURE)
+    if (Report(directory, () => links = RecipeDirectory.Read(directory, allowEmpty)) == FAILURE)
         return FAILURE;
 
     return run(links);
@@ -338,7 +351,7 @@ static void ListCry(string archive)
 static void ReadCry(string archive, string name)
 {
     var entries = CryArchive.Read(File.ReadAllBytes(archive));
-    var match = CryArchive.DefaultAssets(entries).FirstOrDefault(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+    var match = CryArchive.DefaultAssets(entries).Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(entry => (CryArchiveEntry?)entry).FirstOrDefault()
         ?? throw new FileNotFoundException($"No CryEngine asset named {name}.", name);
     using var output = Console.OpenStandardOutput();
     output.Write(match.Decode().Span);

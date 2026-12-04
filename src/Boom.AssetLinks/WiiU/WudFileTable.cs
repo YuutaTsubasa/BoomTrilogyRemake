@@ -3,8 +3,8 @@ using System.Text;
 
 namespace Boom.Remake.Assets.WiiU;
 
-public sealed record WudSection(long Offset, long Length, ulong Owner, byte HashType);
-public sealed record WudFile(string Path, long Offset, uint Length, ushort Section, ushort Flags);
+public readonly record struct WudSection(long Offset, long Length, ulong Owner, byte HashType);
+public readonly record struct WudFile(string Path, long Offset, uint Length, ushort Section, ushort Flags);
 
 public sealed class WudFileTable
 {

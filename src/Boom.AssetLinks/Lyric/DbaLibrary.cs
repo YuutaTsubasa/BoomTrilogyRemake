@@ -4,7 +4,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 public sealed partial class DbaLibrary
 {
-    private sealed record Track(int Count, int Format, int Offset);
+    private readonly record struct Track(int Count, int Format, int Offset);
 
     private const uint CONTROLLER = 0xcccc000d;
     private const int VERSION = 0x905, FIRST = 0, EMPTY = 0, SINGLE_CONTROLLER = 1, WORD = sizeof(int), HALF = sizeof(ushort);

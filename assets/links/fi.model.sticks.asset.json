@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.model.sticks",
+  "game": "fi",
+  "kind": "hero",
+  "source": "/Levels/Kodiak01/ZoneA/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {
+    "selector": "Sticks"
+  }
+}

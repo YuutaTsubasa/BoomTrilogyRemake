@@ -36,7 +36,7 @@ internal static class FstListing
         using var reader = WudKeyFile.Read(discKeyFile, discKey =>
         {
             var partitions = WudPartition.Read(image, discKey);
-            var partition = partitions.FirstOrDefault(item => item.Name == name)
+            var partition = partitions.Where(item => item.Name == name).Select(item => (WudPartition?)item).FirstOrDefault()
                 ?? throw new InvalidDataException($"Missing Wii U partition {name}.");
             var end = partition.End(partitions, image.Length);
             return partitionKeyFile == null ? new WudFileReader(image, partition, end, discKey)

@@ -5,7 +5,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 public static class CryOpeningImporter
 {
-    private sealed record Intro(string Movie, string? Music, Vector3 Destination);
+    private readonly record struct Intro(string Movie, string? Music, Vector3 Destination);
     private const string GUID = "EntityGUID_64", ENTITY_ID = "EntityId", INPUTS = "Inputs", VIDEO = "video", CUE = "CueName";
     private const string ALL = "Logic:All", READY = "UI:Events:BRB_MainMenu:BRB_GameReady", FILM = "Animations:PlayBinkFMV";
     private const string PLAYER = "BRB:GetBRBPlayer", TELEPORT = "BRB:BeamPlayer", TAG = "entity:TagPoint", MUSIC = "Music:BrbMusicCue";
@@ -36,15 +36,15 @@ public static class CryOpeningImporter
                 && scene.Find((string?)edge.From.Attribute(GUID))?.Attribute(ENTITY_ID) is {} id && triggers.Contains(id.Value))
             .Select(edge => edge.To).ToHashSet();
         var ready = edges.Where(edge => CryFlowGraph.Kind(edge.From) == READY && gates.Contains(edge.To)).Select(edge => edge.To).ToHashSet();
-        var movie = edges.FirstOrDefault(edge => ready.Contains(edge.From) && CryFlowGraph.Kind(edge.To) == FILM && edge.In == PLAY)?.To;
+        var movie = edges.Where(edge => ready.Contains(edge.From) && CryFlowGraph.Kind(edge.To) == FILM && edge.In == PLAY).Select(edge => edge.To).FirstOrDefault();
         if ((string?)movie?.Element(INPUTS)?.Attribute(VIDEO) is not string name)
             return null;
 
         var done = edges.Where(edge => edge.From == movie && edge.Out == DONE).Select(edge => edge.To).ToArray();
         var music = (string?)done.FirstOrDefault(node => CryFlowGraph.Kind(node) == MUSIC)?.Element(INPUTS)?.Attribute(CUE);
         var player = done.FirstOrDefault(node => CryFlowGraph.Kind(node) == PLAYER);
-        var beam = edges.FirstOrDefault(edge => edge.From == player && CryFlowGraph.Kind(edge.To) == TELEPORT && edge.In == BEAM)?.To;
-        var tag = edges.FirstOrDefault(edge => edge.To == beam && CryFlowGraph.Kind(edge.From) == TAG && edge.In == POSITION)?.From;
+        var beam = edges.Where(edge => edge.From == player && CryFlowGraph.Kind(edge.To) == TELEPORT && edge.In == BEAM).Select(edge => edge.To).FirstOrDefault();
+        var tag = edges.Where(edge => edge.To == beam && CryFlowGraph.Kind(edge.From) == TAG && edge.In == POSITION).Select(edge => edge.From).FirstOrDefault();
         return scene.Find((string?)tag?.Attribute(GUID)) is {} point ? new(name, music, scene.World(point).Translation) : null;
     }
 }

@@ -19,7 +19,7 @@ public sealed class ChaseStoryChecks
         var story = _Story();
         var waiting = story.State;
         story.Step(default);
-        Assert.AreSame(waiting, story.State);
+        Assert.AreEqual(waiting, story.State);
         Assert.IsFalse(story.FinishMovie(LAST));
         Assert.IsTrue(story.FinishMovie(INTRO));
         Assert.AreEqual(MUSIC, story.State.Music);
@@ -48,7 +48,7 @@ public sealed class ChaseStoryChecks
         Assert.AreEqual(before + NEXT, loaded.State.Tick);
         var end = loaded.State;
         loaded.Step(default);
-        Assert.AreSame(end, loaded.State);
+        Assert.AreEqual(end, loaded.State);
     }
 
     [TestMethod]

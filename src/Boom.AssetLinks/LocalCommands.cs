@@ -7,7 +7,8 @@ internal static class LocalCommands
     public static int Usage()
     {
         const int FAILURE = 1;
-        Console.Error.WriteLine("Usage: Boom.AssetLinks pack-local <recipe directory> <imported directory> <output.assets.zip> [share.json] | verify-local <bundle> | read-local <bundle> <id>");
+        Console.Error.WriteLine($"Usage: Boom.AssetLinks pack-local <recipe directory> <imported directory> [output{LocalBundleReader.EXTENSION} [share.json]] | verify-local <bundle> | read-local <bundle> <id>");
+        Console.Error.WriteLine($"       Boom.AssetLinks pack-local <source{ShareBundle.EXTENSION}> <imported directory> [output{LocalBundleReader.EXTENSION}]");
         return FAILURE;
     }
 

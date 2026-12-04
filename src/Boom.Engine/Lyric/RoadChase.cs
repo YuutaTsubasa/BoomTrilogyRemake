@@ -50,7 +50,6 @@ public sealed class RoadChase : Simulation<ChaseRide, ChaseInput>
 
     private static void _Validate(RoadDefinition road, ChaseRide state)
     {
-        ArgumentNullException.ThrowIfNull(state);
         if (state.Road != road.Name || !float.IsFinite(state.Distance) || state.Distance < REST || state.Distance > road.Path.Length
             || !float.IsFinite(state.Lane) || Math.Abs(state.Lane) > road.HalfWidth || !float.IsFinite(state.Lift)
             || state.Lift < REST || !float.IsFinite(state.LiftSpeed) || state.Lift == REST && state.LiftSpeed != REST)

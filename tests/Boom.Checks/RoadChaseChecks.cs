@@ -21,7 +21,7 @@ public sealed class RoadChaseChecks
         ChaseRide? published = null;
         chase.Changed += state => published = state;
         chase.Step(new(RIGHT, true));
-        Assert.AreSame(chase.State, published);
+        Assert.AreEqual(chase.State, published);
         Assert.AreEqual(REST, initial.Distance);
         Assert.AreEqual(SPEED / RoadChase.HERTZ, chase.State.Distance, TOLERANCE);
         Assert.AreEqual(STEER_SPEED / RoadChase.HERTZ, chase.State.Lane, TOLERANCE);
@@ -71,7 +71,7 @@ public sealed class RoadChaseChecks
         Assert.ThrowsExactly<ArgumentException>(() => new RoadChase(road, start with { Distance = RUN + RUN }));
         Assert.ThrowsExactly<ArgumentException>(() => new RoadChase(road, start with { Lane = WIDTH + WIDTH }));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => chase.Step(new(float.NaN, false)));
-        Assert.AreSame(start, chase.State);
+        Assert.AreEqual(start, chase.State);
     }
 
     private static RoadDefinition _Road()

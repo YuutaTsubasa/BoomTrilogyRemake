@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 public static class CryChaseFilmImporter
 {
-    private sealed record Signal(XElement Trigger, int Delay);
+    private readonly record struct Signal(XElement Trigger, int Delay);
     private const string TRIGGER = "entity:ProximityTrigger", ONCE = "Logic:Once",
         ANY = "Logic:Any", FRAME_DELAY = "Time:FrameDelay", MUSIC = "Music:BrbMusicCue";
     private const string GUID = "EntityGUID_64", INPUTS = "Inputs", CUE = "CueName", SECONDS = "delay";

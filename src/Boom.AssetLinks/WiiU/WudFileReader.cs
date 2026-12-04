@@ -17,7 +17,6 @@ public sealed partial class WudFileReader : IDisposable
 
     public WudFileReader(Stream image, WudPartition partition, long partitionEnd, ReadOnlySpan<byte> key)
     {
-        ArgumentNullException.ThrowIfNull(partition);
         Table = partition.ReadFileTable(image, partitionEnd, key);
         _image = image;
         _partitionStart = partition.Offset;
@@ -33,7 +32,9 @@ public sealed partial class WudFileReader : IDisposable
     public ReadOnlyMemory<byte> Read(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var file = _files.GetValueOrDefault(path) ?? throw new FileNotFoundException($"File missing from Wii U partition: {path}", path);
+        if (!_files.TryGetValue(path, out var file))
+            throw new FileNotFoundException($"File missing from Wii U partition: {path}", path);
+
         if (file.Length > Array.MaxLength)
             throw new InvalidDataException($"Wii U file exceeds the maximum .NET array length: {path}");
 

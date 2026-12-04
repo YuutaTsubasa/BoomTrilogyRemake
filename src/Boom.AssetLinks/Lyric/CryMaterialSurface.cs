@@ -26,7 +26,7 @@ internal static class CryMaterialSurface
         var scale = new Vector2((float?)uv?.Attribute(TILE_U) ?? ONE, (float?)uv?.Attribute(TILE_V) ?? ONE);
         var offset = new Vector2((float?)uv?.Attribute(OFFSET_U) ?? ZERO, (float?)uv?.Attribute(OFFSET_V) ?? ZERO);
         var p = material.Element(PARAMETERS);
-        var water = shader == LIQUID && p?.Attribute(COLOR) is {} tint
+        Liquid? water = shader == LIQUID && p?.Attribute(COLOR) is {} tint
             ? new Liquid(_Vector(tint.Value, Vector3.Zero), _Vector((string?)material.Attribute(SPECULAR), Vector3.One),
                 (float?)p.Attribute(SPEED) ?? FLOW, (float?)p.Attribute(TILING) ?? ONE, (float?)p.Attribute(BUMP) ?? DEFAULT_BUMP,
                 (float?)p.Attribute(FRESNEL_POWER) ?? POWER, (float?)p.Attribute(FRESNEL_BIAS) ?? BIAS) : null;

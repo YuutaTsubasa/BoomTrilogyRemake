@@ -10,7 +10,7 @@ public interface IArenaPlayerTerrain : IArenaTerrain
 
 public readonly record struct ArenaInput(float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false);
 
-public sealed record ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
+public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
 {
     internal const float REST = 0f;
     private const float STEP = 1f / RoadChase.HERTZ, RUN_SPEED = 10f, TURN_SPEED = 2.3f, JUMP_SPEED = 9f, FALL_ACCELERATION = 25f, SLAM_SPEED = 24f;

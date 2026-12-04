@@ -3,10 +3,13 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public sealed record Bone(uint Id, string Name, int Parent, Matrix4x4 LocalBind, Matrix4x4 InverseBind);
+public readonly record struct Bone(uint Id, string Name, int Parent, Matrix4x4 LocalBind, Matrix4x4 InverseBind);
 
-public sealed record LyricHeroAsset(Bone[] Bones, VertexSkin[] Vertices, CryPart[] Parts)
+public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[] parts)
 {
+    public Bone[] Bones { get; } = bones;
+    public VertexSkin[] Vertices { get; } = vertices;
+    public CryPart[] Parts { get; } = parts;
     public CryClip[]? Clips { get; init; }
 
     private const string NODES = "nodes", NAME = "name", SKIN = "skin", SKINS = "skins", MARKER = "boomHeroRig", EXTRAS = "extras";
@@ -16,7 +19,7 @@ public sealed record LyricHeroAsset(Bone[] Bones, VertexSkin[] Vertices, CryPart
     private const int VERSION = 1, NO_PARENT = -1, EMPTY = 0, FIRST = 0, REMAINING = 1;
     private const float UNIT = 1f, WEIGHT_TOLERANCE = 0.01f;
 
-    public static LyricHeroAsset? Read(string name, ReadOnlyMemory<byte> bytes) => GlbData.Open(name, bytes, data =>
+    public static LyricHeroAsset? Read(string name, ReadOnlyMemory<byte> bytes) => GlbData.Open<LyricHeroAsset?>(name, bytes, data =>
     {
         var nodes = data.Root.GetProperty(NODES);
         var body = nodes.EnumerateArray().Single(node => node.TryGetProperty(SKIN, out _) && node.GetProperty(NAME).GetString() == name);

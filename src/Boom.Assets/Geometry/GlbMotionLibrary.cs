@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets;
 
 internal static class GlbMotionLibrary
 {
-    private sealed record Channel(uint Joint, string Path, int Count, ReadOnlyMemory<byte> Times, ReadOnlyMemory<byte> Values)
+    private readonly record struct Channel(uint Joint, string Path, int Count, ReadOnlyMemory<byte> Times, ReadOnlyMemory<byte> Values)
     {
         private int Width => Values.Length / (Times.Length / FLOAT_BYTES);
 
@@ -17,10 +17,11 @@ internal static class GlbMotionLibrary
                 || !Values.Span[^Width..].SequenceEqual(Values.Span.Slice((Count - ONE) * Width, Width))))
                 throw new InvalidDataException("Invalid final Wii U animation hold.");
 
+            var times = Times;
             var previous = BEFORE_FIRST;
             var frames = Enumerable.Range(FIRST, Count).Select(index =>
             {
-                var time = MemoryMarshal.Cast<byte, float>(Times.Span)[index];
+                var time = MemoryMarshal.Cast<byte, float>(times.Span)[index];
                 var frame = MathF.Round(time * rate);
                 if (!float.IsFinite(frame) || frame <= previous || frame > duration || frame / rate != time)
                     throw new InvalidDataException("Invalid Wii U animation key time.");
@@ -92,7 +93,8 @@ internal static class GlbMotionLibrary
             return new CryClip(path, rate, start, end, new(() => new(FIRST, duration, channels.GroupBy(c => c.Joint).ToDictionary(g => g.Key, g =>
             {
                 var tracks = g.ToDictionary(c => c.Path, c => c.Decode(rate, duration));
-                return new JointTracks(tracks.GetValueOrDefault(TRANSLATION), tracks.GetValueOrDefault(ROTATION), tracks.GetValueOrDefault(SCALE));
+                KeyTrack? Track(string property) => tracks.TryGetValue(property, out var track) ? track : null;
+                return new JointTracks(Track(TRANSLATION), Track(ROTATION), Track(SCALE));
             }))));
         }).ToArray();
     }

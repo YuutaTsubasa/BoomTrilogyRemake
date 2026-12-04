@@ -41,21 +41,21 @@ public sealed class CryMaterialSlotChecks
             ++reads;
             return new byte[] { ONE };
         });
-        var first = slots.Resolve(Part(FIRST))!;
-        Assert.AreEqual(new Vector2(TWO, ONE), first.Surface!.Scale);
-        Assert.AreEqual(new Vector2(FIRST, HALF), first.Surface.Offset);
-        Assert.AreEqual((float)FIRST, first.Surface.Cutout);
-        Assert.IsTrue(first.Surface.Lit);
+        var first = slots.Resolve(Part(FIRST))!.Value;
+        Assert.AreEqual(new Vector2(TWO, ONE), first.Surface!.Value.Scale);
+        Assert.AreEqual(new Vector2(FIRST, HALF), first.Surface!.Value.Offset);
+        Assert.AreEqual((float)FIRST, first.Surface!.Value.Cutout);
+        Assert.IsTrue(first.Surface!.Value.Lit);
         Assert.AreEqual(DDS, first.DiffuseImage!.Name);
-        Assert.AreSame(first.DiffuseImage, slots.Resolve(Part(FIRST))!.DiffuseImage);
+        Assert.AreSame(first.DiffuseImage, slots.Resolve(Part(FIRST))!.Value.DiffuseImage);
         Assert.AreEqual(ONE, reads);
         Assert.IsNull(slots.Resolve(Part(ONE)));
-        Assert.IsNotNull(slots.Resolve(Part(TWO))!.Surface!.Glass);
+        Assert.IsNotNull(slots.Resolve(Part(TWO))!.Value.Surface!.Value.Glass);
         Assert.IsNull(slots.Resolve(Part(THREE)));
-        var liquid = slots.Resolve(Part(FOUR))!.Surface!;
+        var liquid = slots.Resolve(Part(FOUR))!.Value.Surface!.Value;
         Assert.IsFalse(liquid.Lit);
-        Assert.AreEqual(Vector3.UnitY, liquid.Water!.Color);
-        Assert.AreEqual((float)TWO, liquid.Water.Speed);
+        Assert.AreEqual(Vector3.UnitY, liquid.Water!.Value.Color);
+        Assert.AreEqual((float)TWO, liquid.Water!.Value.Speed);
 
         static CryPart Part(int slot) => new(PAINT, slot, [], [], [], []);
     }

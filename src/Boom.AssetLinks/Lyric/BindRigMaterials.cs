@@ -30,12 +30,15 @@ internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, i
         var pbr = new Dictionary<string, object> { [METALLIC] = NONMETALLIC, [ROUGHNESS] = FULL_ROUGHNESS };
         if (part.DiffuseImage is {} diffuse)
             pbr[BASE_TEXTURE] = new { index = _Texture(diffuse) };
-        var alphaMode = surface.Glass.HasValue || surface.Water != null || surface.Beam > NO_EFFECT ? BLEND : surface.Cutout > NO_EFFECT ? MASK : OPAQUE;
-        var water = surface.Water;
+        var alphaMode = surface.Glass.HasValue || surface.Water != null || surface.Beam > NO_EFFECT
+            ? BLEND
+            : surface.Cutout > NO_EFFECT
+                ? MASK
+                : OPAQUE;
         var fields = new Dictionary<string, object?> { [VERSION] = SURFACE_SCHEMA, [LIT] = surface.Lit, [CUTOUT] = surface.Cutout,
             [SCALE] = new[] { surface.Scale.X, surface.Scale.Y }, [OFFSET] = new[] { surface.Offset.X, surface.Offset.Y },
-            [BEAM] = surface.Beam, [GLASS] = surface.Glass, [WATER] = water == null ? null : new { color = _Vector(water.Color), specular = _Vector(water.Specular),
-                speed = water.Speed, tiling = water.Tiling, bump = water.Bump, power = water.Power, bias = water.Bias } };
+            [BEAM] = surface.Beam, [GLASS] = surface.Glass, [WATER] = surface.Water is {} water ? new { color = _Vector(water.Color), specular = _Vector(water.Specular),
+                speed = water.Speed, tiling = water.Tiling, bump = water.Bump, power = water.Power, bias = water.Bias } : null };
         var extras = new { boomSurface = fields };
         material = Materials.Count;
         Materials.Add(new { name, pbrMetallicRoughness = pbr, alphaMode, doubleSided = true, alphaCutoff = alphaMode == MASK ? (float?)surface.Cutout : null, extras });

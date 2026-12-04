@@ -8,7 +8,7 @@ public static class LyricMotionRecipe
     {
         var link = CryCharacterRecipe.Read(recipe);
         var archive = CryArchive.Read(readDiscFile(link.Archive));
-        var entry = CryArchive.DefaultAssets(archive).FirstOrDefault(e => string.Equals(e.Name, link.Database, StringComparison.OrdinalIgnoreCase))
+        var entry = CryArchive.DefaultAssets(archive).Where(e => string.Equals(e.Name, link.Database, StringComparison.OrdinalIgnoreCase)).Select(e => (CryArchiveEntry?)e).FirstOrDefault()
             ?? throw new InvalidDataException($"Missing {link.Database} in {link.Archive}.");
         LyricMotionCook.Write(output, bindRig, entry.Decode(), link.Name);
     }

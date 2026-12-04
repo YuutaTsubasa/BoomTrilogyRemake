@@ -16,7 +16,7 @@ internal static class CryChaseArrival
     public static ChaseArrival? Read(CryFlowEdge[] edges, CryFlowEdge play, CryMissionScene scene)
     {
         var fade = Fade(edges, play);
-        var cast = edges.FirstOrDefault(edge => edge.From == fade && edge.Out == FADED && CryFlowGraph.Kind(edge.To) == SELECT && edge.In == UPDATE)?.To;
+        var cast = edges.Where(edge => edge.From == fade && edge.Out == FADED && CryFlowGraph.Kind(edge.To) == SELECT && edge.In == UPDATE).Select(edge => edge.To).FirstOrDefault();
         if (cast == null)
             return null;
 
@@ -27,7 +27,7 @@ internal static class CryChaseArrival
         if (beams is not [var beam])
             throw new InvalidDataException("Expected one teleport for the selected lead character.");
 
-        var tag = edges.FirstOrDefault(edge => edge.To == beam.To && edge.In == POSITION && CryFlowGraph.Kind(edge.From) == TAG)?.From;
+        var tag = edges.Where(edge => edge.To == beam.To && edge.In == POSITION && CryFlowGraph.Kind(edge.From) == TAG).Select(edge => edge.From).FirstOrDefault();
         var destination = scene.Find((string?)tag?.Attribute(GUID)) ?? throw new InvalidDataException("Missing opening arena destination.");
         var placement = scene.World(destination);
         var forward = Vector3.TransformNormal(Vector3.UnitY, placement);
@@ -36,6 +36,6 @@ internal static class CryChaseArrival
         return new(beam.Out, placement.Translation, MathF.Atan2(forward.X, forward.Y), ticks);
     }
 
-    public static XElement? Fade(CryFlowEdge[] edges, CryFlowEdge play) => edges.FirstOrDefault(edge => edge.From == play.From
-        && edge.Out == play.Out && CryFlowGraph.Kind(edge.To) == FADE && edge.In == OUT)?.To;
+    public static XElement? Fade(CryFlowEdge[] edges, CryFlowEdge play) => edges.Where(edge => edge.From == play.From
+        && edge.Out == play.Out && CryFlowGraph.Kind(edge.To) == FADE && edge.In == OUT).Select(edge => edge.To).FirstOrDefault();
 }

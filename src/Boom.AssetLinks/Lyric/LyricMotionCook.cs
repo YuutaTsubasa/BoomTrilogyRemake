@@ -66,9 +66,9 @@ public static class LyricMotionCook
         return new { name = Path.GetFileNameWithoutExtension(clip.Path), samplers, channels,
             extras = new { boomClip = new { path = clip.Path, rate = clip.Rate, start = clip.Start, end = clip.End } } };
 
-        void Channel(int node, string path, KeyTrack? track)
+        void Channel(int node, string path, KeyTrack? channel)
         {
-            if (track == null)
+            if (channel is not {} track)
                 return;
 
             var frames = track.Frames;

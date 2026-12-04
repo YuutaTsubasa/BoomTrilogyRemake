@@ -35,6 +35,17 @@ public sealed class OriginalAssetChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
+    public void PacksAndVerifiesApprovedOriginalWithoutRecipes()
+    {
+        const string VERIFY = "verify-share";
+        var links = _directory.CreateSubdirectory(RECIPES).FullName;
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, links, Output, Manifest).ExpectExit(SUCCESS);
+        CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output).ExpectExit(SUCCESS);
+        using var reader = new ShareBundleReader(Output);
+        CollectionAssert.AreEqual(File.ReadAllBytes(Source), reader.ReadOriginal(ID));
+    }
+
+    [TestMethod]
     public void ReadsFromBundleAfterSourceIsRemoved()
     {
         _Pack().ExpectExit(SUCCESS);
@@ -175,6 +186,17 @@ public sealed class OriginalAssetChecks
     }
 
     [TestMethod]
+    [DataRow("null", "Expected share manifest version")]
+    [DataRow("""{"version":1}""", "items")]
+    public void ManifestRequiresADocumentAndItsItems(string json, string diagnostic)
+    {
+        File.WriteAllText(Manifest, json);
+        var result = _Pack();
+        result.ExpectExit(FAILURE);
+        Assert.Contains(diagnostic, result.Error);
+    }
+
+    [TestMethod]
     public void DuplicateIdFails()
     {
         const string SAME_ID = "label.png";
@@ -205,7 +227,7 @@ public sealed class OriginalAssetChecks
     [TestMethod]
     [DataRow("ui.label.json")]
     [DataRow("bad name.json")]
-    [DataRow("label.txt")]
+    [DataRow("label.exe")]
     public void RejectedSourceIncludesItsPath(string name)
     {
         var invalid = Path.Combine(_directory.FullName, ORIGINAL, name);
@@ -223,6 +245,37 @@ public sealed class OriginalAssetChecks
         var check = _Pack();
         check.ExpectExit(FAILURE);
         Assert.Contains(Manifest, check.Error);
+    }
+
+    [TestMethod]
+    public void LocalBuildFromShareMatchesDirectoryBuildAndPreservesPreviousOutputOnFailure()
+    {
+        const string RECIPE = "sc.campaign.map.asset.json", COOKED = "sc.campaign.map.json", LOCAL = "pack-local";
+        const byte CHANGED = (byte)'?';
+        const string BAD_HASH = "SHA-256 mismatch", VERIFY = "verify-local";
+        var root = _directory.FullName;
+        var recipe = Path.Combine(root, RECIPE);
+        var local = Path.Combine(root, LocalBundleReader.DEFAULT_FILE);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, RECIPES, RECIPE), recipe);
+        File.WriteAllText(Path.Combine(root, COOKED), PAYLOAD);
+        CheckProcess.Dotnet(root, APP, PACK, root, Output, Manifest).ExpectExit(SUCCESS);
+        CheckProcess.Dotnet(root, APP, LOCAL, root, root, local, Manifest).ExpectExit(SUCCESS);
+        var expected = File.ReadAllBytes(local);
+        File.Delete(Source);
+        File.Delete(Manifest);
+        File.Delete(recipe);
+        File.Delete(local);
+        CheckProcess.Dotnet(root, APP, LOCAL, Output, root).ExpectExit(SUCCESS);
+        CheckProcess.Dotnet(root, APP, VERIFY, local).ExpectExit(SUCCESS);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(local));
+
+        using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
+        using (var stream = archive.GetEntry(ENTRY)!.Open())
+            stream.WriteByte(CHANGED);
+        var failed = CheckProcess.Dotnet(root, APP, LOCAL, Output, root);
+        failed.ExpectExit(FAILURE);
+        Assert.Contains(BAD_HASH, failed.Error);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(local));
     }
 
     private void _Approve(string id, int version = VERSION) => File.WriteAllText(Manifest, JsonSerializer.Serialize(new

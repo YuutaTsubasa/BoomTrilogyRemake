@@ -22,7 +22,7 @@ public static class LyricBindRig
         var parts = CryVisibleMesh.Read(chunks).Where(p => p.Indices.Length > EMPTY).Select(resolveMaterial).OfType<CryPart>().ToArray();
         Write(name, skin, parts, png, output);
 
-        ReadOnlyMemory<byte> Chunk(uint kind) => chunks.Values.SingleOrDefault(c => c.Type == kind)?.Data
+        ReadOnlyMemory<byte> Chunk(uint kind) => chunks.Values.Where(c => c.Type == kind).Select(c => (ReadOnlyMemory<byte>?)c.Data).SingleOrDefault()
             ?? throw new InvalidDataException($"Missing Wii U character skin chunk {kind:X8}.");
     }
 

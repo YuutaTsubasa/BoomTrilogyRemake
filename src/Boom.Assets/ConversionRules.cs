@@ -8,6 +8,9 @@ internal static class ConversionRules
     private const string CHARACTERS = "objects/characters/", CHARACTER_EXTENSION = ".chr";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
+    private const string IGC = "/Levels/IGCCharacters/", SCRIPT_ROOT = "/Scripts/", DIRECTOR = "/Director.xmb";
+    private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", STICKS = "Sticks";
+    private const char SLASH = '/', UNDERSCORE = '_';
     private const string SC_MAP = "/Scripts/Levels/Frontend/Map/LevelParams.xmb", FI_MAP = "/Scripts/Levels/WorldMap/Frontend/LevelParams.xmb";
     private static readonly Dictionary<(AssetKind Kind, Game Game), string> CAMPAIGN_SOURCES = new()
     {
@@ -48,8 +51,54 @@ internal static class ConversionRules
             case AssetKind.Scene: _Model(link, named: false); break;
             case AssetKind.LevelIndex:
             case AssetKind.CampaignMap: _Campaign(link); break;
+            case AssetKind.IgcActor: _IgcActor(link); break;
+            case AssetKind.ParticleTimeline: _ParticleTimeline(link); break;
+            case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _IgcActor(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("igc-actor requires a 3DS game.");
+
+        _Format(link, AssetFormat.Glb);
+        var selector = link.Parameters.Selector;
+        if (string.IsNullOrEmpty(selector) || !selector.All(char.IsAsciiLetterOrDigit))
+            throw new InvalidDataException("igc-actor selector must be an alphanumeric character name.");
+
+        if (!link.Source.StartsWith(IGC, StringComparison.Ordinal) || !link.Source.EndsWith(LEVEL_PACKAGE, StringComparison.Ordinal)
+            || link.Source.Length <= IGC.Length + LEVEL_PACKAGE.Length || link.Source[IGC.Length..^LEVEL_PACKAGE.Length].Contains(SLASH))
+            throw new InvalidDataException("source must point to an IGC character archive.");
+    }
+
+    private static void _ParticleTimeline(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("particle-timeline requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        var selector = link.Parameters.Selector;
+        if (string.IsNullOrEmpty(selector) || !selector.All(c => char.IsAsciiLetterOrDigit(c) || c == UNDERSCORE))
+            throw new InvalidDataException("particle-timeline selector must be an event name.");
+
+        if (!link.Source.StartsWith(SCRIPT_ROOT, StringComparison.Ordinal) || !link.Source.EndsWith(DIRECTOR, StringComparison.Ordinal))
+            throw new InvalidDataException("source must point to a Director.xmb script.");
+    }
+
+    private static void _AdventurePerformer(AssetLink link)
+    {
+        if (link.Game != Game.Sc)
+            throw new InvalidDataException($"{link.Kind} requires Shattered Crystal.");
+
+        _Format(link, AssetFormat.Json);
+        var selector = link.Parameters.Selector;
+        if (selector is not (SONIC or TAILS or KNUCKLES or STICKS))
+            throw new InvalidDataException("selector must name a Shattered Crystal playable character.");
+
+        if (link.Source != IGC + selector + LEVEL_PACKAGE)
+            throw new InvalidDataException($"source must point to the IGC archive for {selector}.");
     }
 
     private static void _Campaign(AssetLink link)
