@@ -81,7 +81,7 @@ internal sealed class BundleArchive : IDisposable
     {
         var index = archive.GetEntry(ShareCatalog.INDEX) ?? throw new InvalidDataException($"Missing {ShareCatalog.INDEX}.");
         ShareLimits.Check(index.FullName, index.Length, ShareLimits.CATALOG);
-        var catalog = JsonSerializer.Deserialize<ShareCatalog>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
+        var catalog = JsonSerializer.Deserialize<ShareCatalog?>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
         if (catalog.Version != ShareCatalog.VERSION)
             throw new InvalidDataException($"Unsupported catalog version {catalog.Version}. Expected {ShareCatalog.VERSION}.");
 
@@ -144,9 +144,6 @@ internal sealed class BundleArchive : IDisposable
     private static void _CheckItem(BundleItem item, HashSet<string> ids, Dictionary<string, AssetFormat> recipes, CatalogMode mode)
     {
         const int SHA256_DIGITS = SHA256.HashSizeInBytes * 2;
-        if (item == null)
-            throw new InvalidDataException("Null item in the share catalog.");
-
         if (AssetLink.IdError(item.Id) is string error)
             throw new InvalidDataException($"Original asset '{item.Id}': {error}");
 

@@ -186,6 +186,17 @@ public sealed class OriginalAssetChecks
     }
 
     [TestMethod]
+    [DataRow("null", "Expected share manifest version")]
+    [DataRow("""{"version":1}""", "items")]
+    public void ManifestRequiresADocumentAndItsItems(string json, string diagnostic)
+    {
+        File.WriteAllText(Manifest, json);
+        var result = _Pack();
+        result.ExpectExit(FAILURE);
+        Assert.Contains(diagnostic, result.Error);
+    }
+
+    [TestMethod]
     public void DuplicateIdFails()
     {
         const string SAME_ID = "label.png";
