@@ -12,7 +12,6 @@ internal sealed class LocalMovieFile : IDisposable
 
     private LocalMovieFile() => FilePath = Path.Combine(_directory.FullName, INPUT);
 
-
     public static LocalMovieFile? TryOpen(LocalBundleReader bundle, string id)
     {
         var movie = new LocalMovieFile();

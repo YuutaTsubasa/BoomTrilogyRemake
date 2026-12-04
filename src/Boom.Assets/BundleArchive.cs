@@ -71,7 +71,7 @@ internal sealed class BundleArchive : IDisposable
             if (!_TryFind(id, out var item))
                 return false;
 
-            if (item.Format != AssetFormat.Mp4)
+            if (!ShareLimits.IsMovieEntry(BundleItem.PathFor(id, item.Format)))
                 throw new InvalidDataException($"Expected a bundled MP4 for {id}.");
 
             _CopyVerified(_archive, item, new byte[BUFFER_SIZE], destination);
@@ -194,7 +194,7 @@ internal sealed class BundleArchive : IDisposable
             if (item.Format != format)
                 throw new InvalidDataException($"Converted asset format differs from recipe {item.Id}.");
         }
-        ShareLimits.CheckAsset(item.Id, item.Length, item.Format, mode);
+        ShareLimits.CheckAsset(BundleItem.PathFor(item.Id, item.Format), item.Length, mode);
         if (item.Sha256.Length != SHA256_DIGITS || !item.Sha256.All(char.IsAsciiHexDigit))
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
