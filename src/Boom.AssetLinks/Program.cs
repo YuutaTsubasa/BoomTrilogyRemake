@@ -11,6 +11,7 @@ const string LAUNCH_PAD = "read-lyric-launch-pad";
 const string CHASE_FILM = "read-lyric-chase-film";
 const string CHASE_RINGS = "read-lyric-rings";
 const string ARENA = "read-lyric-arena";
+const string BATTLE = "read-lyric-battle";
 
 return args switch
 {
@@ -22,6 +23,7 @@ return args switch
     [CHASE_FILM, var mission, var movie] => Report(mission, () => ReadChaseFilm(mission, movie)),
     [CHASE_RINGS, var mission, .. var layers] => Report(mission, () => ReadChaseRings(mission, layers)),
     [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
+    [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
@@ -35,6 +37,7 @@ static int Usage()
     Console.Error.WriteLine("Chase movie cues: read-lyric-chase-film <mission.xml> <movie name>");
     Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
+    Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
     return FAILURE;
 }
 
@@ -122,6 +125,14 @@ static void ReadArena(string mission, string movie)
 {
     using var input = File.OpenRead(mission);
     var plan = CryArenaImporter.Read(input, movie);
+    using var output = Console.OpenStandardOutput();
+    plan.Write(output);
+}
+
+static void ReadBattle(string mission, string movie)
+{
+    using var input = File.OpenRead(mission);
+    var plan = CryBattleImporter.Read(input, movie);
     using var output = Console.OpenStandardOutput();
     plan.Write(output);
 }
