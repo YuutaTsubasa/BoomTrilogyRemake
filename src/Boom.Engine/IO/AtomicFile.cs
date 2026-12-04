@@ -2,16 +2,28 @@ namespace Boom.Remake.IO;
 
 internal static class AtomicFile
 {
+    private readonly ref struct Publication
+    {
+        private static readonly Mutex MUTEX = new(false, "BoomTrilogy.AtomicFile.Publish",
+            new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
+
+        public static Publication Acquire()
+        {
+            try { MUTEX.WaitOne(); }
+            catch (AbandonedMutexException) { }
+            return default;
+        }
+
+        public void Dispose() => MUTEX.ReleaseMutex();
+    }
+
     private const FileShare READERS_AND_REPLACEMENT = FileShare.Read + (int)FileShare.Delete;
-    private static readonly Lock PUBLISH = new();
 
     public static T? Read<T>(string path, Func<Stream, T> read) where T : class
     {
-        lock (PUBLISH)
-        {
-            using var stream = _Open(path);
-            return stream is null ? null : read(stream);
-        }
+        using var publication = Publication.Acquire();
+        using var stream = _Open(path);
+        return stream is null ? null : read(stream);
     }
 
     public static void Write(string path, Action<FileStream> write)
@@ -24,8 +36,8 @@ internal static class AtomicFile
         {
             using (file)
                 write(file);
-            lock (PUBLISH)
-                File.Move(temporary, destination, overwrite: true);
+            using var publication = Publication.Acquire();
+            File.Move(temporary, destination, overwrite: true);
         }
         catch
         {
@@ -36,15 +48,13 @@ internal static class AtomicFile
 
     public static bool MoveIf(string path, string destination, Func<Stream, bool> matches)
     {
-        lock (PUBLISH)
-        {
-            using var stream = _Open(path);
-            if (stream is null || !matches(stream))
-                return false;
+        using var publication = Publication.Acquire();
+        using var stream = _Open(path);
+        if (stream is null || !matches(stream))
+            return false;
 
-            File.Move(path, destination);
-            return true;
-        }
+        File.Move(path, destination);
+        return true;
     }
 
     private static FileStream? _Open(string path)

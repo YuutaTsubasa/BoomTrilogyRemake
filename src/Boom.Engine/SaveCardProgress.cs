@@ -15,8 +15,11 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     public int? MaximumPercent { get; private init; }
     public bool ShowLocation { get; init; }
     public string? Label => Percent is {} value
-        ? MaximumPercent is {} high && high != value ? value + RANGE + high + PERCENT
-            : ShowLocation && !string.IsNullOrWhiteSpace(Level) ? value + PERCENT + DETAIL_GAP + Level : value + PERCENT
+        ? MaximumPercent is {} high && high != value
+            ? value + RANGE + high + PERCENT
+            : ShowLocation && !string.IsNullOrWhiteSpace(Level)
+                ? value + PERCENT + DETAIL_GAP + Level
+                : value + PERCENT
         : Level;
 
     public static SaveCardProgress? Read(SaveSlotFiles slot) => Read(slot, null);
