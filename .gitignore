@@ -9,6 +9,7 @@ __work__/
 *.key
 *.disckey
 *.assets.zip
+*.boomassets
 *.boomshare
 artifacts/
 .idea/
