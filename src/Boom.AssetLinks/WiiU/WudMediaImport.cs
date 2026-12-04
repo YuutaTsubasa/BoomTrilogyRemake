@@ -12,11 +12,18 @@ internal static class WudMediaImport
         var link = RecipeDirectory.ReadFile(recipe);
         var texture = link.Kind == AssetKind.Texture && link.Format == AssetFormat.Png;
         var music = link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav && link.Source.EndsWith(ACB, StringComparison.OrdinalIgnoreCase);
-        if (link.Game != Game.Rol || !(texture || music))
-            throw new InvalidDataException("Expected a Wii U PNG atlas or ACB WAV recipe.");
+        var movie = link.Kind == AssetKind.Movie;
+        if (link.Game != Game.Rol || !(texture || music || movie))
+            throw new InvalidDataException("Expected a Wii U atlas, ACB audio or movie recipe.");
 
         using var volume = new WuxStream(image);
         using var reader = WudKeyFile.Read(discKey, disc => WudKeyFile.Read(commonKey, common => WudGame.Open(volume, disc, common)));
+        if (movie)
+        {
+            ImportedAsset.Write(directory, link, output => BinkMovieImport.Write(reader, link.Source, output), image, discKey, commonKey, recipe);
+            return;
+        }
+
         var source = _Read(reader, link.Source);
         var selector = link.Parameters.Selector!;
         if (texture)
