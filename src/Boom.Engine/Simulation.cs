@@ -11,6 +11,6 @@ public abstract class Simulation<TState, TInput>(TState initial)
     protected void Publish(TState next)
     {
         State = next;
-        Changed?.Invoke(next);
+        Collections.ObserverDispatch.Notify(Changed, next);
     }
 }
