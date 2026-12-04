@@ -32,16 +32,17 @@ public sealed class ArenaTerrain : IArenaPlayerTerrain
             _right = new(sorted[middle..]);
         }
 
-        public IEnumerable<Face> Near(Vector3 feet)
+        public IEnumerable<Face> Near(Vector3 feet, float floor = float.MinValue, float ceiling = float.MaxValue)
         {
-            if (!_Inside(_min, _max, feet))
+            if (!_Inside(_min, _max, feet, floor, ceiling))
                 return [];
 
-            return _left == null ? _faces.Where(face => _Inside(face.Shape.Min, face.Shape.Max, feet))
-                : _left.Near(feet).Concat(_right!.Near(feet));
+            return _left == null ? _faces.Where(face => _Inside(face.Shape.Min, face.Shape.Max, feet, floor, ceiling))
+                : _left.Near(feet, floor, ceiling).Concat(_right!.Near(feet, floor, ceiling));
         }
 
-        private static bool _Inside(Vector3 min, Vector3 max, Vector3 feet) => feet.X >= min.X && feet.X <= max.X && feet.Y >= min.Y && feet.Y <= max.Y;
+        private static bool _Inside(Vector3 min, Vector3 max, Vector3 feet, float floor, float ceiling) =>
+            feet.X >= min.X && feet.X <= max.X && feet.Y >= min.Y && feet.Y <= max.Y && min.Z <= ceiling && max.Z >= floor;
     }
 
     private const float ENEMY_HEIGHT = 1.45f;
@@ -69,10 +70,10 @@ public sealed class ArenaTerrain : IArenaPlayerTerrain
             .Aggregate(goal, (next, face) => face.Shape.Slide(start, next, bodyHeight));
 
     public float? Height(Vector3 feet, float minimum, float maximum) =>
-        _bounds.Near(feet).Select(face => face.Shape.Elevation(feet, minimum, maximum, false)).Max();
+        _bounds.Near(feet, minimum, maximum).Select(face => face.Shape.Elevation(feet, minimum, maximum, false)).Max();
 
     public float? Ceiling(Vector3 feet, float minimum, float maximum) =>
-        _bounds.Near(feet).Select(face => face.Shape.Elevation(feet, minimum, maximum, true)).Min();
+        _bounds.Near(feet, minimum, maximum).Select(face => face.Shape.Elevation(feet, minimum, maximum, true)).Min();
 
     public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => _zones.TryGetValue(enemy.Point, out var leash) ? leash.Clamp(player) : player;
 
