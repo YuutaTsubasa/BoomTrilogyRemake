@@ -10,7 +10,9 @@ namespace Boom.Checks;
 public sealed partial class LyricGeometryChecks
 {
     [TestMethod]
-    public void OfflinePackingAndVerificationRejectAnOutOfBoundsViewWithAMatchingDigest()
+    [DataRow(0)]
+    [DataRow(128 * 1024)]
+    public void OfflinePackingAndVerificationRejectAnOutOfBoundsViewWithAMatchingDigest(int minimumJsonLength)
     {
         const string ID = "rol.scene.lyrics-tomb", EXT = ".glb", INDEX = "catalog.json";
         const string RECIPE = ID + ".asset.json", ORIGINAL = "\"byteOffset\":96", OUTSIDE = "\"byteOffset\":102";
@@ -25,12 +27,13 @@ public sealed partial class LyricGeometryChecks
             CheckProcess Pack() => CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP),
                 PACK, directory.FullName, directory.FullName, output);
 
-            File.WriteAllBytes(source, _File(DOCUMENT));
+            var document = DOCUMENT.PadRight(minimumJsonLength);
+            File.WriteAllBytes(source, _File(document));
             Pack().ExpectExit(FIRST);
             using (var reader = new LocalBundleReader(output))
                 reader.Verify();
             var previous = File.ReadAllBytes(output);
-            var invalid = _File(DOCUMENT.Replace(ORIGINAL, OUTSIDE, StringComparison.Ordinal));
+            var invalid = _File(document.Replace(ORIGINAL, OUTSIDE, StringComparison.Ordinal));
             File.WriteAllBytes(source, invalid);
             var failed = Pack();
             failed.ExpectExit(SECOND);
