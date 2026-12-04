@@ -38,13 +38,14 @@ public sealed class SceneGeometry
     public int Add(IReadOnlyList<CryPart> parts)
     {
         var start = Vertices.Count;
-        var ranges = new Dictionary<Vector3[], int>(ReferenceEqualityComparer.Instance);
+        var ranges = new Dictionary<(Vector3[] Positions, Vector3[] Normals, Vector2[] Uv), int>();
         var drawn = parts.Where(part => part.Indices.Length > EMPTY).Select(part =>
         {
-            if (!ranges.TryGetValue(part.Vertices, out var offset))
+            var key = (part.Vertices, part.Normals, part.Uv);
+            if (!ranges.TryGetValue(key, out var offset))
             {
                 offset = Vertices.Count - start;
-                ranges.Add(part.Vertices, offset);
+                ranges.Add(key, offset);
                 Vertices.AddRange(part.Vertices.Select((position, i) => new SceneVertex(position, part.Normals[i], part.Uv[i])));
             }
 
