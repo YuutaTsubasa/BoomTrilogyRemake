@@ -49,17 +49,65 @@ public sealed partial class LyricGeometryChecks
         Assert.ThrowsExactly<InvalidDataException>(() => LyricHeroAsset.Read(LEVEL, _RigFile(MARKER, true)));
     }
 
-    private static byte[] _RigFile(string marker, bool broken = false)
+    private const string MOTION = MARKER + ",\"boomMotionLibrary\":1";
+    private const string MOTION_VIEWS = ",{\"buffer\":0,\"byteOffset\":240,\"byteLength\":12},{\"buffer\":0,\"byteOffset\":252,\"byteLength\":36}]";
+    private const string MOTION_ACCESSORS = ",{\"bufferView\":7,\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\"},{\"bufferView\":8,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]";
+    private const string MOTION_LENGTH = "\"byteLength\":288", CLIP_PATH = "sonic/actions/run.caf";
+    private const string ANIMATION = """
+        ,"animations":[{"name":"run","extras":{"boomClip":{"path":"sonic/actions/run.caf","rate":2,"start":10,"end":12}},
+        "channels":[{"target":{"node":1,"path":"translation"},"sampler":0}],
+        "samplers":[{"input":7,"output":8,"interpolation":"LINEAR","extras":{"boomKeys":2}}]}]
+        """;
+    private const char ARRAY_END = ']', OBJECT_END = '}';
+    private const string DOCUMENT_END = "}";
+    private const int MOTION_TOTAL = 288, VALUES_AT = 252, FIRST_FRAME = 10, LAST_FRAME = 12;
+    private const float HALF_SECOND = 0.5f, OFF_GRID = 0.4f;
+
+    [TestMethod]
+    public void RestoresOriginalKeyRangeAndOmitsTheGltfHoldKey()
+    {
+        var hero = LyricHeroAsset.Read(LEVEL, _RigFile(MOTION, motion: true));
+        var clip = hero!.Clips!.Single();
+        Assert.AreEqual(CLIP_PATH, clip.Path);
+        Assert.AreEqual(FIRST_FRAME, clip.Start);
+        Assert.AreEqual(LAST_FRAME, clip.End);
+        Assert.IsFalse(clip.Pose.IsValueCreated);
+        var track = clip.Pose.Value.Tracks[HIP].Translation!;
+        CollectionAssert.AreEqual(new float[] { FIRST, SECOND }, track.Frames);
+        CollectionAssert.AreEqual(new[] { Vector4.Zero, Vector4.UnitX }, track.Values);
+        Assert.AreEqual(Vector4.UnitX * HALF_SECOND, track.Sample(HALF_SECOND, false));
+        Assert.IsNull(LyricHeroAsset.Read(LEVEL, _RigFile(MARKER))!.Clips);
+    }
+
+    [TestMethod]
+    public void RejectsOffGridKeyWhenTheClipIsSampled()
+    {
+        var hero = LyricHeroAsset.Read(LEVEL, _RigFile(MOTION, motion: true, middle: OFF_GRID));
+        Assert.ThrowsExactly<InvalidDataException>(() => _ = hero!.Clips!.Single().Pose.Value);
+    }
+
+    private static byte[] _RigFile(string marker, bool broken = false, bool motion = false, float middle = HALF_SECOND)
     {
         var json = DOCUMENT.Replace(MESH, LEVEL, StringComparison.Ordinal)
             .Replace(ORIGINAL_NODES, RIG_NODES.Replace(MARKER, marker, StringComparison.Ordinal), StringComparison.Ordinal)
             .Replace(ORIGINAL_VIEWS, RIG_VIEWS, StringComparison.Ordinal).Replace(ORIGINAL_ACCESSORS, RIG_ACCESSORS, StringComparison.Ordinal)
             .Replace(UV_ATTRIBUTE, RIG_ATTRS, StringComparison.Ordinal).Replace(ORIGINAL_LENGTH, RIG_LENGTH, StringComparison.Ordinal);
-        return _File(json, TOTAL, bytes =>
+        if (motion)
+            json = json.Replace(RIG_VIEWS, RIG_VIEWS.TrimEnd(ARRAY_END) + MOTION_VIEWS, StringComparison.Ordinal)
+                .Replace(RIG_ACCESSORS, RIG_ACCESSORS.TrimEnd(ARRAY_END) + MOTION_ACCESSORS, StringComparison.Ordinal)
+                .Replace(RIG_LENGTH, MOTION_LENGTH, StringComparison.Ordinal).TrimEnd(OBJECT_END) + ANIMATION + DOCUMENT_END;
+        return _File(json, motion ? MOTION_TOTAL : TOTAL, bytes =>
         {
             MemoryMarshal.Write(bytes.AsSpan(INVERSE_AT), Matrix4x4.Identity);
-            var weights = MemoryMarshal.Cast<byte, Vector4>(bytes.AsSpan(WEIGHTS_AT));
+            var weights = MemoryMarshal.Cast<byte, Vector4>(bytes.AsSpan(WEIGHTS_AT, TOTAL - WEIGHTS_AT));
             weights.Fill(broken ? Vector4.Zero : Vector4.UnitX);
+            if (motion)
+            {
+                float[] times = [FIRST, middle, SECOND];
+                times.CopyTo(MemoryMarshal.Cast<byte, float>(bytes.AsSpan(TOTAL)));
+                Vector3[] values = [Vector3.Zero, Vector3.UnitX, Vector3.UnitX];
+                values.CopyTo(MemoryMarshal.Cast<byte, Vector3>(bytes.AsSpan(VALUES_AT)));
+            }
         });
     }
 }
