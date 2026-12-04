@@ -3,7 +3,7 @@ using SDL;
 
 namespace Boom.Remake.Player;
 
-internal sealed unsafe class PortableTitleMovie : TitleMovie
+internal sealed unsafe class PortableTitleMovie : ITitleMovie
 {
     private const int FIRST = 0, NEXT = 1, UNREAD = -1, SEQUENTIAL_LIMIT = 12;
     private const double HALF = .5;

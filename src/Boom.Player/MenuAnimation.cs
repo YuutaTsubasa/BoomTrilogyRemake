@@ -6,8 +6,8 @@ namespace Boom.Remake.Player;
 internal sealed unsafe class MenuAnimation : IDisposable
 {
     private readonly PlayerTexture _still;
-    private Func<TitleMovie?>? _open;
-    private TitleMovie? _movie;
+    private Func<ITitleMovie?>? _open;
+    private ITitleMovie? _movie;
     public PlayerTexture Texture => _movie?.Texture ?? _still;
 
     public MenuAnimation(SDL_Renderer* renderer, byte[] still, LocalBundleReader bundle, string? movieId)
