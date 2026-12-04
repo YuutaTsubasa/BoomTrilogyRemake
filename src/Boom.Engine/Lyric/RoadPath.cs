@@ -89,6 +89,14 @@ public sealed class RoadPath
         return _Frame(Vector3.Lerp(a.Position, b.Position, t), Quaternion.Slerp(a.Orientation, b.Orientation, t));
     }
 
+    public float NearestDistance(Vector3 feet)
+    {
+        if (!_Finite(feet))
+            throw new ArgumentOutOfRangeException(nameof(feet));
+
+        return _samples.MinBy(sample => Vector3.DistanceSquared(sample.Position, feet)).Distance;
+    }
+
     private static RoadFrame _Frame(Vector3 position, Quaternion rotation) => new(position,
         Vector3.Transform(Vector3.UnitY, rotation), Vector3.Transform(Vector3.UnitZ, rotation));
 
