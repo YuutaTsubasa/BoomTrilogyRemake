@@ -80,11 +80,11 @@ public static unsafe class BundledTrilogyMenu
                     return false;
 
                 var previous = menu;
-                menu = menu.Apply(input.Value, scene.Available(menu.Game));
+                menu = scene.Apply(menu, input.Value);
                 if (menu.Page is MenuPage.Closed or MenuPage.Play)
                     return true;
 
-                redraw = redraw || menu != previous;
+                redraw = true;
                 if (menu.Game != previous.Game)
                     SetMusic();
                 return false;
@@ -122,6 +122,7 @@ public static unsafe class BundledTrilogyMenu
             SDL_Scancode.SDL_SCANCODE_RIGHT or SDL_Scancode.SDL_SCANCODE_DOWN => MenuInput.Next,
             SDL_Scancode.SDL_SCANCODE_RETURN or SDL_Scancode.SDL_SCANCODE_SPACE => MenuInput.Confirm,
             SDL_Scancode.SDL_SCANCODE_ESCAPE => MenuInput.Back,
+            SDL_Scancode.SDL_SCANCODE_Y => MenuInput.Delete,
             _ => null
         };
     }

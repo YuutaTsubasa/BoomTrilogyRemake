@@ -35,8 +35,9 @@ try
         if (state.Page == MenuPage.Play)
         {
             var selected = MenuGame.ALL[state.Game];
-            var file = selected.SaveName(state.Slot);
-            if (!File.Exists(Path.Combine(directory, file)) && BundledOpeningMovie.Play(menuWindow, library, selected.Id) is {} opening)
+            var slot = new SaveSlotFiles(directory, selected.SaveKey, state.Slot);
+            var file = Path.GetFileName(slot.Path);
+            if (!slot.Occupied && BundledOpeningMovie.Play(menuWindow, library, selected.Id) is {} opening)
             {
                 OpeningCommands.Report(selected.Id, opening);
                 if (opening.End == PlaybackEnd.Closed)

@@ -36,6 +36,7 @@ public sealed unsafe class TrilogyPickerChecks
     public void KeyboardRoutesAllNineFilesWithoutWritingSaves()
     {
         const string TITLE = "Trilogy", SAVES = "saves", EXISTING = "crystal-2.json", SAVE_CONTENT = "{}";
+        const int CRYSTAL = 1, SECOND_FILE = 1;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
@@ -48,6 +49,9 @@ public sealed unsafe class TrilogyPickerChecks
             Array.ForEach(Enumerable.Range(FIRST, TrilogyMenu.FILES).ToArray(), slot =>
             {
                 _Navigate(game, slot);
+                _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
+                if (game != CRYSTAL || slot != SECOND_FILE)
+                    _Yes();
                 var result = BundledTrilogyMenu.Run(window, bundle, saves.FullName);
                 Assert.AreEqual(MenuPage.Play, result.Page);
                 Assert.AreEqual(game, result.Game);
@@ -59,6 +63,51 @@ public sealed unsafe class TrilogyPickerChecks
         Assert.AreEqual(SAVE_CONTENT, File.ReadAllText(existing));
     }
 
+    [TestMethod]
+    public void DefaultNoPreservesTheSlotAndTwoExplicitYesAnswersArchiveIt()
+    {
+        const string TITLE = "File selection", SAVES = "saves", CONTENT = "checkpoint bytes";
+        const string LYRIC = "lyric", CRYSTAL = "crystal", FIRE_ICE = "fire-ice";
+        string[] keys = [LYRIC, CRYSTAL, FIRE_ICE];
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_Pack());
+        var saves = _directory.CreateSubdirectory(SAVES);
+        Array.ForEach(Enumerable.Range(FIRST, TrilogyMenu.GAMES).ToArray(), game =>
+        {
+            var slot = new SaveSlotFiles(saves.FullName, keys[game], game);
+            File.WriteAllText(slot.Path, CONTENT);
+            _Navigate(game, game);
+            _Press(SDL_Scancode.SDL_SCANCODE_Y);
+            _Yes();
+            _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
+            _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
+            Assert.AreEqual(MenuPage.Play, BundledTrilogyMenu.Run(window, bundle, saves.FullName).Page);
+            Assert.AreEqual(CONTENT, File.ReadAllText(slot.Path));
+            _Navigate(game, game);
+            _Press(SDL_Scancode.SDL_SCANCODE_Y);
+            _Yes();
+            _Yes();
+            _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
+            _Yes();
+            var next = BundledTrilogyMenu.Run(window, bundle, saves.FullName);
+            Assert.AreEqual(MenuPage.Play, next.Page);
+            Assert.AreEqual(game, next.Game);
+            Assert.AreEqual(game, next.Slot);
+            Assert.IsFalse(slot.Occupied);
+        });
+        var backups = saves.GetFiles();
+        Assert.HasCount(TrilogyMenu.GAMES, backups);
+        Assert.IsTrue(backups.All(file => File.ReadAllText(file.FullName) == CONTENT));
+    }
+
+    private static void _Yes()
+    {
+        _Press(SDL_Scancode.SDL_SCANCODE_LEFT);
+        _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
+    }
+
     private static void _Navigate(int game, int slot)
     {
         Array.ForEach(Enumerable.Range(FIRST, game).ToArray(), _ => _Press(SDL_Scancode.SDL_SCANCODE_RIGHT));
@@ -67,7 +116,6 @@ public sealed unsafe class TrilogyPickerChecks
         _Press(SDL_Scancode.SDL_SCANCODE_ESCAPE);
         _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
         Array.ForEach(Enumerable.Range(FIRST, slot).ToArray(), _ => _Press(SDL_Scancode.SDL_SCANCODE_RIGHT));
-        _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
     }
 
     private static void _Press(SDL_Scancode key)

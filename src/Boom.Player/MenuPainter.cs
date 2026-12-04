@@ -18,6 +18,8 @@ internal static unsafe class MenuPainter
         const byte DIM = 64, FOOTER_ALPHA = 234;
         const string CONTROLS = "Left / Right   Choose game      Enter   Select      Esc   Exit", TITLE = "Enter   Start      Esc   Back";
         const string FILES = "Left / Right   Choose file      Enter   Select      Esc   Back";
+        const string HAS_SAVE = "Left / Right   Choose file      Enter   Continue      Y   Delete      Esc   Back";
+        const string QUESTION = "Left / Right   Choose      Enter   Confirm      Esc   Cancel";
         const string MISSING = "Title not imported";
         if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BlendMode.SDL_BLENDMODE_BLEND)
             || !SDL_SetRenderDrawColor(renderer, NAVY.r, NAVY.g, NAVY.b, byte.MaxValue) || !SDL_RenderClear(renderer))
@@ -57,7 +59,8 @@ internal static unsafe class MenuPainter
         if (menu.Page == MenuPage.Slots && art[menu.Game] is {} selected)
             _Slots(renderer, selected.Files, font, menu.Slot, saves[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
         _Box(renderer, new() { y = HEIGHT - FOOTER, w = WIDTH, h = FOOTER }, NAVY, FOOTER_ALPHA);
-        var legend = menu.Page switch { MenuPage.Library => CONTROLS, MenuPage.Title => TITLE, _ => FILES };
+        var legend = menu.Page switch { MenuPage.Library => CONTROLS, MenuPage.Title => TITLE,
+            _ when menu.Question != FileQuestion.None => QUESTION, _ when saves[menu.Game][menu.Slot] => HAS_SAVE, _ => FILES };
         font.Draw(renderer, legend, WIDTH * HALF, HEIGHT - FOOTER + (FOOTER - TEXT_SIZE) * HALF, TEXT_SIZE);
     }
 
