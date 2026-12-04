@@ -11,6 +11,9 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("rol.movie.intro", """{"source":"/Movies/MOV_Intro.moflex"}""", "Bink"),
+        ("rol.movie.intro", """{"source":"/content/Sonic_Crytek/Movies/L01-01_merge.mp4"}""", "Bink"),
+        ("rol.movie.intro", """{"format":"wav"}""", "format"),
         ("sc.movie.intro", """{"parameters":{"selector":"track"}}""", "selector"),
         ("sc.movie.intro", """{"source":"/Movies/MOV01_FireIceIntro.moflex"}""", "opening movie"),
         ("fi.movie.intro", """{"format":"wav"}""", "format"),
