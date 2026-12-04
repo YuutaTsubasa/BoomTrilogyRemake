@@ -48,6 +48,7 @@ internal static class ConversionRules
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.Texture: _Texture(link); break;
             case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
+            case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
             case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
