@@ -42,6 +42,8 @@ Shattered Crystal 的八個冒險關卡各自收錄下列三張圖集。同一�
 
 C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRate, channels, samples, loop)` 寫出這種 WAV。`samples` 是依聲道交錯排列的 `short[]`，`loop` 是可省略的 `SampleLoop(start, end)`，其中 `end` 為最後一格的下一格。寫入從串流目前的位置開始，呼叫端負責關閉串流。
 
+掌機 FSB5 音源的 DSP ADPCM 資料可用 `DspAdpcmDecoder.Decode(data, frames, coefficients)` 解成上述 PCM。每個聲道提供 16 個有號預測係數，聲道之間以兩個位元組交錯。呼叫時從該取樣的第一個 DSP 區塊開始，傳入取樣格總數，末尾編碼區塊的填充不計入輸出。
+
 遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
 
 每次拾環用 `PcmPlayback.PlayOnce(wave)` 建立獨立播放位置。標題曲用 `PcmPlayback.Repeat(wave)`，第一次從曲首開始，到達循環終點後回到循環起點。播放端呼叫 `Next(maximumFrames)` 取得一段可直接送入音訊佇列的交錯樣本。參數以完整取樣格計算，每次最多讀到當前區段的末端。需要更多格時繼續讀取，直到填滿佇列或收到空區段。空音檔在兩種模式下都會立即結束。
