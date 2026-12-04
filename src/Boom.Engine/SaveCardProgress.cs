@@ -11,10 +11,13 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
     private const int FIRST = 0, INITIAL_HAMMERS = 10;
     private const string BLUEPRINT_PREFAB = "BlueprintBoxA", SHARD_PREFAB = "CrystalShardBoxA", HAMMER = "HammerItemPod", JUNK = "JunkItemPod", PAINTING = "PaintingItemPod";
-    private const string PERCENT = "%", RANGE = "–";
+    private const string PERCENT = "%", RANGE = "–", DETAIL_GAP = "  ";
     public int? MaximumPercent { get; private init; }
+    public bool ShowLocation { get; init; }
     public string? Label => Percent is {} value
-        ? MaximumPercent is {} high && high != value ? value + RANGE + high + PERCENT : value + PERCENT : Level;
+        ? MaximumPercent is {} high && high != value ? value + RANGE + high + PERCENT
+            : ShowLocation && !string.IsNullOrWhiteSpace(Level) ? value + PERCENT + DETAIL_GAP + Level : value + PERCENT
+        : Level;
 
     public static SaveCardProgress? Read(SaveSlotFiles slot) => Read(slot, null);
 
