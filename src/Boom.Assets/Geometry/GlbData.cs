@@ -21,6 +21,19 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
     public ReadOnlyMemory<byte> Binary { get; } = binary;
     public JsonElement Root { get; } = root;
 
+    public static void Validate(string name, ReadOnlyMemory<byte> bytes)
+    {
+        try
+        {
+            Open(name, bytes, data =>
+            {
+                Array.ForEach(data._views, view => data._View(view));
+                return true;
+            });
+        }
+        catch (InvalidDataException error) { throw new InvalidDataException($"Invalid GLB {name}: {error.Message}", error); }
+    }
+
     public static T Open<T>(string name, ReadOnlyMemory<byte> bytes, Func<GlbData, T> decode)
     {
         int Word(int at) => BinaryPrimitives.ReadInt32LittleEndian(bytes.Span[at..]);
@@ -56,9 +69,10 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
 
     public int Count(JsonElement index) => _accessors[index.GetInt32()].GetProperty(COUNT).GetInt32();
 
-    public ReadOnlyMemory<byte> View(int index)
+    public ReadOnlyMemory<byte> View(int index) => _View(_views[index]);
+
+    private ReadOnlyMemory<byte> _View(JsonElement view)
     {
-        var view = _views[index];
         if (view.GetProperty(BUFFER).GetInt32() != START)
             throw new InvalidDataException("Expected an embedded GLB buffer.");
 

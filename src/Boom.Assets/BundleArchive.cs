@@ -169,17 +169,22 @@ internal sealed class BundleArchive : IDisposable
     private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
+        var model = item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id) ? new byte[checked((int)item.Length)] : null;
         using var stream = entry.Open();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var blocks = (int)(item.Length / buffer.Length);
-        Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
-        Append((int)(item.Length % buffer.Length));
+        Enumerable.Range(START, blocks).ToList().ForEach(block => Append(block, buffer.Length));
+        Append(blocks, (int)(item.Length % buffer.Length));
         _ExpectEnd(stream, entry.FullName);
         _CheckDigest(item, hash.GetHashAndReset());
+        if (model == null)
+            return;
 
-        void Append(int size)
+        GlbData.Validate(item.Id, model);
+
+        void Append(int block, int size)
         {
-            var bytes = buffer.AsSpan(START, size);
+            var bytes = model == null ? buffer.AsSpan(START, size) : model.AsSpan(block * buffer.Length, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
         }
