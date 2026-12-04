@@ -9,6 +9,7 @@ const string ROAD = "read-lyric-road";
 const string OPENING = "read-lyric-opening";
 const string LAUNCH_PAD = "read-lyric-launch-pad";
 const string CHASE_FILM = "read-lyric-chase-film";
+const string CHASE_RINGS = "read-lyric-rings";
 
 return args switch
 {
@@ -18,6 +19,7 @@ return args switch
     [OPENING, var mission] => Report(mission, () => ReadOpening(mission)),
     [LAUNCH_PAD, var mission, var pad] => Report(mission, () => ReadLaunchPad(mission, pad)),
     [CHASE_FILM, var mission, var movie] => Report(mission, () => ReadChaseFilm(mission, movie)),
+    [CHASE_RINGS, var mission, .. var layers] => Report(mission, () => ReadChaseRings(mission, layers)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
@@ -29,6 +31,7 @@ static int Usage()
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | read-lyric-road <mission.xml> <road name> | read-lyric-opening <mission.xml>");
     Console.Error.WriteLine("Chase launch pads: read-lyric-launch-pad <mission.xml> <pad name>");
     Console.Error.WriteLine("Chase movie cues: read-lyric-chase-film <mission.xml> <movie name>");
+    Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
     return FAILURE;
 }
 
@@ -102,6 +105,14 @@ static void ReadChaseFilm(string mission, string movie)
     var cue = CryChaseFilmImporter.Read(input, movie);
     using var output = Console.OpenStandardOutput();
     cue.Write(output);
+}
+
+static void ReadChaseRings(string mission, string[] layers)
+{
+    using var input = File.OpenRead(mission);
+    var rings = CryChaseRingImporter.Read(input, layers);
+    using var output = Console.OpenStandardOutput();
+    rings.Write(output);
 }
 
 static int Recipes(string directory, Func<AssetLink[], int> run)

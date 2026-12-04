@@ -2,7 +2,7 @@ using System.Text.Json;
 using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Replays;
 
-const string CHASE = "run-chase", STORY = "run-chase-story";
+const string CHASE = "run-chase", STORY = "run-chase-story", RINGS = "--rings";
 const int SUCCESS = 0, FAILURE = 1;
 
 try
@@ -17,9 +17,13 @@ try
             return Run(opening, first, pad, second, inputs, null, [middle, ending]);
         case [STORY, var opening, var first, var pad, var second, var middle, var ending, var inputs, var saved]:
             return Run(opening, first, pad, second, inputs, saved, [middle, ending]);
+        case [STORY, var opening, var first, var pad, var second, var middle, var ending, var inputs, RINGS, var layout]:
+            return Run(opening, first, pad, second, inputs, null, [middle, ending], layout);
+        case [STORY, var opening, var first, var pad, var second, var middle, var ending, var inputs, var saved, RINGS, var layout]:
+            return Run(opening, first, pad, second, inputs, saved, [middle, ending], layout);
         default:
             Console.Error.WriteLine("Usage: Boom.Replay run-chase <opening> <first road> <launch pad> <landing road> <inputs> [saved state]");
-            Console.Error.WriteLine("       Boom.Replay run-chase-story <opening> <first road> <launch pad> <landing road> <middle film> <last film> <inputs> [story save]");
+            Console.Error.WriteLine("       Boom.Replay run-chase-story <opening> <first road> <launch pad> <landing road> <middle film> <last film> <inputs> [story save] [--rings <layout>]");
             return FAILURE;
     }
 }
@@ -29,7 +33,7 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or I
     return FAILURE;
 }
 
-static int Run(string opening, string first, string pad, string second, string inputs, string? saved, string[]? films)
+static int Run(string opening, string first, string pad, string second, string inputs, string? saved, string[]? films, string? ringFile = null)
 {
     var intro = Read(opening, ChaseOpening.Read);
     var course = new OpeningChase(intro, Read(first, RoadDefinition.Read), Read(pad, ChaseLaunchPad.Read), Read(second, RoadDefinition.Read),
@@ -44,7 +48,7 @@ static int Run(string opening, string first, string pad, string second, string i
     }
 
     var story = new ChaseStory(intro, course, films.Select(file => Read(file, ChaseFilmCue.Read)),
-        saved == null ? null : Read(saved, ChaseStoryState.Read));
+        saved == null ? null : Read(saved, ChaseStoryState.Read), ringFile == null ? null : Read(ringFile, ChaseRings.Read));
     ChaseReplay.Run(story, commands);
     story.State.Write(output);
     return SUCCESS;
