@@ -8,11 +8,13 @@ namespace Boom.Remake.Assets;
 internal sealed class BundleArchive : IDisposable
 {
     private const int START = 0, END_OF_STREAM = -1;
+    private const int BUFFER_SIZE = 64 * 1024;
     private readonly ZipArchive _archive;
     private readonly ShareCatalog _catalog;
     private readonly Dictionary<string, BundleItem> _items;
     private readonly Lock _gate = new();
     private bool _disposed;
+    internal ShareCatalog Catalog => _catalog;
 
     public BundleArchive(string path, CatalogMode mode)
     {
@@ -65,7 +67,6 @@ internal sealed class BundleArchive : IDisposable
 
     internal ShareCatalog VerifyAll()
     {
-        const int BUFFER_SIZE = 64 * 1024;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -164,6 +165,15 @@ internal sealed class BundleArchive : IDisposable
         ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
         if (item.Sha256.Length != SHA256_DIGITS || !item.Sha256.All(char.IsAsciiHexDigit))
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
+    }
+
+    internal void CopyOriginal(string id, Stream destination)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _CopyVerified(_archive, _items[id], new byte[BUFFER_SIZE], destination);
+        }
     }
 
     private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)

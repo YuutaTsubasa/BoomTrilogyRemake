@@ -247,6 +247,37 @@ public sealed class OriginalAssetChecks
         Assert.Contains(Manifest, check.Error);
     }
 
+    [TestMethod]
+    public void LocalBuildFromShareMatchesDirectoryBuildAndPreservesPreviousOutputOnFailure()
+    {
+        const string RECIPE = "sc.campaign.map.asset.json", COOKED = "sc.campaign.map.json", LOCAL = "pack-local";
+        const byte CHANGED = (byte)'?';
+        const string BAD_HASH = "SHA-256 mismatch", VERIFY = "verify-local";
+        var root = _directory.FullName;
+        var recipe = Path.Combine(root, RECIPE);
+        var local = Path.Combine(root, LocalBundleReader.DEFAULT_FILE);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, RECIPES, RECIPE), recipe);
+        File.WriteAllText(Path.Combine(root, COOKED), PAYLOAD);
+        CheckProcess.Dotnet(root, APP, PACK, root, Output, Manifest).ExpectExit(SUCCESS);
+        CheckProcess.Dotnet(root, APP, LOCAL, root, root, local, Manifest).ExpectExit(SUCCESS);
+        var expected = File.ReadAllBytes(local);
+        File.Delete(Source);
+        File.Delete(Manifest);
+        File.Delete(recipe);
+        File.Delete(local);
+        CheckProcess.Dotnet(root, APP, LOCAL, Output, root).ExpectExit(SUCCESS);
+        CheckProcess.Dotnet(root, APP, VERIFY, local).ExpectExit(SUCCESS);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(local));
+
+        using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
+        using (var stream = archive.GetEntry(ENTRY)!.Open())
+            stream.WriteByte(CHANGED);
+        var failed = CheckProcess.Dotnet(root, APP, LOCAL, Output, root);
+        failed.ExpectExit(FAILURE);
+        Assert.Contains(BAD_HASH, failed.Error);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(local));
+    }
+
     private void _Approve(string id, int version = VERSION) => File.WriteAllText(Manifest, JsonSerializer.Serialize(new
         { version, items = new Dictionary<string, string> { [id] = Digest } }));
 
