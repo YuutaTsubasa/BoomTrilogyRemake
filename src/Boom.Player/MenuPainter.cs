@@ -13,13 +13,9 @@ internal static unsafe class MenuPainter
     private const float FULL_TOP = .18f, LYRIC_TOP = .20f, PANEL_TOP = .33f, FOOTER = 40, TEXT_SIZE = 20;
     private static readonly SDL_Color NAVY = new() { r = 17, g = 32, b = 51 }, GOLD = new() { r = 255, g = 206, b = 80 };
 
-    public static void Draw(SDL_Renderer* renderer, TrilogyMenu menu, MenuArtwork?[] art, MenuFont font, float[] widths, MenuSaveSlots saves)
+    public static void Draw(SDL_Renderer* renderer, TrilogyMenu menu, MenuArtwork?[] art, MenuFont font, float[] widths, MenuSaveSlots saves, MenuControls controls)
     {
         const byte DIM = 64, FOOTER_ALPHA = 234;
-        const string CONTROLS = "Left / Right   Choose game      Enter   Select      Esc   Exit", TITLE = "Enter   Start      Esc   Back";
-        const string FILES = "Left / Right   Choose file      Enter   Select      Esc   Back";
-        const string HAS_SAVE = "Left / Right   Choose file      Enter   Continue      Y   Delete      Esc   Back";
-        const string QUESTION = "Left / Right   Choose      Enter   Confirm      Esc   Cancel";
         const string MISSING = "Title not imported";
         if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BlendMode.SDL_BLENDMODE_BLEND)
             || !SDL_SetRenderDrawColor(renderer, NAVY.r, NAVY.g, NAVY.b, byte.MaxValue) || !SDL_RenderClear(renderer))
@@ -59,8 +55,7 @@ internal static unsafe class MenuPainter
         if (menu.Page == MenuPage.Slots && art[menu.Game] is {} selected)
             _Slots(renderer, selected.Files, font, menu.Slot, saves.Occupied[menu.Game], saves.Progress[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
         _Box(renderer, new() { y = HEIGHT - FOOTER, w = WIDTH, h = FOOTER }, NAVY, FOOTER_ALPHA);
-        var legend = menu.Page switch { MenuPage.Library => CONTROLS, MenuPage.Title => TITLE,
-            _ when menu.Question != FileQuestion.None => QUESTION, _ when saves.Occupied[menu.Game][menu.Slot] => HAS_SAVE, _ => FILES };
+        var legend = controls.Legend(menu, saves.Occupied[menu.Game][menu.Slot]);
         font.Draw(renderer, legend, WIDTH * HALF, HEIGHT - FOOTER + (FOOTER - TEXT_SIZE) * HALF, TEXT_SIZE);
     }
 

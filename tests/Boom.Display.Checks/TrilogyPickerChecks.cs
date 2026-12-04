@@ -11,7 +11,7 @@ using static SDL.SDL3;
 namespace Boom.Display.Checks;
 
 [TestClass]
-public sealed unsafe class TrilogyPickerChecks
+public sealed unsafe partial class TrilogyPickerChecks
 {
     private const string MENU = "menu", LINKS = "links", SHARE = "share.json", PATTERN = "*.asset.json", ID = "id", FORMAT = "format", PNG = "png";
     private const string BUNDLE = "menu.assets.zip", PACK = "pack-local", TOOL = "Boom.AssetLinks.dll", DUMMY = "dummy";

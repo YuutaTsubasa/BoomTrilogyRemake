@@ -32,6 +32,7 @@ public static unsafe class BundledTrilogyMenu
     private static TrilogyMenu _Run(PlayWindow window, SDL_Renderer* renderer, LocalBundleReader bundle, string saves, TrilogyMenu menu)
     {
         using var scene = new MenuScene(renderer, bundle, saves);
+        using var pads = new MenuGamepads();
         var indices = Enumerable.Range(FIRST, TrilogyMenu.GAMES).ToArray();
         MediaVoice? music = null;
         try
@@ -75,7 +76,12 @@ public static unsafe class BundledTrilogyMenu
                 var type = (SDL_EventType)evt.type;
                 if (type is SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
                     redraw = true;
-                var input = _Input(evt, window);
+                var input = pads.Read(evt) ?? _Input(evt, window);
+                if (scene.Controls != pads.Controls)
+                {
+                    scene.Controls = pads.Controls;
+                    redraw = true;
+                }
                 if (!input.HasValue)
                     return false;
 

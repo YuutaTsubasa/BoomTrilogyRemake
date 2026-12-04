@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using SDL;
 using static SDL.SDL3;
 
@@ -34,6 +35,7 @@ public static unsafe class BundledOpeningMovie
                 throw new InvalidDataException("The opening movie contains no frames.");
 
             using var sound = new MediaVoice(wave);
+            using var pads = new MenuGamepads();
             var clock = Stopwatch.StartNew();
             var shown = FIRST;
             var spoken = new HashSet<MovieCaption>();
@@ -64,8 +66,8 @@ public static unsafe class BundledOpeningMovie
                 var type = (SDL_EventType)evt.type;
                 if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle))
                     ended = PlaybackEnd.Closed;
-                if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !evt.key.repeat && evt.key.scancode is SDL_Scancode.SDL_SCANCODE_ESCAPE
-                    or SDL_Scancode.SDL_SCANCODE_RETURN or SDL_Scancode.SDL_SCANCODE_SPACE)
+                if (pads.Read(evt) is MenuInput.Confirm or MenuInput.Back || type == SDL_EventType.SDL_EVENT_KEY_DOWN && !evt.key.repeat
+                    && evt.key.scancode is SDL_Scancode.SDL_SCANCODE_ESCAPE or SDL_Scancode.SDL_SCANCODE_RETURN or SDL_Scancode.SDL_SCANCODE_SPACE)
                     ended = PlaybackEnd.Skipped;
                 return ended != PlaybackEnd.Completed;
             }
