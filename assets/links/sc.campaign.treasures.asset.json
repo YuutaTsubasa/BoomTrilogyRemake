@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.campaign.treasures",
+  "game": "sc",
+  "kind": "treasure-index",
+  "source": "/Scripts/LevelList.xmb",
+  "format": "json",
+  "parameters": {}
+}

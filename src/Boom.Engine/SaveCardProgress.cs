@@ -6,12 +6,22 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     private sealed record Stage(string[]? Treasures);
     private sealed record Journal(string? Current, string[]? Cleared, string[]? CollectionBadges,
         Dictionary<string, string[]>? Treasures, Dictionary<string, Stage>? Stages, Dictionary<string, Tokens>? AdventureRecords,
-        CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts);
+        CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts, string[]? TradingCards);
     private const string CRYSTAL = "crystal", FIRE_ICE = "fire-ice", BLUEPRINT = "INST_BlueprintBox", SHARD = "INST_CrystalShardBox";
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
     private const int FIRST = 0, INITIAL_HAMMERS = 10;
+    private const string BLUEPRINT_PREFAB = "BlueprintBoxA", SHARD_PREFAB = "CrystalShardBoxA", HAMMER = "HammerItemPod", JUNK = "JunkItemPod", PAINTING = "PaintingItemPod";
+    private const string PERCENT = "%", RANGE = "–";
+    public int? MaximumPercent { get; private init; }
+    public string? Label => Percent is {} value
+        ? MaximumPercent is {} high && high != value ? value + RANGE + high + PERCENT : value + PERCENT : Level;
 
-    public static SaveCardProgress? Read(SaveSlotFiles slot)
+    public static SaveCardProgress? Read(SaveSlotFiles slot) => Read(slot, null);
+
+    public static SaveCardProgress? Read(SaveSlotFiles slot, IReadOnlyDictionary<string, Dictionary<string, string>>? index) =>
+        ReadWithLookup(slot, index == null ? null : (level, name) => index.GetValueOrDefault(level)?.GetValueOrDefault(name));
+
+    internal static SaveCardProgress? ReadWithLookup(SaveSlotFiles slot, Func<string, string, string?>? lookup)
     {
         try
         {
@@ -19,7 +29,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
             if (journal is null)
                 return null;
 
-            return new(_Percent(slot.GameKey, journal), journal.Current);
+            return _Progress(slot.GameKey, journal, lookup);
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -27,33 +37,43 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
         }
     }
 
-    private static int? _Percent(string game, Journal journal)
+    private static SaveCardProgress _Progress(string game, Journal journal, Func<string, string, string?>? lookup)
     {
         if (game == CRYSTAL && journal.CrystalCounts is {} crystal)
-            return crystal.Percent;
+            return new(crystal.Percent, journal.Current);
 
         if (game == FIRE_ICE && journal.FireIceCounts is {} fire)
-            return fire.Percent;
+            return new(fire.Percent, journal.Current);
 
-        if (journal.Cleared is null)
-            return null;
+        if (journal.Cleared is null || game is not (CRYSTAL or FIRE_ICE))
+            return new(null, journal.Current);
 
         var saved = journal.Treasures ?? [];
         var stages = journal.Stages ?? [];
-        var items = saved.Keys.Union(stages.Keys).SelectMany(level =>
-            (saved.GetValueOrDefault(level) ?? []).Union(stages.GetValueOrDefault(level)?.Treasures ?? [])).ToArray();
-        if (game == FIRE_ICE && journal.Cleared.Length == FIRST && items.Length == FIRST)
-            return new FireIceCompletion(FIRST, FIRST, FIRST, INITIAL_HAMMERS, FIRST, FIRST).Percent;
+        var items = saved.Keys.Union(stages.Keys).SelectMany(level => (saved.GetValueOrDefault(level) ?? [])
+            .Union(stages.GetValueOrDefault(level)?.Treasures ?? []).OfType<string>()
+            .Select(name => (Level: level, Name: name, Kind: lookup?.Invoke(level, name)))).ToArray();
+        var cleared = journal.Cleared.OfType<string>().Select(_Entry).Distinct().Count();
+        if (game == FIRE_ICE)
+        {
+            if (lookup == null && (cleared != FIRST || items.Length != FIRST || journal.TradingCards is { Length: > FIRST }))
+                return new(null, journal.Current);
 
-        if (game != CRYSTAL)
-            return null;
+            var paintings = items.Where(item => item.Kind == PAINTING).ToArray();
+            var cards = (journal.TradingCards ?? []).Except(paintings.Select(item => item.Level)).Count();
+            var collected = new FireIceCompletion(paintings.Length + cards, cleared, FIRST,
+                INITIAL_HAMMERS + items.Count(item => item.Kind == HAMMER), items.Count(item => item.Kind == JUNK), FIRST);
+            var high = (collected with { PerfectLevels = cleared }).Percent;
+            return new(collected.Percent, journal.Current) { MaximumPercent = high == collected.Percent ? null : high };
+        }
 
         var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<Tokens>();
         var tokens = records.Count(record => record is { RingToken: true }) + records.Count(record => record is { TimeToken: true });
-        var badges = journal.Cleared.Where(name => name != null).Select(_Entry).Distinct().Count() + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
-        return new CrystalCompletion(Count(BLUEPRINT), Count(SHARD), tokens, badges, FIRST).Percent;
+        var badges = cleared + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
+        var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges, FIRST);
+        return new(counted.Percent, journal.Current);
 
-        int Count(string prefix) => items.Count(item => item?.StartsWith(prefix, StringComparison.Ordinal) == true);
+        int Count(string prefix, string prefab) => items.Count(item => lookup == null ? item.Name.StartsWith(prefix, StringComparison.Ordinal) : item.Kind == prefab);
     }
 
     private static string _Entry(string path)
