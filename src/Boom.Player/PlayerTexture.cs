@@ -1,4 +1,5 @@
 using Boom.Remake.Assets;
+using Boom.Remake.Display;
 using SDL;
 using static SDL.SDL3;
 
@@ -42,9 +43,7 @@ internal sealed unsafe class PlayerTexture : IDisposable
             {
                 Width = surface->w;
                 Height = surface->h;
-                Handle = SDL_CreateTextureFromSurface(renderer, surface);
-                if (Handle == null)
-                    throw new IOException(SDL_GetError());
+                Handle = FilteredTexture.Create(renderer, surface);
             }
             finally { SDL_DestroySurface(surface); }
         }
