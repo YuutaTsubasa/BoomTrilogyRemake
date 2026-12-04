@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Xml;
 using Boom.Remake.Assets;
 using Boom.Remake.Assets.Lyric;
+using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Assets.WiiU;
 
 const int SUCCESS = 0, FAILURE = 1;
@@ -14,7 +15,7 @@ const string CHASE_RINGS = "read-lyric-rings";
 const string ARENA = "read-lyric-arena";
 const string BATTLE = "read-lyric-battle";
 const string COOK_ARENA = "cook-lyric-arena";
-const string CHECK_OPENING = "check-lyric-opening";
+const string CHECK_OPENING = "check-lyric-opening", COOK_OPENING = "cook-lyric-opening";
 const string INSPECT_WUX = "inspect-wux";
 
 const string HELP = "--help";
@@ -34,6 +35,8 @@ return args switch
     [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
     [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
     [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
+    [CHECK_OPENING, var cooked] => Report(cooked, () => CheckCookedOpening(cooked)),
+    [COOK_OPENING, var source, var recipe] => Report(recipe, () => CookOpening(source, recipe)),
     [CHECK_OPENING, var source, var recipe] => Report(recipe, () => CheckOpening(source, recipe)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
@@ -62,6 +65,7 @@ static int Usage()
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
+    Console.Error.WriteLine("Offline opening: cook-lyric-opening <level .stream or extracted root> <recipe> | check-lyric-opening <cooked.json>");
     Console.Error.WriteLine("Opening play check: check-lyric-opening <level .stream or extracted root> <recipe>");
     return FAILURE;
 }
@@ -185,10 +189,23 @@ static void CookArena(string root, string recipe)
     terrain.Write(output);
 }
 
+static void CookOpening(string source, string recipe)
+{
+    using var input = File.OpenRead(recipe);
+    using var output = Console.OpenStandardOutput();
+    OpeningStageCook.Read(source, input).Write(output);
+}
+
+static void CheckCookedOpening(string file)
+{
+    using var input = File.OpenRead(file);
+    OpeningPlayCheck.Run(OpeningStage.Read(input), Console.Out);
+}
+
 static void CheckOpening(string source, string recipe)
 {
     using var input = File.OpenRead(recipe);
-    OpeningPlayCheck.Run(source, input, Console.Out);
+    OpeningPlayCheck.Run(OpeningStageCook.Read(source, input), Console.Out);
 }
 
 static int Recipes(string directory, Func<AssetLink[], int> run)
