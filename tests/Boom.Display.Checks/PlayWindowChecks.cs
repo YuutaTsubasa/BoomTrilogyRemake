@@ -13,6 +13,27 @@ public sealed unsafe class PlayWindowChecks
     private const string DUMMY = "dummy", LIBRARY = "Library", OPENING = "Opening", STAGE = "Stage";
 
     [TestMethod]
+    public void CloseRequestMatchesOnlyItsLiveWindow()
+    {
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var active = new PlayWindow(LIBRARY, START_WIDTH, START_HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        using var other = new PlayWindow(OPENING, START_WIDTH, START_HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        var request = new SDL_Event
+        {
+            window = new() { type = SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED, windowID = SDL_GetWindowID(active.Handle) }
+        };
+
+        Assert.IsFalse(PlayWindow.Quit(request, null));
+        Assert.IsFalse(PlayWindow.Quit(request, other));
+        Assert.IsFalse(other.Closed);
+        Assert.IsTrue(PlayWindow.Quit(request, active));
+        Assert.IsTrue(active.Closed);
+        active.Dispose();
+        Assert.IsFalse(PlayWindow.Quit(request, active));
+        Assert.IsTrue(PlayWindow.Quit(new() { type = (uint)SDL_EventType.SDL_EVENT_QUIT }, null));
+    }
+
+    [TestMethod]
     public void ScreensReuseTheResizedWindowAndReleaseTheirRenderer()
     {
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));

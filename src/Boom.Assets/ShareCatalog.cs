@@ -2,12 +2,17 @@ namespace Boom.Remake.Assets;
 
 internal enum CatalogMode { Share, Local }
 
-internal sealed record class BundleItem(string Id, AssetFormat Format, long Length, string Sha256)
+internal sealed record class BundleItem(string Id, string Format, long Length, string Sha256)
 {
-    public static string PathFor(string id, AssetFormat format)
+    private static readonly HashSet<string> FORMATS = Enum.GetValues<AssetFormat>()
+        .Select(RecipeEnum<AssetFormat>.Name).Concat(["txt", "ttf", "ogg", "webp"]).ToHashSet(StringComparer.Ordinal);
+
+    public static bool SupportsFormat(string format) => FORMATS.Contains(format);
+
+    public static string PathFor(string id, string format)
     {
         const string DATA = "data/", DOT = ".";
-        return DATA + id + DOT + RecipeEnum<AssetFormat>.Name(format);
+        return DATA + id + DOT + format;
     }
 }
 

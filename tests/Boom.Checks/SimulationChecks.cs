@@ -35,6 +35,41 @@ public sealed class SimulationChecks
     }
 
     [TestMethod]
+    public void DisposingDuringPublicationSkipsOnlyThatRegistration()
+    {
+        var counter = new Counter(RESTORED);
+        var seen = new List<int>();
+        IDisposable? leaving = null;
+        using var transition = counter.Observe(_ => leaving!.Dispose());
+        using var active = counter.Observe(seen.Add);
+        using var departing = counter.Observe(seen.Add);
+        leaving = departing;
+        counter.Step(MOVEMENT);
+        counter.Step(IDLE);
+        CollectionAssert.AreEqual(new[] { MOVED, MOVED }, seen);
+    }
+
+    [TestMethod]
+    public void AnExceptionLeavingTheObserverScopeReleasesTheCallback()
+    {
+        var counter = new Counter(RESTORED);
+        var seen = new List<int>();
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            using var subscription = counter.Observe(next =>
+            {
+                seen.Add(next);
+                if (next == MOVED)
+                    throw new InvalidOperationException("Scene update interrupted.");
+            });
+            counter.Step(MOVEMENT);
+        });
+        counter.Step(MOVEMENT);
+        Assert.AreEqual(MOVED + MOVEMENT, counter.State);
+        CollectionAssert.AreEqual(new[] { MOVED }, seen);
+    }
+
+    [TestMethod]
     public void FailedAdvancePreservesStateAndSendsNoNotification()
     {
         var counter = new Counter(int.MaxValue);

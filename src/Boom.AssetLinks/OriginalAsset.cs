@@ -2,14 +2,12 @@ using Boom.Remake.IO;
 
 namespace Boom.Remake.Assets;
 
-internal sealed record class OriginalAsset(string Id, AssetFormat Format, string SourcePath, string Hash)
+internal sealed record class OriginalAsset(string Id, string Format, string SourcePath, string Hash)
 {
     private const string ORIGINAL = "original", ALL_FILES = "*";
     private const char DOT = '.';
     private static readonly FileAttributes SKIPPED_ATTRIBUTES = BitHelper.CombineFlags(FileAttributes.ReparsePoint, FileAttributes.Hidden, FileAttributes.System);
     private static readonly HashSet<string> DESKTOP_FILES = new(StringComparer.OrdinalIgnoreCase) { "Thumbs.db", "desktop.ini" };
-    private static readonly Dictionary<string, AssetFormat> FORMATS = Enum.GetValues<AssetFormat>()
-        .ToDictionary(RecipeEnum<AssetFormat>.Name, StringComparer.OrdinalIgnoreCase);
 
     public static OriginalAsset[] Load(string manifest)
     {
@@ -45,7 +43,8 @@ internal sealed record class OriginalAsset(string Id, AssetFormat Format, string
         if (AssetLink.IsReserved(id))
             throw new InvalidDataException($"Game prefix is reserved: {path}");
 
-        if (!FORMATS.TryGetValue(Path.GetExtension(path).TrimStart(DOT), out var format))
+        var format = Path.GetExtension(path).TrimStart(DOT).ToLowerInvariant();
+        if (!BundleItem.SupportsFormat(format))
             throw new InvalidDataException($"Unsupported original asset format: {path}");
 
         if (!approved.Remove(id, out var hash))
