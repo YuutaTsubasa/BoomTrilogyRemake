@@ -20,6 +20,13 @@ public sealed class CrystalToyCatalogChecks
         Assert.AreEqual(_Id(COUNT), catalog.Toys[^FIRST].Id);
         Assert.AreEqual(MODEL, catalog.Toys[ZERO].JapaneseModel);
         Assert.IsNull(catalog.Toys[^FIRST].JapaneseModel);
+        var options = new System.Text.Json.JsonSerializerOptions
+        {
+            RespectRequiredConstructorParameters = true,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        };
+        var toy = catalog.Toys[^FIRST];
+        Assert.AreEqual(toy, System.Text.Json.JsonSerializer.Deserialize<CrystalToy>(System.Text.Json.JsonSerializer.Serialize(toy, options), options));
         Assert.AreEqual(new CrystalToyShopLocation(TOWN, ROOM, TITLE, DETAILS), catalog.Shops.Single());
     }
 

@@ -1,6 +1,6 @@
 namespace Boom.Remake.Assets;
 
-public sealed record CrystalToy(string Id, string Name, string Description, string Model, string? JapaneseModel);
+public sealed record CrystalToy(string Id, string Name, string Description, string Model, string? JapaneseModel = null);
 public sealed record CrystalToyShopLocation(string Island, string Node, string Name, string Description);
 public sealed record CrystalToyCatalog(CrystalToy[] Toys, CrystalToyShopLocation[] Shops)
 {
