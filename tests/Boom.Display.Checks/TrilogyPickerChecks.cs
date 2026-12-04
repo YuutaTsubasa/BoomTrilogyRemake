@@ -73,6 +73,31 @@ public sealed unsafe class TrilogyPickerChecks
         _Press(window, SDL_Scancode.SDL_SCANCODE_RETURN);
     }
 
+    [TestMethod]
+    public void MissingAudioDeviceAllowsChoosingAFile()
+    {
+        const string UNAVAILABLE = "unavailable-test-driver", TITLE = "Trilogy";
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_Pack());
+        var previous = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, UNAVAILABLE, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        try
+        {
+            _Navigate(window, FIRST, FIRST);
+            var result = BundledTrilogyMenu.Run(window, bundle, _directory.FullName);
+            Assert.AreEqual(MenuPage.Play, result.Page);
+            Assert.AreEqual(FIRST, result.Slot);
+        }
+        finally
+        {
+            if (previous == null)
+                SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
+            else
+                SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, previous, SDL_HintPriority.SDL_HINT_OVERRIDE);
+        }
+    }
+
     private static void _Press(PlayWindow window, SDL_Scancode key)
     {
         var evt = new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_KEY_DOWN };
