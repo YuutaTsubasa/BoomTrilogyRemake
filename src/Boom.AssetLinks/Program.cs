@@ -12,6 +12,7 @@ const string CHASE_FILM = "read-lyric-chase-film";
 const string CHASE_RINGS = "read-lyric-rings";
 const string ARENA = "read-lyric-arena";
 const string BATTLE = "read-lyric-battle";
+const string COOK_ARENA = "cook-lyric-arena";
 
 return args switch
 {
@@ -24,6 +25,7 @@ return args switch
     [CHASE_RINGS, var mission, .. var layers] => Report(mission, () => ReadChaseRings(mission, layers)),
     [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
     [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
+    [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [var directory] => Validate(directory),
@@ -38,6 +40,7 @@ static int Usage()
     Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
+    Console.Error.WriteLine("Arena collision: cook-lyric-arena <extracted archive root> <recipe>");
     return FAILURE;
 }
 
@@ -135,6 +138,14 @@ static void ReadBattle(string mission, string movie)
     var plan = CryBattleImporter.Read(input, movie);
     using var output = Console.OpenStandardOutput();
     plan.Write(output);
+}
+
+static void CookArena(string root, string recipe)
+{
+    using var input = File.OpenRead(recipe);
+    var terrain = ArenaTerrainCook.Read(root, input);
+    using var output = Console.OpenStandardOutput();
+    terrain.Write(output);
 }
 
 static int Recipes(string directory, Func<AssetLink[], int> run)

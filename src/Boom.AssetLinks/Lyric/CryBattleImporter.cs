@@ -16,9 +16,10 @@ public static class CryBattleImporter
     private const string CONTROL = "BRB:CharacterSetInput", DISABLE = "Disable", ENABLE = "Enable", FADED = "FadedOut";
     private const string LOCK_ROLE = "input lock", RELEASE_ROLE = "input release timer";
 
-    public static ArenaBattlePlan Read(Stream mission, string movie)
+    public static ArenaBattlePlan Read(Stream mission, string movie) => Read(new CryMissionScene(CryMissionDocument.Read(mission)), movie);
+
+    internal static ArenaBattlePlan Read(CryMissionScene scene, string movie)
     {
-        var scene = new CryMissionScene(CryMissionDocument.Read(mission));
         var (edges, opening) = CryArenaImporter.Opening(scene, movie);
         var controllers = opening.Enemies.Select(enemy => enemy.Id.Controller).ToHashSet();
         var done = edges.Where(edge => edge.Out == DONE && CryFlowGraph.Kind(edge.From) == GROUP).Select(edge => edge.From).Distinct()

@@ -13,9 +13,10 @@ public static class CryChaseFilmImporter
     private const string DONE = "Done", ENTER = "Enter", IN = "in", INPUT = "Input", OUT = "out", MUSIC_START = "Start_Music";
     private const int IMMEDIATE = 0, NEXT_TICK = 1;
 
-    public static ChaseFilmCue Read(Stream mission, string movie)
+    public static ChaseFilmCue Read(Stream mission, string movie) => Read(new CryMissionScene(CryMissionDocument.Read(mission)), movie);
+
+    internal static ChaseFilmCue Read(CryMissionScene scene, string movie)
     {
-        var scene = new CryMissionScene(CryMissionDocument.Read(mission));
         var graphs = CryFlowGraph.Read(scene);
         var cues = graphs.SelectMany(edges => CryFlowGraph.Plays(edges, movie).SelectMany(play =>
         {
