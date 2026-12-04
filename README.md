@@ -30,6 +30,8 @@ dotnet run --project src/Boom.AssetLinks -- assets/links
 
 Rise of Lyric 使用兩張圖集組合標誌。`rol.title.save-slot-atlas` 也提供存檔卡片，`rol.title.logo-atlas` 提供其餘標誌圖塊。兩款掌機遊戲的 `sc.title.camera`、`fi.title.camera` 則描述各自的標題鏡頭循環。建置分享包時，這些配方都會收錄在 `catalog.json`。
 
+自行從 Wii U 映像匯入標題音樂時，請先安裝 FFmpeg，並在執行匯入工具的終端機輸入 `ffmpeg -version` 確認指令可用。遊戲從本機素材包播放轉好的 WAV。[Wii U 音樂匯入指令](docs/cri-wave-banks.md)
+
 三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
 
 匯入 `sample` 為 WAV 時，若來源含有循環點，就在 RIFF 的 `smpl` 區塊寫入一段向前無限循環（`type`、`fraction`、`playCount` 均為 0）。起點與終點都是從 0 起算的取樣格，每格包含同一時刻的所有聲道。WAV 的終點**包含**最後一格，因此來源區間 `[start, end)` 要寫成 `start` 與 `end - 1`。Rise of Lyric 標題曲寫入的起訖格為 0 與 3,972,413。
