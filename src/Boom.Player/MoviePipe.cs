@@ -19,7 +19,7 @@ internal sealed class MoviePipe : IDisposable
 
     public MoviePipe(string input, string[] options, TimeSpan seek = default)
     {
-        var packaged = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? WINDOWS_DECODER : FFMPEG);
+        var packaged = Path.Combine(PlayerFiles.Directory, OperatingSystem.IsWindows() ? WINDOWS_DECODER : FFMPEG);
         var info = new ProcessStartInfo(File.Exists(packaged) ? packaged : FFMPEG)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true

@@ -7,16 +7,14 @@ using Boom.Remake.Player;
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
 const string MENU = "menu", TITLE = "Sonic Boom", APP_DIRECTORY = "BoomTriedRemake", SAVES = "saves";
 const string PREVIEW = "menu-preview", PACKAGED_BUNDLE = "boom.boomassets", LEGACY_BUNDLE = "boom.assets.zip";
-const int FIRST_SLOT = 1, FIRST_GAME = 0, COMMAND = 0;
+const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
 try
 {
     if (args is [])
     {
-        var entry = Environment.GetCommandLineArgs()[COMMAND];
-        var directory = Path.GetDirectoryName(Path.IsPathFullyQualified(entry) ? entry : Environment.ProcessPath) ?? AppContext.BaseDirectory;
-        var packaged = Path.Combine(directory, PACKAGED_BUNDLE);
-        var legacy = Path.Combine(directory, LEGACY_BUNDLE);
+        var packaged = Path.Combine(PlayerFiles.Directory, PACKAGED_BUNDLE);
+        var legacy = Path.Combine(PlayerFiles.Directory, LEGACY_BUNDLE);
         args = [MENU, !File.Exists(packaged) && File.Exists(legacy) ? legacy : packaged];
     }
 
