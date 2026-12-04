@@ -74,10 +74,13 @@ public sealed class LocalBundleChecks
     [DataRow("format", "format differs")]
     [DataRow("extra", "Game prefix is reserved")]
     [DataRow("digest", "SHA-256 mismatch")]
+    [DataRow("null-item", "$.items[0]")]
+    [DataRow("missing-length", "length")]
     public void RejectsInconsistentCatalogs(string change, string diagnostic)
     {
         const string MISSING = "missing", EXTRA = "extra", DIGEST = "digest", XML = "xml", NEW_ID = "sc.unlisted", SHA = "sha256", ID_KEY = "id";
         const int SHA_LENGTH = 64;
+        const string NULL_ITEM = "null-item", MISSING_LENGTH = "missing-length", LENGTH = "length";
         const char ZERO = '0';
         using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
         {
@@ -93,6 +96,8 @@ public sealed class LocalBundleChecks
                 case FORMAT: item[FORMAT] = XML; break;
                 case EXTRA: item[ID_KEY] = NEW_ID; break;
                 case DIGEST: item[SHA] = new string(ZERO, SHA_LENGTH); break;
+                case NULL_ITEM: items.Clear(); items.Add((JsonNode?)null); break;
+                case MISSING_LENGTH: item.AsObject().Remove(LENGTH); break;
             }
             index.Delete();
             using var replacement = archive.CreateEntry(INDEX).Open();

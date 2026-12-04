@@ -75,7 +75,8 @@ internal static class LintExamples
         ("BareRecordBody", "public abstract record Item<T> {}", "YTS0018"),
         ("ValueRecord", "public readonly record struct Item(int Count);", null),
         ("MutableRecord", "public record struct Item(int Count);", null),
-        ("ReferenceRecord", "public sealed record class Item(int Count);", null),
+        ("ReferenceRecord", "public sealed record class Item(int Count);", "YTS0018"),
+        ("ReferenceRecordBody", "public abstract record class Item<T> {}", "YTS0018"),
         ("OrdinaryClass", "public sealed class Item {}", null),
         ("Good", """
             const char SEP = '.';

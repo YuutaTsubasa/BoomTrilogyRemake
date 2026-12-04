@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Boom.Remake.Assets;
 
-public sealed record class HandheldCookedChunk(string Tag, ReadOnlyMemory<byte> Payload)
+public readonly record struct HandheldCookedChunk(string Tag, ReadOnlyMemory<byte> Payload)
 {
     private sealed class Siblings(ReadOnlyMemory<byte> data) : IEnumerable<HandheldCookedChunk>
     {

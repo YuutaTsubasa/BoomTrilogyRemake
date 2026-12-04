@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Boom.Remake.Assets;
 
-public sealed record class PcmWave(int SampleRate, int Channels, short[] Samples, SampleLoop? Loop);
+public readonly record struct PcmWave(int SampleRate, int Channels, short[] Samples, SampleLoop? Loop);
 
 public static class PcmWaveReader
 {

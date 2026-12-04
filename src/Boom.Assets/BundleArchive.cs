@@ -144,9 +144,6 @@ internal sealed class BundleArchive : IDisposable
     private static void _CheckItem(BundleItem item, HashSet<string> ids, Dictionary<string, AssetFormat> recipes, CatalogMode mode)
     {
         const int SHA256_DIGITS = SHA256.HashSizeInBytes * 2;
-        if (item == null)
-            throw new InvalidDataException("Null item in the share catalog.");
-
         if (AssetLink.IdError(item.Id) is string error)
             throw new InvalidDataException($"Original asset '{item.Id}': {error}");
 
