@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace Boom.Remake.Assets;
 
-public sealed record MovieCaption(int StartMilliseconds, int EndMilliseconds, string Speaker, string Text);
+public sealed record MovieCaption(int StartMilliseconds, int EndMilliseconds, string Speaker, string Text, uint? ColorRgb = null);
 
 public static class HandheldMovieCaptions
 {
