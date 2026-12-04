@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
+
 namespace Boom.Remake.Assets;
 
 internal enum CatalogMode { Share, Local }
 
-[method: System.Text.Json.Serialization.JsonConstructor]
+[method: JsonConstructor]
 internal readonly record struct BundleItem(string Id, string Format, long Length, string Sha256)
 {
     private static readonly HashSet<string> FORMATS = Enum.GetValues<AssetFormat>()
@@ -17,13 +19,9 @@ internal readonly record struct BundleItem(string Id, string Format, long Length
     }
 }
 
-internal sealed class ShareCatalog(int version, CatalogMode mode, AssetLink[] recipes, BundleItem[] items)
+[method: JsonConstructor]
+internal readonly record struct ShareCatalog(int Version, CatalogMode Mode, AssetLink[] Recipes, BundleItem[] Items)
 {
-    public int Version { get; } = version;
-    public CatalogMode Mode { get; } = mode;
-    public AssetLink[] Recipes { get; } = recipes;
-    public BundleItem[] Items { get; } = items;
-
     public const int VERSION = 1;
     public const string INDEX = "catalog.json";
 

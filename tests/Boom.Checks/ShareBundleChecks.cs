@@ -79,6 +79,20 @@ public sealed class ShareBundleChecks
     }
 
     [TestMethod]
+    [DataRow("null", "Missing share catalog")]
+    [DataRow("""{"version":1,"mode":"share","items":[]}""", "recipes")]
+    public void CatalogRequiresADocumentAndItsRecipes(string json, string diagnostic)
+    {
+        const string VERIFY = "verify-share";
+        using (var archive = ZipFile.Open(Output, ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(archive.CreateEntry(INDEX).Open()))
+            writer.Write(json);
+        var result = CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output);
+        result.ExpectExit(FAILURE);
+        Assert.Contains(diagnostic, result.Error);
+    }
+
+    [TestMethod]
     public void FailedReplacementCleansUpTemporaryArchive()
     {
         _directory.CreateSubdirectory(BUNDLE);
