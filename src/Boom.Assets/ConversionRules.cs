@@ -17,6 +17,7 @@ internal static class ConversionRules
         [(AssetKind.TreasureIndex, Game.Sc)] = LEVEL_INDEX,
         [(AssetKind.TreasureIndex, Game.Fi)] = LEVEL_INDEX,
         [(AssetKind.CampaignMap, Game.Sc)] = SC_MAP,
+        [(AssetKind.IslandNavigation, Game.Sc)] = SC_MAP,
         [(AssetKind.CampaignMap, Game.Fi)] = FI_MAP
     };
     private const string DDS = ".dds", TGA = ".tga", XML = ".xml";
@@ -59,6 +60,7 @@ internal static class ConversionRules
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
             case AssetKind.LevelIndex:
+            case AssetKind.IslandNavigation:
             case AssetKind.TreasureIndex:
             case AssetKind.CampaignMap: _Campaign(link); break;
             case AssetKind.IgcActor: _IgcActor(link); break;

@@ -13,7 +13,7 @@ internal static class CardMediaImport
     public static AssetLink Recipe(string recipe, bool waveOnly)
     {
         var link = RecipeDirectory.ReadFile(recipe);
-        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.CampaignMap)
+        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.CampaignMap or AssetKind.IslandNavigation)
             return link;
 
         if (link.Game == Game.Rol)
@@ -70,6 +70,15 @@ internal static class CardMediaImport
             var project = new FevEventProject(card.Read(link.Source, _Metadata));
             var source = project.Read(link.Parameters.Selector!);
             return new PcmEvent(link.Parameters.WaveId!, source.Bank, source.Sample, source.Mode).Write;
+        }
+
+        if (link.Kind == AssetKind.IslandNavigation)
+        {
+            const string TEXT = "/GUI/Strings_English.str";
+            var script = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
+            var strings = HandheldStringTable.Read(card.Read(TEXT, _Metadata));
+            var navigation = CrystalMapNavigation.Read(script, strings.Resolve);
+            return output => JsonSerializer.Serialize(output, navigation, AssetLink.JSON);
         }
 
         if (link.Kind == AssetKind.CampaignMap)

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.campaign.navigation",
+  "game": "sc",
+  "kind": "island-navigation",
+  "source": "/Scripts/Levels/Frontend/Map/LevelParams.xmb",
+  "format": "json",
+  "parameters": {}
+}
