@@ -5,20 +5,27 @@ namespace Boom.Remake.Engine.Lyric;
 
 public sealed class ChaseFilmCue
 {
+    private const int NEXT_TICK = 1;
     public string Movie { get; }
     public string? Music { get; }
     public ChaseTrigger Trigger { get; }
     public int DelayTicks { get; }
+    public ChaseArrival? Arrival { get; }
 
-    public ChaseFilmCue(string movie, string? music, ChaseTrigger trigger, int delayTicks)
+    public ChaseFilmCue(string movie, string? music, ChaseTrigger trigger, int delayTicks, ChaseArrival? arrival = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(movie);
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentOutOfRangeException.ThrowIfNegative(delayTicks);
+        if (arrival != null && (string.IsNullOrWhiteSpace(arrival.Hero) || !float.IsFinite(arrival.Position.X)
+            || !float.IsFinite(arrival.Position.Y) || !float.IsFinite(arrival.Position.Z) || !float.IsFinite(arrival.Heading) || arrival.DelayTicks < NEXT_TICK))
+            throw new InvalidDataException("Invalid chase arrival.");
+
         Movie = movie;
         Music = music;
         Trigger = trigger;
         DelayTicks = delayTicks;
+        Arrival = arrival;
     }
 
     public int? Enter(Vector3 before, Vector3 after, int tick) =>
