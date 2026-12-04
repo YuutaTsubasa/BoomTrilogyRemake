@@ -6,7 +6,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     private sealed record Stage(string[]? Treasures);
     private sealed record Journal(string? Current, string[]? Cleared, string[]? CollectionBadges,
         Dictionary<string, string[]>? Treasures, Dictionary<string, Stage>? Stages, Dictionary<string, Tokens>? AdventureRecords,
-        CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts, string[]? TradingCards);
+        CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts, string[]? TradingCards, Dictionary<string, FireIceStageResult>? FireIceRecords);
     private const string CRYSTAL = "crystal", FIRE_ICE = "fire-ice", BLUEPRINT = "INST_BlueprintBox", SHARD = "INST_CrystalShardBox";
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
     private const int FIRST = 0, INITIAL_HAMMERS = 10;
@@ -53,23 +53,26 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
         var items = saved.Keys.Union(stages.Keys).SelectMany(level => (saved.GetValueOrDefault(level) ?? [])
             .Union(stages.GetValueOrDefault(level)?.Treasures ?? []).OfType<string>()
             .Select(name => (Level: level, Name: name, Kind: lookup?.Invoke(level, name)))).ToArray();
-        var cleared = journal.Cleared.OfType<string>().Select(_Entry).Distinct().Count();
+        var cleared = journal.Cleared.OfType<string>().Select(_Entry).ToHashSet(StringComparer.Ordinal);
         if (game == FIRE_ICE)
         {
-            if (lookup == null && (cleared != FIRST || items.Length != FIRST || journal.TradingCards is { Length: > FIRST }))
+            var finishes = (journal.FireIceRecords ?? []).Where(pair => pair.Value != null).ToArray();
+            cleared.UnionWith(finishes.Select(pair => pair.Key));
+            if (lookup == null && (cleared.Count != FIRST || items.Length != FIRST || journal.TradingCards is { Length: > FIRST }))
                 return new(null, journal.Current);
 
-            var paintings = items.Where(item => item.Kind == PAINTING).ToArray();
+            var paintings = items.Where(item => item.Kind == PAINTING).Select(item => (item.Level, item.Name))
+                .Union(finishes.SelectMany(pair => (pair.Value.PaintingPods ?? []).OfType<string>().Select(name => (Level: pair.Key, Name: name)))).ToArray();
             var cards = (journal.TradingCards ?? []).Except(paintings.Select(item => item.Level)).Count();
-            var collected = new FireIceCompletion(paintings.Length + cards, cleared, FIRST,
+            var collected = new FireIceCompletion(paintings.Length + cards, cleared.Count, FIRST,
                 INITIAL_HAMMERS + items.Count(item => item.Kind == HAMMER), items.Count(item => item.Kind == JUNK), FIRST);
-            var high = (collected with { PerfectLevels = cleared }).Percent;
+            var high = (collected with { PerfectLevels = cleared.Count }).Percent;
             return new(collected.Percent, journal.Current) { MaximumPercent = high == collected.Percent ? null : high };
         }
 
         var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<Tokens>();
         var tokens = records.Count(record => record is { RingToken: true }) + records.Count(record => record is { TimeToken: true });
-        var badges = cleared + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
+        var badges = cleared.Count + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
         var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges, FIRST);
         return new(counted.Percent, journal.Current);
 
