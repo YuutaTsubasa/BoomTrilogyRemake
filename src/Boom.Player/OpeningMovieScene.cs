@@ -12,24 +12,25 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
     private const char SPACE = ' ';
     private readonly SDL_Renderer* _renderer;
     private readonly SDL_Texture* _texture;
-    private readonly MenuFont _font;
+    private readonly MenuFont? _font;
     private readonly SDL_FRect _film;
     private readonly Dictionary<MovieCaption, string[]> _wrapped = [];
     private bool _disposed;
 
-    public OpeningMovieScene(SDL_Renderer* renderer, LocalBundleReader bundle, YuvMovieFrames frames)
+    public OpeningMovieScene(SDL_Renderer* renderer, LocalBundleReader bundle, YuvMovieFrames frames, bool hasCaptions)
     {
         _renderer = renderer;
         if (!SDL_SetRenderLogicalPresentation(renderer, MenuPainter.WIDTH, MenuPainter.HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX))
             throw new IOException(SDL_GetError());
 
-        _font = new(renderer, bundle);
+        _font = hasCaptions ? new(renderer, bundle) : null;
         try { _texture = _Texture(renderer, frames); }
-        catch { _font.Dispose(); throw; }
-        var scale = Math.Min((float)MenuPainter.WIDTH / frames.Width, FILM_HEIGHT / frames.Height);
+        catch { _font?.Dispose(); throw; }
+        var availableHeight = hasCaptions ? FILM_HEIGHT : MenuPainter.HEIGHT;
+        var scale = Math.Min((float)MenuPainter.WIDTH / frames.Width, availableHeight / frames.Height);
         _film = new() { w = frames.Width * scale, h = frames.Height * scale };
         _film.x = (MenuPainter.WIDTH - _film.w) * HALF;
-        _film.y = (FILM_HEIGHT - _film.h) * HALF;
+        _film.y = (availableHeight - _film.h) * HALF;
     }
 
     public void Draw(YuvMovieFrames frames, MovieCaption? cue, string? png = null)
@@ -45,10 +46,10 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
             || !SDL_RenderClear(_renderer) || !SDL_RenderTexture(_renderer, _texture, null, &target))
             throw new IOException(SDL_GetError());
 
-        if (cue != null)
+        if (cue != null && _font != null)
         {
             if (!_wrapped.TryGetValue(cue, out var lines))
-                _wrapped.Add(cue, lines = _Wrap(cue.Text));
+                _wrapped.Add(cue, lines = _Wrap(_font, cue.Text));
             var top = FILM_HEIGHT + (MenuPainter.HEIGHT - FILM_HEIGHT - LINE * lines.Length) * HALF;
             Array.ForEach(lines, text =>
             {
@@ -62,14 +63,14 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
             throw new IOException(SDL_GetError());
     }
 
-    private string[] _Wrap(string text)
+    private static string[] _Wrap(MenuFont font, string text)
     {
         var lines = new List<string>();
         var current = string.Empty;
         Array.ForEach(text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), word =>
         {
             var joined = current.Length == EMPTY ? word : current + SPACE + word;
-            if (current.Length != EMPTY && _font.Width(joined, SIZE) > MenuPainter.WIDTH * MARGIN)
+            if (current.Length != EMPTY && font.Width(joined, SIZE) > MenuPainter.WIDTH * MARGIN)
             {
                 lines.Add(current);
                 current = word;
@@ -108,6 +109,6 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
 
         _disposed = true;
         SDL_DestroyTexture(_texture);
-        _font.Dispose();
+        _font?.Dispose();
     }
 }

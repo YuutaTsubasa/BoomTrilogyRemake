@@ -29,7 +29,7 @@ public static unsafe class BundledOpeningMovie
         var wave = movie.Audio();
         return window.Render(game + MOVIE, (_, renderer) =>
         {
-            using var scene = new OpeningMovieScene(renderer, bundle, frames);
+            using var scene = new OpeningMovieScene(renderer, bundle, frames, cues.Length != FIRST);
             if (!frames.Next())
                 throw new InvalidDataException("The opening movie contains no frames.");
 
@@ -96,7 +96,7 @@ public static unsafe class BundledOpeningMovie
 
         window.Render(game + MOVIE, (_, renderer) =>
         {
-            using var scene = new OpeningMovieScene(renderer, bundle, frames);
+            using var scene = new OpeningMovieScene(renderer, bundle, frames, cues.Length != FIRST);
             scene.Draw(frames, HandheldMovieCaptions.At(cues, TimeSpan.FromSeconds(frame * frames.Seconds)), png);
             return true;
         });
@@ -104,7 +104,10 @@ public static unsafe class BundledOpeningMovie
 
     private static MovieCaption[] _Captions(LocalBundleReader bundle, string game)
     {
-        var cues = JsonSerializer.Deserialize<MovieCaption[]>(bundle.Read(game + MOVIE + CAPTIONS), JSON);
+        if (!bundle.TryRead(game + MOVIE + CAPTIONS, out var bytes))
+            return [];
+
+        var cues = JsonSerializer.Deserialize<MovieCaption[]>(bytes, JSON);
         if (cues == null || cues.Length == FIRST || cues.Any(cue => cue == null || cue.StartMilliseconds < FIRST || cue.EndMilliseconds <= cue.StartMilliseconds
             || cue.ColorRgb > MAX_RGB || string.IsNullOrWhiteSpace(cue.Text) || string.IsNullOrWhiteSpace(cue.Speaker)))
             throw new InvalidDataException("Invalid bundled opening movie captions.");
