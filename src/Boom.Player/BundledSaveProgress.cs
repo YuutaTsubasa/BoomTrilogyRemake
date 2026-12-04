@@ -25,8 +25,8 @@ internal sealed class BundledSaveProgress
     public SaveCardProgress? Read(SaveSlotFiles slot)
     {
         var progress = SaveCardProgress.Read(slot, _indices.GetValueOrDefault(slot.GameKey));
-        if (slot.GameKey == LYRIC && progress?.Level is {} level && _locations?.GetValueOrDefault(level) is {} name && !string.IsNullOrWhiteSpace(name))
-            return progress with { Level = name };
+        if (slot.GameKey == LYRIC && progress is { Level: {} level } card && _locations?.GetValueOrDefault(level) is {} name && !string.IsNullOrWhiteSpace(name))
+            return card with { Level = name };
 
         return progress;
     }
