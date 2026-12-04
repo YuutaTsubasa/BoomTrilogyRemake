@@ -9,7 +9,7 @@
           Link="menu/links/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/share.json" Link="menu/share.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/original/**/*" Link="menu/original/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../assets/links/fi.title.sonic-logo.asset.json;../../assets/links/fi.music.title.asset.json"
+    <None Include="../../assets/links/fi.title.sonic-logo.asset.json;../../assets/links/fi.music.title.asset.json;../../assets/links/fi.music.title.event.asset.json;../../assets/links/fi.sfx.ring.event.asset.json"
           Link="recipes/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <PropertyGroup>

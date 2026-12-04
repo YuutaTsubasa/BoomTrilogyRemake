@@ -6,7 +6,7 @@ using Boom.Remake.Player;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
 const string MENU = "menu", TITLE = "Sonic Boom", APP_DIRECTORY = "BoomTriedRemake", SAVES = "saves";
-const string PREVIEW = "menu-preview";
+const string PREVIEW = "menu-preview", SOUND_EVENT = "sound-event";
 const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
 try
@@ -58,9 +58,18 @@ try
     if (OpeningCommands.Run(args, TITLE, WIDTH, HEIGHT))
         return SUCCESS;
 
+    if (args is [SOUND_EVENT, var eventPath, var picture, var eventId])
+    {
+        using var assets = new LocalBundleReader(eventPath);
+        using var playerWindow = new PlayWindow(picture, WIDTH, HEIGHT);
+        var played = BundleMediaScreen.PlayEvent(playerWindow, assets, picture, eventId);
+        Console.WriteLine($"{eventId}: {played.QueuedFrames} PCM frames submitted. {played.End}.");
+        return SUCCESS;
+    }
+
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine("Usage: Boom.Player menu <local.assets.zip> [save directory] | menu-preview <bundle> <game> <page> <slot> <output.png> [save directory [milliseconds]] | <local.assets.zip> <PNG asset ID> <WAV asset ID>");
+        Console.Error.WriteLine("Usage: Boom.Player menu <bundle> [save directory] | menu-preview <bundle> <game> <page> <slot> <output.png> [save directory [milliseconds]] | sound-event <bundle> <PNG asset ID> <event ID> | <bundle> <PNG asset ID> <WAV asset ID>");
         return FAILURE;
     }
 

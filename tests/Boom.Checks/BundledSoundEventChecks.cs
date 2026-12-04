@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -9,11 +10,10 @@ public sealed class BundledSoundEventChecks
 {
     private const string SHARED = "sc.sfx.shared", RING = "sc.sfx.ring.event", THEME = "sc.music.title.event";
     private const string WAV = "wav", JSON = "json", SAMPLE = "sample", EVENT = "sound-event";
-    private const string MUSIC = "/Audio/Music.fev", BANK = "/Audio/Global.fsb", TRACK = "A", GAME = "sc";
-    private const string LINK = ".asset.json", WAVE = ".wav", DATA = ".json", BUNDLE = "test.assets.zip", PACK = "pack-local";
-    private const string ONCE = "once", REPEAT = "repeat";
-    private const int RATE = 8000, MONO = 1, VERSION = 1, LOOP_START = 1, LOOP_END = 3, FRAMES = 5, NO_FRAMES = 0, ONESHOT_MODE = 1, OK = 0, FAIL = 1;
-    private static readonly short[] ORIGINAL = [5, 6, 7, 8, 9], LOOPED = [5, 6, 7, 6, 7];
+    private const string MUSIC = "/Audio/Music.fev", BANK = "/Audio/test.fsb", TRACK = "A", GAME = "sc";
+    private const string LINK = ".asset.json", DATA = ".json", BUNDLE = "test.assets.zip", PACK = "pack-local", ONCE = "once";
+    private const int VERSION = 1, LOOP_LAST_FRAME = 1, FRAMES = 3, NO_FRAMES = 0, ONESHOT_MODE = 1, OK = 0, FAIL = 1;
+    private static readonly short[] ORIGINAL = [1, 2, 3], LOOPED = [1, 2, 2];
     private static readonly string APP = Path.Combine(AppContext.BaseDirectory, "Boom.AssetLinks.dll");
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
@@ -23,18 +23,17 @@ public sealed class BundledSoundEventChecks
     [TestInitialize]
     public void Prepare()
     {
-        const string SECOND = "SecondEvent";
+        const string SECOND = "SecondEvent", CARD = "fixture.cci", PRODUCT = "CTR-P-BSYE", AUDIO = "Audio", IMPORT = "import-cci";
         _Recipe(SHARED, SAMPLE, BANK, WAV, new { selector = TRACK });
         _Recipe(THEME, EVENT, MUSIC, JSON, new { selector = FevMusicChecks.EVENT, waveId = SHARED });
         _Recipe(RING, EVENT, MUSIC, JSON, new { selector = SECOND, waveId = SHARED });
-        var project = new FevEventProject(FevMusicChecks.Project(secondMode: ONESHOT_MODE));
-        AddEvent(RING, project.Read(SECOND));
-        AddEvent(THEME, project.Read(FevMusicChecks.EVENT));
-        using var file = File.Create(_Path(SHARED + WAVE));
-        PcmWaveWriter.Write(file, RATE, MONO, ORIGINAL, new(LOOP_START, LOOP_END));
-
-        void AddEvent(string id, FevSoundEvent sound) => File.WriteAllBytes(_Path(id + DATA),
-            JsonSerializer.SerializeToUtf8Bytes(new { waveId = SHARED, bank = sound.Bank, sample = sound.Sample, mode = sound.Mode == PcmEventMode.Once ? ONCE : REPEAT }));
+        var bank = Fsb5BankChecks.Fixture();
+        BinaryPrimitives.WriteInt32LittleEndian(bank.AsSpan((int)Fsb5BankChecks.ByteField.LoopLast), LOOP_LAST_FRAME);
+        var project = FevMusicChecks.Project(secondMode: ONESHOT_MODE);
+        File.WriteAllBytes(_Path(CARD), CardFilesFixture.Image(PRODUCT, AUDIO, (Path.GetFileName(BANK), bank), (Path.GetFileName(MUSIC), project)));
+        Array.ForEach(new[] { SHARED, RING, THEME }, id =>
+            CheckProcess.Dotnet(_directory.FullName, APP, IMPORT, CARD, id + LINK, _directory.FullName).ExpectExit(OK));
+        File.Delete(_Path(CARD));
     }
 
     [TestMethod]
@@ -45,7 +44,8 @@ public sealed class BundledSoundEventChecks
         bundle.Verify();
         Assert.IsTrue(bundle.TryReadSoundEvent(RING, out var ring));
         Assert.IsTrue(bundle.TryReadSoundEvent(THEME, out var theme));
-        Assert.AreEqual(ring.Event.WaveId, theme.Event.WaveId);
+        Assert.AreEqual(new PcmEvent(SHARED, FevMusicChecks.BANK, TRACK, PcmEventMode.Once), ring.Event);
+        Assert.AreEqual(new PcmEvent(SHARED, FevMusicChecks.BANK, TRACK, PcmEventMode.Repeat), theme.Event);
         var buffer = new short[FRAMES];
         var once = ring.Start();
         Assert.AreEqual(FRAMES, once.Fill(buffer));
