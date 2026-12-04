@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.campaign.toys.en",
+  "game": "sc",
+  "kind": "toy-catalog",
+  "source": "/Scripts/Levels/Frontend/Map/LevelParams.xmb",
+  "format": "json",
+  "parameters": {}
+}

@@ -16,7 +16,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind is AssetKind.TreasureIndex or AssetKind.LevelTargets)
+        if (!waveOnly && link.Kind is AssetKind.TreasureIndex or AssetKind.LevelTargets or AssetKind.ToyCatalog)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -60,6 +60,15 @@ internal static class CardMediaImport
             var levels = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
             var index = CardTreasureIndex.Read(card, levels);
             return destination => JsonSerializer.Serialize(destination, index, AssetLink.JSON);
+        }
+
+        if (link.Kind == AssetKind.ToyCatalog)
+        {
+            const string ENGLISH = "/GUI/Strings_English.str";
+            var map = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
+            var strings = HandheldStringTable.Read(card.Read(ENGLISH, _Metadata));
+            var catalog = CrystalToyCatalog.Read(map, token => strings.Resolve(token, string.Empty));
+            return destination => JsonSerializer.Serialize(destination, catalog, AssetLink.JSON);
         }
 
         if (link.Kind == AssetKind.LevelTargets)

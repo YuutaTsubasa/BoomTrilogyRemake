@@ -18,6 +18,7 @@ internal static class ConversionRules
         [(AssetKind.TreasureIndex, Game.Sc)] = LEVEL_INDEX,
         [(AssetKind.TreasureIndex, Game.Fi)] = LEVEL_INDEX,
         [(AssetKind.LevelTargets, Game.Fi)] = LEVEL_RECORDS,
+        [(AssetKind.ToyCatalog, Game.Sc)] = SC_MAP,
         [(AssetKind.CampaignMap, Game.Sc)] = SC_MAP,
         [(AssetKind.CampaignMap, Game.Fi)] = FI_MAP
     };
@@ -63,6 +64,7 @@ internal static class ConversionRules
             case AssetKind.LevelIndex:
             case AssetKind.TreasureIndex:
             case AssetKind.LevelTargets:
+            case AssetKind.ToyCatalog:
             case AssetKind.CampaignMap: _Campaign(link); break;
             case AssetKind.IgcActor: _IgcActor(link); break;
             case AssetKind.ParticleTimeline: _ParticleTimeline(link); break;
