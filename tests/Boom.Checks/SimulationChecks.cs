@@ -50,6 +50,21 @@ public sealed class SimulationChecks
     }
 
     [TestMethod]
+    public void DisposingACombinedCallbackSkipsTheRestOfThatRegistration()
+    {
+        var counter = new Counter(RESTORED);
+        var seen = new List<int>();
+        IDisposable? scene = null;
+        Action<int> leave = _ => scene!.Dispose();
+        scene = counter.Observe(leave + seen.Add);
+        using var remaining = counter.Observe(seen.Add);
+        counter.Step(MOVEMENT);
+        scene.Dispose();
+        counter.Step(MOVEMENT);
+        CollectionAssert.AreEqual(new[] { MOVED, MOVED + MOVEMENT }, seen);
+    }
+
+    [TestMethod]
     public void AnExceptionLeavingTheObserverScopeReleasesTheCallback()
     {
         var counter = new Counter(RESTORED);
