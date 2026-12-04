@@ -55,7 +55,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
         customTags: [WellKnownDiagnosticTags.NotConfigurable]);
 
     private static readonly DiagnosticDescriptor BITWISE_OPERATOR = new(
-        "YTS0011", "Restricted bitwise operator", "Express the intent of '{0}' with a named bit operation in Boom.Remake.IO.BitHelper",
+        "YTS0011", "Restricted bitwise operator", "Replace '{0}' with explicit boolean logic or a named bit operation in Boom.Remake.IO.BitHelper",
         CATEGORY, DiagnosticSeverity.Error, isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor EARLY_RETURN = new(
@@ -117,11 +117,7 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
         var token = context.Node switch
         {
-            BinaryExpressionSyntax expression when _IsBooleanOperation(context, expression.Left, expression.Right)
-                => default,
             BinaryExpressionSyntax expression => expression.OperatorToken,
-            AssignmentExpressionSyntax assignment when _IsBooleanOperation(context, assignment.Left, assignment.Right)
-                => default,
             AssignmentExpressionSyntax assignment => assignment.OperatorToken,
             PrefixUnaryExpressionSyntax expression => expression.OperatorToken,
             _ => default
@@ -131,15 +127,6 @@ public sealed class SourceStyleAnalyzer : DiagnosticAnalyzer
 
         context.ReportDiagnostic(Diagnostic.Create(BITWISE_OPERATOR, token.GetLocation(), token.Text));
     }
-
-    private static bool _IsBooleanOperation(SyntaxNodeAnalysisContext context, ExpressionSyntax left, ExpressionSyntax right) =>
-        _IsBooleanType(context.SemanticModel.GetTypeInfo(left, context.CancellationToken).ConvertedType)
-        && _IsBooleanType(context.SemanticModel.GetTypeInfo(right, context.CancellationToken).ConvertedType);
-
-    private static bool _IsBooleanType(ITypeSymbol? type) =>
-        type?.SpecialType == SpecialType.System_Boolean
-        || (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
-            && nullable.TypeArguments.Single().SpecialType == SpecialType.System_Boolean);
 
     private static void _CheckWhileLoop(SyntaxNodeAnalysisContext context)
     {
