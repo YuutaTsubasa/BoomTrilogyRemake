@@ -21,6 +21,17 @@ public sealed class CryMaterialSlotChecks
         """;
 
     [TestMethod]
+    public void ReportsEachMissingMaterialOnceAndKeepsTheDefaultAppearance()
+    {
+        var missing = new List<string>();
+        var slots = new CryMaterialSlots(MODEL, _ => null, _ => null, missing.Add);
+        var part = new CryPart(PAINT, FIRST, [], [], [], []);
+        Assert.IsNotNull(slots.Resolve(part)?.Surface);
+        Assert.IsNull(slots.Resolve(part)?.DiffuseImage);
+        CollectionAssert.AreEqual(new[] { Path.GetFileName(LOCAL) }, missing);
+    }
+
+    [TestMethod]
     public void ResolvesLocalMaterialSlotsAndTheirOriginalDiffuseTexture()
     {
         var reads = FIRST;

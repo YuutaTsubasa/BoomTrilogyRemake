@@ -3,7 +3,8 @@ using System.Xml.Linq;
 
 namespace Boom.Remake.Assets.Lyric;
 
-public sealed class CryMaterialSlots(string model, Func<string, XElement?> readMaterial, Func<string, ReadOnlyMemory<byte>?> readTexture)
+public sealed class CryMaterialSlots(string model, Func<string, XElement?> readMaterial, Func<string, ReadOnlyMemory<byte>?> readTexture,
+    Action<string>? missingMaterial = null)
 {
     private sealed record Slot(bool Visible, string? Diffuse, LyricSurface Surface);
     private const string MTL = ".mtl", DDS = ".dds", NO_DRAW = "nodraw", SHADOW = "brb_shadowonly", SUBS = "SubMaterials", MATERIAL = "Material";
@@ -26,6 +27,8 @@ public sealed class CryMaterialSlots(string model, Func<string, XElement?> readM
             var path = material.EndsWith(MTL, StringComparison.OrdinalIgnoreCase) ? material : material + MTL;
             var directory = Path.GetDirectoryName(model)?.Replace(BACKSLASH, SLASH);
             var root = readMaterial(path) ?? (directory == null ? null : readMaterial(directory + SLASH + path));
+            if (root == null)
+                missingMaterial?.Invoke(path);
             slots = root == null ? [] : (root.Element(SUBS)?.Elements(MATERIAL) ?? [root]).Select(_Read).ToArray();
             _materials.Add(material, slots);
         }
