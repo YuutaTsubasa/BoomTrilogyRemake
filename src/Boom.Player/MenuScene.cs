@@ -19,7 +19,8 @@ internal sealed unsafe class MenuScene : IDisposable
             throw new IOException(SDL_GetError());
 
         _renderer = renderer;
-        _saves = new(directory, MenuGame.ALL.Select(game => game.SaveKey));
+        var progress = new BundledSaveProgress(bundle);
+        _saves = new(directory, MenuGame.ALL.Select(game => game.SaveKey), progress.Read);
         _font = new(renderer, bundle);
         try
         {

@@ -53,6 +53,30 @@ public sealed class SaveCardProgressChecks
         Assert.AreEqual(new SaveCardProgress(null, LEVEL), _Read(game, LOCATION));
     }
 
+    [TestMethod]
+    public void LegacyPodsGetTheirKindFromTheStageAndNamesAreDeduplicated()
+    {
+        const string STAGE = "Island/ZoneA", HAMMER = "HammerItemPod", JUNK = "JunkItemPod", ONE = "Pod01", TWO = "Pod02", EXPECTED = "2%";
+        const string EXISTING = """
+            {"Cleared":["Island/ZoneA"],"Treasures":{"Island/ZoneA":["Pod01","Pod02"]},"Stages":{"Island/ZoneA":{"Treasures":["Pod02"]}}}
+            """;
+        var slot = new SaveSlotFiles(_directory.FullName, FIRE_ICE, FIRST);
+        using var state = JsonDocument.Parse(EXISTING);
+        new SaveFile<JsonDocument>(slot.Path).Write(state);
+        var index = new Dictionary<string, Dictionary<string, string>> { [STAGE] = new() { [ONE] = HAMMER, [TWO] = JUNK } };
+        Assert.AreEqual(EXPECTED, SaveCardProgress.Read(slot, index)?.Label);
+    }
+
+    [TestMethod]
+    public void MissingPerfectFlagsProduceARangeOnlyWhenTheyCanChangeTheDisplayedPercent()
+    {
+        const string CLEARED = """{"Cleared":["A","B","C","D","E"]}""", EXPECTED = "2–3%";
+        var slot = new SaveSlotFiles(_directory.FullName, FIRE_ICE, FIRST);
+        using var state = JsonDocument.Parse(CLEARED);
+        new SaveFile<JsonDocument>(slot.Path).Write(state);
+        Assert.AreEqual(EXPECTED, SaveCardProgress.Read(slot, new Dictionary<string, Dictionary<string, string>>())?.Label);
+    }
+
     private SaveCardProgress? _Read(string game, string json)
     {
         var slot = new SaveSlotFiles(_directory.FullName, game, FIRST);

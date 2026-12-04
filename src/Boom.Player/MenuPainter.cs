@@ -106,8 +106,7 @@ internal static unsafe class MenuPainter
                     _Box(renderer, new() { x = x - CARD * HALF, y = label + TILE - GAP, w = CARD, h = GAP }, GOLD, byte.MaxValue);
             }
             font.Draw(renderer, FILE_PREFIX + number, x, label + GAP, FILE_SIZE, i == active);
-            const string PERCENT = "%";
-            var detail = progress[i]?.Percent is int percent ? percent + PERCENT : progress[i]?.Level;
+            var detail = progress[i]?.Label;
             if (string.IsNullOrWhiteSpace(detail) || !saves[i])
                 detail = saves[i] ? CONTINUE : NEW;
             font.Draw(renderer, font.Fit(detail, DETAIL_SIZE, CARD - OFFSET), x, label + SPACE + GAP, DETAIL_SIZE);
