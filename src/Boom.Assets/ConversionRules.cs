@@ -55,6 +55,7 @@ internal static class ConversionRules
             case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
+            case AssetKind.WeatherFilter: _WeatherFilter(link); break;
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
@@ -187,6 +188,18 @@ internal static class ConversionRules
 
         if (link.Parameters.Entry is not string texture || !RecipePath.IsFileName(texture) || !texture.EndsWith(TGA, EXTENSION_CASE))
             throw new InvalidDataException("atlas-layout entry must be the atlas texture filename.");
+    }
+
+    private static void _WeatherFilter(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("weather-filter requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        if (string.IsNullOrEmpty(link.Parameters.Selector) || !link.Parameters.Selector.All(c => char.IsAsciiLetterOrDigit(c) || c == UNDERSCORE))
+            throw new InvalidDataException("weather-filter selector must name a weather effect.");
+
+        _Level(link);
     }
 
     private static void _Camera(AssetLink link)
