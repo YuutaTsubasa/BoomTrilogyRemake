@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Xml.Linq;
+using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Assets.Lyric;
 
@@ -41,14 +42,19 @@ internal sealed class CryMissionScene
             .Select(node => (string?)node.Attribute(TARGET_ID)).OfType<string>();
     }
 
-    public bool InsideGate(XElement entity, Vector3 feet)
+    public ChaseTrigger? Gate(XElement entity)
     {
         var properties = entity.Element(PROPERTIES);
         if (properties?.Attribute(X) is not {} x || properties.Attribute(Y) is not {} y || properties.Attribute(Z) is not {} z)
-            return false;
+            return null;
 
         var half = new Vector3(CryCoordinates.Number(x.Value), CryCoordinates.Number(y.Value), CryCoordinates.Number(z.Value)) * HALF;
-        return _Contains(entity, feet, -half, half);
+        var world = World(entity);
+        if (!Matrix4x4.Invert(world, out _))
+            return null;
+
+        return new(world.Translation, Vector3.TransformNormal(Vector3.UnitX, world), Vector3.TransformNormal(Vector3.UnitY, world),
+            Vector3.TransformNormal(Vector3.UnitZ, world), -half, half);
     }
 
     private bool _Contains(XElement entity, Vector3 position, Vector3 min, Vector3 max)
