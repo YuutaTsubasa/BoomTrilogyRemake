@@ -153,12 +153,15 @@ internal sealed class BundleArchive : IDisposable
         if (!ids.Add(item.Id))
             throw new InvalidDataException($"Duplicate original asset ID {item.Id}.");
 
+        if (!BundleItem.SupportsFormat(item.Format))
+            throw new InvalidDataException($"Unsupported bundle item format for {item.Id}: {item.Format}.");
+
         if (AssetLink.IsReserved(item.Id))
         {
             if (mode == CatalogMode.Share || !recipes.Remove(item.Id, out var format))
                 throw new InvalidDataException($"Game prefix is reserved: {item.Id}.");
 
-            if (item.Format != format)
+            if (item.Format != RecipeEnum<AssetFormat>.Name(format))
                 throw new InvalidDataException($"Converted asset format differs from recipe {item.Id}.");
         }
         ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
