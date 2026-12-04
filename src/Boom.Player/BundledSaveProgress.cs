@@ -7,10 +7,13 @@ namespace Boom.Remake.Player;
 internal sealed class BundledSaveProgress
 {
     private const string INDEX = ".campaign.treasures";
+    private const string LYRIC = "lyric", LOCATIONS = "rol.campaign.locations.en";
+    private readonly Dictionary<string, string>? _locations;
     private readonly Dictionary<string, Dictionary<string, Dictionary<string, string>>> _indices = [];
 
     public BundledSaveProgress(LocalBundleReader bundle)
     {
+        _locations = Optional<string>(bundle, LOCATIONS);
         Array.ForEach(MenuGame.ALL, game =>
         {
             var index = Optional<Dictionary<string, string>>(bundle, game.Id + INDEX);
@@ -19,7 +22,14 @@ internal sealed class BundledSaveProgress
         });
     }
 
-    public SaveCardProgress? Read(SaveSlotFiles slot) => SaveCardProgress.Read(slot, _indices.GetValueOrDefault(slot.GameKey));
+    public SaveCardProgress? Read(SaveSlotFiles slot)
+    {
+        var progress = SaveCardProgress.Read(slot, _indices.GetValueOrDefault(slot.GameKey));
+        if (slot.GameKey == LYRIC && progress?.Level is {} level && _locations?.GetValueOrDefault(level) is {} name && !string.IsNullOrWhiteSpace(name))
+            return progress with { Level = name };
+
+        return progress;
+    }
 
     internal static Dictionary<string, T>? Optional<T>(LocalBundleReader bundle, string id) where T : class
     {
