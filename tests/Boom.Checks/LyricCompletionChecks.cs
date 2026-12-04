@@ -29,4 +29,15 @@ public sealed class LyricCompletionChecks
         Assert.AreEqual((float)ONE, full.Fraction);
         Assert.AreEqual(full.Fraction, (full with { Rings = uint.MaxValue, ChoiceUpgrades = uint.MaxValue }).Fraction);
     }
+
+    [TestMethod]
+    public void FileCardsShowOnePercentForAnyNonzeroFractionBelowOnePercent()
+    {
+        var oneRing = new LyricCompletion(ZERO, ZERO, ZERO, ONE, ZERO, ZERO, ZERO);
+        Assert.AreEqual((int)ZERO, new LyricCompletion().Percent);
+        Assert.AreEqual((int)ONE, oneRing.Percent);
+        Assert.AreEqual((int)ONE, (oneRing with { LastObjective = ONE }).Percent);
+        const int FIRST_BANK_PERCENT = 20;
+        Assert.AreEqual(FIRST_BANK_PERCENT, (oneRing with { LastObjective = FIRST_BANK }).Percent);
+    }
 }
