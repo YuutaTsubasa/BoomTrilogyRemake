@@ -27,16 +27,22 @@ jobs:
         run: |
           app="$RUNNER_TEMP/offline-player"
           printf 'packaging fixture' > "$RUNNER_TEMP/input.boomassets"
+          printf 'synthetic decoder notice' > "$RUNNER_TEMP/notice.txt"
           dotnet publish src/Boom.Player -c Release -r linux-x64 --self-contained false \
             -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true \
-            "-p:BoomBundle=$RUNNER_TEMP/input.boomassets" -o "$app"
+            "-p:BoomBundle=$RUNNER_TEMP/input.boomassets" "-p:BoomFfmpeg=$(command -v ffmpeg)" \
+            "-p:BoomFfmpegLicense=$RUNNER_TEMP/notice.txt" -o "$app"
           cmp "$RUNNER_TEMP/input.boomassets" "$app/boom.boomassets"
+          cmp "$(command -v ffmpeg)" "$app/ffmpeg"
+          "$app/ffmpeg" -version
+          cmp "$RUNNER_TEMP/notice.txt" "$app/licenses/FFmpeg-LICENSE.txt"
           cp artifacts/boom.boomshare "$app/boom.boomassets"
           cd "$RUNNER_TEMP"
           export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$RUNNER_TEMP/player-cache"
           if "$app/Boom.Player" 2>player-error.txt; then exit 1; fi
           grep -Fx 'Expected CatalogMode Local, found Share.' player-error.txt
           test -z "$(find "$DOTNET_BUNDLE_EXTRACT_BASE_DIR" -name '*.boomassets' -print -quit)"
+          test -z "$(find "$DOTNET_BUNDLE_EXTRACT_BASE_DIR" \( -name ffmpeg -o -name FFmpeg-LICENSE.txt \) -print -quit)"
   windows-path-launch:
     runs-on: windows-latest
     steps:
