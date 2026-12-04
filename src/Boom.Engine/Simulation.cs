@@ -1,5 +1,3 @@
-using System.Runtime.ExceptionServices;
-
 namespace Boom.Remake.Engine;
 
 public abstract class Simulation<TState, TInput>(TState initial)
@@ -11,9 +9,7 @@ public abstract class Simulation<TState, TInput>(TState initial)
     public IDisposable Observe(Action<TState> observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
-        var subscription = new Subscription(this, observer);
-        Changed += subscription.Notify;
-        return subscription;
+        return new Subscription(this, observer);
     }
 
     public void Step(TInput input) => Publish(Advance(State, input));
@@ -21,47 +17,36 @@ public abstract class Simulation<TState, TInput>(TState initial)
     protected void Publish(TState next)
     {
         State = next;
-        var observers = Changed;
-        if (observers == null)
-            return;
-
-        if (observers.HasSingleTarget)
-            observers(next);
-        else
-            _NotifyMany(observers, next);
+        SimulationObservers<TState>.Notify(Changed, next);
     }
 
-    private static void _NotifyMany(Action<TState> observers, TState next)
+    private sealed class Subscription : IDisposable
     {
-        List<Exception>? failures = null;
-        Array.ForEach(observers.GetInvocationList(), listener =>
+        private Simulation<TState, TInput>? _source;
+        private Action<TState>? _handlers;
+
+        public Subscription(Simulation<TState, TInput> source, Action<TState> observer)
         {
-            try { ((Action<TState>)listener)(next); }
-            catch (Exception error) { (failures ??= []).Add(error); }
-        });
+            _source = source;
+            _handlers = observer.HasSingleTarget ? _Guard(observer) : (Action<TState>)Delegate.Combine(
+                Array.ConvertAll(observer.GetInvocationList(), callback => _Guard((Action<TState>)callback)))!;
+            source.Changed += _handlers;
+        }
 
-        if (failures is [var single])
-            ExceptionDispatchInfo.Throw(single);
-
-        if (failures != null)
-            throw new AggregateException(failures);
-    }
-
-    private sealed class Subscription(Simulation<TState, TInput> source, Action<TState> observer) : IDisposable
-    {
-        private Simulation<TState, TInput>? _source = source;
-        private Action<TState>? _observer = observer;
-
-        public void Notify(TState next) => Volatile.Read(ref _observer)?.Invoke(next);
+        private Action<TState> _Guard(Action<TState> callback) => next =>
+        {
+            if (Volatile.Read(ref _source) != null)
+                callback(next);
+        };
 
         public void Dispose()
         {
-            Interlocked.Exchange(ref _observer, null);
             var simulation = Interlocked.Exchange(ref _source, null);
             if (simulation == null)
                 return;
 
-            simulation.Changed -= Notify;
+            simulation.Changed -= _handlers;
+            _handlers = null;
         }
     }
 }
