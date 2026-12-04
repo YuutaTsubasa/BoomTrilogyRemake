@@ -19,7 +19,7 @@ public static unsafe class LyricWindow
     public static LyricPlayback Play(PlayWindow window, LocalBundleReader bundle)
     {
         using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
-        var session = new LyricSession(new OpeningRun(OpeningStage.Read(data)));
+        var session = new LyricSession(OpeningStage.Read(data));
         var visuals = new LyricVisuals(bundle.Read);
         using var gpu = new VulkanDevice(window.Handle);
         using var renderer = new SceneRenderer(gpu, visuals.Geometry);
@@ -56,8 +56,7 @@ public static unsafe class LyricWindow
                 return true;
             }
 
-            renderer.Pose(visuals.Sonic, visuals.SonicVertices(session.Clip, session.Seconds));
-            var instances = visuals.Scenery.Append(new SceneInstance(visuals.Sonic, LyricVisuals.Placement(session.Run.Feet, session.Heading))).ToArray();
+            var instances = visuals.Frame(renderer, session);
             gpu.Present((commands, target, width, height) =>
             {
                 var (eye, look) = session.Camera;

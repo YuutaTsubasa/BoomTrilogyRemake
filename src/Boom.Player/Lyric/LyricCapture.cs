@@ -15,7 +15,7 @@ internal static unsafe class LyricCapture
     public static void Run(LocalBundleReader bundle, int ticks, string output)
     {
         using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
-        var session = new LyricSession(new OpeningRun(OpeningStage.Read(data)));
+        var session = new LyricSession(OpeningStage.Read(data));
         Array.ForEach(Enumerable.Range(START, ticks).ToArray(), _ => session.Step(default, default));
         var run = session.Run;
 
@@ -27,10 +27,9 @@ internal static unsafe class LyricCapture
             using var gpu = new VulkanDevice(null);
             var visuals = new LyricVisuals(bundle.Read);
             using var renderer = new SceneRenderer(gpu, visuals.Geometry);
-            renderer.Pose(visuals.Sonic, visuals.SonicVertices(session.Clip, session.Seconds));
             var (eye, target) = session.Camera;
             var view = LyricCamera.Look(eye, target, WIDTH / (float)HEIGHT, visuals.Light);
-            var instances = visuals.Scenery.Append(new SceneInstance(visuals.Sonic, LyricVisuals.Placement(run.Feet, session.Heading))).ToArray();
+            var instances = visuals.Frame(renderer, session);
             var pixels = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, texture, width, height) =>
                 renderer.Render(commands, texture, width, height, view, instances));
             SceneCapture.SavePng(pixels, (int)WIDTH, (int)HEIGHT, output);

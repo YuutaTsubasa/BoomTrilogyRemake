@@ -8,15 +8,16 @@ namespace Boom.Display.Checks;
 [TestClass]
 public sealed class LyricSessionChecks
 {
-    private const string INTRO = "intro", LAST = "last", MUSIC = "chase", ARENA_MUSIC = "battle";
+    private const string NEAR = "near", FAR = "far", INTRO = "intro", LAST = "last", MUSIC = "chase", ARENA_MUSIC = "battle";
     private const string FIRST = "road A", SECOND = "road B", HERO = "Sonic", SWORDSMAN = "BrbCommando|Swordsman";
-    private const int ZERO = 0, NEXT = 1, CHASE_TICKS = 3, ENOUGH = 200, SETTLE = 30;
+    private const int ZERO = 0, NEXT = 1, CHASE_TICKS = 3, SECOND_RING = 2, ENOUGH = 200, SETTLE = 30;
     private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f, FORWARD = 1, CLOSE = 1e-4f, GROUND = 96;
 
     [TestMethod]
     public void SessionSkipsMoviesFollowsTheRoadAndPicksArenaClips()
     {
-        var session = new LyricSession(new OpeningRun(_Stage()));
+        var session = new LyricSession(_Stage());
+        Assert.HasCount(SECOND_RING, session.Rings);
         Array.ForEach(Enumerable.Range(ZERO, CHASE_TICKS).ToArray(), _ => session.Step(default, default));
         Assert.AreEqual(CHASE_TICKS, session.Ticks);
         Assert.AreEqual(CHASE_TICKS / (float)RoadChase.HERTZ, session.Seconds);
@@ -25,6 +26,8 @@ public sealed class LyricSessionChecks
         Assert.IsTrue(session.Moving);
         Assert.IsLessThan(CLOSE, Vector3.Distance(Vector3.UnitY, session.Forward));
         Assert.IsGreaterThan(session.Run.Feet.Y, session.Camera.Eye.Y);
+        CollectionAssert.AreEqual(new[] { new Vector3(GROUND, PAD_AT, ZERO) }, session.Rings.ToArray());
+        Assert.IsEmpty(session.Swordsmen);
 
         Assert.IsTrue(Enumerable.Range(ZERO, ENOUGH).Any(_ =>
         {
@@ -35,6 +38,12 @@ public sealed class LyricSessionChecks
         Assert.IsFalse(session.Moving);
         Assert.AreEqual(LyricSession.ARENA_IDLE_CLIP, session.Clip);
         Assert.AreEqual(session.Run.Arena!.Player.Heading, session.Heading);
+        Assert.IsEmpty(session.Rings);
+        var enemy = session.Run.Arena.Fight.Visible.Single();
+        var drawn = session.Swordsmen.Single();
+        Assert.AreEqual(enemy.Position, drawn.Position);
+        Assert.AreEqual(enemy.Heading, drawn.Heading);
+        CollectionAssert.Contains(new[] { LyricSession.ENEMY_RUN_CLIP, LyricSession.ENEMY_IDLE_CLIP }, drawn.Clip);
 
         session.Step(default, new ArenaInput(FORWARD, ZERO, ZERO));
         Assert.IsTrue(session.Moving);
@@ -54,7 +63,7 @@ public sealed class LyricSessionChecks
         var battle = new ArenaBattlePlan(new([spawn]), new([spawn with { Id = new(CHASE_TICKS, CHASE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO }]), NEXT, LAST, ARENA_MUSIC);
         var terrain = new ArenaTerrain([new(new(-GROUND, -GROUND, ZERO), new(GROUND, -GROUND, ZERO), Vector3.UnitY * GROUND)], []);
         return new(OpeningStage.SCHEMA, opening, Road(FIRST, ZERO, LENGTH), pad, Road(SECOND, LENGTH, LENGTH + LENGTH), [last],
-            new ChaseRings([]), battle, terrain);
+            new ChaseRings([new(NEAR, Vector3.UnitY), new(FAR, new(GROUND, PAD_AT, ZERO))]), battle, terrain);
 
         static ChaseTrigger Trigger(float y) => new(Vector3.UnitY * y, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
             -Vector3.One * WINDOW, Vector3.One * WINDOW);
