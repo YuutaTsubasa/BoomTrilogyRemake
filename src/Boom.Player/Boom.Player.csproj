@@ -4,6 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Boom.Display.Checks" />
     <ProjectReference Include="../Boom.Assets/Boom.Assets.csproj" />
     <ProjectReference Include="../Boom.Display/Boom.Display.csproj" />
     <ProjectReference Include="../Boom.Engine/Boom.Engine.csproj" />
