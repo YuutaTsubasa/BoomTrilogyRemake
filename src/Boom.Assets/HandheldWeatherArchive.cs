@@ -15,7 +15,7 @@ public static class HandheldWeatherArchive
     private const string EFFECTS = "/Effects/", ENTITIES_SUFFIX = "_Entities.xmb";
     private const int ID = 1, MIN = 77, MAX = 89, COMPONENT = sizeof(float), VECTOR = COMPONENT * 3, WORD = sizeof(uint);
     private const int RIGHT = 2, FORWARD = 14, POSITION = 26, SCALE = 38, FLAGS = 50, DEFINITION = 58;
-    private const int PATH = 1, PATH_BYTES = 64, START = 0, PLACED_BIT = 0, FLAG_WIDTH = 1, ONE = 1, MATCH_LIMIT = 2;
+    private const int PATH = 1, PATH_BYTES = 64, START = 0, PLACED_BIT = 0, FLAG_WIDTH = 1, AFFINE_W = 1, MATCH_LIMIT = 2;
     private const int TABLE = 29, NAME_BYTES = 64, MAX_TAG_PREFIX = TABLE + ushort.MaxValue + ushort.MaxValue + NAME_BYTES;
     private const byte TERMINATOR = 0;
     private const char NATIVE_SEPARATOR = '\\', ARCHIVE_SEPARATOR = '/';
@@ -31,15 +31,13 @@ public static class HandheldWeatherArchive
         if (definitions.Count == START)
             return [];
 
-        var suffix = EFFECTS + effect + ENTITIES_SUFFIX;
-        var entities = groups[ENTITY].Where(e => _Path(_Prefix(source, archive.Child(e, ENTITY_HEADER), PATH + PATH_BYTES))
-            .EndsWith(suffix, StringComparison.OrdinalIgnoreCase)).Take(MATCH_LIMIT).ToArray();
-        if (entities is not [var entity])
-            throw new InvalidDataException($"Expected one embedded weather entity for {effect}.");
-
-        var doc = archive.Child(entity, DOCUMENT);
-        var nodes = HandheldScriptReader.Read(_Prefix(source, doc, checked((int)doc.Bytes)));
-        var models = nodes.SelectMany(n => n.Descendants().Prepend(n)).Where(n => n.Attribute(ENTITY_NAME)?.Text == effect)
+        var documents = groups[ENTITY].Where(e =>
+        {
+            var path = _Path(_Prefix(source, archive.Child(e, ENTITY_HEADER), PATH + PATH_BYTES));
+            return path.Contains(EFFECTS, StringComparison.OrdinalIgnoreCase) && path.EndsWith(ENTITIES_SUFFIX, StringComparison.OrdinalIgnoreCase);
+        }).Select(e => archive.Child(e, DOCUMENT));
+        var models = documents.SelectMany(doc => HandheldScriptReader.Read(_Prefix(source, doc, checked((int)doc.Bytes))))
+            .SelectMany(n => n.Descendants().Prepend(n)).Where(n => n.Attribute(ENTITY_NAME)?.Text == effect)
             .Select(n => n.Attribute(GEOMETRY)?.Text).Take(MATCH_LIMIT).ToArray();
         if (models is not [string model] || string.IsNullOrEmpty(model))
             throw new InvalidDataException($"Expected one geometry binding for {effect}.");
@@ -60,7 +58,7 @@ public static class HandheldWeatherArchive
             right *= scale.X;
             z *= scale.Z;
             var placement = new Matrix4x4(right.X, right.Y, right.Z, START, up.X, up.Y, up.Z, START,
-                z.X, z.Y, z.Z, START, pos.X, pos.Y, pos.Z, ONE);
+                z.X, z.Y, z.Z, START, pos.X, pos.Y, pos.Z, AFFINE_W);
             if (!Matrix4x4.Invert(placement, out var inverse))
                 throw new InvalidDataException($"Singular weather volume for {effect}.");
 

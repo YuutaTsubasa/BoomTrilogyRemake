@@ -11,7 +11,7 @@ public sealed class HandheldWeatherArchiveChecks
 {
     private const string XML = "584d4c42040000004e3344535c0000000100000018000000444e9a9800000000000000000000020000000000300000008b7224004000000063aa11294c000000fd1c24004d697374000000001bd3ef87576561746865725175616400";
     private const string TAG_TABLE = "00D745388F000000000100000004000800000000000000000000000000A0D4AA7F00000000";
-    private const string EFFECT = "Mist", MODEL = "WeatherQuad", OTHER = "Dry", FILE = "Scripts\\UI\\3D\\Gameplay\\Effects\\Mist_Entities.xmb";
+    private const string EFFECT = "Mist", MODEL = "WeatherQuad", OTHER = "Dry", FILE = "Scripts\\UI\\3D\\Gameplay\\Effects\\FogLayer2_Entities.xmb";
     private const string FORM = "FORM", PROFILE = "PROF", VOLUME = "VOLB", HEADER = "VOLH", TAG = "TAG2";
     private const string INSTANCE = "VINS", PLACEMENT = "VINH", ENTITY = "EPFF", ENTITY_HEADER = "EPFH", DOCUMENT = "EPFD";
     private const int SIZE = 4, CHUNK_HEADER = 8, START = 0, PATH = 1, PATH_BYTES = 65, ID = 1, MIN = 77, MAX = 89;
@@ -37,10 +37,11 @@ public sealed class HandheldWeatherArchiveChecks
     }
 
     [TestMethod]
-    public void RejectsMissingModelBindingsAndSingularPlacements()
+    public void RejectsMissingOrAmbiguousModelBindingsAndSingularPlacements()
     {
         Invalid(_File(false, false));
         Invalid(_File(true, true));
+        Invalid(_File(true, false, duplicateEntity: true));
         static void Invalid(byte[] bytes)
         {
             using var source = new MemoryStream(bytes);
@@ -48,7 +49,7 @@ public sealed class HandheldWeatherArchiveChecks
         }
     }
 
-    private static byte[] _File(bool includeEntity, bool singular)
+    private static byte[] _File(bool includeEntity, bool singular, bool duplicateEntity = false)
     {
         var body = new byte[MAX + VECTOR];
         BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(ID), REGION);
@@ -59,7 +60,8 @@ public sealed class HandheldWeatherArchiveChecks
         var path = new byte[PATH_BYTES];
         Encoding.ASCII.GetBytes(FILE, path.AsSpan(PATH));
         var entity = includeEntity ? _Chunk(ENTITY, [.. _Chunk(ENTITY_HEADER, path), .. _Chunk(DOCUMENT, Convert.FromHexString(XML))]) : [];
-        return _Chunk(FORM, _Chunk(PROFILE, [.. Placement(TEMPLATE), .. tag, .. entity, .. Placement(PLACED)]));
+        var duplicate = duplicateEntity ? entity : [];
+        return _Chunk(FORM, _Chunk(PROFILE, [.. Placement(TEMPLATE), .. tag, .. entity, .. duplicate, .. Placement(PLACED)]));
 
         byte[] Placement(uint flags)
         {
