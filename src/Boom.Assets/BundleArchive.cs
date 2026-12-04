@@ -8,11 +8,13 @@ namespace Boom.Remake.Assets;
 internal sealed class BundleArchive : IDisposable
 {
     private const int START = 0, END_OF_STREAM = -1;
+    private const int BUFFER_SIZE = 64 * 1024;
     private readonly ZipArchive _archive;
     private readonly ShareCatalog _catalog;
     private readonly Dictionary<string, BundleItem> _items;
     private readonly Lock _gate = new();
     private bool _disposed;
+    internal ShareCatalog Catalog => _catalog;
 
     public BundleArchive(string path, CatalogMode mode)
     {
@@ -67,12 +69,11 @@ internal sealed class BundleArchive : IDisposable
 
     internal ShareCatalog VerifyAll()
     {
-        const int BUFFER_SIZE = 64 * 1024;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
-            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            Array.ForEach(_catalog.Items, item => _CopyVerified(_archive, item, buffer, Stream.Null));
             return _catalog;
         }
     }
@@ -166,7 +167,16 @@ internal sealed class BundleArchive : IDisposable
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
-    private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
+    internal void CopyOriginal(string id, Stream destination)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _CopyVerified(_archive, _items[id], new byte[BUFFER_SIZE], destination);
+        }
+    }
+
+    private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
         using var stream = entry.Open();
@@ -182,6 +192,7 @@ internal sealed class BundleArchive : IDisposable
             var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
+            destination.Write(bytes);
         }
     }
 

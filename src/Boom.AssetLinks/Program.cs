@@ -56,6 +56,14 @@ static int Validate(string directory)
 
 static int Pack(string directory, string output, string? manifest, string? imported = null)
 {
+    if (imported != null && File.Exists(directory))
+    {
+        if (manifest != null)
+            return LocalCommands.Usage();
+
+        return Report(output, () => AssetBundleWriter.WriteFromShare(output, directory, imported));
+    }
+
     return Recipes(directory, links =>
     {
         OriginalAsset[] originals = [];
