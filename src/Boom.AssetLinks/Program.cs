@@ -15,7 +15,7 @@ const string ROAD = "read-lyric-road";
 const string OPENING = "read-lyric-opening";
 const string LAUNCH_PAD = "read-lyric-launch-pad";
 const string CHASE_FILM = "read-lyric-chase-film";
-const string CHASE_RINGS = "read-lyric-rings", CHECKPOINTS = "read-lyric-checkpoints";
+const string CHASE_RINGS = "read-lyric-rings", CHECKPOINTS = "read-lyric-checkpoints", CROWNS = "read-lyric-crowns";
 const string ARENA = "read-lyric-arena";
 const string BATTLE = "read-lyric-battle";
 const string COOK_ARENA = "cook-lyric-arena";
@@ -54,6 +54,7 @@ return args switch
     [CHASE_FILM, var mission, var movie] => Report(mission, () => ReadChaseFilm(mission, movie)),
     [CHASE_RINGS, var mission, .. var layers] => Report(mission, () => ReadChaseRings(mission, layers)),
     [CHECKPOINTS, var mission] => Report(mission, () => ReadCheckpoints(mission)),
+    [CROWNS, var mission] => Report(mission, () => ReadCrowns(mission)),
     [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
     [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
     [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
@@ -100,6 +101,7 @@ static int Usage()
     Console.Error.WriteLine("Chase movie cues: read-lyric-chase-film <mission.xml> <movie name>");
     Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
     Console.Error.WriteLine("Level checkpoints: read-lyric-checkpoints <mission.xml>");
+    Console.Error.WriteLine("Level crowns: read-lyric-crowns <mission.xml>");
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
@@ -250,6 +252,13 @@ static void ReadCheckpoints(string mission)
     Array.ForEach([.. CryCheckpointImporter.Read(input)], checkpoint => Console.WriteLine(string.Join(SPACE, (object[])[checkpoint.Number,
         checkpoint.Name, checkpoint.Spawn, checkpoint.Heading, .. checkpoint.Volumes.Select(volume => volume.Box is {} box
             ? string.Join(SPACE, BOX, box.Position, box.Min, box.Max) : string.Join(SPACE, SPHERE, volume.Center, volume.Radius))])));
+}
+
+static void ReadCrowns(string mission)
+{
+    using var input = File.OpenRead(mission);
+    const string SPACE = " ";
+    Array.ForEach([.. CryCrownImporter.Read(input)], crown => Console.WriteLine(string.Join(SPACE, crown.Stat, crown.Position)));
 }
 
 static void ReadArena(string mission, string movie)
