@@ -51,6 +51,22 @@ public sealed class SceneChecks
         Assert.AreEqual(BLOCK * THIRD, geometry.Models[second].VertexCount);
         Assert.AreEqual(FAR_TEXTURE, geometry.Models[second].Parts[FIRST].Texture);
         Assert.AreEqual(FIRST, geometry.Models[second].Parts[SECOND].Texture);
+
+        var shifted = near with { Uv = Array.ConvertAll(near.Uv, _ => Vector2.One) };
+        var third = geometry.Models[geometry.Add([near, shifted])];
+        Assert.AreNotEqual(third.Parts[FIRST].VertexOffset, third.Parts[SECOND].VertexOffset);
+        Assert.AreEqual(Vector2.One, geometry.Vertices[third.Parts[SECOND].VertexOffset].Uv);
+        Assert.AreEqual(Vector2.Zero, geometry.Vertices[third.Parts[FIRST].VertexOffset].Uv);
+    }
+
+    [TestMethod]
+    public void NormalsFollowTheInverseTransposeOfNonUniformScale()
+    {
+        const float STRETCH = 2f, CLOSE = 1e-5f;
+        var world = Matrix4x4.CreateScale(STRETCH, SECOND, SECOND) * Matrix4x4.CreateTranslation(Vector3.One * CAMERA);
+        var normal = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX + Vector3.UnitY, SceneRenderer.NormalMatrix(world)));
+        Assert.IsLessThan(CLOSE, Vector3.Distance(Vector3.Normalize(new Vector3(SECOND / STRETCH, SECOND, NEAR_DEPTH)), normal));
+        Assert.AreEqual(Matrix4x4.Identity, SceneRenderer.NormalMatrix(Matrix4x4.CreateTranslation(Vector3.One)));
     }
 
     [TestMethod]

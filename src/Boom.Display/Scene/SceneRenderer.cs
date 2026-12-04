@@ -15,7 +15,7 @@ public readonly record struct SceneInstance(int Model, Matrix4x4 World);
 public sealed unsafe partial class SceneRenderer : IDisposable
 {
     [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct VertexUniforms(Matrix4x4 ViewProjection, Matrix4x4 Model);
+    private readonly record struct VertexUniforms(Matrix4x4 ViewProjection, Matrix4x4 Model, Matrix4x4 Normal);
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct FragmentUniforms(Vector4 UvTransform, Vector4 Material, Vector4 Ambient, Vector4 SunDirection,
@@ -23,6 +23,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
 
     private static readonly uint VERTEX_BYTES = (uint)Marshal.SizeOf<VertexUniforms>(), FRAGMENT_BYTES = (uint)Marshal.SizeOf<FragmentUniforms>();
     private const int NONE = 0;
+    private const nint NO_HANDLE = 0;
     private const uint FIRST_SLOT = 0, ONE = 1, FIRST_INSTANCE = 0;
     private const float ON = 1f, OFF = 0f;
     private readonly VulkanDevice _gpu;
@@ -31,7 +32,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
     private readonly SDL_GPUBuffer* _vertices;
     private readonly SDL_GPUBuffer* _indices;
     private readonly SDL_GPUSampler* _sampler;
-    private readonly nint[] _textures = [];
+    private readonly nint[] _textures;
     private readonly SDL_GPUTexture* _white;
     private readonly Dictionary<int, SceneVertex[]> _pending = [];
     private bool _disposed;
@@ -40,6 +41,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
     {
         _gpu = gpu;
         _geometry = geometry;
+        _textures = new nint[geometry.Textures.Count];
         _pipelines = new ScenePipelines(gpu);
         try
         {
@@ -49,13 +51,19 @@ public sealed unsafe partial class SceneRenderer : IDisposable
             _indices = SceneUploads.Buffer(gpu, SDL_GPUBufferUsageFlags.SDL_GPU_BUFFERUSAGE_INDEX, MemoryMarshal.AsBytes(indices));
             _sampler = SceneUploads.Sampler(gpu);
             _white = SceneUploads.White(gpu);
-            _textures = geometry.Textures.Select(image => (nint)SceneUploads.Texture(gpu, image)).ToArray();
+            Array.ForEach(Enumerable.Range(NONE, geometry.Textures.Count).ToArray(), index => _textures[index] = (nint)SceneUploads.Texture(gpu, geometry.Textures[index]));
         }
         catch
         {
             Dispose();
             throw;
         }
+    }
+
+    public static Matrix4x4 NormalMatrix(Matrix4x4 world)
+    {
+        var linear = world with { M41 = OFF, M42 = OFF, M43 = OFF };
+        return Matrix4x4.Invert(linear, out var inverse) ? Matrix4x4.Transpose(inverse) : linear;
     }
 
     public void Pose(int model, SceneVertex[] vertices)
@@ -96,7 +104,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         if (parts.Length == NONE)
             return;
 
-        var transform = new VertexUniforms(viewProjection, instance.World);
+        var transform = new VertexUniforms(viewProjection, instance.World, NormalMatrix(instance.World));
         SDL_PushGPUVertexUniformData(commands, FIRST_SLOT, (nint)(&transform), VERTEX_BYTES);
         Array.ForEach(parts, part =>
         {
@@ -132,7 +140,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         if (device == null)
             return;
 
-        Array.ForEach(_textures, texture => SDL_ReleaseGPUTexture(device, (SDL_GPUTexture*)texture));
+        Array.ForEach(_textures.Where(texture => texture != NO_HANDLE).ToArray(), texture => SDL_ReleaseGPUTexture(device, (SDL_GPUTexture*)texture));
         if (_white != null)
             SDL_ReleaseGPUTexture(device, _white);
         if (_sampler != null)
