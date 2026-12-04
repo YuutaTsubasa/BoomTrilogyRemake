@@ -30,7 +30,7 @@ public sealed class FireIcePerfectCreditChecks
     {
         const string GAME = "fire-ice", BOT = "bot", STAGE = "Stage", ZONE = "/ZoneA";
         const int WON = 5, HAMMERS = 10;
-        var cleared = Enumerable.Range((int)ONE, WON).Select(i => STAGE + i + ZONE).ToArray();
+        var cleared = Enumerable.Range((int)ONE, (int)THREE).Select(i => STAGE + i + ZONE).Concat([MAIN, SECOND]).ToArray();
         var directory = Directory.CreateTempSubdirectory();
         try
         {
