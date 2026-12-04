@@ -14,7 +14,7 @@ public static class LyricSaveCard
     private sealed record Journal(string? Current, State? State);
     private const string CHEST = "_Chest_", SHINY = "_Shiny_", CROWN = "_Crown_", CHOICE = "CHOICE_UPGRADE_";
     private const string FIRST_VERSION = "_V1", SECOND_VERSION = "_V2", THIRD_VERSION = "_V3";
-    private const int NONE = 0, FIRST = 1, OBJECTIVES = 48;
+    private const int NONE = 0, FIRST = 1;
 
     public static SaveCardProgress? Read(SaveSlotFiles slot, Func<IReadOnlyDictionary<string, int>?> objectives)
     {
@@ -25,7 +25,7 @@ public static class LyricSaveCard
                 return null;
 
             if (journal.State is not { Completion: { Rings: {} rings, TeamUpgradeLevels: {} upgrades }, Stats: {} saved } || objectives() is not {} goals
-                || goals.Count != OBJECTIVES || !goals.Values.Order().SequenceEqual(Enumerable.Range(FIRST, OBJECTIVES)))
+                || goals.Count != LyricCompletion.OBJECTIVES || !goals.Values.Order().SequenceEqual(Enumerable.Range(FIRST, LyricCompletion.OBJECTIVES)))
                 return new(null, journal.Current);
 
             var stats = saved.OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
