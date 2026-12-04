@@ -17,7 +17,7 @@ internal sealed unsafe class MenuFont : IDisposable
 
     public MenuFont(SDL_Renderer* renderer, LocalBundleReader bundle)
     {
-        _metrics = JsonSerializer.Deserialize<Metrics>(bundle.Read(METRICS)) ?? throw new InvalidDataException(METRICS);
+        _metrics = JsonSerializer.Deserialize<Metrics>(BundleJson.Payload(bundle.Read(METRICS))) ?? throw new InvalidDataException(METRICS);
         if (_metrics.Em <= EMPTY || _metrics.Cell <= OVERHANG || _metrics.Columns <= EMPTY
             || _metrics.Letters == null || _metrics.Advance == null || _metrics.Advance.Length != _metrics.Letters.Length
             || _metrics.Advance.Any(value => !float.IsFinite(value) || value < EMPTY))

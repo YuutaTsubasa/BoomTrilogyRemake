@@ -107,7 +107,7 @@ public static unsafe class BundledOpeningMovie
 
     private static MovieCaption[] _Captions(LocalBundleReader bundle, string game)
     {
-        var cues = JsonSerializer.Deserialize<MovieCaption[]>(bundle.Read(game + MOVIE + CAPTIONS), JSON);
+        var cues = JsonSerializer.Deserialize<MovieCaption[]>(BundleJson.Payload(bundle.Read(game + MOVIE + CAPTIONS)), JSON);
         if (cues == null || cues.Length == FIRST || cues.Any(cue => cue == null || cue.StartMilliseconds < FIRST || cue.EndMilliseconds <= cue.StartMilliseconds
             || cue.ColorRgb > MAX_RGB || string.IsNullOrWhiteSpace(cue.Text) || string.IsNullOrWhiteSpace(cue.Speaker)))
             throw new InvalidDataException("Invalid bundled opening movie captions.");

@@ -37,11 +37,21 @@ public sealed class BundledSoundEventChecks
     }
 
     [TestMethod]
-    public void SameWaveIncludesTheTailForAPickupAndRepeatsForMusic()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SameWaveIncludesTheTailForAPickupAndRepeatsForMusic(bool withPreamble)
     {
+        var themePath = _Path(THEME + DATA);
+        var bytes = File.ReadAllBytes(themePath);
+        if (withPreamble)
+        {
+            bytes = [.. System.Text.Encoding.UTF8.Preamble, .. bytes];
+            File.WriteAllBytes(themePath, bytes);
+        }
         _Pack().ExpectExit(OK);
         using var bundle = new LocalBundleReader(_Path(BUNDLE));
         bundle.Verify();
+        CollectionAssert.AreEqual(bytes, bundle.Read(THEME));
         Assert.IsTrue(bundle.TryReadSoundEvent(RING, out var ring));
         Assert.IsTrue(bundle.TryReadSoundEvent(THEME, out var theme));
         Assert.AreEqual(new PcmEvent(SHARED, FevMusicChecks.BANK, TRACK, PcmEventMode.Once), ring.Event);

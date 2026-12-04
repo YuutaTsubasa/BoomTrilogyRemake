@@ -23,7 +23,7 @@ public sealed record PcmEvent(string WaveId, string Bank, string Sample, PcmEven
 
     internal static PcmEvent Read(byte[] content, AssetLink link)
     {
-        var item = JsonSerializer.Deserialize<PcmEvent>(content, AssetLink.JSON) ?? throw new InvalidDataException($"Missing sound event {link.Id}.");
+        var item = JsonSerializer.Deserialize<PcmEvent>(BundleJson.Payload(content), AssetLink.JSON) ?? throw new InvalidDataException($"Missing sound event {link.Id}.");
         if (item.WaveId != link.Parameters.WaveId || !RecipePath.IsFileName(item.Bank) || !RecipePath.IsFileName(item.Sample))
             throw new InvalidDataException($"Sound event differs from its recipe or references invalid source names: {link.Id}.");
 
