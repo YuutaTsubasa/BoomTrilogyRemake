@@ -53,7 +53,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
         var items = saved.Keys.Union(stages.Keys).SelectMany(level => (saved.GetValueOrDefault(level) ?? [])
             .Union(stages.GetValueOrDefault(level)?.Treasures ?? []).OfType<string>()
             .Select(name => (Level: level, Name: name, Kind: lookup?.Invoke(level, name)))).ToArray();
-        var cleared = journal.Cleared.OfType<string>().Select(_Entry).ToHashSet(StringComparer.Ordinal);
+        var cleared = journal.Cleared.OfType<string>().ToHashSet(StringComparer.Ordinal);
         if (game == FIRE_ICE)
         {
             var finishes = (journal.FireIceRecords ?? []).Where(pair => pair.Value != null).ToArray();
@@ -72,7 +72,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
 
         var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<Tokens>();
         var tokens = records.Count(record => record is { RingToken: true }) + records.Count(record => record is { TimeToken: true });
-        var badges = cleared.Count + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
+        var badges = cleared.Select(_Entry).Distinct().Count() + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
         var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges, FIRST);
         return new(counted.Percent, journal.Current);
 
