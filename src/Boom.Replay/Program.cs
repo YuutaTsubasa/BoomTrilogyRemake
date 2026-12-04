@@ -33,7 +33,7 @@ static int Run(string opening, string first, string pad, string second, string i
 {
     var intro = Read(opening, ChaseOpening.Read);
     var course = new OpeningChase(intro, Read(first, RoadDefinition.Read), Read(pad, ChaseLaunchPad.Read), Read(second, RoadDefinition.Read),
-        saved != null && films == null ? Read(saved, ChaseSegment.Read) : null);
+        saved != null && films == null ? Read(saved, ChaseSegment.Read) : (ChaseSegment?)null);
     using var commands = File.OpenRead(inputs);
     using var output = Console.OpenStandardOutput();
     if (films == null)
