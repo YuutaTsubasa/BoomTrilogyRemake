@@ -3,6 +3,9 @@ using Boom.Remake.Assets;
 using Boom.Remake.Assets.WiiU;
 
 const int SUCCESS = 0, FAILURE = 1;
+if (args is [] or [LocalCommands.HELP])
+    LocalCommands.Usage();
+
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux";
 
@@ -10,6 +13,11 @@ return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
+    [LocalCommands.PACK, var directory, var imported, var output] => Pack(directory, output, null, imported),
+    [LocalCommands.PACK, var directory, var imported, var output, var manifest] => Pack(directory, output, manifest, imported),
+    [LocalCommands.VERIFY, var path] => Report(path, () => LocalCommands.Verify(path)),
+    [LocalCommands.READ, var path, var id] => Report(path, () => LocalCommands.Read(path, id)),
+    [LocalCommands.PACK or LocalCommands.VERIFY or LocalCommands.READ, ..] => LocalCommands.Usage(),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
@@ -42,7 +50,7 @@ static int Validate(string directory)
     });
 }
 
-static int Pack(string directory, string output, string? manifest)
+static int Pack(string directory, string output, string? manifest, string? imported = null)
 {
     return Recipes(directory, links =>
     {
@@ -52,7 +60,7 @@ static int Pack(string directory, string output, string? manifest)
 
         return Report(output, () =>
         {
-            ShareBundle.Write(output, links, originals);
+            AssetBundleWriter.Write(output, links, originals, imported);
             Console.WriteLine($"Packed {links.Length} asset links into {output}.");
         });
     });

@@ -1,6 +1,6 @@
 namespace Boom.Remake.Assets;
 
-internal enum CatalogMode { Share }
+internal enum CatalogMode { Share, Local }
 
 internal sealed record BundleItem(string Id, AssetFormat Format, long Length, string Sha256)
 {
@@ -16,6 +16,6 @@ internal sealed record ShareCatalog(int Version, CatalogMode Mode, AssetLink[] R
     public const int VERSION = 1;
     public const string INDEX = "catalog.json";
 
-    public static ShareCatalog From(IEnumerable<AssetLink> recipes, BundleItem[] items) =>
-        new(VERSION, CatalogMode.Share, recipes.OrderBy(r => r.Id, StringComparer.Ordinal).ToArray(), items);
+    public static ShareCatalog From(IEnumerable<AssetLink> recipes, BundleItem[] items, CatalogMode mode) =>
+        new(VERSION, mode, recipes.OrderBy(r => r.Id, StringComparer.Ordinal).ToArray(), items);
 }
