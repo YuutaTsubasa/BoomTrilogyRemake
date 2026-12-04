@@ -49,6 +49,7 @@ public sealed class LyricSessionChecks
     {
         var session = new LyricSession(_Stage());
         Assert.HasCount(SECOND_RING, session.Rings);
+        Assert.AreEqual(ZERO, session.RingCount);
         Array.ForEach(Enumerable.Range(ZERO, CHASE_TICKS).ToArray(), _ => session.Step(default, default));
         Assert.AreEqual(CHASE_TICKS, session.Ticks);
         Assert.AreEqual(CHASE_TICKS / (float)RoadChase.HERTZ, session.Seconds);
@@ -58,6 +59,7 @@ public sealed class LyricSessionChecks
         Assert.IsLessThan(CLOSE, Vector3.Distance(Vector3.UnitY, session.Forward));
         Assert.IsGreaterThan(session.Run.Feet.Y, session.Camera.Eye.Y);
         CollectionAssert.AreEqual(new[] { new Vector3(GROUND, PAD_AT, ZERO) }, session.Rings.ToArray());
+        Assert.AreEqual(NEXT, session.RingCount);
         Assert.IsEmpty(session.Swordsmen);
 
         Assert.IsTrue(Enumerable.Range(ZERO, ENOUGH).Any(_ =>
@@ -70,6 +72,7 @@ public sealed class LyricSessionChecks
         Assert.AreEqual(LyricSession.ARENA_IDLE_CLIP, session.Clip);
         Assert.AreEqual(session.Run.Arena!.Player.Heading, session.Heading);
         Assert.IsEmpty(session.Rings);
+        Assert.AreEqual(session.Run.Arena.Fight.Rings, session.RingCount);
         var enemy = session.Run.Arena.Fight.Visible.Single();
         var drawn = session.Swordsmen.Single();
         Assert.AreEqual(enemy.Position, drawn.Position);
