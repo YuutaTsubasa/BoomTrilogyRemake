@@ -61,6 +61,12 @@ public sealed record TrilogyMenu
         const float FOCUSED = .42f, UNFOCUSED = .29f, FULL = 1f, HIDDEN = 0f;
         ArgumentOutOfRangeException.ThrowIfNegative(panel);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(panel, GAMES);
-        return Page == MenuPage.Library ? (panel == Game ? FOCUSED : UNFOCUSED) : (panel == Game ? FULL : HIDDEN);
+        return Page == MenuPage.Library
+            ? (panel == Game
+                ? FOCUSED
+                : UNFOCUSED)
+            : (panel == Game
+                ? FULL
+                : HIDDEN);
     }
 }
