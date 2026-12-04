@@ -45,7 +45,8 @@ internal sealed class BundledSaveProgress
 
         return progress;
 
-        (uint, float)? Target(string level) => _targets?.GetValueOrDefault(level) is {} t ? (t.Rings, t.Seconds) : null;
+        (uint, float)? Target(string level) => _targets != null && _targets.TryGetValue(level, out var target)
+            ? (target.Rings, target.Seconds) : null;
     }
 
     internal static Dictionary<string, T>? Optional<T>(LocalBundleReader bundle, string id)
