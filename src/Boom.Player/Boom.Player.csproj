@@ -12,7 +12,7 @@
     <ProjectReference Include="../Boom.Display/Boom.Display.csproj" />
     <ProjectReference Include="../Boom.Engine/Boom.Engine.csproj" />
     <None Include="../../licenses/Barlow-OFL.txt" Link="licenses/Barlow-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="$(BoomBundle)" Link="boom.boomassets" CopyToPublishDirectory="Always" Condition="'$(BoomBundle)' != ''" />
+    <Content Include="$(BoomBundle)" Link="boom.boomassets" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" Condition="'$(BoomBundle)' != ''" />
     <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>

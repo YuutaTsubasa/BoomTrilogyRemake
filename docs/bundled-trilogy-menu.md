@@ -17,6 +17,8 @@ dotnet publish src/Boom.Player -c Release -r win-x64 --self-contained true "-p:B
 
 發布步驟會將 `BoomBundle` 指定的素材包複製為 `artifacts/player/boom.boomassets`，也可以指定已有的 `boom.assets.zip` 作為輸入。可將整個目錄移至沒有 ROM、匯入工具或 .NET SDK 的 Windows 電腦。
 
+以 `PublishSingleFile=true` 發布時，素材包也會放在播放器旁邊。更新素材只需替換這份 `boom.boomassets`，下次啟動就會讀取新版。
+
 直接開啟 `Boom.Player.exe` 時，播放器會先找執行檔同目錄的 `boom.boomassets`。若只有舊名 `boom.assets.zip`，播放器會開啟該檔。也可以用 `Boom.Player menu <素材包路徑>` 指定檔案。
 
 左右方向鍵在三個原版標題之間切換。選中的遊戲展開至 42%，其餘兩個各佔 29%。Enter 依序開啟單一標題與三個存檔欄，Esc 返回上一頁。標題曲隨焦點切換，進入同一款遊戲的檔案頁時會延續播放。

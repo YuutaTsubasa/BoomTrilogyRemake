@@ -23,3 +23,17 @@ jobs:
       - run: |
           dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
           cmp assets/original/ui/library.json artifacts/library.json
+      - name: Check that a single-file player opens the replaceable bundle beside it
+        run: |
+          app="$RUNNER_TEMP/offline-player"
+          printf 'packaging fixture' > "$RUNNER_TEMP/input.boomassets"
+          dotnet publish src/Boom.Player -c Release -r linux-x64 --self-contained false \
+            -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true \
+            "-p:BoomBundle=$RUNNER_TEMP/input.boomassets" -o "$app"
+          cmp "$RUNNER_TEMP/input.boomassets" "$app/boom.boomassets"
+          cp artifacts/boom.boomshare "$app/boom.boomassets"
+          cd "$RUNNER_TEMP"
+          export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$RUNNER_TEMP/player-cache"
+          if "$app/Boom.Player" 2>player-error.txt; then exit 1; fi
+          grep -Fx 'Expected CatalogMode Local, found Share.' player-error.txt
+          test -z "$(find "$DOTNET_BUNDLE_EXTRACT_BASE_DIR" -name '*.boomassets' -print -quit)"
