@@ -9,9 +9,7 @@ public abstract class Simulation<TState, TInput>(TState initial)
     public IDisposable Observe(Action<TState> observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
-        var subscription = new Subscription(this, observer);
-        Changed += subscription.Notify;
-        return subscription;
+        return new Subscription(this, observer);
     }
 
     public void Step(TInput input) => Publish(Advance(State, input));
@@ -22,21 +20,33 @@ public abstract class Simulation<TState, TInput>(TState initial)
         Changed?.Invoke(next);
     }
 
-    private sealed class Subscription(Simulation<TState, TInput> source, Action<TState> observer) : IDisposable
+    private sealed class Subscription : IDisposable
     {
-        private Simulation<TState, TInput>? _source = source;
-        private Action<TState>? _observer = observer;
+        private Simulation<TState, TInput>? _source;
+        private Action<TState>? _handlers;
 
-        public void Notify(TState next) => Volatile.Read(ref _observer)?.Invoke(next);
+        public Subscription(Simulation<TState, TInput> source, Action<TState> observer)
+        {
+            _source = source;
+            _handlers = observer.HasSingleTarget ? _Guard(observer) : (Action<TState>)Delegate.Combine(
+                Array.ConvertAll(observer.GetInvocationList(), callback => _Guard((Action<TState>)callback)))!;
+            source.Changed += _handlers;
+        }
+
+        private Action<TState> _Guard(Action<TState> callback) => next =>
+        {
+            if (Volatile.Read(ref _source) != null)
+                callback(next);
+        };
 
         public void Dispose()
         {
-            Interlocked.Exchange(ref _observer, null);
             var simulation = Interlocked.Exchange(ref _source, null);
             if (simulation == null)
                 return;
 
-            simulation.Changed -= Notify;
+            simulation.Changed -= _handlers;
+            _handlers = null;
         }
     }
 }
