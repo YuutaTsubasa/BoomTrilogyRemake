@@ -40,10 +40,24 @@ public sealed partial class LyricGeometryChecks
     }
 
     [TestMethod]
+    public void ReadsPackedByteTriangleIndicesInOrder()
+    {
+        const int INDEX_OFFSET = 96;
+        const string SHORT_VIEW = "\"byteLength\":6}", BYTE_VIEW = "\"byteLength\":3}";
+        const string SHORT_TYPE = "\"componentType\":5123", BYTE_TYPE = "\"componentType\":5121";
+        var json = DOCUMENT.Replace(SHORT_VIEW, BYTE_VIEW, StringComparison.Ordinal)
+            .Replace(SHORT_TYPE, BYTE_TYPE, StringComparison.Ordinal);
+        var glb = _File(json, populate: bytes => new byte[] { THIRD, FIRST, SECOND }.CopyTo(bytes, INDEX_OFFSET));
+        var part = LyricSceneGeometry.Read(LEVEL, glb)[MESH][FIRST];
+        CollectionAssert.AreEqual(new[] { THIRD, FIRST, SECOND }, part.Indices);
+    }
+
+    [TestMethod]
     [DataRow("example", "wrong-level")]
     [DataRow("/stone/trim/7", "/stone/trim/x")]
     [DataRow("\"byteOffset\":96", "\"byteOffset\":100")]
     [DataRow("\"byteLength\":102", "\"byteLength\":80")]
+    [DataRow("\"componentType\":5123", "\"componentType\":5122")]
     [DataRow("\"indices\":3", "\"indices\":3,\"mode\":1")]
     public void RejectsIncompatibleScene(string from, string to) =>
         Assert.ThrowsExactly<InvalidDataException>(() => LyricSceneGeometry.Read(LEVEL, _File(DOCUMENT.Replace(from, to, StringComparison.Ordinal))));
