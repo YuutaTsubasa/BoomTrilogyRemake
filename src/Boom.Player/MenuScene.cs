@@ -8,6 +8,7 @@ namespace Boom.Remake.Player;
 internal sealed unsafe class MenuScene : IDisposable
 {
     private const int FIRST = 0;
+    private static readonly int[] GAMES = Enumerable.Range(FIRST, TrilogyMenu.GAMES).ToArray();
     private readonly SDL_Renderer* _renderer;
     private readonly MenuFont _font;
     private readonly MenuArtwork?[] _art = new MenuArtwork?[TrilogyMenu.GAMES];
@@ -24,7 +25,7 @@ internal sealed unsafe class MenuScene : IDisposable
         _font = new(renderer, bundle);
         try
         {
-            Array.ForEach(Enumerable.Range(FIRST, TrilogyMenu.GAMES).ToArray(), i =>
+            Array.ForEach(GAMES, i =>
                 _art[i] = MenuArtwork.Load(renderer, bundle, MenuGame.ALL[i]));
         }
         catch
@@ -35,6 +36,20 @@ internal sealed unsafe class MenuScene : IDisposable
     }
 
     public bool Available(int game) => _art[game] != null;
+
+    public bool Advance(float[] widths, TimeSpan time)
+    {
+        var changed = false;
+        Array.ForEach(GAMES, i =>
+        {
+            if (widths[i] > FIRST && _art[i]?.Advance(time) == true)
+                changed = true;
+        });
+        return changed;
+    }
+
+    public bool Animating(float[] widths) =>
+        Array.Exists(GAMES, i => widths[i] > FIRST && _art[i]?.Animated == true);
 
     public void Draw(TrilogyMenu menu, float[] widths, string? snapshot = null)
     {

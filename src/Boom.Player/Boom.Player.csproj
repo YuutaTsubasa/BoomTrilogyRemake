@@ -10,4 +10,7 @@
     <None Include="../../licenses/Barlow-OFL.txt" Link="licenses/Barlow-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
+  </ItemGroup>
 </Project>

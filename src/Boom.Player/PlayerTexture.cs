@@ -9,6 +9,15 @@ internal sealed unsafe class PlayerTexture : IDisposable
     public int Width { get; }
     public int Height { get; }
 
+    public PlayerTexture(SDL_Renderer* renderer, int width, int height)
+    {
+        Width = width;
+        Height = height;
+        Handle = SDL_CreateTexture(renderer, SDL_PixelFormat.SDL_PIXELFORMAT_NV12, SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, width, height);
+        if (Handle == null)
+            throw new IOException(SDL_GetError());
+    }
+
     public PlayerTexture(SDL_Renderer* renderer, byte[] png)
     {
         fixed (byte* source = png)
