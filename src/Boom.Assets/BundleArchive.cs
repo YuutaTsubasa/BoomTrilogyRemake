@@ -58,9 +58,7 @@ internal sealed class BundleArchive : IDisposable
             }
 
             var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
-            var content = _ReadBytes(entry);
-            _CheckDigest(item, SHA256.HashData(content));
-            bytes = content;
+            bytes = _ReadItem(entry, item);
             return true;
         }
     }
@@ -172,6 +170,12 @@ internal sealed class BundleArchive : IDisposable
     private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
+        if (ConvertedJson.Matches(item.Id, item.Format))
+        {
+            _ReadItem(entry, item);
+            return;
+        }
+
         using var stream = entry.Open();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var blocks = (int)(item.Length / buffer.Length);
@@ -186,6 +190,15 @@ internal sealed class BundleArchive : IDisposable
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
         }
+    }
+
+    private static byte[] _ReadItem(ZipArchiveEntry entry, BundleItem item)
+    {
+        var content = _ReadBytes(entry);
+        _CheckDigest(item, SHA256.HashData(content));
+        if (ConvertedJson.Matches(item.Id, item.Format))
+            ConvertedJson.Validate(item.Id, content);
+        return content;
     }
 
     private static void _CheckDigest(BundleItem item, byte[] digest)

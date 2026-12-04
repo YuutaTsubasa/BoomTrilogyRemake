@@ -70,6 +70,47 @@ public sealed class LocalBundleChecks
     }
 
     [TestMethod]
+    [DataRow("")]
+    [DataRow("{\"levels\":[")]
+    [DataRow("{} []")]
+    public void MalformedJsonPreservesPreviousBundle(string invalid)
+    {
+        var previous = File.ReadAllBytes(Output);
+        File.WriteAllText(Path.Combine(_directory.FullName, PAYLOAD), invalid);
+        var failed = _Pack();
+        failed.ExpectExit(FAILURE);
+        Assert.Contains(ID, failed.Error);
+        CollectionAssert.AreEqual(previous, File.ReadAllBytes(Output));
+    }
+
+    [TestMethod]
+    public void VerifyAndReadRejectInvalidUtf8EvenWithMatchingDigest()
+    {
+        const string ENTRY = "data/" + PAYLOAD, SHA = "sha256", LENGTH = "length";
+        const byte QUOTE = (byte)'"', INVALID_UTF8 = 0xff;
+        byte[] invalid = [QUOTE, INVALID_UTF8, QUOTE];
+        using (var archive = ZipFile.Open(Output, ZipArchiveMode.Update))
+        {
+            var index = archive.GetEntry(INDEX)!;
+            JsonNode catalog;
+            using (var stream = index.Open())
+                catalog = JsonNode.Parse(stream)!;
+            var item = catalog[ITEMS]!.AsArray().Single()!;
+            item[SHA] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(invalid));
+            item[LENGTH] = invalid.Length;
+            archive.GetEntry(ENTRY)!.Delete();
+            using (var stream = archive.CreateEntry(ENTRY).Open())
+                stream.Write(invalid);
+            index.Delete();
+            using var replacement = archive.CreateEntry(INDEX).Open();
+            JsonSerializer.Serialize(replacement, catalog);
+        }
+        using var reader = new LocalBundleReader(Output);
+        Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(reader.Verify).Message);
+        Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(() => reader.Read(ID)).Message);
+    }
+
+    [TestMethod]
     [DataRow("missing", "Missing converted asset")]
     [DataRow("format", "format differs")]
     [DataRow("extra", "Game prefix is reserved")]
