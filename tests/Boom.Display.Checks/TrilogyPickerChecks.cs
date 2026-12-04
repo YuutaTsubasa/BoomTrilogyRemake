@@ -84,9 +84,9 @@ public sealed unsafe class TrilogyPickerChecks
     [DataRow(2, MenuPage.Slots)]
     public void BundledMovieAdvancesAndLoopsAtItsOwnDuration(int game, MenuPage page)
     {
-        const string WINDOWS_REQUIRED = "Windows Media Foundation is required for this decoder.";
-        if (!OperatingSystem.IsWindows())
-            Assert.Inconclusive(WINDOWS_REQUIRED);
+        const string DECODER_REQUIRED = "No title movie decoder on this platform.";
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+            Assert.Inconclusive(DECODER_REQUIRED);
 
         const string TITLE = "Trilogy", START = "start.png", MOVED = "moved.png", LOOP = "loop.png";
         const int NEXT_FRAME_MS = 17, MID_MS = 1250, LOOP_MS = 2000;

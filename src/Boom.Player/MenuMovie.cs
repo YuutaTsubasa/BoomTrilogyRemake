@@ -5,7 +5,7 @@ using static Vortice.MediaFoundation.MediaFactory;
 
 namespace Boom.Remake.Player;
 
-internal sealed unsafe class MenuMovie : IDisposable
+internal sealed unsafe class MenuMovie : TitleMovie
 {
     private const SourceReaderIndex VIDEO = SourceReaderIndex.FirstVideoStream;
     private const ulong WORD = 0x100000000UL;

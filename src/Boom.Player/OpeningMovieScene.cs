@@ -24,7 +24,7 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
             throw new IOException(SDL_GetError());
 
         _font = new(renderer, bundle);
-        try { _texture = _Texture(renderer, frames); }
+        try { _texture = YuvTexture.Create(renderer, frames); }
         catch { _font.Dispose(); throw; }
         var scale = Math.Min((float)MenuPainter.WIDTH / frames.Width, FILM_HEIGHT / frames.Height);
         _film = new() { w = frames.Width * scale, h = frames.Height * scale };
@@ -34,12 +34,7 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
 
     public void Draw(YuvMovieFrames frames, MovieCaption? cue, string? png = null)
     {
-        fixed (byte* y = frames.Pixels.Span)
-        {
-            var u = y + frames.Width * frames.Height;
-            if (!SDL_UpdateYUVTexture(_texture, null, y, frames.Width, u, frames.ChromaWidth, u + frames.ChromaWidth * frames.ChromaHeight, frames.ChromaWidth))
-                throw new IOException(SDL_GetError());
-        }
+        YuvTexture.Update(_texture, frames);
         var target = _film;
         if (!SDL_SetRenderDrawColor(_renderer, byte.MinValue, byte.MinValue, byte.MinValue, byte.MaxValue)
             || !SDL_RenderClear(_renderer) || !SDL_RenderTexture(_renderer, _texture, null, &target))
@@ -81,24 +76,6 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
         if (current.Length != EMPTY)
             lines.Add(current);
         return lines.ToArray();
-    }
-
-    private static SDL_Texture* _Texture(SDL_Renderer* renderer, YuvMovieFrames frames)
-    {
-        var properties = SDL_CreateProperties();
-        try
-        {
-            if (!SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, (long)SDL_PixelFormat.SDL_PIXELFORMAT_IYUV)
-                || !SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, (long)SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING)
-                || !SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, frames.Width)
-                || !SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, frames.Height)
-                || frames.FullRange && !SDL_SetNumberProperty(properties, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, (long)SDL_Colorspace.SDL_COLORSPACE_JPEG))
-                throw new IOException(SDL_GetError());
-
-            var texture = SDL_CreateTextureWithProperties(renderer, properties);
-            return texture == null ? throw new IOException(SDL_GetError()) : texture;
-        }
-        finally { SDL_DestroyProperties(properties); }
     }
 
     public void Dispose()

@@ -6,15 +6,16 @@ namespace Boom.Remake.Player;
 internal sealed unsafe class MenuAnimation : IDisposable
 {
     private readonly PlayerTexture _still;
-    private Func<MenuMovie?>? _open;
-    private MenuMovie? _movie;
+    private Func<TitleMovie?>? _open;
+    private TitleMovie? _movie;
     public PlayerTexture Texture => _movie?.Texture ?? _still;
 
     public MenuAnimation(SDL_Renderer* renderer, byte[] still, LocalBundleReader bundle, string? movieId)
     {
         _still = new(renderer, still);
-        if (movieId != null && OperatingSystem.IsWindows())
-            _open = () => bundle.TryRead(movieId, out var bytes) ? new(renderer, bytes) : null;
+        if (movieId != null && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+            _open = () => !bundle.TryRead(movieId, out var bytes) ? null
+                : OperatingSystem.IsWindows() ? new MenuMovie(renderer, bytes) : new PortableTitleMovie(renderer, bytes);
     }
 
     public bool Advance(TimeSpan time)
@@ -29,7 +30,7 @@ internal sealed unsafe class MenuAnimation : IDisposable
             }
             return _movie?.Update(time) ?? false;
         }
-        catch (Exception error) when (error is DllNotFoundException or InvalidDataException or SharpGen.Runtime.SharpGenException)
+        catch (Exception error) when (error is DllNotFoundException or IOException or InvalidDataException or SharpGen.Runtime.SharpGenException)
         {
             Console.Error.WriteLine($"Menu movie unavailable: {error.Message}");
             _movie?.Dispose();
