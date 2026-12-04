@@ -6,13 +6,17 @@ using Boom.Remake.Player;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
 const string MENU = "menu", TITLE = "Sonic Boom", APP_DIRECTORY = "BoomTriedRemake", SAVES = "saves";
-const string PREVIEW = "menu-preview", PACKAGED_BUNDLE = "boom.assets.zip";
+const string PREVIEW = "menu-preview", PACKAGED_BUNDLE = "boom.boomassets", LEGACY_BUNDLE = "boom.assets.zip";
 const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
 try
 {
     if (args is [])
-        args = [MENU, Path.Combine(AppContext.BaseDirectory, PACKAGED_BUNDLE)];
+    {
+        var packaged = Path.Combine(AppContext.BaseDirectory, PACKAGED_BUNDLE);
+        var legacy = Path.Combine(AppContext.BaseDirectory, LEGACY_BUNDLE);
+        args = [MENU, !File.Exists(packaged) && File.Exists(legacy) ? legacy : packaged];
+    }
 
     if (args is [PREVIEW, var previewPath, var code, var pageName, var number, var png, .. var optional] && optional is [] or [_])
     {
@@ -41,7 +45,7 @@ try
 
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine("Usage: Boom.Player menu <local.assets.zip> [save directory] | menu-preview <bundle> <game> <page> <slot> <output.png> [save directory] | <local.assets.zip> <PNG asset ID> <WAV asset ID>");
+        Console.Error.WriteLine("Usage: Boom.Player menu <bundle> [save directory] | menu-preview <bundle> <game> <page> <slot> <output.png> [save directory] | <bundle> <PNG asset ID> <WAV asset ID>");
         return FAILURE;
     }
 
