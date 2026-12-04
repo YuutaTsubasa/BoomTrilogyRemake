@@ -80,3 +80,11 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。角色抵達下一個檢查點時可更新 `session.Checkpoint`。戰鬥影片與接續音樂由 `session.Fight` 提供。
 
 `ArenaTerrain` 可直接作為這段場地。將已套用世界變換的碰撞三角形與各生成點的追擊多邊形交給建構子，再用 `Write` 烘焙。遊戲讀回 `ArenaTerrain.Read` 後，就能在本機查詢地面、天花板、牆面和追擊邊界。三角形使用 Z 軸向上的遊戲世界座標，頂點依碰撞面朝向排列。追擊多邊形會自動從最後一點閉合到第一點。
+
+已抵達場地的追逐存檔可直接接入戰鬥回放：
+
+```text
+Boom.Replay run-arena arrived-story.json ending.json battle.json terrain.json inputs.json
+```
+
+操作檔是 JSON 陣列，例如 `[{"ticks":12,"forward":1,"side":0,"turn":0,"attack":true}]`。每段必填持續格數與三個方向軸，`jump`、`slam`、`attack` 預設為假。每一格都會套用該段完整輸入，所以一次按下跳躍鍵要寫成 `ticks: 1` 的單格 `jump: true`，接著在鬆開時使用 `jump: false`。再次按下才能觸發二段跳。命令輸出角色位置、持環、存活敵數與過場狀態。打完時會模擬影片完播，輸出片名與下一首配樂。
