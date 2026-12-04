@@ -51,6 +51,11 @@ internal static class AssetBundleWriter
             }
             if (mode == CatalogMode.Share)
                 ShareLimits.Check(output, new FileInfo(temporary).Length, ShareLimits.ARCHIVE);
+            else if (recipes.Any(link => link.Format == AssetFormat.Xml))
+            {
+                using var archive = ZipFile.OpenRead(temporary);
+                ConvertedXml.Validate(archive, recipes);
+            }
             File.Move(temporary, destination, overwrite: true);
         }
         catch
