@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.opening.lyrics-tomb",
+  "game": "rol",
+  "kind": "opening-stage",
+  "source": "/content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream",
+  "format": "json",
+  "parameters": {}
+}

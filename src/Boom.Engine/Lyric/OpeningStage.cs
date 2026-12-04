@@ -6,6 +6,7 @@ namespace Boom.Remake.Engine.Lyric;
 public sealed record OpeningStage(int Version, ChaseOpening Opening, RoadDefinition FirstRoad, ChaseLaunchPad LaunchPad,
     RoadDefinition SecondRoad, ImmutableArray<ChaseFilmCue> Films, ChaseRings Rings, ArenaBattlePlan Battle, ArenaTerrain Terrain)
 {
+    public const string ASSET_ID = "rol.opening.lyrics-tomb";
     public const int SCHEMA = 1;
     private static readonly JsonSerializerOptions JSON = new(RoadDefinition.JSON) { RespectNullableAnnotations = true };
 
