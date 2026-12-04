@@ -12,7 +12,7 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
     private const string SPARSE = "sparse", STRIDE = "byteStride", SCALAR = "SCALAR";
     private const string NORMALIZED = "normalized";
     public const int FLOAT = 5126, UNSIGNED_SHORT = 5123;
-    private const int START = 0, UINT = 5125, WORD = sizeof(int);
+    private const int START = 0, UNSIGNED_BYTE = 5121, UINT = 5125, WORD = sizeof(int);
     private readonly JsonElement[] _accessors = root.GetProperty(ACCESSORS).EnumerateArray().ToArray();
     private readonly JsonElement[] _views = root.GetProperty(BUFFER_VIEWS).EnumerateArray().ToArray();
     public ReadOnlyMemory<byte> Binary { get; } = binary;
@@ -48,10 +48,16 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
 
     public int[] Indices(JsonElement index, int count, int vertices)
     {
-        var indices = _accessors[index.GetInt32()].GetProperty(COMPONENT).GetInt32() == UNSIGNED_SHORT
-            ? Array.ConvertAll(Read<ushort>(index, SCALAR, UNSIGNED_SHORT, count), value => (int)value)
-            : Read<int>(index, SCALAR, UINT, count);
-        if (indices.Any(value => (uint)value >= (uint)vertices))
+        var component = _accessors[index.GetInt32()].GetProperty(COMPONENT).GetInt32();
+        var (indices, limit) = component switch
+        {
+            UNSIGNED_BYTE => (Array.ConvertAll(Read<byte>(index, SCALAR, component, count), value => (int)value), byte.MaxValue),
+            UNSIGNED_SHORT => (Array.ConvertAll(Read<ushort>(index, SCALAR, component, count), value => (int)value), ushort.MaxValue),
+            UINT => (Read<int>(index, SCALAR, component, count), int.MaxValue),
+            _ => throw new InvalidDataException("Expected unsigned GLB vertex indices.")
+        };
+        var upperBound = (uint)Math.Min(vertices, limit);
+        if (indices.Any(value => (uint)value >= upperBound))
             throw new InvalidDataException("GLB vertex index out of range.");
 
         return indices;
