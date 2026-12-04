@@ -4,70 +4,72 @@ namespace Boom.Remake.Player;
 
 internal static class TitleSamples
 {
-    private const int EMPTY = 0, NEXT = 1;
-    private const int HEADER = 8, EXTENDED = 16, SIZE_MARKER = 1, TYPE = 4, COUNT = 8, PREFIX = 12;
+    private readonly record struct Box(long Start, long End);
+    private const int EMPTY = 0, NEXT = 1, HEADER = 8, EXTENDED = 16, SIZE_MARKER = 1, TYPE = 4, VALUE = 8, WORD = sizeof(uint);
+    private static readonly byte[] MOVIE = "moov"u8.ToArray(), TRACK = "trak"u8.ToArray(), MEDIA = "mdia"u8.ToArray();
+    private static readonly byte[] HANDLER = "hdlr"u8.ToArray(), INFO = "minf"u8.ToArray(), TABLE = "stbl"u8.ToArray(), SIZES = "stsz"u8.ToArray();
+    private static readonly uint VIDEO = BinaryPrimitives.ReadUInt32BigEndian("vide"u8);
 
-    private static readonly byte[] MOVIE = "moov"u8.ToArray();
-    private static readonly byte[] TRACK = "trak"u8.ToArray();
-    private static readonly byte[] MEDIA = "mdia"u8.ToArray();
-    private static readonly byte[] HANDLER = "hdlr"u8.ToArray();
-    private static readonly byte[] VIDEO = "vide"u8.ToArray();
-    private static readonly byte[] INFO = "minf"u8.ToArray();
-    private static readonly byte[] TABLE = "stbl"u8.ToArray();
-    private static readonly byte[] SIZES = "stsz"u8.ToArray();
-
-    public static int Count(ReadOnlyMemory<byte> clip)
+    public static int Count(Stream input)
     {
-        var track = _Child(_Child(clip, MOVIE), TRACK, _IsVideo);
-        var media = _Child(track, MEDIA);
-        var sizes = _Child(_Child(_Child(media, INFO), TABLE), SIZES);
-        if (sizes.Length < PREFIX || BinaryPrimitives.ReadInt32BigEndian(sizes.Span[COUNT..]) <= EMPTY)
-            throw new InvalidDataException("Missing title video samples.");
+        var movie = Child(new(EMPTY, input.Length), MOVIE);
+        var track = Child(movie, TRACK, IsVideo);
+        var media = Child(track, MEDIA);
+        var count = Value(Child(Child(Child(media, INFO), TABLE), SIZES));
+        return count is > EMPTY and <= int.MaxValue ? (int)count : throw new InvalidDataException("Invalid title video sample count.");
 
-        return BinaryPrimitives.ReadInt32BigEndian(sizes.Span[COUNT..]);
-    }
-
-    private static bool _IsVideo(ReadOnlyMemory<byte> track)
-    {
-        var handler = _Child(_Child(track, MEDIA), HANDLER);
-        return handler.Length >= PREFIX && handler.Span[COUNT..].StartsWith(VIDEO);
-    }
-
-    private static ReadOnlyMemory<byte> _Child(ReadOnlyMemory<byte> parent, byte[] type, Func<ReadOnlyMemory<byte>, bool>? accept = null)
-    {
-        var offset = EMPTY;
-        Enumerable.InfiniteSequence(EMPTY, NEXT).First(_ =>
+        bool IsVideo(Box trackBox)
         {
-            var rest = parent.Span[offset..];
-            if (rest.Length < HEADER)
-                throw new InvalidDataException("Missing title movie box.");
+            var handler = Child(Child(trackBox, MEDIA), HANDLER);
+            return handler.End - handler.Start >= VALUE + WORD && Value(handler) == VIDEO;
+        }
 
-            var size = (ulong)BinaryPrimitives.ReadUInt32BigEndian(rest);
-            var header = HEADER;
-            if (size == SIZE_MARKER)
+        uint Value(Box box)
+        {
+            if (box.End - box.Start < VALUE + WORD)
+                throw new InvalidDataException("Truncated title movie field.");
+
+            input.Position = box.Start + VALUE;
+            Span<byte> data = stackalloc byte[WORD];
+            input.ReadExactly(data);
+            return BinaryPrimitives.ReadUInt32BigEndian(data);
+        }
+
+        Box Child(Box parent, byte[] type, Func<Box, bool>? accept = null)
+        {
+            var position = parent.Start;
+            Box found = default;
+            Enumerable.InfiniteSequence(EMPTY, NEXT).First(_ =>
             {
-                if (rest.Length < EXTENDED)
-                    throw new InvalidDataException("Truncated title movie box.");
+                if (parent.End - position < HEADER)
+                    throw new InvalidDataException("Missing title movie box.");
 
-                size = BinaryPrimitives.ReadUInt64BigEndian(rest[HEADER..]);
-                header = EXTENDED;
-            }
-            else if (size == EMPTY)
-                size = (ulong)rest.Length;
+                input.Position = position;
+                Span<byte> data = stackalloc byte[HEADER];
+                input.ReadExactly(data);
+                var matches = data[TYPE..].SequenceEqual(type);
+                ulong size = BinaryPrimitives.ReadUInt32BigEndian(data);
+                var header = HEADER;
+                if (size == SIZE_MARKER)
+                {
+                    if (parent.End - position < EXTENDED)
+                        throw new InvalidDataException("Truncated extended title movie box.");
 
-            if (size < (ulong)header || size > (ulong)rest.Length)
-                throw new InvalidDataException("Invalid title movie box size.");
+                    input.ReadExactly(data);
+                    size = BinaryPrimitives.ReadUInt64BigEndian(data);
+                    header = EXTENDED;
+                }
+                else if (size == EMPTY)
+                    size = (ulong)(parent.End - position);
 
-            var payload = parent.Slice(offset + header, (int)size - header);
-            if (rest[TYPE..HEADER].SequenceEqual(type) && (accept == null || accept(payload)))
-            {
-                parent = payload;
-                return true;
-            }
+                if (size < (ulong)header || size > (ulong)(parent.End - position))
+                    throw new InvalidDataException("Invalid title movie box size.");
 
-            offset += (int)size;
-            return false;
-        });
-        return parent;
+                found = new(position + header, position + (long)size);
+                position = found.End;
+                return matches && (accept == null || accept(found));
+            });
+            return found;
+        }
     }
 }

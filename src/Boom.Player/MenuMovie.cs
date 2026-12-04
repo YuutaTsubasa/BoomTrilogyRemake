@@ -12,6 +12,7 @@ internal sealed unsafe class MenuMovie : TitleMovie
     private const int FIRST_SAMPLE = 0, MIN_SIDE = 2, HALF = 2, MAX_SIDE = 4096, MAX_PREROLL_SAMPLES = 512;
     private const long START_TIME = 0;
     private const long SEEK_GAP = TimeSpan.TicksPerSecond;
+    private readonly LocalMovieFile _file;
     private readonly IMFSourceReader _reader;
     private readonly long _duration;
     private readonly int _stride;
@@ -20,13 +21,14 @@ internal sealed unsafe class MenuMovie : TitleMovie
     private bool _started;
     public PlayerTexture Texture { get; }
 
-    public MenuMovie(SDL_Renderer* renderer, byte[] clip)
+    public MenuMovie(SDL_Renderer* renderer, LocalMovieFile file)
     {
-        MFStartup().CheckError();
-        _started = true;
+        _file = file;
         try
         {
-            _reader = MFCreateSourceReaderFromByteStream(clip);
+            MFStartup().CheckError();
+            _started = true;
+            _reader = MFCreateSourceReaderFromURL(file.FilePath, null);
             using var type = MFCreateMediaType();
             type.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Video);
             type.Set(MediaTypeAttributeKeys.Subtype, VideoFormatGuids.NV12);
@@ -152,12 +154,16 @@ internal sealed unsafe class MenuMovie : TitleMovie
 
     public void Dispose()
     {
-        if (!_started)
-            return;
-
-        _started = false;
-        Texture?.Dispose();
-        _reader?.Dispose();
-        MFShutdown();
+        try
+        {
+            if (_started)
+            {
+                _started = false;
+                Texture?.Dispose();
+                _reader?.Dispose();
+                MFShutdown();
+            }
+        }
+        finally { _file.Dispose(); }
     }
 }
