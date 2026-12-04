@@ -13,7 +13,7 @@ public readonly record struct ArenaSwordsman(ArenaSpawn Spawn, Vector3 Position,
 {
     internal const string KIND = "BrbCommando|Swordsman";
     private const int FULL_HEALTH = 3, ATTACK_COOLDOWN = 65, HIT_PAUSE = 18, TICK = 1, READY = 0;
-    private const float STOP_DISTANCE = 1.7f, SPEED = 3.8f, GRAVITY = 25f, STEP_DOWN = .6f, STEP_UP = 1f, PIT_DEPTH = 18f;
+    private const float STOP_DISTANCE = 1.7f, SPEED = 3.8f, GRAVITY = ArenaPlayer.GRAVITY, STEP_DOWN = .6f, STEP_UP = 1f, PIT_DEPTH = 18f;
     private const float STEP = 1f / RoadChase.HERTZ, ZERO = 0f;
 
     internal static ArenaSwordsman Create(ArenaSpawn spawn) =>
