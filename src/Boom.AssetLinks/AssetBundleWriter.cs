@@ -69,7 +69,15 @@ internal static class AssetBundleWriter
         using var entry = _Entry(zip, BundleItem.PathFor(id, format));
         using var digest = SHA256.Create();
         using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
-        source.CopyTo(writer);
+        if (format == AssetFormat.Glb && AssetLink.IsReserved(id))
+        {
+            var bytes = new byte[checked((int)source.Length)];
+            source.ReadExactly(bytes);
+            GlbData.Validate(id, bytes);
+            writer.Write(bytes);
+        }
+        else
+            source.CopyTo(writer);
         writer.FlushFinalBlock();
         var hash = Convert.ToHexString(digest.Hash!);
         if (expectedHash != null && !hash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))

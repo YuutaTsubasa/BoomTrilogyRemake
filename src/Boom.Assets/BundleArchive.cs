@@ -169,6 +169,14 @@ internal sealed class BundleArchive : IDisposable
     private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
+        if (item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id))
+        {
+            var bytes = _ReadBytes(entry);
+            _CheckDigest(item, SHA256.HashData(bytes));
+            GlbData.Validate(item.Id, bytes);
+            return;
+        }
+
         using var stream = entry.Open();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var blocks = (int)(item.Length / buffer.Length);
