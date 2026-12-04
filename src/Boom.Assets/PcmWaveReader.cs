@@ -7,30 +7,44 @@ public sealed record PcmWave(int SampleRate, int Channels, short[] Samples, Samp
 
 public static class PcmWaveReader
 {
-    private const int HEADER = 44, CHUNK_SIZE = 4, WAVE_OFFSET = 8, FORMAT_SIZE_OFFSET = 16, FORMAT_BYTES = 16, PCM_FORMAT = 20;
-    private const int CHANNELS = 22, RATE = 24, BYTE_RATE = 28, ALIGN = 32, BITS = 34, DATA_TAG = 36, DATA_SIZE = 40;
+    private const int CHUNK_SIZE = 4, FORMAT_BYTES = 16, EXTENDED_BYTES = 18, PCM_FORMAT = 0;
+    private const int CHANNELS = 2, RATE = 4, BYTE_RATE = 8, ALIGN = 12, BITS = 14;
     private const int PCM = 1, SAMPLE_BITS = 16, SAMPLE_BYTES = sizeof(short), MIN_CHANNELS = 1, MIN_RATE = 1, FRAME_REMAINDER = 0;
     private const int SAMPLER_HEADER = 8, SAMPLER_SIZE = 60, LOOP_COUNT = 36, EXTRA_BYTES = 40, NO_EXTRA_DATA = 0, TYPE = 48, START = 52, END = 56;
     private const int FRACTION = 60, PLAY_COUNT = 64, SINGLE_LOOP = 1, FORWARD = 0, WHOLE_FRAME = 0, INFINITE = 0, END_OFFSET = 1;
-    private static readonly byte[] RIFF = "RIFF"u8.ToArray(), FORMAT = "WAVEfmt "u8.ToArray(), DATA = "data"u8.ToArray(), SAMPLER = "smpl"u8.ToArray();
+    private static readonly byte[] SAMPLER = "smpl"u8.ToArray();
+
+    public static PcmWave Read(byte[] bytes)
+    {
+        var chunks = new RiffWaveChunks(bytes);
+        chunks.TakeRemaining(bytes);
+        return _Decode(bytes, chunks);
+    }
 
     public static PcmWave Read(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length < HEADER || !bytes.StartsWith(RIFF) || !bytes[WAVE_OFFSET..].StartsWith(FORMAT)
-            || !bytes[DATA_TAG..].StartsWith(DATA) || _Word(bytes, CHUNK_SIZE) != bytes.Length - WAVE_OFFSET
-            || _Word(bytes, FORMAT_SIZE_OFFSET) != FORMAT_BYTES || _Short(bytes, PCM_FORMAT) != PCM || _Short(bytes, BITS) != SAMPLE_BITS)
-            throw new InvalidDataException("Expected a bundled 16-bit PCM WAV header.");
+        var chunks = new RiffWaveChunks(bytes);
+        if (!chunks.TakeWriterLayout(bytes))
+            chunks.TakeRemaining(bytes.ToArray());
+        return _Decode(bytes, chunks);
+    }
 
-        var channels = _Short(bytes, CHANNELS);
-        var rate = BinaryPrimitives.ReadInt32LittleEndian(bytes[RATE..]);
+    private static PcmWave _Decode(ReadOnlySpan<byte> bytes, RiffWaveChunks chunks)
+    {
+        var fmt = bytes[chunks.Format];
+        if (fmt.Length is not (FORMAT_BYTES or EXTENDED_BYTES) || fmt.Length == EXTENDED_BYTES && _Short(fmt, FORMAT_BYTES) != NO_EXTRA_DATA
+            || _Short(fmt, PCM_FORMAT) != PCM || _Short(fmt, BITS) != SAMPLE_BITS)
+            throw new InvalidDataException("Expected a 16-bit PCM WAV format.");
+
+        var channels = _Short(fmt, CHANNELS);
+        var rate = BinaryPrimitives.ReadInt32LittleEndian(fmt[RATE..]);
         var align = channels * SAMPLE_BYTES;
-        var size = _Word(bytes, DATA_SIZE);
-        if (channels < MIN_CHANNELS || rate < MIN_RATE || _Short(bytes, ALIGN) != align || _Word(bytes, BYTE_RATE) != (long)rate * align
-            || size > bytes.Length - HEADER || size % align != FRAME_REMAINDER)
+        var data = bytes[chunks.Data];
+        if (channels < MIN_CHANNELS || rate < MIN_RATE || _Short(fmt, ALIGN) != align || _Word(fmt, BYTE_RATE) != (long)rate * align
+            || data.Length % align != FRAME_REMAINDER)
             throw new InvalidDataException("Invalid PCM frame size, rate or payload length.");
 
-        var data = bytes.Slice(HEADER, (int)size);
-        var loop = _ReadLoop(bytes[(HEADER + data.Length)..], data.Length / align);
+        var loop = _ReadLoop(bytes[chunks.Sampler], data.Length / align);
         var samples = MemoryMarshal.Cast<byte, short>(data).ToArray();
         if (!BitConverter.IsLittleEndian)
             BinaryPrimitives.ReverseEndianness(samples, samples);
