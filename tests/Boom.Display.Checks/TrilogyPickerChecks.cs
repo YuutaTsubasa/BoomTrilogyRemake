@@ -24,6 +24,28 @@ public sealed unsafe class TrilogyPickerChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
+    public void SilentOpeningPresentsItsFramesAndCaption()
+    {
+        const string GAME = "sc", TITLE = "Opening", OPENING = "opening", VIDEO = "sc.movie.intro.mp4", SUBTITLES = "sc.movie.intro.captions.en.json";
+        const string CUE = """[{"startMilliseconds":0,"endMilliseconds":500,"speaker":"Narrator","text":"First line"}]""";
+        const int VIDEO_FRAMES = 120, CUES = 1;
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        var links = _directory.CreateSubdirectory(LINKS);
+        Array.ForEach(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, OPENING), PATTERN),
+            file => File.Copy(file, Path.Combine(links.FullName, Path.GetFileName(file))));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, FIXTURES, PATTERN_MOVIE), Path.Combine(_directory.FullName, VIDEO));
+        File.WriteAllText(Path.Combine(_directory.FullName, SUBTITLES), CUE);
+        using var bundle = new LocalBundleReader(_Pack());
+        var playback = BundledOpeningMovie.Play(window, bundle, GAME);
+        Assert.IsNotNull(playback);
+        Assert.AreEqual(PlaybackEnd.Completed, playback.End);
+        Assert.AreEqual(VIDEO_FRAMES, playback.Frames);
+        Assert.AreEqual(CUES, playback.Captions);
+        Assert.AreEqual((long)FIRST, playback.AudioFrames);
+    }
+
+    [TestMethod]
     public void AMenuBundleWithoutMoviesCanStillSelectANewFile()
     {
         const string GAME = "sc", TITLE = "Opening";
