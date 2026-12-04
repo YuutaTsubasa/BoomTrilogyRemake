@@ -1,17 +1,20 @@
 using System.Globalization;
 using Boom.Remake.Assets.Lyric;
+using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Assets;
 
 internal static class LevelExitCommand
 {
-    public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival";
+    public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival", COOK = "cook-lyric-level", ROAM = "check-lyric-level";
+    private const int FIRST_FRAME = 0;
     private const string SPACE = " ", NONE = "-", MISSING = "No checkpoint with that save point number.";
 
     public static int Usage()
     {
         const int FAILURE = 1;
         Console.Error.WriteLine("Level changes: read-lyric-exits <mission.xml> | read-lyric-arrival <mission.xml> <save point>");
+        Console.Error.WriteLine("Level stages: cook-lyric-level <level archive> <recipe.json> | check-lyric-level <stage.json> <save point> <frames>");
         return FAILURE;
     }
 
@@ -28,5 +31,23 @@ internal static class LevelExitCommand
         var arrival = CryLevelExitImporter.Arrival(input, int.Parse(savepoint, NumberStyles.Integer, CultureInfo.InvariantCulture))
             ?? throw new InvalidDataException(MISSING);
         Console.WriteLine(string.Join(SPACE, arrival.Savepoint, arrival.Name, arrival.Spawn, arrival.Heading));
+    }
+
+    public static void Cook(string archive, string recipe)
+    {
+        using var input = File.OpenRead(recipe);
+        var stage = LevelStageCook.Read(archive, input);
+        using var output = Console.OpenStandardOutput();
+        stage.Write(output);
+    }
+
+    public static void Roam(string stage, string savepoint, string frames)
+    {
+        using var input = File.OpenRead(stage);
+        var roam = new LevelRoam(LevelStage.Read(input), int.Parse(savepoint, NumberStyles.Integer, CultureInfo.InvariantCulture));
+        var steps = int.Parse(frames, NumberStyles.Integer, CultureInfo.InvariantCulture);
+        Enumerable.Range(FIRST_FRAME, steps).ToList().ForEach(_ => roam.Step(default));
+        Console.WriteLine(string.Join(SPACE, (object[])[roam.Stage.Level, roam.Respawn.Name, roam.Respawn.Spawn, roam.Player.Feet, roam.Player.Grounded,
+            roam.Stage.Terrain.Faces.Length, roam.Stage.Exits.Length, roam.Stage.Arrivals.Length]));
     }
 }

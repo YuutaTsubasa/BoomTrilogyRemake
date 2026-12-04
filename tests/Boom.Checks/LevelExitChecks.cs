@@ -11,7 +11,7 @@ public sealed class LevelExitChecks
 {
     private const string HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit trigger", WALK = "walk trigger", RETURN = "return";
     private const int TRIGGERED = 2, SAVEPOINT = 20, LEVEL_START = 0, MISSING = 21;
-    private const float INSIDE = 4f, OUTSIDE = 6f, LIFT = 10f, TURNED = 1.5707964f, TOLERANCE = .0001f;
+    private const float FIRST = 1f, SECOND = 2f, THIRD = 3f, INSIDE = 4f, OUTSIDE = 6f, LIFT = 10f, TURNED = 1.5707964f, TOLERANCE = .0001f;
     private const string MISSION = """
         <Mission>
           <Entity EntityId="1" Name="exit trigger" EntityClass="AreaTrigger" EntityGuid="exit"/>
@@ -22,6 +22,7 @@ public sealed class LevelExitChecks
           <Entity EntityId="6" Name="return" EntityClass="brbCheckpoint" Pos="10,20,30" Rotate="0.70710677,0,0,-0.70710677">
             <Properties i__checkpoint_num="20" b__offset_localspace="0" vector_CheckpointOffset="0,0,10"/>
           </Entity>
+          <Entity EntityId="8" Name="start" EntityClass="SpawnPoint" Pos="1,2,3"/>
           <Entity EntityId="7" EntityClass="Controller"><FlowGraph enabled="1"><Nodes>
             <Node Id="1" Class="entity:AreaTrigger" EntityGUID_64="exit"/>
             <Node Id="2" Class="Animations:PlayBinkFMV"><Inputs video="L01-11"/></Node>
@@ -65,6 +66,16 @@ public sealed class LevelExitChecks
         Assert.AreEqual(new Vector3(LIFT, LIFT + LIFT, LIFT + LIFT + LIFT + LIFT), arrival.Value.Spawn);
         Assert.AreEqual(TURNED, MathF.Abs(arrival.Value.Heading), TOLERANCE);
         Assert.IsNull(CryLevelExitImporter.Arrival(second, MISSING));
+    }
+
+    [TestMethod]
+    public void TheSpawnPointIsTheArrivalForTheLevelStart()
+    {
+        using var mission = _Mission();
+        var arrivals = CryLevelExitImporter.Arrivals(mission);
+
+        CollectionAssert.AreEqual(new[] { LEVEL_START, SAVEPOINT }, arrivals.Select(arrival => arrival.Savepoint).ToArray());
+        Assert.AreEqual(new Vector3(FIRST, SECOND, THIRD), arrivals[LEVEL_START].Spawn);
     }
 
     private static MemoryStream _Mission() => new(Encoding.UTF8.GetBytes(MISSION));

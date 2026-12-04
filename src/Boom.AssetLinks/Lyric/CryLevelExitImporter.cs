@@ -12,7 +12,8 @@ public static class CryLevelExitImporter
     private const string PLAY = "Play", ENTER = "Enter", INPUTS = "Inputs", LEVEL = "LevelName", SAVEPOINT = "SavepointNumber", VIDEO = "video";
     private const string GUID = "EntityGUID_64", NAME = "Name", ID = "EntityId", AREA = "Area", TARGETS = "Entities", ENTITY = "Entity", TARGET_ID = "Id";
     private const string MIN = "BoxMin", MAX = "BoxMax", CLASS = "EntityClass", CHECKPOINT = "brbCheckpoint", PROPERTIES = "Properties";
-    private const int LEVEL_START = 0;
+    private const int LEVEL_START = 0, SINGLE = 1;
+    private const string SPAWN = "SpawnPoint";
     private const string NUMBER = "i__checkpoint_num", OFFSET = "vector_CheckpointOffset", LOCAL = "b__offset_localspace", ON = "1";
 
     public static ImmutableArray<LevelExit> Read(Stream mission)
@@ -23,19 +24,29 @@ public static class CryLevelExitImporter
             .OfType<LevelExit>().OrderBy(exit => exit.Trigger, StringComparer.Ordinal)];
     }
 
-    public static LevelArrival? Arrival(Stream mission, int savepoint)
+    public static LevelArrival? Arrival(Stream mission, int savepoint) =>
+        Arrivals(mission).Where(arrival => arrival.Savepoint == savepoint).ToArray() is [var arrival] ? arrival : null;
+
+    public static ImmutableArray<LevelArrival> Arrivals(Stream mission)
     {
         var scene = new CryMissionScene(CryMissionDocument.Read(mission));
-        if (scene.Entities.Where(node => (string?)node.Attribute(CLASS) == CHECKPOINT && _Number(node.Element(PROPERTIES)?.Attribute(NUMBER)) == savepoint)
-                .ToArray() is not [var checkpoint])
-            return null;
+        var checkpoints = scene.Entities.Where(node => (string?)node.Attribute(CLASS) == CHECKPOINT)
+            .Select(node => (node, number: _Number(node.Element(PROPERTIES)?.Attribute(NUMBER))))
+            .Where(checkpoint => checkpoint.number.HasValue).GroupBy(checkpoint => checkpoint.number!.Value)
+            .Where(group => group.Count() == SINGLE).Select(group => _Arrival(group.Single().node, group.Key, scene)).ToArray();
+        var start = checkpoints.Any(arrival => arrival.Savepoint == LEVEL_START) ? []
+            : scene.Entities.Where(node => (string?)node.Attribute(CLASS) == SPAWN).Take(SINGLE).Select(node => _Arrival(node, LEVEL_START, scene));
+        return [.. checkpoints.Concat(start).OrderBy(arrival => arrival.Savepoint)];
+    }
 
-        var properties = checkpoint.Element(PROPERTIES)!;
-        var offset = (string?)properties.Attribute(OFFSET) is {} vector ? CryCoordinates.Vector(vector) : Vector3.Zero;
-        var world = scene.World(checkpoint);
+    private static LevelArrival _Arrival(XElement node, int savepoint, CryMissionScene scene)
+    {
+        var properties = node.Element(PROPERTIES);
+        var offset = (string?)properties?.Attribute(OFFSET) is {} vector ? CryCoordinates.Vector(vector) : Vector3.Zero;
+        var world = scene.World(node);
         var forward = Vector3.TransformNormal(Vector3.UnitY, world);
-        return new((string?)checkpoint.Attribute(NAME) ?? string.Empty, savepoint,
-            (string?)properties.Attribute(LOCAL) == ON ? Vector3.Transform(offset, world) : world.Translation + offset, MathF.Atan2(forward.X, forward.Y));
+        return new((string?)node.Attribute(NAME) ?? string.Empty, savepoint,
+            (string?)properties?.Attribute(LOCAL) == ON ? Vector3.Transform(offset, world) : world.Translation + offset, MathF.Atan2(forward.X, forward.Y));
     }
 
     private static LevelExit? _Exit(CryFlowEdge[] edges, CryFlowEdge launch, CryMissionScene scene)

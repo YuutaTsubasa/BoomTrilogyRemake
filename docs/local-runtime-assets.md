@@ -38,3 +38,5 @@ Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 `cook-lyric-scene` 把關卡的地形筆刷、室內筆刷與任務檔裡帶 `.cgf` 模型的實體寫成一個 GLB。每個節點保留原版的世界矩陣、邊界與圖層；網格附 DDS 漫反射貼圖與原版材質的裁切、透明設定。根節點另外記錄任務檔 `Environment/Lighting` 的太陽方向，以及 TimeOfDay 的太陽、天空與地面顏色乘上各自倍率後的值。找不到的模型或材質會列在標準錯誤輸出。
 
 換關：原版在任務的流程圖裡用 `BRB:Save:LaunchLevel` 換關，參數是目標關卡名與 `SavepointNumber`。`read-lyric-exits <mission.xml>` 列出由區域觸發的換關（`entity:AreaTrigger` 的 Enter 直接接到 LaunchLevel，或中間先播一段 `PlayBinkFMV`），連同觸發它的 AreaBox。由對話或任務流程觸發的換關不在其中。`read-lyric-arrival <mission.xml> <save point>` 印出抵達位置：目標關卡裡 `i__checkpoint_num` 等於該號碼的 `brbCheckpoint`，加上它的 `vector_CheckpointOffset`。
+
+關卡舞台：`cook-lyric-level <level archive> <recipe.json>` 把一整個關卡做成 `LevelStage`（整關的 `terrain.dat`／`indoor.dat` 筆刷碰撞、配方列出的任務幾何、換關出口、所有存檔點的抵達位置；存檔點 0 沒有對應檢查點時用關卡的 `SpawnPoint`）。配方只有 `level` 與 `staticEntities`。`check-lyric-level <stage.json> <save point> <frames>` 從該存檔點站上去、不操作跑指定格數，印出落地位置。
