@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 public static class LyricBindRig
 {
-    private const int FIRST = 0, ONE = 1;
+    private const int FIRST = 0, EMPTY = 0, SINGLE_RIG = 0, RIG_SCHEMA = 1, AFFINE_W = 1;
     private const string VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4", SCALAR = "SCALAR", MAT4 = "MAT4";
     private const string POSITION = "POSITION", NORMAL = "NORMAL", UV = "TEXCOORD_0", JOINTS = "JOINTS_0", WEIGHTS = "WEIGHTS_0";
     private const string NAME = "name", CHILDREN = "children", EXTRAS = "extras", TRANSLATION = "translation", ROTATION = "rotation", SCALE = "scale";
@@ -19,7 +19,7 @@ public static class LyricBindRig
     {
         var chunks = CryModelChunks.Read(character);
         var skin = CryCharacterSkin.Read(Chunk(CryCharacterSkin.BONE_DESCRIPTORS), Chunk(CryCharacterSkin.INTERNAL_VERTICES), Chunk(CryCharacterSkin.EXTERNAL_VERTEX_MAP));
-        var parts = CryVisibleMesh.Read(chunks).Where(p => p.Indices.Length > FIRST).Select(resolveMaterial).OfType<CryPart>().ToArray();
+        var parts = CryVisibleMesh.Read(chunks).Where(p => p.Indices.Length > EMPTY).Select(resolveMaterial).OfType<CryPart>().ToArray();
         Write(name, skin, parts, png, output);
 
         ReadOnlyMemory<byte> Chunk(uint kind) => chunks.Values.SingleOrDefault(c => c.Type == kind)?.Data
@@ -28,7 +28,7 @@ public static class LyricBindRig
 
     public static void Write(string name, CryCharacterSkin skin, CryPart[] parts, Func<LyricDiffuseImage, ReadOnlyMemory<byte>> png, Stream output)
     {
-        if (parts.Length == FIRST || parts.Any(p => p.Vertices.Length != skin.Vertices.Length || p.Indices.Length == FIRST))
+        if (parts.Length == EMPTY || parts.Any(p => p.Vertices.Length != skin.Vertices.Length || p.Indices.Length == EMPTY))
             throw new InvalidDataException($"Missing Wii U skinned vertices for {name}.");
 
         var accessors = new List<object>();
@@ -43,12 +43,12 @@ public static class LyricBindRig
         var nodes = joints.Select(i => (object)Bone(i)).ToList();
         var skeleton = nodes.Count;
         nodes.Add(new { name = name + RIG_SUFFIX, matrix = _Components(Matrix4x4.CreateRotationX(Y_UP)), children = joints.Where(i => bones[i].Parent < FIRST) });
-        var inverseBindMatrices = Field(Array.ConvertAll(bones, b => b.InverseBind with { M44 = ONE }), MAT4, FLOAT);
+        var inverseBindMatrices = Field(Array.ConvertAll(bones, b => b.InverseBind with { M44 = AFFINE_W }), MAT4, FLOAT);
         var body = nodes.Count;
-        nodes.Add(new { name, mesh = FIRST, skin = FIRST, extras = new { boomHeroRig = ONE } });
+        nodes.Add(new { name, mesh = SINGLE_RIG, skin = SINGLE_RIG, extras = new { boomHeroRig = RIG_SCHEMA } });
         var document = new { asset = new { version = GLTF }, scene = FIRST, scenes = new[] { new { name, nodes = new[] { skeleton, body } } },
             nodes, meshes = new[] { new { name, primitives } }, materials = materials.Materials, accessors, bufferViews = views,
-            buffers = new[] { new { byteLength = binary.Length } }, images = materials.Images.Count == FIRST ? null : materials.Images, textures = materials.Textures.Count == FIRST ? null : materials.Textures,
+            buffers = new[] { new { byteLength = binary.Length } }, images = materials.Images.Count == EMPTY ? null : materials.Images, textures = materials.Textures.Count == EMPTY ? null : materials.Textures,
             extensionsUsed = materials.HasDds ? new[] { DDS_EXTENSION } : null, skins = new[] { new { name, skeleton, joints, inverseBindMatrices } } };
         using var json = new MemoryStream();
         JsonSerializer.Serialize(json, document, BindRigMaterials.JsonOptions);
@@ -83,7 +83,7 @@ public static class LyricBindRig
             var node = new Dictionary<string, object> { [NAME] = bone.Name, [TRANSLATION] = _Components(translation), [SCALE] = _Components(scale),
                 [ROTATION] = new[] { q.X, q.Y, q.Z, q.W }, [EXTRAS] = new { jointId = bone.Id, localBind = _Components(bone.LocalBind), inverseBindW = bone.InverseBind.M44 } };
             var children = joints.Where(i => bones[i].Parent == index).ToArray();
-            if (children.Length > FIRST)
+            if (children.Length > EMPTY)
                 node.Add(CHILDREN, children);
             return node;
         }

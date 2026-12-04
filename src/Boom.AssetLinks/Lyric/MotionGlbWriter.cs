@@ -7,7 +7,7 @@ namespace Boom.Remake.Assets.Lyric;
 internal sealed class MotionGlbWriter : IDisposable
 {
     private sealed record Field(int Offset, int Length, int Count, string Type, float? Min, float? Max);
-    private const int ZERO = 0;
+    private const int EMBEDDED_BUFFER = 0, FIRST_FIELD = 0;
     private const string BUFFER = "buffer", BUFFERS = "buffers", VIEWS = "bufferViews", ACCESSORS = "accessors", ANIMATIONS = "animations";
     private const string LENGTH = "byteLength", OFFSET = "byteOffset", VIEW = "bufferView", TYPE = "type", COMPONENT = "componentType";
     private const string COUNT = "count", MIN = "min", MAX = "max";
@@ -41,7 +41,7 @@ internal sealed class MotionGlbWriter : IDisposable
         using var json = new MemoryStream();
         using (var writer = new Utf8JsonWriter(json))
         {
-            _root[BUFFERS]![ZERO]![LENGTH] = _bin.Length;
+            _root[BUFFERS]![EMBEDDED_BUFFER]![LENGTH] = _bin.Length;
             writer.WriteStartObject();
             Array.ForEach(_root.Where(p => p.Key is not (VIEWS or ACCESSORS or ANIMATIONS)).ToArray(), pair =>
             {
@@ -50,7 +50,7 @@ internal sealed class MotionGlbWriter : IDisposable
             });
             Extend(VIEWS, (field, _) =>
             {
-                writer.WriteNumber(BUFFER, ZERO);
+                writer.WriteNumber(BUFFER, EMBEDDED_BUFFER);
                 writer.WriteNumber(OFFSET, field.Offset);
                 writer.WriteNumber(LENGTH, field.Length);
             });
@@ -74,7 +74,7 @@ internal sealed class MotionGlbWriter : IDisposable
             {
                 writer.WriteStartArray(property);
                 Array.ForEach(_root[property]!.AsArray().ToArray(), entry => JsonSerializer.Serialize(writer, entry));
-                var index = ZERO;
+                var index = FIRST_FIELD;
                 _fields.ForEach(field =>
                 {
                     writer.WriteStartObject();

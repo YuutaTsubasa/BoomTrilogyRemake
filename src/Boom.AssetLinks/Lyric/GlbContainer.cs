@@ -6,9 +6,9 @@ internal static class GlbContainer
 {
     private const int WORD = sizeof(int), HEADER = 12, CHUNK_HEADER = 8, MAGIC = 0x46546C67, VERSION = 2;
     private const int JSON = 0x4E4F534A, BIN = 0x004E4942;
-    private const byte SPACE = 0x20, ZERO = 0;
+    private const byte SPACE = 0x20, BINARY_PADDING = 0;
 
-    public static void Align(MemoryStream stream, byte padding = ZERO)
+    public static void Align(MemoryStream stream, byte padding = BINARY_PADDING)
     {
         var count = (int)((WORD - stream.Length % WORD) % WORD);
         stream.Write(Enumerable.Repeat(padding, count).ToArray());

@@ -57,8 +57,8 @@ public sealed class CryVisibleMeshChecks
         _Word(ranges, WORD, ONE); _Word(ranges, SUB_HEADER + WORD, THREE); _Word(ranges, SUB_HEADER + SLOT_AT, SLOT);
         var positions = Stream(VECTOR);
         _Float(positions, HEADER + VECTOR, ONE); _Float(positions, HEADER + TWO * VECTOR + WORD, ONE);
-        var uv = Stream(WORD + WORD);
-        _Float(uv, HEADER + WORD + WORD, ONE);
+        var uv = Stream(VECTOR);
+        _Float(uv, HEADER + VECTOR, ONE);
         var elements = Stream(width);
         var normals = Stream(VECTOR);
         Array.ForEach(Enumerable.Range(ZERO, THREE).ToArray(), i =>

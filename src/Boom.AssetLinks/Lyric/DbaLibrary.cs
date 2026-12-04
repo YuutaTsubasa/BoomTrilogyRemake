@@ -7,7 +7,9 @@ public sealed partial class DbaLibrary
     private sealed record Track(int Count, int Format, int Offset);
 
     private const uint CONTROLLER = 0xcccc000d;
-    private const int VERSION = 0x905, ZERO = 0, ONE = 1, TWO = 2, THREE = 3, FOUR = 4, WORD = sizeof(int), HALF = sizeof(ushort);
+    private const int VERSION = 0x905, FIRST = 0, EMPTY = 0, SINGLE_CONTROLLER = 1, WORD = sizeof(int), HALF = sizeof(ushort);
+    private const int POSITION_TIME = 4, POSITION_VALUE = 8, ROTATION_TIME = 12, ROTATION_VALUE = 16;
+    private const float UNIT_FRAME = 1f;
     private const int COUNTS = 4 * WORD, TIME_FORMATS = 7, VALUE_FORMATS = 9, ALIGN = 4;
     private const int MOTION = 132, FRAME_TICKS = 8, TICK_SECONDS = 12, START_FRAME = 16, END_FRAME = 20, RECORD = 20;
     private readonly CryModelChunk _chunk;
@@ -18,11 +20,11 @@ public sealed partial class DbaLibrary
     public DbaLibrary(ReadOnlyMemory<byte> bytes)
     {
         var controllers = CryModelChunks.Read(bytes).Values.Where(c => c.Type == CONTROLLER && c.Version == VERSION).ToArray();
-        if (controllers.Length != ONE)
+        if (controllers.Length != SINGLE_CONTROLLER)
             throw new InvalidDataException("Expected a single Wii U animation controller version 0x905.");
 
         _chunk = controllers.Single();
-        var at = ZERO;
+        var at = FIRST;
         var positions = Count();
         var rotations = Count();
         var times = Count();
@@ -39,11 +41,11 @@ public sealed partial class DbaLibrary
         if (clips > (_chunk.Data.Length - at) / (MOTION + HALF + HALF + HALF))
             throw new InvalidDataException("Too many Wii U animation clips.");
 
-        Clips = Enumerable.Range(ZERO, clips).Select(_ => Clip()).ToArray();
+        Clips = Enumerable.Range(FIRST, clips).Select(_ => Clip()).ToArray();
 
         int Take(int length)
         {
-            if (length < ZERO || length > _chunk.Data.Length - at)
+            if (length < EMPTY || length > _chunk.Data.Length - at)
                 throw new InvalidDataException("Truncated Wii U animation database.");
 
             var start = at;
@@ -54,7 +56,7 @@ public sealed partial class DbaLibrary
         int Count()
         {
             var value = _chunk.Int(Take(WORD));
-            if (value < ZERO)
+            if (value < EMPTY)
                 throw new InvalidDataException("Negative Wii U animation count.");
 
             return value;
@@ -65,13 +67,13 @@ public sealed partial class DbaLibrary
             if (count > (_chunk.Data.Length - at) / HALF)
                 throw new InvalidDataException("Truncated Wii U animation table.");
 
-            var sizes = Enumerable.Range(ZERO, count).Select(_ => _chunk.UInt16(Take(HALF))).ToArray();
-            var frequencies = Enumerable.Range(ZERO, formats).Select(_ => Count()).ToArray();
+            var sizes = Enumerable.Range(FIRST, count).Select(_ => _chunk.UInt16(Take(HALF))).ToArray();
+            var frequencies = Enumerable.Range(FIRST, formats).Select(_ => Count()).ToArray();
             if (frequencies.Sum(f => (long)f) != count)
                 throw new InvalidDataException("Wii U animation format counts disagree.");
 
             return frequencies.SelectMany((amount, format) => Enumerable.Repeat(format, amount))
-                .Select((format, index) => new Track(sizes[index], format, ZERO)).ToArray();
+                .Select((format, index) => new Track(sizes[index], format, FIRST)).ToArray();
         }
 
         Track[] Offsets(Track[] tracks) => tracks.Select(t => t with { Offset = Count() }).ToArray();
@@ -81,10 +83,10 @@ public sealed partial class DbaLibrary
             var length = _chunk.UInt16(Take(HALF));
             var path = Encoding.UTF8.GetString(_chunk.Data.Span.Slice(Take(length), length));
             var motion = Take(MOTION);
-            var rate = ONE / (_chunk.Int(motion + FRAME_TICKS) * _chunk.Float(motion + TICK_SECONDS));
+            var rate = UNIT_FRAME / (_chunk.Int(motion + FRAME_TICKS) * _chunk.Float(motion + TICK_SECONDS));
             var start = _chunk.Int(motion + START_FRAME);
             var end = _chunk.Int(motion + END_FRAME);
-            if (end < start || (long)end - start > int.MaxValue || !float.IsFinite(rate) || rate <= ZERO)
+            if (end < start || (long)end - start > int.MaxValue || !float.IsFinite(rate) || rate <= EMPTY)
                 throw new InvalidDataException($"Invalid Wii U animation {path}.");
 
             Take(_chunk.UInt16(Take(HALF)));
@@ -96,22 +98,22 @@ public sealed partial class DbaLibrary
 
     private PoseClip _Decode(int first, int count, int start, int end)
     {
-        var tracks = Enumerable.Range(ZERO, count).Aggregate(new Dictionary<uint, JointTracks>(), (result, i) =>
+        var tracks = Enumerable.Range(FIRST, count).Aggregate(new Dictionary<uint, JointTracks>(), (result, i) =>
         {
             var at = first + i * RECORD;
             var joint = unchecked((uint)_chunk.Int(at));
-            var translation = Keys(_chunk.Int(at + WORD), _chunk.Int(at + WORD * TWO), _positions, false);
-            var rotation = Keys(_chunk.Int(at + WORD * THREE), _chunk.Int(at + WORD * FOUR), _rotations, true);
+            var translation = Keys(_chunk.Int(at + POSITION_TIME), _chunk.Int(at + POSITION_VALUE), _positions, false);
+            var rotation = Keys(_chunk.Int(at + ROTATION_TIME), _chunk.Int(at + ROTATION_VALUE), _rotations, true);
             if (!result.TryAdd(joint, new(translation, rotation)))
                 throw new InvalidDataException($"Duplicate joint in Wii U animation: {joint}.");
 
             return result;
         });
-        return new(ZERO, end - start, tracks);
+        return new(FIRST, end - start, tracks);
 
         KeyTrack? Keys(int timeIndex, int valueIndex, Track[] values, bool rotation)
         {
-            if (valueIndex < ZERO || timeIndex < ZERO)
+            if (valueIndex < FIRST || timeIndex < FIRST)
                 return null;
 
             if (timeIndex >= _times.Length || valueIndex >= values.Length)
@@ -119,7 +121,7 @@ public sealed partial class DbaLibrary
 
             var track = values[valueIndex];
             var frames = _Frames(_times[timeIndex]);
-            if (frames.Length == ZERO || frames.Length != track.Count)
+            if (frames.Length == EMPTY || frames.Length != track.Count)
                 throw new InvalidDataException("Inconsistent Wii U animation key counts.");
 
             return new(frames.Select(f => (float)((long)f - start)).ToArray(), _Values(track, rotation));
