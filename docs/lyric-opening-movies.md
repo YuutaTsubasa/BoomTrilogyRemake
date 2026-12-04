@@ -44,3 +44,14 @@ dotnet run --project src/Boom.AssetLinks -- import-wux <image.wux> <disc-key-fil
 ## 原版字幕
 
 四張 `rol.movie.*.captions.en` 配方會從英文在地化封存檔讀取原版 BCSV 字串與逐格時間表，再以同一支 Bink 影片標頭的幀率換算成毫秒。使用與影片相同的 `import-wux` 命令，將配方改成 `assets/links/rol.movie.intro.captions.en.asset.json`，即可輸出讓離線播放器讀取的字幕 JSON。英文四段依序有 7、2、5、2 條非空字幕。其他語言可複用配方，改用個別的 ID 和 `French`、`German`、`Italian`、`Japanese` 或 `Spanish` selector。
+
+## 在遊戲視窗播放
+
+將 `rol.movie.intro`、`rol.movie.intro.captions.en` 與 `assets/share.json` 的字型打入本機包。從選單選擇《Rise of Lyric》的空存檔，開場會在同一視窗依 16:9 播放，英文字幕疊在畫面下方。預設配音為英文。Enter、Space 或 Esc 可略過。
+
+```sh
+Boom.Player opening <bundle.assets.zip> rol fr
+Boom.Player opening-preview <bundle.assets.zip> rol 250 <frame.png>
+```
+
+`opening` 的配音參數接受 `en`、`fr`、`de`、`it`、`es`，音訊讀取 MP4 的對應語言標籤。這個播放入口使用打包的英文字幕。
