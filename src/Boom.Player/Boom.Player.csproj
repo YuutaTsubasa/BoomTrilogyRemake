@@ -8,6 +8,7 @@
     <Content Include="$(BoomFfmpegLicense)" Condition="'$(BoomFfmpegLicense)' != ''" Link="licenses/FFmpeg-LICENSE.txt" CopyToPublishDirectory="Always" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Boom.Display.Checks" />
     <ProjectReference Include="../Boom.Assets/Boom.Assets.csproj" />
     <ProjectReference Include="../Boom.Display/Boom.Display.csproj" />
     <ProjectReference Include="../Boom.Engine/Boom.Engine.csproj" />
