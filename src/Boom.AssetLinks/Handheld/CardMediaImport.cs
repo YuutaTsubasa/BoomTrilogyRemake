@@ -13,6 +13,9 @@ internal static class CardMediaImport
     public static AssetLink Recipe(string recipe, bool waveOnly)
     {
         var link = RecipeDirectory.ReadFile(recipe);
+        if (!waveOnly && link.Kind == AssetKind.LevelIndex)
+            return link;
+
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
@@ -75,6 +78,13 @@ internal static class CardMediaImport
             var project = new FevEventProject(card.Read(link.Source, _Metadata));
             var source = project.Read(link.Parameters.Selector!);
             return new PcmEvent(link.Parameters.WaveId!, source.Bank, source.Sample, source.Mode).Write;
+        }
+
+        if (link.Kind == AssetKind.LevelIndex)
+        {
+            var listing = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
+            var directory = CardLevelDirectory.Read(card, listing);
+            return output => JsonSerializer.Serialize(output, directory, AssetLink.JSON);
         }
 
         var wave = _Wave(card, link);
