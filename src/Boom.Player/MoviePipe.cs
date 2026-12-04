@@ -6,6 +6,7 @@ namespace Boom.Remake.Player;
 internal sealed class MoviePipe : IDisposable
 {
     private const string FFMPEG = "ffmpeg";
+    private const string WINDOWS_DECODER = "ffmpeg.exe";
     private const int OK = 0;
     private const string OUTPUT = "pipe:1";
     private static readonly string[] INPUT = ["-nostdin", "-v", "error", "-threads", "1", "-protocol_whitelist", "file,pipe", "-f", "mov", "-i"];
@@ -16,13 +17,14 @@ internal sealed class MoviePipe : IDisposable
 
     public MoviePipe(string input, string[] options)
     {
-        var info = new ProcessStartInfo(FFMPEG)
+        var packaged = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? WINDOWS_DECODER : FFMPEG);
+        var info = new ProcessStartInfo(File.Exists(packaged) ? packaged : FFMPEG)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
         Array.ForEach<string>([..INPUT, input, ..options, OUTPUT], info.ArgumentList.Add);
         try { _process = Process.Start(info) ?? throw new IOException("Could not open the FFmpeg movie decoder."); }
-        catch (Win32Exception e) { throw new IOException("Opening movie playback requires FFmpeg on PATH.", e); }
+        catch (Win32Exception e) { throw new IOException($"Could not start movie decoder '{info.FileName}'. Place FFmpeg beside the player or install it on PATH.", e); }
         _error = _process.StandardError.ReadToEndAsync();
     }
 

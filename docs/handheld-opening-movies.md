@@ -22,4 +22,12 @@ Boom.Player opening <bundle> sc
 Boom.Player opening-preview <bundle> fi 150 <output.png>
 ```
 
-播放與截圖從本機包讀取影片、英語字幕和字型，影片解碼使用 PATH 上的 FFmpeg。影片保留原始長寬比，在下方留黑邊顯示角色字幕。現在播放音軌索引 0，與實驗版英語開場一致。MP4 其餘五條 AAC 仍保持原始順序，語系標籤為 `und`。
+播放與截圖從本機包讀取影片、英語字幕和字型，優先使用播放器同目錄的 FFmpeg。該檔案不存在時，會從系統尋找 FFmpeg。影片保留原始長寬比，在下方留黑邊顯示角色字幕。現在播放音軌索引 0，與實驗版英語開場一致。MP4 其餘五條 AAC 仍保持原始順序，語系標籤為 `und`。
+
+在 Windows 上製作本機離線播放器時，可將獨立執行的 FFmpeg 和該版本的授權檔一併放入發布目錄。以下範例使用已解壓縮的 Windows 靜態版。
+
+```powershell
+$decoder = (Get-Command ffmpeg.exe).Source
+$licenseFile = Join-Path (Split-Path (Split-Path $decoder)) LICENSE
+dotnet publish src/Boom.Player -c Release -r win-x64 --self-contained true "-p:BoomFfmpeg=$decoder" "-p:BoomFfmpegLicense=$licenseFile" -o artifacts/player
+```
