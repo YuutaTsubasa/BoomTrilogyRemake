@@ -13,16 +13,27 @@ internal sealed class BundledSaveProgress
     {
         Array.ForEach(MenuGame.ALL, game =>
         {
-            if (!bundle.TryRead(game.Id + INDEX, out var bytes))
-                return;
-
-            var index = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(bytes);
-            if (index is null || index.Values.Any(items => items == null))
-                throw new InvalidDataException("Invalid bundled stage treasure index.");
-
-            _indices.Add(game.SaveKey, index);
+            var index = Optional<Dictionary<string, string>>(bundle, game.Id + INDEX);
+            if (index != null)
+                _indices.Add(game.SaveKey, index);
         });
     }
 
     public SaveCardProgress? Read(SaveSlotFiles slot) => SaveCardProgress.Read(slot, _indices.GetValueOrDefault(slot.GameKey));
+
+    internal static Dictionary<string, T>? Optional<T>(LocalBundleReader bundle, string id) where T : class
+    {
+        try
+        {
+            if (!bundle.TryRead(id, out var bytes))
+                return null;
+
+            var values = JsonSerializer.Deserialize<Dictionary<string, T>>(bytes);
+            return values?.Values.All(value => value != null) == true ? values : null;
+        }
+        catch (Exception error) when (error is JsonException or IOException or InvalidDataException)
+        {
+            return null;
+        }
+    }
 }
