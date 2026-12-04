@@ -186,19 +186,22 @@ internal sealed class BundleArchive : IDisposable
         }
 
         using var stream = entry.Open();
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var blocks = (int)(item.Length / buffer.Length);
+        using var hash = SHA256.Create();
+        using var writer = new CryptoStream(destination, hash, CryptoStreamMode.Write, leaveOpen: true);
+        var remaining = ConvertedGlb.Matches(item.Id, item.Format)
+            ? ConvertedGlb.CopyMetadata(item.Id, stream, item.Length, writer) : item.Length;
+        var blocks = (int)(remaining / buffer.Length);
         Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
-        Append((int)(item.Length % buffer.Length));
+        Append((int)(remaining % buffer.Length));
         _ExpectEnd(stream, entry.FullName);
-        _CheckDigest(item, hash.GetHashAndReset());
+        writer.FlushFinalBlock();
+        _CheckDigest(item, hash.Hash!);
 
         void Append(int size)
         {
             var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
-            hash.AppendData(bytes);
-            destination.Write(bytes);
+            writer.Write(bytes);
         }
     }
 
@@ -208,6 +211,11 @@ internal sealed class BundleArchive : IDisposable
         _CheckDigest(item, SHA256.HashData(content));
         if (ConvertedJson.Matches(item.Id, item.Format))
             ConvertedJson.Validate(item.Id, content);
+        else if (ConvertedGlb.Matches(item.Id, item.Format))
+        {
+            using var stream = new MemoryStream(content, writable: false);
+            ConvertedGlb.CopyMetadata(item.Id, stream, content.Length, Stream.Null);
+        }
         return content;
     }
 
