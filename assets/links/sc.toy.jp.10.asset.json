@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.toy.jp.10",
+  "game": "sc",
+  "kind": "toy-model",
+  "source": "/Levels/Frontend/Toys/JP/Toy10/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {}
+}
