@@ -10,12 +10,13 @@ namespace Boom.Checks;
 public sealed partial class LyricGeometryChecks
 {
     [TestMethod]
-    [DataRow(0)]
-    [DataRow(128 * 1024)]
-    public void OfflinePackingAndVerificationRejectAnOutOfBoundsViewWithAMatchingDigest(int minimumJsonLength)
+    [DataRow(0, BUFFER_BYTES)]
+    [DataRow(128 * 1024, BUFFER_BYTES)]
+    [DataRow(0, 4 * 1024 * 1024)]
+    public void OfflinePackingAndVerificationRejectAnOutOfBoundsViewWithAMatchingDigest(int minimumJsonLength, int binaryLength)
     {
         const string ID = "rol.scene.lyrics-tomb", EXT = ".glb", INDEX = "catalog.json";
-        const string RECIPE = ID + ".asset.json", ORIGINAL = "\"byteOffset\":96", OUTSIDE = "\"byteOffset\":102";
+        const string RECIPE = ID + ".asset.json", ORIGINAL = "\"byteOffset\":96", OFFSET = "\"byteOffset\":";
         const string PACK = "pack-local", ARCHIVE = "test.assets.zip", RECIPES = "recipes", APP = "Boom.AssetLinks.dll";
         const string DATA = "data/", ITEMS = "items", SHA = "sha256", LENGTH = "length";
         var directory = Directory.CreateTempSubdirectory();
@@ -27,13 +28,20 @@ public sealed partial class LyricGeometryChecks
             CheckProcess Pack() => CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP),
                 PACK, directory.FullName, directory.FullName, output);
 
-            var document = DOCUMENT.PadRight(minimumJsonLength);
-            File.WriteAllBytes(source, _File(document));
+            const string EXTENT = "\"byteLength\":", ALLOCATION_MESSAGE = "Verification allocated {0} bytes for a {1}-byte binary chunk.";
+            var document = DOCUMENT.Replace(EXTENT + BUFFER_BYTES, EXTENT + binaryLength, StringComparison.Ordinal).PadRight(minimumJsonLength);
+            File.WriteAllBytes(source, _File(document, binaryLength));
             Pack().ExpectExit(FIRST);
             using (var reader = new LocalBundleReader(output))
+            {
+                var start = GC.GetAllocatedBytesForCurrentThread();
                 reader.Verify();
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+                if (binaryLength > BUFFER_BYTES)
+                    Assert.IsTrue(allocated < binaryLength, string.Format(ALLOCATION_MESSAGE, allocated, binaryLength));
+            }
             var previous = File.ReadAllBytes(output);
-            var invalid = _File(document.Replace(ORIGINAL, OUTSIDE, StringComparison.Ordinal));
+            var invalid = _File(document.Replace(ORIGINAL, OFFSET + binaryLength, StringComparison.Ordinal), binaryLength);
             File.WriteAllBytes(source, invalid);
             var failed = Pack();
             failed.ExpectExit(SECOND);

@@ -21,44 +21,84 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
     public ReadOnlyMemory<byte> Binary { get; } = binary;
     public JsonElement Root { get; } = root;
 
-    public static void Validate(string name, ReadOnlyMemory<byte> bytes)
+    public static void CopyValidated(string name, Stream input, int totalLength, Stream output)
     {
-        try
-        {
-            Open(name, bytes, data =>
-            {
-                Array.ForEach(data._views, view => data._View(view));
-                return true;
-            });
-        }
-        catch (InvalidDataException error) { throw new InvalidDataException($"Invalid GLB {name}: {error.Message}", error); }
+        try { _CopyValidated(name, input, totalLength, output); }
+        catch (Exception error) when (error is InvalidDataException or EndOfStreamException)
+        { throw new InvalidDataException($"Invalid GLB {name}: {error.Message}", error); }
     }
 
     public static T Open<T>(string name, ReadOnlyMemory<byte> bytes, Func<GlbData, T> decode)
     {
-        int Word(int at) => BinaryPrimitives.ReadInt32LittleEndian(bytes.Span[at..]);
-        if (bytes.Length < HEADER + CHUNK_HEADER || Word(START) != MAGIC || Word(WORD) != VERSION
-            || Word(TOTAL_LENGTH_AT) != bytes.Length || Word(JSON_TAG_AT) != JSON || Word(JSON_LENGTH_AT) < START
-            || Word(JSON_LENGTH_AT) > bytes.Length - HEADER - CHUNK_HEADER)
+        var jsonLength = _JsonLength(name, bytes.Span, bytes.Length);
+        var end = HEADER + jsonLength;
+        var chunkLength = _ChunkLength(name, bytes.Span[end..], bytes.Length - end - CHUNK_HEADER);
+        return _WithDocument(name, bytes.Slice(HEADER, jsonLength), chunkLength,
+            (root, length) => decode(new(root, bytes.Slice(end + CHUNK_HEADER, length))));
+    }
+
+    private static void _CopyValidated(string name, Stream input, int totalLength, Stream output)
+    {
+        Span<byte> header = stackalloc byte[HEADER];
+        input.ReadExactly(header);
+        var json = new byte[_JsonLength(name, header, totalLength)];
+        input.ReadExactly(json);
+        Span<byte> chunk = stackalloc byte[CHUNK_HEADER];
+        input.ReadExactly(chunk);
+        var chunkLength = _ChunkLength(name, chunk, totalLength - HEADER - json.Length - CHUNK_HEADER);
+        _WithDocument(name, json, chunkLength, (root, length) =>
+        {
+            _ = root.GetProperty(ACCESSORS).GetArrayLength();
+            Array.ForEach(root.GetProperty(BUFFER_VIEWS).EnumerateArray().ToArray(), view => _ViewRange(view, length));
+            return true;
+        });
+        output.Write(header);
+        output.Write(json);
+        output.Write(chunk);
+        const int COPY_BYTES = 64 * 1024;
+        var buffer = new byte[Math.Min(COPY_BYTES, chunkLength)];
+        void CopyBlock(int size)
+        {
+            var block = buffer.AsSpan(START, size);
+            input.ReadExactly(block);
+            output.Write(block);
+        }
+        Enumerable.Range(START, chunkLength / COPY_BYTES).ToList().ForEach(_ => CopyBlock(COPY_BYTES));
+        CopyBlock(chunkLength % COPY_BYTES);
+        if (input.ReadByte() >= START)
+            throw new InvalidDataException("Trailing GLB data: " + name);
+    }
+
+    private static int _JsonLength(string name, ReadOnlySpan<byte> header, int total)
+    {
+        if (total < HEADER + CHUNK_HEADER || BinaryPrimitives.ReadInt32LittleEndian(header) != MAGIC
+            || BinaryPrimitives.ReadInt32LittleEndian(header[WORD..]) != VERSION
+            || BinaryPrimitives.ReadInt32LittleEndian(header[TOTAL_LENGTH_AT..]) != total
+            || BinaryPrimitives.ReadInt32LittleEndian(header[JSON_TAG_AT..]) != JSON)
             throw new InvalidDataException("Invalid GLB header: " + name);
 
-        var end = HEADER + Word(JSON_LENGTH_AT);
-        if (Word(end + WORD) != BIN || Word(end) != bytes.Length - end - CHUNK_HEADER)
-            throw new InvalidDataException("Invalid GLB binary chunk: " + name);
+        var length = BinaryPrimitives.ReadInt32LittleEndian(header[JSON_LENGTH_AT..]);
+        return length >= START && length <= total - HEADER - CHUNK_HEADER ? length : throw new InvalidDataException("Invalid GLB JSON length: " + name);
+    }
 
+    private static int _ChunkLength(string name, ReadOnlySpan<byte> chunk, int expected) =>
+        BinaryPrimitives.ReadInt32LittleEndian(chunk[WORD..]) == BIN && BinaryPrimitives.ReadInt32LittleEndian(chunk) == expected
+            ? expected : throw new InvalidDataException("Invalid GLB binary chunk: " + name);
+
+    private static T _WithDocument<T>(string name, ReadOnlyMemory<byte> json, int chunkLength, Func<JsonElement, int, T> decode)
+    {
         try
         {
-            using var document = JsonDocument.Parse(bytes.Slice(HEADER, Word(JSON_LENGTH_AT)));
+            using var document = JsonDocument.Parse(json);
             var buffers = document.RootElement.GetProperty(BUFFERS);
             if (buffers.GetArrayLength() != EMBEDDED_BUFFERS || buffers[START].TryGetProperty(URI, out _))
                 throw new InvalidDataException("Expected one embedded GLB buffer.");
 
             var length = buffers[START].GetProperty(LENGTH_BYTES).GetInt32();
-            var payload = bytes[(end + CHUNK_HEADER)..];
-            if (length < START || length > payload.Length || payload.Length - length >= WORD)
+            if (length < START || length > chunkLength || chunkLength - length >= WORD)
                 throw new InvalidDataException("GLB buffer length does not match its chunk.");
 
-            return decode(new(document.RootElement, payload[..length]));
+            return decode(document.RootElement, length);
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException
             or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException)
@@ -69,15 +109,19 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
 
     public int Count(JsonElement index) => _accessors[index.GetInt32()].GetProperty(COUNT).GetInt32();
 
-    public ReadOnlyMemory<byte> View(int index) => _View(_views[index]);
+    public ReadOnlyMemory<byte> View(int index) => Binary[_ViewRange(_views[index], Binary.Length)];
 
-    private ReadOnlyMemory<byte> _View(JsonElement view)
+    private static Range _ViewRange(JsonElement view, int bufferLength)
     {
         if (view.GetProperty(BUFFER).GetInt32() != START)
             throw new InvalidDataException("Expected an embedded GLB buffer.");
 
         var offset = view.TryGetProperty(OFFSET, out var value) ? value.GetInt32() : START;
-        return Binary.Slice(offset, view.GetProperty(LENGTH_BYTES).GetInt32());
+        var length = view.GetProperty(LENGTH_BYTES).GetInt32();
+        if (offset < START || length < START || offset > bufferLength - length)
+            throw new InvalidDataException("GLB buffer view exceeds its embedded buffer.");
+
+        return offset..(offset + length);
     }
 
     public T[] Read<T>(JsonElement index, string type, int component, int count) where T : unmanaged =>

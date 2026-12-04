@@ -70,12 +70,7 @@ internal static class AssetBundleWriter
         using var digest = SHA256.Create();
         using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
         if (format == AssetFormat.Glb && AssetLink.IsReserved(id))
-        {
-            var bytes = new byte[checked((int)source.Length)];
-            source.ReadExactly(bytes);
-            GlbData.Validate(id, bytes);
-            writer.Write(bytes);
-        }
+            GlbData.CopyValidated(id, source, checked((int)source.Length), writer);
         else
             source.CopyTo(writer);
         writer.FlushFinalBlock();

@@ -72,7 +72,7 @@ internal sealed class BundleArchive : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
-            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            Array.ForEach(_catalog.Items, item => _CopyVerified(_archive, item, buffer, Stream.Null));
             return _catalog;
         }
     }
@@ -166,27 +166,33 @@ internal sealed class BundleArchive : IDisposable
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
-    private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
+    private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
-        var model = item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id) ? new byte[checked((int)item.Length)] : null;
         using var stream = entry.Open();
+        if (item.Format == AssetFormat.Glb && AssetLink.IsReserved(item.Id))
+        {
+            using var digest = SHA256.Create();
+            using var sink = new CryptoStream(destination, digest, CryptoStreamMode.Write, leaveOpen: true);
+            GlbData.CopyValidated(item.Id, stream, checked((int)item.Length), sink);
+            sink.FlushFinalBlock();
+            _CheckDigest(item, digest.Hash!);
+            return;
+        }
+
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var blocks = (int)(item.Length / buffer.Length);
-        Enumerable.Range(START, blocks).ToList().ForEach(block => Append(block, buffer.Length));
-        Append(blocks, (int)(item.Length % buffer.Length));
+        Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
+        Append((int)(item.Length % buffer.Length));
         _ExpectEnd(stream, entry.FullName);
         _CheckDigest(item, hash.GetHashAndReset());
-        if (model == null)
-            return;
 
-        GlbData.Validate(item.Id, model);
-
-        void Append(int block, int size)
+        void Append(int size)
         {
-            var bytes = model == null ? buffer.AsSpan(START, size) : model.AsSpan(block * buffer.Length, size);
+            var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
+            destination.Write(bytes);
         }
     }
 
