@@ -32,6 +32,8 @@ public sealed class MenuSaveSlots
         {
             if (current.Page == MenuPage.Slots && input is MenuInput.Confirm or MenuInput.Delete)
             {
+                if (input == MenuInput.Delete && current.Question == FileQuestion.None && occupied)
+                    _fingerprint = slot.Fingerprint();
                 var changed = _Refresh(current.Game, current.Slot);
                 occupied = Occupied[current.Game][current.Slot];
                 if (changed && (current.Question == FileQuestion.None || input == MenuInput.Confirm && current.Yes))
@@ -45,8 +47,6 @@ public sealed class MenuSaveSlots
                 Array.ForEach(SLOT_INDICES, index => _Refresh(next.Game, index));
             else if (next.Page == MenuPage.Slots && current.Slot != next.Slot)
                 _Refresh(next.Game, next.Slot);
-            if (current.Question == FileQuestion.None && next.Question == FileQuestion.Delete)
-                _fingerprint = slot.Fingerprint();
             if (next.Page == MenuPage.RemoveFile)
             {
                 if (_fingerprint is null || slot.Archive(_fingerprint) is null)
