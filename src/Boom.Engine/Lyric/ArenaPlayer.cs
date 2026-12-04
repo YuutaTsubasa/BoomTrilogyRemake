@@ -6,6 +6,7 @@ public interface IArenaPlayerTerrain : IArenaTerrain
 {
     Vector3 Slide(Vector3 start, Vector3 destination, float bodyHeight);
     float? Ceiling(Vector3 feet, float minimum, float maximum);
+    ClimbHold? ClimbableWall(Vector3 origin, Vector3 ray) => null;
 }
 
 public readonly record struct ArenaInput(float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false)
@@ -14,7 +15,7 @@ public readonly record struct ArenaInput(float Forward, float Side, float Turn, 
     public bool NextHero { get; init; }
 }
 
-public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
+public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
 {
     internal const float REST = 0f;
     public const float GLIDE_DESCENT = -2.85f;
@@ -23,6 +24,7 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
     public LyricHero Hero { get; init; }
     public bool TripleJumpUsed { get; init; }
     public bool Gliding { get; init; }
+    public ClimbHold? Climbing { get; init; }
     private const float STEP = 1f / RoadChase.HERTZ, RUN_SPEED = 10f, TURN_SPEED = 2.3f, JUMP_SPEED = 9f, FALL_ACCELERATION = 25f, SLAM_SPEED = 24f;
     private const float STEP_UP = .6f, STEP_DOWN = .8f, SONIC_HEIGHT = 1.05f, HEAD = 1.45f, FULL = 1f, ZERO = 0f;
 
@@ -30,6 +32,9 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
     {
         if (!float.IsFinite(input.Forward) || !float.IsFinite(input.Side) || !float.IsFinite(input.Turn))
             throw new ArgumentException("Arena movement axes must be finite.", nameof(input));
+
+        if (Climbing is {} hold)
+            return _Climb(hold, input, terrain);
 
         var heading = Heading + Math.Clamp(input.Turn, -FULL, FULL) * TURN_SPEED * STEP;
         var forward = new Vector2(MathF.Sin(heading), MathF.Cos(heading));
@@ -41,6 +46,9 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
         var airJump = input.Jump && !Grounded && (!AirJumpUsed || amy && !TripleJumpUsed) && !Slamming;
         var vertical = ((input.Jump && Grounded || airJump) ? JUMP_SPEED : FallSpeed) - FALL_ACCELERATION * STEP;
         var slam = Slamming || input.Slam && !Grounded;
+        if (hero == LyricHero.Knuckles && !slam && !input.Jump && _Attach(move, terrain) is {} wall)
+            return _Hold(Feet, wall) with { Hero = hero };
+
         var gliding = hero == LyricHero.Tails && input.HoldJump && !slam && !Grounded && vertical < GLIDE_DESCENT;
         if (gliding)
             vertical = GLIDE_DESCENT;
