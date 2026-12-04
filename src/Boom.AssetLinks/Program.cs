@@ -74,7 +74,7 @@ static void CookLinkedMotion(string recipe, string root, string? rig = null)
     using var input = File.OpenRead(recipe);
     using var output = Console.OpenStandardOutput();
     if (rig == null)
-        LyricHeroCook.Bake(input, ReadSource, DdsPng.Convert, output);
+        LyricHeroCook.Bake(input, ReadSource, DdsPng.Convert, output, material => Console.Error.WriteLine($"{recipe}: missing material {material}. Using the default surface."));
     else
         LyricMotionRecipe.Bake(input, ReadSource, File.ReadAllBytes(rig), output);
 
