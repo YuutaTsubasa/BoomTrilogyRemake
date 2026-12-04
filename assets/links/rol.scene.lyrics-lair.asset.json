@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.lyrics-lair",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/level10_lyricslair.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}

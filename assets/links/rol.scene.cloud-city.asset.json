@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.cloud-city",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/level09_cloudcity.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}

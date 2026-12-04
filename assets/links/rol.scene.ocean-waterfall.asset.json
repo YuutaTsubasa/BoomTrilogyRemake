@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.ocean-waterfall",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/level06_oceanwaterfall.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
