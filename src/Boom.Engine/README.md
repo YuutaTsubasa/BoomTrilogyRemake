@@ -78,3 +78,5 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 要遊玩這場戰鬥，用進場時的金環數和上述計畫建立 `ArenaFight`。每格先移動角色，再將腳底世界座標、普通攻擊輸入、重擊落地狀態與 `IArenaTerrain` 傳入 `Step`。場地提供滑動碰撞、地面高度，以及每個生成點允許追擊的範圍。引擎會處理劍士的追擊、擊退、受擊與金環損失，並將清場事件交給任務。繪圖使用 `Visible` 取得當前波次已完成個別生成延遲的敵人。零環受傷時，回傳的 `Respawn` 交由遊戲還原檢查點。
 
 從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。角色抵達下一個檢查點時可更新 `session.Checkpoint`。戰鬥影片與接續音樂由 `session.Fight` 提供。
+
+`ArenaTerrain` 可直接作為這段場地。將已套用世界變換的碰撞三角形與各生成點的追擊多邊形交給建構子，再用 `Write` 烘焙。遊戲讀回 `ArenaTerrain.Read` 後，就能在本機查詢地面、天花板、牆面和追擊邊界。三角形使用 Z 軸向上的遊戲世界座標，頂點依碰撞面朝向排列。追擊多邊形會自動從最後一點閉合到第一點。
