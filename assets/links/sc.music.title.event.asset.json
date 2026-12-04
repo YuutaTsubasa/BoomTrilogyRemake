@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.music.title.event",
+  "game": "sc",
+  "kind": "sound-event",
+  "source": "/Audio/Music.fev",
+  "format": "json",
+  "parameters": {
+    "selector": "Music_Title",
+    "waveId": "sc.music.title"
+  }
+}

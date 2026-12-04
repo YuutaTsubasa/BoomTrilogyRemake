@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.sfx.ring",
+  "game": "sc",
+  "kind": "sample",
+  "source": "/Audio/Global.fsb",
+  "format": "wav",
+  "parameters": {
+    "selector": "ring_collect_01"
+  }
+}

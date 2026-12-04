@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "rol.menu.background",
+  "game": "rol",
+  "kind": "title-layer",
+  "source": "/content/Sonic_Crytek/Movies/UI/start_press_a_view_bg.bk2",
+  "format": "png",
+  "parameters": {
+    "selector": "title-background",
+    "milliseconds": 2000
+  }
+}

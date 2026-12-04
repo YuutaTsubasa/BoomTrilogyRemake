@@ -1,0 +1,14 @@
+# 掌機開場影片
+
+`sc.movie.intro` 與 `fi.movie.intro` 兩個 Asset Link 分別指向各自卡匣的開場 MOFLEX。使用以下命令在本機匯入 Fire & Ice。Shattered Crystal 請換成其配方及卡匣。
+
+```powershell
+dotnet run --project src/Boom.AssetLinks -- import-cci <card> assets/links/fi.movie.intro.asset.json <media-directory>
+```
+
+影片匯入需要可在命令列執行的 FFmpeg，並具備 Mobiclip 與 MOFLEX ADPCM 解碼、libx264 及 AAC 編碼。轉檔會保留原始尺寸、30 fps 和六條音軌的順序，輸出為 H.264（CRF 18）與 AAC 的 MP4。字幕由獨立的 `movie-captions` 配方供應。打包已轉檔的本機素材時只需要素材目錄與配方。
+
+| 開場 | 原始尺寸 | 影片總幀數 | MP4 時長 |
+| --- | --- | ---: | ---: |
+| Shattered Crystal | 400 × 240 | 2,467 | 82.233 秒 |
+| Fire & Ice | 368 × 224 | 3,529 | 117.633 秒 |

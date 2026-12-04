@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.menu.logo",
+  "game": "sc",
+  "kind": "title-layer",
+  "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "STATIC_TitleHandleEN",
+    "milliseconds": 2000
+  }
+}

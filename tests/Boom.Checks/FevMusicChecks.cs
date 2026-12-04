@@ -13,6 +13,8 @@ public sealed class FevMusicChecks
     private const string PROJECT = "PROJ", STRINGS = "STRR", LEGACY = "LGCY", RIFF = "RIFF", FEV = "FEV ", FMT = "FMT ", LIST = "LIST";
     private const int ZERO = 0, ONE = 1, WORD = sizeof(int), ALIGNMENT = 2, PAIR = 8, BANK_SETTINGS = 20, CATEGORY_SETTINGS = 16;
     private const int SIMPLE = 16, EVENT_HEADER = 234, DEFINITION = 172, WAVE_TRAILER = 12, VERSION = 0x00450000;
+    private const int LOOP_MODE = 186, LOOP_COUNT = 190, INDEFINITE = -1, TWO = 2, NAME_INDEX = 4;
+    private const string OTHER = "SecondEvent";
     private const byte END = 0;
 
     [TestMethod]
@@ -39,17 +41,45 @@ public sealed class FevMusicChecks
         Assert.ThrowsExactly<InvalidDataException>(() => new FevMusicProject(file));
     }
 
-    internal static byte[] Project(string bank = BANK, int type = SIMPLE, int definition = ZERO)
+    [TestMethod]
+    public void SameSampleFollowsEachEventInstance()
+    {
+        var project = new FevEventProject(Project(secondMode: ONE));
+        Assert.AreEqual(new FevSoundEvent(BANK, TRACK, PcmEventMode.Repeat), project.Read(EVENT));
+        Assert.AreEqual(new FevSoundEvent(BANK, TRACK, PcmEventMode.Once), project.Read(OTHER));
+    }
+
+    [TestMethod]
+    [DataRow(2, INDEFINITE)]
+    [DataRow(0, 3)]
+    public void UnsupportedReleaseOrFiniteLoopIsReportedWhenRequested(int mode, int count)
+    {
+        var project = new FevEventProject(Project(mode: mode, loopCount: count));
+        Assert.ThrowsExactly<InvalidDataException>(() => project.Read(EVENT));
+    }
+
+    internal static byte[] Project(string bank = BANK, int type = SIMPLE, int definition = ZERO, int mode = ZERO, int loopCount = INDEFINITE, int? secondMode = null)
     {
         var body = new byte[EVENT_HEADER];
         BinaryPrimitives.WriteInt32LittleEndian(body, type);
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(DEFINITION), checked((ushort)definition));
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(LOOP_MODE), checked((ushort)mode));
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(LOOP_COUNT), loopCount);
+        byte[] records = [.. body, .. Name(MUSIC)];
+        byte[] strings = [.. Int(ONE), .. Int(ZERO), .. Text(EVENT), END];
+        if (secondMode.HasValue)
+        {
+            var second = body.ToArray();
+            BinaryPrimitives.WriteInt32LittleEndian(second.AsSpan(NAME_INDEX), ONE);
+            BinaryPrimitives.WriteUInt16LittleEndian(second.AsSpan(LOOP_MODE), checked((ushort)secondMode.Value));
+            records = [.. records, .. second, .. Name(MUSIC)];
+            strings = [.. Int(TWO), .. Int(ZERO), .. Int(Text(EVENT).Length + ONE), .. Text(EVENT), END, .. Text(OTHER), END];
+        }
         byte[] legacy = [
             .. new byte[PAIR], .. Name(EVENT), .. Int(ONE), .. Int(ONE), .. new byte[BANK_SETTINGS], .. Name(bank),
             .. Name(MASTER), .. new byte[CATEGORY_SETTINGS], .. Int(ONE), .. Name(MUSIC), .. new byte[CATEGORY_SETTINGS], .. Int(ZERO),
-            .. Int(ONE), .. Int(ZERO), .. Int(ZERO), .. Int(ZERO), .. Int(ONE), .. body, .. Name(MUSIC),
+            .. Int(ONE), .. Int(ZERO), .. Int(ZERO), .. Int(ZERO), .. Int(secondMode.HasValue ? TWO : ONE), .. records,
             .. Int(ZERO), .. Int(ONE), .. new byte[PAIR], .. Int(ONE), .. Int(ZERO), .. Int(ZERO), .. Name(PATH), .. new byte[WAVE_TRAILER]];
-        byte[] strings = [.. Int(ONE), .. Int(ZERO), .. Text(EVENT), END];
         byte[] project = [.. Text(PROJECT), .. Chunk(LEGACY, legacy), .. Chunk(STRINGS, strings)];
         byte[] payload = [.. Text(FEV), .. Chunk(FMT, Int(VERSION)), .. Chunk(LIST, project)];
         return [.. Text(RIFF), .. Int(payload.Length), .. payload];

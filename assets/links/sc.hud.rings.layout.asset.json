@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.hud.rings.layout",
+  "game": "sc",
+  "kind": "atlas-layout",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "json",
+  "parameters": {
+    "selector": "STATIC_RingCounter",
+    "entry": "RingSilhouette_C.tga"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.knuckles.model",
+  "game": "sc",
+  "kind": "igc-actor",
+  "source": "/Levels/IGCCharacters/Knuckles/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {
+    "selector": "Knuckles"
+  }
+}

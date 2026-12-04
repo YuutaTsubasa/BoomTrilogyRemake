@@ -48,7 +48,11 @@ C# 匯入器可用 `Boom.Remake.Assets.PcmWaveWriter.Write(destination, sampleRa
 
 遊戲端可用 `PcmWaveReader.Read(bytes)` 讀回已匯入的 WAV，取得取樣率、聲道數、交錯排列的 PCM 樣本和選用的循環區間。它讀取素材管線使用的固定排列（`fmt `、`data`、選用的 `smpl`），會檢查檔案長度、每格位元組數和循環範圍。播放端只需要打包後的 WAV，循環終點和寫入器一樣採用半開區間。
 
-`assets/links` 收錄全部九種轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
+每次拾環用 `PcmPlayback.PlayOnce(wave)` 建立獨立播放位置。標題曲用 `PcmPlayback.Repeat(wave)`，第一次從曲首開始，到達循環終點後回到循環起點。播放端呼叫 `Next(maximumFrames)` 取得一段可直接送入音訊佇列的交錯樣本。參數以完整取樣格計算，每次最多讀到當前區段的末端。需要更多格時繼續讀取，直到填滿佇列或收到空區段。空音檔在兩種模式下都會立即結束。
+
+音訊回呼若要一次填滿緩衝區，可呼叫 `Fill(Span<short> destination)`。提供能容納整數格交錯聲道的獨立緩衝區。回傳值是寫入的格數，單次音效播完時會保留緩衝區剩餘內容，循環播放則會自行跨過循環邊界。`Fill` 與 `Next` 使用同一個播放位置。
+
+`assets/links` 收錄各項轉換的範例。sample 的 selector 依音源庫使用事件名或取樣、曲目名稱。camera、hero 與 particle 的 selector 分別是鏡頭、角色或效果名稱。Wii U texture 的 selector 和 particle 的 entry 是封包內的相對路徑，3DS texture 的 selector 則是單一檔名。副檔名比對忽略大小寫，識別字以及配方中的列舉值區分大小寫。
 
 JSON 欄位名稱採用 camelCase，列舉值採用小寫 kebab-case。兩款 3DS 遊戲的 `level-index` 配方指向關卡清單，`campaign-map` 指向各遊戲自己的地圖定義。兩者均指定 JSON 輸出與空的轉換參數。檢查器會核對來源路徑與所選遊戲是否相符。
 
@@ -112,6 +116,14 @@ dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share art
 C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一次包，再用 `reader.ReadOriginal("ui.library")` 取得 `byte[]`。開包時檢查目錄與所有項目的長度，每次讀取時核對該素材的 SHA-256。ID 只有配方、找不到素材或內容損毀時，命令會以結束碼 1 回報原因到標準錯誤。要核對整包所有素材，請用 `verify-share`。
 
 遊戲端可直接參照 `src/Boom.Assets/Boom.Assets.csproj`。同一個讀取器可供多個執行緒共用，會依序讀取與驗證各項內容。需要預設素材時，可用 `reader.TryReadOriginal(id, out var bytes)`。有效 ID 缺少內容時回傳 `false`，內容損毀或 ID 格式錯誤時會拋出例外。
+
+### 讀取掌機版語系表
+
+`HandheldStringTable.Read(bytes)` 可從記憶體讀取 Shattered Crystal 與 Fire & Ice 的 SSTR 字串表。遊戲的場景資料會以 `$名稱` 指向翻譯文字。呼叫 `table.Resolve(token, fallback)` 可取得對應字串。整個翻譯值若為另一個 `$名稱`，會繼續解析，最多追蹤 32 層。缺少鍵、遇到循環或超過上限時會傳回備用文字。句子中內嵌的按鍵提示會保留給顯示層排版。執行單元測試只需要專案內建的合成資料。
+
+### 讀取掌機版場景腳本
+
+Shattered Crystal 和 Fire & Ice 的關卡與物件腳本使用 N3DS XMLB v4。將單一腳本的位元組傳給 `HandheldScriptReader.Read(bytes)` 可取得所有根節點。節點保留子節點順序及屬性的原始位元組。取用具名屬性時，可寫 `node.Attribute("Name")?.Text`。腳本以雜湊儲存名稱，`HandheldNameHash.Compute(name)` 可用來比對節點種類與屬性鍵。對已知欄位，`ReadInt32(offset)` 與 `ReadSingle(offset)` 分別讀出小端整數與浮點數。
 
 ## C# 風格診斷編號
 
