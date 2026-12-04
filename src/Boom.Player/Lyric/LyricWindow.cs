@@ -56,9 +56,9 @@ public static unsafe class LyricWindow
                 return true;
             }
 
-            var instances = visuals.Frame(renderer, session);
             gpu.Present((commands, target, width, height) =>
             {
+                var instances = visuals.Frame(renderer, session);
                 var (eye, look) = session.Camera;
                 var view = LyricCamera.Look(eye, look, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
