@@ -15,7 +15,7 @@ const string ROAD = "read-lyric-road";
 const string OPENING = "read-lyric-opening";
 const string LAUNCH_PAD = "read-lyric-launch-pad";
 const string CHASE_FILM = "read-lyric-chase-film";
-const string CHASE_RINGS = "read-lyric-rings", CHECKPOINTS = "read-lyric-checkpoints", CROWNS = "read-lyric-crowns";
+const string CHASE_RINGS = "read-lyric-rings", CHECKPOINTS = "read-lyric-checkpoints", CROWNS = "read-lyric-crowns", TUBES = "read-lyric-tubes";
 const string ARENA = "read-lyric-arena";
 const string BATTLE = "read-lyric-battle";
 const string COOK_ARENA = "cook-lyric-arena";
@@ -53,8 +53,9 @@ return args switch
     [LAUNCH_PAD, var mission, var pad] => Report(mission, () => ReadLaunchPad(mission, pad)),
     [CHASE_FILM, var mission, var movie] => Report(mission, () => ReadChaseFilm(mission, movie)),
     [CHASE_RINGS, var mission, .. var layers] => Report(mission, () => ReadChaseRings(mission, layers)),
-    [CHECKPOINTS, var mission] => Report(mission, () => ReadCheckpoints(mission)),
-    [CROWNS, var mission] => Report(mission, () => ReadCrowns(mission)),
+    [CHECKPOINTS, var mission] => Report(mission, () => LevelListing.Checkpoints(mission)),
+    [CROWNS, var mission] => Report(mission, () => LevelListing.Crowns(mission)),
+    [TUBES, var mission] => Report(mission, () => LevelListing.Tubes(mission)),
     [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
     [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
     [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
@@ -102,6 +103,7 @@ static int Usage()
     Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
     Console.Error.WriteLine("Level checkpoints: read-lyric-checkpoints <mission.xml>");
     Console.Error.WriteLine("Level crowns: read-lyric-crowns <mission.xml>");
+    Console.Error.WriteLine("Level tube rides: read-lyric-tubes <mission.xml>");
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
@@ -243,22 +245,6 @@ static void ReadChaseRings(string mission, string[] layers)
     var rings = CryChaseRingImporter.Read(input, layers);
     using var output = Console.OpenStandardOutput();
     rings.Write(output);
-}
-
-static void ReadCheckpoints(string mission)
-{
-    using var input = File.OpenRead(mission);
-    const string SPACE = " ", BOX = "box", SPHERE = "sphere";
-    Array.ForEach([.. CryCheckpointImporter.Read(input)], checkpoint => Console.WriteLine(string.Join(SPACE, (object[])[checkpoint.Number,
-        checkpoint.Name, checkpoint.Spawn, checkpoint.Heading, .. checkpoint.Volumes.Select(volume => volume.Box is {} box
-            ? string.Join(SPACE, BOX, box.Position, box.Min, box.Max) : string.Join(SPACE, SPHERE, volume.Center, volume.Radius))])));
-}
-
-static void ReadCrowns(string mission)
-{
-    using var input = File.OpenRead(mission);
-    const string SPACE = " ";
-    Array.ForEach([.. CryCrownImporter.Read(input)], crown => Console.WriteLine(string.Join(SPACE, crown.Stat, crown.Position)));
 }
 
 static void ReadArena(string mission, string movie)

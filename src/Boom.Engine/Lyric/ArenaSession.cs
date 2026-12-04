@@ -5,22 +5,24 @@ namespace Boom.Remake.Engine.Lyric;
 
 public sealed class ArenaSession
 {
-    private const float PIT_DEPTH = 18f;
+    private const float PIT_DEPTH = 18f, STEP = 1f / RoadChase.HERTZ;
     private const string SONIC = "Sonic";
     private const int START = 0;
     private readonly ArenaBattlePlan _plan;
     private readonly ImmutableArray<LevelCheckpoint> _checkpoints;
     private readonly ImmutableArray<LevelCrown> _crowns;
+    private readonly ImmutableArray<TubeRide> _tubes;
     public ArenaFight Fight { get; }
     public ArenaPlayer Player { get; private set; }
     public Vector3 Checkpoint { get; set; }
     public float CheckpointHeading { get; private set; }
     public int CheckpointNumber { get; private set; } = START;
     public ImmutableHashSet<string> Crowns { get; private set; } = [];
+    public TubeRiding? Riding { get; private set; }
     public bool InputEnabled => Fight.Tick >= _plan.InputLockTicks;
 
     public ArenaSession(ChaseArrival arrival, int rings, ArenaBattlePlan plan, ImmutableArray<LevelCheckpoint> checkpoints = default,
-        ImmutableArray<LevelCrown> crowns = default)
+        ImmutableArray<LevelCrown> crowns = default, ImmutableArray<TubeRide> tubes = default)
     {
         if (!arrival.Hero.Equals(SONIC, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Expected Sonic at the opening arena.");
@@ -28,6 +30,7 @@ public sealed class ArenaSession
         _plan = plan;
         _checkpoints = checkpoints.IsDefault ? [] : checkpoints;
         _crowns = crowns.IsDefault ? [] : crowns;
+        _tubes = tubes.IsDefault ? [] : tubes;
         Fight = new(plan, rings);
         Player = new(arrival.Position, arrival.Heading);
         Checkpoint = arrival.Position;
@@ -35,13 +38,16 @@ public sealed class ArenaSession
     }
 
     public static ArenaSession FromChase(ChaseStory chase, ArenaBattlePlan plan, ImmutableArray<LevelCheckpoint> checkpoints = default,
-        ImmutableArray<LevelCrown> crowns = default) =>
-        new(chase.Arrival ?? throw new InvalidOperationException("The road chase has not reached the arena."), chase.State.Rings.Count, plan, checkpoints, crowns);
+        ImmutableArray<LevelCrown> crowns = default, ImmutableArray<TubeRide> tubes = default) =>
+        new(chase.Arrival ?? throw new InvalidOperationException("The road chase has not reached the arena."), chase.State.Rings.Count, plan, checkpoints, crowns, tubes);
 
     public ArenaFightFrame Step(ArenaInput input, IArenaPlayerTerrain terrain)
     {
         if (Fight.Movie != null || Fight.Music != null)
             return new(new([]), false);
+
+        if (Riding is {} riding)
+            return _Ride(riding, terrain);
 
         if (!InputEnabled)
             input = default;
@@ -54,10 +60,31 @@ public sealed class ArenaSession
         {
             _Reach(next.Feet);
             _Collect(next.Feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
+            _Board(next);
         }
         var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
         Player = frame.Respawn ? new(Checkpoint, CheckpointHeading) : next;
         return fell ? frame with { Respawn = true } : frame;
+    }
+
+    private ArenaFightFrame _Ride(TubeRiding riding, IArenaPlayerTerrain terrain)
+    {
+        var tube = _tubes[riding.Tube];
+        var step = tube.Speed * STEP;
+        var gap = tube.At(riding.Distance) - Player.Feet;
+        var approaching = gap.Length() > step;
+        var distance = approaching ? riding.Distance : Math.Min(riding.Distance + step, tube.Length);
+        var feet = approaching ? Player.Feet + gap * (step / gap.Length()) : tube.At(distance);
+        Player = new(feet, approaching ? Player.Heading : tube.Heading(distance));
+        Riding = !approaching && distance >= tube.Length ? null : riding with { Distance = distance };
+        _Collect(feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
+        return Fight.Step(feet, false, false, terrain);
+    }
+
+    private void _Board(ArenaPlayer player)
+    {
+        var tube = Enumerable.Range(START, _tubes.Length).Where(index => _tubes[index].Boards(player.Feet, player.FallSpeed)).ToArray();
+        Riding = tube is [var index, ..] ? new(index, _tubes[index].Closest(player.Feet)) : null;
     }
 
     private void _Collect(Vector3 pelvis) =>
