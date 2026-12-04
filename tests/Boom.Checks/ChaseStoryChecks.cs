@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using Boom.Remake.Engine.Lyric;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -24,11 +25,13 @@ public sealed class ChaseStoryChecks
         Assert.AreEqual(MUSIC, story.State.Music);
         Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
         Assert.AreEqual(MIDDLE, story.State.Movie);
+        Assert.IsTrue(story.State.Rings.Contains(FIRST));
         Assert.IsFalse(story.FinishMovie(INTRO));
         using var slot = new MemoryStream();
         story.State.Write(slot);
         slot.Position = ZERO;
         var loaded = _Story(ChaseStoryState.Read(slot));
+        Assert.IsTrue(loaded.State.Rings.SetEquals(story.State.Rings));
         Assert.AreEqual(story.Feet, loaded.Feet);
         Assert.IsTrue(loaded.FinishMovie(MIDDLE));
         Array.ForEach(Enumerable.Range(ZERO, TO_ARENA).ToArray(), _ => loaded.Step(default));
@@ -48,6 +51,24 @@ public sealed class ChaseStoryChecks
         Assert.AreSame(end, loaded.State);
     }
 
+    [TestMethod]
+    public void RingNamesKeepOrdinalOrderAndOlderSavesStartWithAnEmptySet()
+    {
+        const string UPPER = "Z-ring", LOWER = "a-ring", RINGS = "rings";
+        var state = _Story().State;
+        using var save = new MemoryStream();
+        (state with { Rings = state.Rings.Union([LOWER, UPPER]) }).Write(save);
+        save.Position = ZERO;
+        var restored = ChaseStoryState.Read(save);
+        Assert.AreEqual(UPPER, restored.Rings.First());
+        Assert.AreEqual(LOWER, restored.Rings.Last());
+        save.Position = ZERO;
+        var old = JsonNode.Parse(save)!.AsObject();
+        old.Remove(RINGS);
+        using var legacy = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old.ToJsonString()));
+        Assert.IsTrue(_Story(ChaseStoryState.Read(legacy)).State.Rings.IsEmpty);
+    }
+
     private static ChaseStory _Story(ChaseStoryState? save = null)
     {
         var first = Road(FIRST, ZERO, LENGTH);
@@ -58,7 +79,8 @@ public sealed class ChaseStoryChecks
         var middle = new ChaseFilmCue(MIDDLE, null, Trigger(NEXT), NEXT);
         var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
         var last = new ChaseFilmCue(LAST, ARENA_MUSIC, Trigger(LENGTH + NEXT), ZERO, arrival);
-        return new(opening, new(opening, first, pad, second), [middle, last], save);
+        var rings = new ChaseRings([new(FIRST, Vector3.UnitY), new(SECOND, Vector3.UnitY * LENGTH)]);
+        return new(opening, new(opening, first, pad, second), [middle, last], save, rings);
 
         static ChaseTrigger Trigger(float y) => new(Vector3.UnitY * y, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
             -Vector3.One * WINDOW, Vector3.One * WINDOW);
