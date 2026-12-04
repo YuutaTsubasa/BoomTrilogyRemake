@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Xml.Linq;
 using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Assets.Lyric;
@@ -14,7 +15,7 @@ internal static class CryChaseArrival
 
     public static ChaseArrival? Read(CryFlowEdge[] edges, CryFlowEdge play, CryMissionScene scene)
     {
-        var fade = edges.FirstOrDefault(edge => edge.From == play.From && edge.Out == play.Out && CryFlowGraph.Kind(edge.To) == FADE && edge.In == OUT)?.To;
+        var fade = Fade(edges, play);
         var cast = edges.FirstOrDefault(edge => edge.From == fade && edge.Out == FADED && CryFlowGraph.Kind(edge.To) == SELECT && edge.In == UPDATE)?.To;
         if (cast == null)
             return null;
@@ -34,4 +35,7 @@ internal static class CryChaseArrival
         var ticks = Math.Max(NEXT_TICK, checked((int)MathF.Ceiling(seconds * RoadChase.HERTZ)));
         return new(beam.Out, placement.Translation, MathF.Atan2(forward.X, forward.Y), ticks);
     }
+
+    public static XElement? Fade(CryFlowEdge[] edges, CryFlowEdge play) => edges.FirstOrDefault(edge => edge.From == play.From
+        && edge.Out == play.Out && CryFlowGraph.Kind(edge.To) == FADE && edge.In == OUT)?.To;
 }

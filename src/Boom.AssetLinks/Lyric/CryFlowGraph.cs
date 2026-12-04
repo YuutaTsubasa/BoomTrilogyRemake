@@ -8,11 +8,15 @@ internal static class CryFlowGraph
 {
     private const string GRAPH = "FlowGraph", ENABLED = "enabled", ON = "1", NODES = "Nodes", NODE = "Node", ID = "Id";
     private const string EDGES = "Edges", EDGE = "Edge", FROM = "nodeOut", TO = "nodeIn", OUT = "portOut", IN = "portIn", CLASS = "Class";
+    private const string FILM = "Animations:PlayBinkFMV", PLAY = "Play", INPUTS = "Inputs", VIDEO = "video";
 
     public static CryFlowEdge[][] Read(CryMissionScene scene) => scene.Entities.Select(entity => entity.Element(GRAPH))
         .Where(graph => (string?)graph?.Attribute(ENABLED) == ON).Select(graph => _Edges(graph!)).ToArray();
 
     public static string? Kind(XElement node) => (string?)node.Attribute(CLASS);
+
+    public static IEnumerable<CryFlowEdge> Plays(CryFlowEdge[] edges, string movie) => edges.Where(edge =>
+        edge.In == PLAY && Kind(edge.To) == FILM && (string?)edge.To.Element(INPUTS)?.Attribute(VIDEO) == movie);
 
     private static CryFlowEdge[] _Edges(XElement graph)
     {
