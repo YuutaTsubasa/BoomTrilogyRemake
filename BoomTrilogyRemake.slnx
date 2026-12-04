@@ -4,8 +4,10 @@
     <Project Path="src/Boom.Analyzers/Boom.Analyzers.csproj" />
     <Project Path="src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
     <Project Path="src/Boom.Assets/Boom.Assets.csproj" />
+    <Project Path="src/Boom.Display/Boom.Display.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Boom.Checks/Boom.Checks.csproj" />
+    <Project Path="tests/Boom.Display.Checks/Boom.Display.Checks.csproj" />
   </Folder>
 </Solution>
