@@ -22,15 +22,11 @@ internal sealed class LyricDiffuseImages(GlbData data)
 
         var texture = data.Root.GetProperty(TEXTURES)[id];
         var images = data.Root.GetProperty(IMAGES);
-        var fallback = images[texture.GetProperty(SOURCE).GetInt32()];
-        var name = fallback.GetProperty(NAME).GetString() ?? throw new InvalidDataException("Unnamed level texture.");
-        var image = fallback;
-        var compressed = false;
-        if (texture.TryGetProperty(EXTENSIONS, out var extensions) && extensions.TryGetProperty(DDS, out var alternate))
-        {
-            image = images[alternate.GetProperty(SOURCE).GetInt32()];
-            compressed = true;
-        }
+        var compressed = texture.TryGetProperty(EXTENSIONS, out var extensions) && extensions.TryGetProperty(DDS, out _);
+        var binding = compressed ? extensions.GetProperty(DDS) : texture;
+        var image = images[binding.GetProperty(SOURCE).GetInt32()];
+        var named = texture.TryGetProperty(SOURCE, out var fallback) ? images[fallback.GetInt32()] : image;
+        var name = named.GetProperty(NAME).GetString() ?? throw new InvalidDataException("Unnamed level texture.");
         if (image.GetProperty(MIME).GetString() != (compressed ? DDS_TYPE : PNG_TYPE))
             throw new InvalidDataException("Unexpected embedded image type in " + name);
 
