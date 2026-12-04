@@ -10,17 +10,17 @@ internal static class ConvertedJson
 
     public static bool Matches(string id, string format) => format == FORMAT && AssetLink.IsReserved(id);
 
+    internal static ReadOnlySpan<byte> Payload(ReadOnlySpan<byte> bytes) =>
+        bytes.StartsWith(Encoding.UTF8.Preamble) ? bytes[Encoding.UTF8.Preamble.Length..] : bytes;
+
     public static void Validate(string id, ReadOnlySpan<byte> bytes)
     {
         if (!Utf8.IsValid(bytes))
             throw new InvalidDataException($"Invalid JSON {id}: expected UTF-8.");
 
-        var preamble = Encoding.UTF8.Preamble;
-        if (bytes.StartsWith(preamble))
-            bytes = bytes[preamble.Length..];
         try
         {
-            var reader = new Utf8JsonReader(bytes);
+            var reader = new Utf8JsonReader(Payload(bytes));
             if (!reader.Read())
                 throw new JsonException("Expected a JSON value.");
 

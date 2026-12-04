@@ -112,6 +112,16 @@ internal sealed class BundleArchive : IDisposable
             }
             expected.Add(BundleItem.PathFor(item.Id, item.Format));
         });
+        if (mode == CatalogMode.Local && catalog.Recipes.Any(link => link.Kind == AssetKind.SoundEvent))
+        {
+            var waves = catalog.Recipes.Where(link => link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav)
+                .Select(link => link.Id).ToHashSet(StringComparer.Ordinal);
+            Array.ForEach(catalog.Recipes, link =>
+            {
+                if (link.Kind == AssetKind.SoundEvent && !waves.Contains(link.Parameters.WaveId!))
+                    throw new InvalidDataException($"Missing WAV recipe {link.Parameters.WaveId} for {link.Id}.");
+            });
+        }
         if (mode == CatalogMode.Local && recipes.Any())
             throw new InvalidDataException($"Missing converted asset {recipes.Keys.First()}.");
 

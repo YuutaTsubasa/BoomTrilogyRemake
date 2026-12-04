@@ -77,6 +77,11 @@ internal static class AssetBundleWriter
                 using var archive = ZipFile.OpenRead(temporary);
                 ConvertedXml.Validate(archive, recipes);
             }
+            if (mode == CatalogMode.Local && recipes.Any(link => link.Kind == AssetKind.SoundEvent))
+            {
+                using var local = new LocalBundleReader(temporary);
+                local.VerifyEventLinks();
+            }
             File.Move(temporary, destination, overwrite: true);
         }
         catch
