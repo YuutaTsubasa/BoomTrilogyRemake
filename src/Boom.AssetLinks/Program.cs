@@ -5,7 +5,7 @@ using Boom.Remake.Assets.Lyric;
 using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Assets.WiiU;
 
-const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero", COOK_CHARACTER = "cook-lyric-character";
+const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero", COOK_CHARACTER = "cook-lyric-character", COOK_SCENE = "cook-lyric-scene";
 const int SUCCESS = 0, FAILURE = 1;
 if (args is [] or [LocalCommands.HELP])
     LocalCommands.Usage();
@@ -33,6 +33,9 @@ return args switch
     [COOK_HERO or COOK_CHARACTER, var recipe, var image, var discKey, var commonKey] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
         reader => CookLinkedMotion(recipe, reader.Read))),
     [COOK_HERO or COOK_CHARACTER, var recipe, var root] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root))),
+    [COOK_SCENE, var recipe, var image, var discKey, var commonKey] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
+        reader => CookScene(recipe, reader.Read))),
+    [COOK_SCENE, var recipe, var root] => Report(recipe, () => CookScene(recipe, DiscDirectory(root))),
     [COOK_MOTION, var recipe, var image, var discKey, var commonKey, var rig] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
         reader => CookLinkedMotion(recipe, reader.Read, rig))),
     [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root), rig)),
@@ -84,6 +87,7 @@ return args switch
 static int Usage()
 {
     Console.Error.WriteLine("Stage character bake: cook-lyric-character <character.asset.json> <disc root | image.wux disc.key common.key>");
+    Console.Error.WriteLine("Level scene bake: cook-lyric-scene <scene.asset.json> <disc root | image.wux disc.key common.key> (writes GLB to stdout)");
     Console.Error.WriteLine("Party hero WUX bake: cook-lyric-hero <hero.asset.json> <image.wux> <disc key file> <common key file>");
     Console.Error.WriteLine("Party hero bake: cook-lyric-hero <hero.asset.json> <extracted disc root> (writes GLB to stdout)");
     Console.Error.WriteLine("Animation WUX recipe: cook-lyric-motion <hero.asset.json> <image.wux> <disc key file> <common key file> <bind rig.glb>");
@@ -127,6 +131,13 @@ static void CookLinkedMotion(string recipe, Func<string, ReadOnlyMemory<byte>> s
         LyricHeroCook.Bake(input, source, DdsPng.Convert, output, material => Console.Error.WriteLine($"{recipe}: missing material {material}. Using the default surface."));
     else
         LyricMotionRecipe.Bake(input, source, File.ReadAllBytes(rig), output);
+}
+
+static void CookScene(string recipe, Func<string, ReadOnlyMemory<byte>> source)
+{
+    using var input = File.OpenRead(recipe);
+    using var output = Console.OpenStandardOutput();
+    LyricSceneCook.Bake(input, source, output, asset => Console.Error.WriteLine($"{recipe}: missing {asset}."));
 }
 
 static Func<string, ReadOnlyMemory<byte>> DiscDirectory(string root)

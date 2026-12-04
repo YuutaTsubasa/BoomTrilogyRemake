@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Assets.Lyric;
 
-internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, int> view, Func<LyricDiffuseImage, ReadOnlyMemory<byte>> png)
+internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, int> view, Func<LyricDiffuseImage, ReadOnlyMemory<byte>>? png)
 {
     private const string PART_NAME = "{0}/{1}/{2}";
     private const string BASE_TEXTURE = "baseColorTexture", METALLIC = "metallicFactor", ROUGHNESS = "roughnessFactor";
@@ -20,9 +20,11 @@ internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, i
     public List<object> Textures { get; } = [];
     public bool HasDds { get; private set; }
 
-    public int Add(CryPart part)
+    public int Add(CryPart part) => Add(part, hero);
+
+    public int Add(CryPart part, string owner)
     {
-        var name = string.Format(System.Globalization.CultureInfo.InvariantCulture, PART_NAME, hero, part.Material, part.Slot);
+        var name = string.Format(System.Globalization.CultureInfo.InvariantCulture, PART_NAME, owner, part.Material, part.Slot);
         if (_materialIds.TryGetValue(name, out var material))
             return material;
 
@@ -51,9 +53,19 @@ internal sealed class BindRigMaterials(string hero, Func<ReadOnlyMemory<byte>, i
         if (_textureIds.TryGetValue(image.Name, out var index))
             return index;
 
-        var source = Images.Count;
-        Images.Add(new { name = image.Name, mimeType = PNG_MIME, bufferView = view(image.IsDds ? png(image) : image.Bytes) });
         index = Textures.Count;
+        if (image.IsDds && png == null)
+        {
+            var only = Images.Count;
+            Images.Add(new { name = image.Name, mimeType = DDS_MIME, bufferView = view(image.Bytes) });
+            Textures.Add(new { extensions = new Dictionary<string, object> { [DDS] = new { source = only } } });
+            HasDds = true;
+            _textureIds.Add(image.Name, index);
+            return index;
+        }
+
+        var source = Images.Count;
+        Images.Add(new { name = image.Name, mimeType = PNG_MIME, bufferView = view(image.IsDds ? png!(image) : image.Bytes) });
         if (image.IsDds)
         {
             var compressed = Images.Count;
