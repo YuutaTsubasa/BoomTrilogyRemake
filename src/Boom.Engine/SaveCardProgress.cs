@@ -14,7 +14,10 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     private const string PERCENT = "%", RANGE = "–";
     public int? MaximumPercent { get; private init; }
     public string? Label => Percent is {} value
-        ? MaximumPercent is {} high && high != value ? value + RANGE + high + PERCENT : value + PERCENT : Level;
+        ? MaximumPercent is {} high && high != value
+            ? value + RANGE + high + PERCENT
+            : value + PERCENT
+        : Level;
 
     public static SaveCardProgress? Read(SaveSlotFiles slot) => Read(slot, null);
 
