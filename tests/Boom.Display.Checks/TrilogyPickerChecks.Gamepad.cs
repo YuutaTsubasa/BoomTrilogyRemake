@@ -15,8 +15,9 @@ public sealed unsafe partial class TrilogyPickerChecks
     public void VirtualPadNavigatesAndCancelsDeletionBeforeOpeningTheExistingFile()
     {
         const string TITLE = "Pad input", SAVES = "pad-saves", KEY = "crystal", DATA = "isolated save", ENABLED = "1";
-        const ushort BUTTONS = (ushort)SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+        const ushort BUTTONS = (ushort)SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1, AXES = (ushort)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT;
         const int SECOND_GAME = 1, FIRST_FILE = 0;
+        const short CENTER = 0;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, ENABLED, SDL_HintPriority.SDL_HINT_OVERRIDE));
@@ -29,16 +30,24 @@ public sealed unsafe partial class TrilogyPickerChecks
         SDL_INIT_INTERFACE(out SDL_VirtualJoystickDesc descriptor);
         descriptor.type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD;
         descriptor.nbuttons = BUTTONS;
+        descriptor.naxes = AXES;
         var id = SDL_AttachVirtualJoystick(&descriptor);
         var pad = SDL_OpenGamepad(id);
         try
         {
             Assert.IsTrue(pad != null);
             var stick = SDL_GetGamepadJoystick(pad);
-            SDL_GamepadButton[] route = [SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_SOUTH,
+            SDL_GamepadButton[] route = [SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_SOUTH,
                 SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH];
             using var bindings = SDL_GetGamepadBindings(pad);
             Assert.IsNotNull(bindings);
+            var horizontal = Enumerable.Range(FIRST, bindings.Count).Select(i => bindings[i])
+                .Single(binding => binding.output_type == SDL_GamepadBindingType.SDL_GAMEPAD_BINDTYPE_AXIS
+                    && binding.output.axis.axis == SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX);
+            Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, horizontal.input.axis.axis, short.MaxValue));
+            SDL_UpdateJoysticks();
+            Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, horizontal.input.axis.axis, CENTER));
+            SDL_UpdateJoysticks();
             var buttons = Enumerable.Range(FIRST, bindings.Count).Select(i => bindings[i])
                 .Where(binding => binding.output_type == SDL_GamepadBindingType.SDL_GAMEPAD_BINDTYPE_BUTTON)
                 .ToDictionary(binding => binding.output.button, binding => binding.input.button);
