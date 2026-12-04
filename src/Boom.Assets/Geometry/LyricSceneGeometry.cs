@@ -22,6 +22,9 @@ public static class LyricSceneGeometry
     public static IReadOnlyDictionary<string, CryPart[]> Read(string level, ReadOnlyMemory<byte> bytes) =>
         GlbData.Open(level, bytes, data => _Meshes(level, data));
 
+    public static LyricSceneAsset ReadScene(string level, ReadOnlyMemory<byte> bytes) =>
+        GlbData.Open(level, bytes, data => new LyricSceneAsset(_Meshes(level, data), LyricBrushLayout.Read(data.Root)));
+
     private static Dictionary<string, CryPart[]> _Meshes(string level, GlbData data)
     {
         var root = data.Root;
