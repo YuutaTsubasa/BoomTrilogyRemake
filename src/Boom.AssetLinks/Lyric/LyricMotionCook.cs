@@ -5,7 +5,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 public static class LyricMotionCook
 {
-    private const int ZERO = 0, ONE = 1, VERSION = 1;
+    private const int EMPTY = 0, FIRST = 0, NEXT_KEY = 1, VERSION = 1;
     private const string NODES = "nodes", SKIN = "skin", SKINS = "skins", JOINTS = "joints", ID = "jointId";
     private const string EXTRAS = "extras", RIG = "boomHeroRig", LIBRARY = "boomMotionLibrary", ANIMATIONS = "animations";
     private const string ROTATION = "rotation", TRANSLATION = "translation", SCALE = "scale", LINEAR = "LINEAR";
@@ -15,21 +15,21 @@ public static class LyricMotionCook
     public static void Write(Stream output, ReadOnlyMemory<byte> rig, ReadOnlyMemory<byte> database, string? expectedHero = null)
     {
         var library = new DbaLibrary(database);
-        if (library.Clips.Length == ZERO)
+        if (library.Clips.Length == EMPTY)
             throw new InvalidDataException("Empty Wii U animation library.");
 
         GlbData.Open(RIG_INPUT, rig, data =>
         {
             var root = JsonObject.Create(data.Root) ?? throw new InvalidDataException("Missing rig document.");
             var nodes = data.Root.GetProperty(NODES);
-            var bodyIndex = Enumerable.Range(ZERO, nodes.GetArrayLength()).Single(i =>
+            var bodyIndex = Enumerable.Range(FIRST, nodes.GetArrayLength()).Single(i =>
                 nodes[i].TryGetProperty(EXTRAS, out var extras) && extras.TryGetProperty(RIG, out var marker) && marker.GetInt32() == VERSION);
             var body = nodes[bodyIndex];
             if (expectedHero != null && !string.Equals(body.GetProperty(NAME).GetString(), expectedHero, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Bind rig does not match selected Wii U hero {expectedHero}.");
 
             if (body.GetProperty(EXTRAS).TryGetProperty(LIBRARY, out _) ||
-                data.Root.TryGetProperty(ANIMATIONS, out var animations) && animations.GetArrayLength() > ZERO)
+                data.Root.TryGetProperty(ANIMATIONS, out var animations) && animations.GetArrayLength() > EMPTY)
                 throw new InvalidDataException("Expected a bind rig without an animation library.");
 
             var skin = data.Root.GetProperty(SKINS)[body.GetProperty(SKIN).GetInt32()];
@@ -60,7 +60,7 @@ public static class LyricMotionCook
             Channel(joint.Value, TRANSLATION, tracks.Translation);
             Channel(joint.Value, SCALE, tracks.Scale);
         });
-        if (channels.Count == ZERO)
+        if (channels.Count == EMPTY)
             throw new InvalidDataException($"Empty Wii U animation {clip.Path}.");
 
         return new { name = Path.GetFileNameWithoutExtension(clip.Path), samplers, channels,
@@ -72,8 +72,8 @@ public static class LyricMotionCook
                 return;
 
             var frames = track.Frames;
-            if (frames.First() < ZERO || frames.Last() > pose.Frames ||
-                frames.Zip(frames.Skip(ONE)).Any(pair => pair.Second <= pair.First))
+            if (frames.First() < FIRST || frames.Last() > pose.Frames ||
+                frames.Zip(frames.Skip(NEXT_KEY)).Any(pair => pair.Second <= pair.First))
                 throw new InvalidDataException($"Invalid source key times in {clip.Path}.");
 
             var hold = frames.Last() < pose.Frames;
