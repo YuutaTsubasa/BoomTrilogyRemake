@@ -25,11 +25,15 @@ jobs:
           BOOM_VULKAN_TEST_VIDEO: x11
           SDL_RENDER_DRIVER: software
         run: |
-          if ! command -v xvfb-run || ! command -v xauth || ! compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' > /dev/null; then
+          if ! command -v xvfb-run || ! command -v xauth || ! command -v glslangValidator || ! compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' > /dev/null; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers
+            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers glslang-tools
           fi
           drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
           export VK_DRIVER_FILES="${drivers[0]}"
           export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
+          export BOOM_DEPTH_SHADER_DIR="$(mktemp -d)"
+          for stage in vert frag; do
+            glslangValidator -V "tests/Boom.Display.Checks/Shaders/crossing.$stage" -o "$BOOM_DEPTH_SHADER_DIR/crossing.$stage.spv"
+          done
           xvfb-run -a dotnet test --no-build -c Release --project tests/Boom.Display.Checks

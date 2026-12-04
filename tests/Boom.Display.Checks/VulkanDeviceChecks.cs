@@ -44,6 +44,8 @@ public sealed unsafe class VulkanDeviceChecks
                 {
                     Assert.IsTrue(commands != null && target != null);
                     Assert.AreEqual(expected, (width, height));
+                    static void CheckPass(SDL_GPURenderPass* pass) => Assert.IsTrue(pass != null);
+                    gpu.RenderDepth(commands, target, width, height, default, CheckPass);
                     drew = true;
                 });
                 Assert.IsTrue(drew);
