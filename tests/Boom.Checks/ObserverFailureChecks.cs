@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Boom.Remake.Engine;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -12,6 +13,50 @@ public sealed class ObserverFailureChecks
     }
 
     private const int START = 0, STEP = 1;
+
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void StableListenersReceiveEveryStepWithoutAllocating(int listeners)
+    {
+        const int TICKS = 1000;
+        var simulation = new Counter();
+        var notifications = START;
+        Action<int> observer = _ => notifications++;
+        Array.ForEach(new int[listeners], _ => simulation.Changed += observer);
+        var inputs = new int[TICKS];
+        Action<int> step = simulation.Step;
+        Array.ForEach(inputs, step);
+        notifications = START;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Array.ForEach(inputs, step);
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.AreEqual(TICKS * listeners, notifications);
+        Assert.AreEqual((long)START, bytes);
+    }
+
+    [TestMethod]
+    public void RemovedObserverCanBeCollectedWhileSimulationIsAlive()
+    {
+        var simulation = new Counter();
+        simulation.Changed += static _ => { };
+        var removed = SubscribeAndRemove(simulation);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.IsFalse(removed.IsAlive);
+        GC.KeepAlive(simulation);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference SubscribeAndRemove(Counter source)
+        {
+            var values = new List<int>();
+            source.Changed += values.Add;
+            source.Step(STEP);
+            source.Changed -= values.Add;
+            return new WeakReference(values);
+        }
+    }
 
     [TestMethod]
     public void FailingListenerPreservesOriginalExceptionAndLaterCheckpoint()
