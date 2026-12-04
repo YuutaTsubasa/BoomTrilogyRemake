@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.ancient-factory-present",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/level02_ancientfactorypresent_a.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}
