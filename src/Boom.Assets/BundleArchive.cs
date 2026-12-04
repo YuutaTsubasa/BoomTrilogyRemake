@@ -58,9 +58,7 @@ internal sealed class BundleArchive : IDisposable
             }
 
             var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
-            var content = _ReadBytes(entry);
-            _CheckDigest(item, SHA256.HashData(content));
-            bytes = content;
+            bytes = _ReadItem(entry, item);
             return true;
         }
     }
@@ -72,7 +70,7 @@ internal sealed class BundleArchive : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
-            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            Array.ForEach(_catalog.Items, item => _CopyVerified(_archive, item, buffer, Stream.Null));
             if (_catalog.Mode == CatalogMode.Local)
                 ConvertedXml.Validate(_archive, _catalog.Recipes);
             return _catalog;
@@ -168,9 +166,15 @@ internal sealed class BundleArchive : IDisposable
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
-    private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
+    private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
+        if (ConvertedJson.Matches(item.Id, item.Format))
+        {
+            destination.Write(_ReadItem(entry, item));
+            return;
+        }
+
         using var stream = entry.Open();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var blocks = (int)(item.Length / buffer.Length);
@@ -184,7 +188,17 @@ internal sealed class BundleArchive : IDisposable
             var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
+            destination.Write(bytes);
         }
+    }
+
+    private static byte[] _ReadItem(ZipArchiveEntry entry, BundleItem item)
+    {
+        var content = _ReadBytes(entry);
+        _CheckDigest(item, SHA256.HashData(content));
+        if (ConvertedJson.Matches(item.Id, item.Format))
+            ConvertedJson.Validate(item.Id, content);
+        return content;
     }
 
     private static void _CheckDigest(BundleItem item, byte[] digest)
