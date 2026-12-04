@@ -30,6 +30,18 @@ public sealed partial class WudFileReader : IDisposable
         _cipher.SetKey(key);
     }
 
+    public ReadOnlyMemory<byte> Read(string path)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var file = _files.GetValueOrDefault(path) ?? throw new FileNotFoundException($"File missing from Wii U partition: {path}", path);
+        if (file.Length > Array.MaxLength)
+            throw new InvalidDataException($"Wii U file exceeds the maximum .NET array length: {path}");
+
+        using var archive = new MemoryStream((int)file.Length);
+        CopyTo(path, archive);
+        return archive.GetBuffer().AsMemory(START, checked((int)archive.Length));
+    }
+
     public void CopyTo(string path, Stream destination)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

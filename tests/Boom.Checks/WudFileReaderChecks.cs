@@ -31,6 +31,7 @@ public sealed partial class WudFileReaderChecks
         using var output = new MemoryStream();
         reader.CopyTo(PATH, output);
         CollectionAssert.AreEqual(plain.AsSpan(offset, TEST_LENGTH).ToArray(), output.ToArray());
+        CollectionAssert.AreEqual(output.ToArray(), reader.Read(PATH).ToArray());
     }
 
     [TestMethod]
@@ -53,9 +54,12 @@ public sealed partial class WudFileReaderChecks
         using var reader = new WudFileReader(image, new(VOLUME, FIRST), image.Length, KEY);
         using var output = new MemoryStream();
         reader.CopyTo(PATH, output);
+        CollectionAssert.AreEqual(output.ToArray(), reader.Read(PATH).ToArray());
+        Assert.ThrowsExactly<FileNotFoundException>(() => reader.Read(UNKNOWN));
         Assert.ThrowsExactly<FileNotFoundException>(() => reader.CopyTo(UNKNOWN, output));
         reader.Dispose();
         Assert.ThrowsExactly<ObjectDisposedException>(() => reader.CopyTo(PATH, output));
+        Assert.ThrowsExactly<ObjectDisposedException>(() => reader.Read(PATH));
         Assert.IsTrue(image.CanRead);
         Assert.AreEqual((long)FIRST, output.Length);
     }
