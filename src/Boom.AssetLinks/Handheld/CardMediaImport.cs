@@ -20,16 +20,22 @@ internal static class CardMediaImport
             && (link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase) || link.Source.EndsWith(FEV, StringComparison.OrdinalIgnoreCase)))
             return link;
 
-        return !waveOnly && link.Kind is AssetKind.Texture or AssetKind.SoundEvent or AssetKind.MovieCaptions
+        return !waveOnly && link.Kind is AssetKind.Texture or AssetKind.SoundEvent or AssetKind.MovieCaptions or AssetKind.Movie
             ? link : throw new InvalidDataException($"Unsupported card conversion for {link.Id}.");
     }
 
     public static Action<Stream> Read(string image, AssetLink link)
     {
+        if (link.Kind == AssetKind.Movie)
+            return output =>
+            {
+                using var source = new CardAssetReader(image);
+                _CheckGame(source, link);
+                CardMovieImport.Write(source, link.Source, output);
+            };
+
         using var card = new CardAssetReader(image);
-        var expected = link.Game == Game.Sc ? SC : FI;
-        if (card.ProductCode.Length != expected.Length + REGION_LENGTH || !card.ProductCode.StartsWith(expected, StringComparison.Ordinal))
-            throw new InvalidDataException($"Card {card.ProductCode} does not match recipe {link.Id}.");
+        _CheckGame(card, link);
 
         if (link.Kind == AssetKind.MovieCaptions)
         {
@@ -55,6 +61,13 @@ internal static class CardMediaImport
 
         var wave = _Wave(card, link);
         return destination => PcmWaveWriter.Write(destination, wave.SampleRate, wave.Channels, wave.Samples, wave.Loop);
+    }
+
+    private static void _CheckGame(CardAssetReader card, AssetLink link)
+    {
+        var expected = link.Game == Game.Sc ? SC : FI;
+        if (card.ProductCode.Length != expected.Length + REGION_LENGTH || !card.ProductCode.StartsWith(expected, StringComparison.Ordinal))
+            throw new InvalidDataException($"Card {card.ProductCode} does not match recipe {link.Id}.");
     }
 
     private static PcmWave _Wave(CardAssetReader card, AssetLink link)

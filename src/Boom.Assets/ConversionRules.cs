@@ -49,6 +49,7 @@ internal static class ConversionRules
             case AssetKind.Texture: _Texture(link); break;
             case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
             case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
+            case AssetKind.Movie: _Movie(link); break;
             case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
@@ -62,6 +63,16 @@ internal static class ConversionRules
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _Movie(AssetLink link)
+    {
+        const string SC = "/Movies/MOV_Intro.moflex", FI = "/Movies/MOV01_FireIceIntro.moflex";
+        if ((link.Game, link.Source) is not ((Game.Sc, SC) or (Game.Fi, FI)))
+            throw new InvalidDataException("A movie recipe must point to the opening movie for the selected handheld game.");
+
+        _Format(link, AssetFormat.Mp4);
+        _Selector(link, required: false);
     }
 
     private static void _IgcActor(AssetLink link)
