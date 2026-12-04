@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.hud.portraits.layout",
+  "game": "sc",
+  "kind": "atlas-layout",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "json",
+  "parameters": {
+    "selector": "STATIC_CharSelect",
+    "entry": "CharSelect_C.tga"
+  }
+}

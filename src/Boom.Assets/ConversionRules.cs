@@ -33,14 +33,15 @@ internal static class ConversionRules
         if (link.Kind != AssetKind.Sample && options.Kbps != null)
             throw new InvalidDataException("kbps is only supported for MP3 samples.");
 
-        if (link.Kind != AssetKind.Particle && options.Entry != null)
-            throw new InvalidDataException("entry is only supported for particle.");
+        if (link.Kind is not (AssetKind.Particle or AssetKind.AtlasLayout) && options.Entry != null)
+            throw new InvalidDataException("entry is only supported for particle and atlas-layout.");
 
         switch (link.Kind)
         {
             case AssetKind.Image: _Image(link); break;
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.Texture: _Texture(link); break;
+            case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.Hero: _Model(link, named: true); break;
@@ -146,6 +147,23 @@ internal static class ConversionRules
         var extension = wii ? DDS : TGA;
         if (!selector.EndsWith(extension, EXTENSION_CASE))
             throw new InvalidDataException($"texture selector must end with {extension}.");
+    }
+
+    private static void _AtlasLayout(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("atlas-layout requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        var selector = link.Parameters.Selector;
+        if (string.IsNullOrEmpty(selector) || !selector.All(c => char.IsAsciiLetterOrDigit(c) || c == UNDERSCORE))
+            throw new InvalidDataException("atlas-layout selector must name a scene root.");
+
+        if (!link.Source.StartsWith(HANDHELD_LEVELS, StringComparison.Ordinal) || !link.Source.EndsWith(LEVEL_PACKAGE, StringComparison.Ordinal))
+            throw new InvalidDataException("source must point to a handheld level archive.");
+
+        if (link.Parameters.Entry is not string texture || !RecipePath.IsFileName(texture) || !texture.EndsWith(TGA, EXTENSION_CASE))
+            throw new InvalidDataException("atlas-layout entry must be the atlas texture filename.");
     }
 
     private static void _Camera(AssetLink link)
