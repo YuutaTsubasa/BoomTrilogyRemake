@@ -14,8 +14,14 @@ internal sealed unsafe class MenuAnimation : IDisposable
     {
         _still = new(renderer, still);
         if (movieId != null && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
-            _open = () => !bundle.TryRead(movieId, out var bytes) ? null
-                : OperatingSystem.IsWindows() ? new MenuMovie(renderer, bytes) : new PortableTitleMovie(renderer, bytes);
+            _open = () =>
+            {
+                var file = LocalMovieFile.TryOpen(bundle, movieId);
+                if (file == null)
+                    return null;
+
+                return OperatingSystem.IsWindows() ? new MenuMovie(renderer, file) : new PortableTitleMovie(renderer, file);
+            };
     }
 
     public bool Advance(TimeSpan time)

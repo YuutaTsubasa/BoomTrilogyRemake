@@ -41,6 +41,35 @@ public sealed class LocalBundleChecks
     }
 
     [TestMethod]
+    public void StreamsMovieBlocksAndRejectsCorruptedMovieContents()
+    {
+        const string MOVIE = "sc.movie.intro", RECIPE_NAME = "sc.movie.intro.asset.json", FILE = "sc.movie.intro.mp4";
+        const string ENTRY = "data/sc.movie.intro.mp4", ABSENT = "missing.movie";
+        const int SIZE = 131077, SEED = 84, START = 0, CORRUPTED = 1;
+        var expected = new byte[SIZE];
+        new Random(SEED).NextBytes(expected);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, RECIPES, RECIPE_NAME), Path.Combine(_directory.FullName, RECIPE_NAME));
+        File.WriteAllBytes(Path.Combine(_directory.FullName, FILE), expected);
+        _Pack().ExpectExit(OK);
+        using (var bundle = new LocalBundleReader(Output))
+        {
+            using var copy = new MemoryStream();
+            Assert.IsFalse(bundle.TryCopyMovieTo(ABSENT, copy));
+            Assert.ThrowsExactly<InvalidDataException>(() => bundle.TryCopyMovieTo(ID, copy));
+            Assert.AreEqual((long)START, copy.Length);
+            Assert.IsTrue(bundle.TryCopyMovieTo(MOVIE, copy));
+            CollectionAssert.AreEqual(expected, copy.ToArray());
+        }
+
+        using (var zip = ZipFile.Open(Output, ZipArchiveMode.Update))
+        using (var data = zip.GetEntry(ENTRY)!.Open())
+            data.WriteByte((byte)(expected[START] == CORRUPTED ? START : CORRUPTED));
+
+        using var corrupt = new LocalBundleReader(Output);
+        Assert.ThrowsExactly<InvalidDataException>(() => corrupt.TryCopyMovieTo(MOVIE, Stream.Null));
+    }
+
+    [TestMethod]
     public void MissingImportedFilePreservesPreviousBundle()
     {
         var original = File.ReadAllBytes(Output);

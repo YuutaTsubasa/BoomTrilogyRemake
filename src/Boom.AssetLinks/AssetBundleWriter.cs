@@ -68,7 +68,7 @@ internal static class AssetBundleWriter
     private static BundleItem _Add(ZipArchive zip, string id, AssetFormat format, string path, string? expectedHash, CatalogMode mode, long total)
     {
         using var source = File.OpenRead(path);
-        ShareLimits.Check(path, source.Length, ShareLimits.ASSET);
+        ShareLimits.CheckAsset(path, source.Length, format, mode);
         if (mode == CatalogMode.Share)
             ShareLimits.CheckTotal(total + source.Length);
         using var entry = _Entry(zip, BundleItem.PathFor(id, format));

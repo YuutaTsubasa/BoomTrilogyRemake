@@ -7,6 +7,9 @@ internal static class ShareLimits
     public const long EMPTY = 0;
     private const string EXPANDED = "Expanded bundle";
 
+    public static void CheckAsset(string name, long length, AssetFormat format, CatalogMode mode) =>
+        Check(name, length, mode == CatalogMode.Local && format == AssetFormat.Mp4 ? long.MaxValue : ASSET);
+
     public static void CheckTotal(long length) => Check(EXPANDED, length, CONTENT);
 
     public static void Check(string name, long length, long limit)
