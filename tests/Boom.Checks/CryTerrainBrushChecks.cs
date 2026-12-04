@@ -18,7 +18,7 @@ public sealed class CryTerrainBrushChecks
     [TestMethod]
     public void TerrainSubtreeAndIndoorTreeShareTheModelTableAndPreservePlacement()
     {
-        var outdoor = _Outdoor();
+        var outdoor = Outdoor();
         var indoor = _Indoor();
         var placements = CryTerrainBrushes.Read(outdoor, indoor);
         Assert.HasCount(TWO, placements);
@@ -31,15 +31,15 @@ public sealed class CryTerrainBrushChecks
     [TestMethod]
     public void MissingChildAndInconsistentIndoorAreaFail()
     {
-        var outdoor = _Outdoor();
+        var outdoor = Outdoor();
         outdoor[NODE + MASK] = AXES;
         Assert.ThrowsExactly<InvalidDataException>(() => CryTerrainBrushes.Read(outdoor));
         var indoor = _Indoor();
         BinaryPrimitives.WriteInt32LittleEndian(indoor.AsSpan(INDOOR_HEADER + OBJECTS), BRUSH);
-        Assert.ThrowsExactly<InvalidDataException>(() => CryTerrainBrushes.Read(_Outdoor(), indoor));
+        Assert.ThrowsExactly<InvalidDataException>(() => CryTerrainBrushes.Read(Outdoor(), indoor));
     }
 
-    private static byte[] _Outdoor()
+    internal static byte[] Outdoor()
     {
         var bytes = new byte[NODE + HEADER + HEADER + BRUSH];
         bytes[FIRST] = VERSION;
