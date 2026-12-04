@@ -19,11 +19,14 @@ public static unsafe class BundledOpeningMovie
 
     public static OpeningPlayback? Play(PlayWindow window, LocalBundleReader bundle, string game)
     {
-        if (game is not (SC or FI) || !bundle.TryRead(game + MOVIE, out var bytes))
+        if (game is not (SC or FI))
+            return null;
+
+        using var movie = OpeningMovieFile.TryOpen(bundle, game + MOVIE);
+        if (movie == null)
             return null;
 
         var cues = _Captions(bundle, game);
-        using var movie = new OpeningMovieFile(bytes);
         using var reader = movie.Video();
         var frames = new YuvMovieFrames(reader.Output);
         var wave = movie.Audio();
@@ -88,7 +91,7 @@ public static unsafe class BundledOpeningMovie
             throw new InvalidDataException("Opening previews require sc or fi.");
 
         var cues = _Captions(bundle, game);
-        using var movie = new OpeningMovieFile(bundle.Read(game + MOVIE));
+        using var movie = OpeningMovieFile.TryOpen(bundle, game + MOVIE) ?? throw new FileNotFoundException($"Missing opening movie for {game}.");
         using var reader = movie.Video();
         var frames = new YuvMovieFrames(reader.Output);
         if (frame == int.MaxValue || !Enumerable.Range(FIRST, frame + NEXT).All(_ => frames.Next()))

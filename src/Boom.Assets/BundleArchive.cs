@@ -8,6 +8,7 @@ namespace Boom.Remake.Assets;
 internal sealed class BundleArchive : IDisposable
 {
     private const int START = 0, END_OF_STREAM = -1;
+    private const int BUFFER_SIZE = 64 * 1024;
     private readonly ZipArchive _archive;
     private readonly ShareCatalog _catalog;
     public ShareCatalog Catalog => _catalog;
@@ -47,18 +48,14 @@ internal sealed class BundleArchive : IDisposable
     {
         lock (_gate)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            ArgumentNullException.ThrowIfNull(id);
-            if (AssetLink.IdError(id) is string error)
-                throw new InvalidDataException($"Asset '{id}': {error}");
-
-            if (!_items.TryGetValue(id, out var item))
+            if (!_TryFind(id, out var item))
             {
                 bytes = null;
                 return false;
             }
 
             var entry = _archive.GetEntry(BundleItem.PathFor(id, item.Format))!;
+            ShareLimits.Check(id, item.Length, ShareLimits.ASSET);
             var content = _ReadBytes(entry);
             _CheckDigest(item, SHA256.HashData(content));
             bytes = content;
@@ -66,14 +63,39 @@ internal sealed class BundleArchive : IDisposable
         }
     }
 
+    public bool TryCopyMovieTo(string id, Stream destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        lock (_gate)
+        {
+            if (!_TryFind(id, out var item))
+                return false;
+
+            if (!ShareLimits.IsMovieEntry(BundleItem.PathFor(id, item.Format)))
+                throw new InvalidDataException($"Expected a bundled MP4 for {id}.");
+
+            _CopyVerified(_archive, item, new byte[BUFFER_SIZE], destination);
+            return true;
+        }
+    }
+
+    private bool _TryFind(string id, [NotNullWhen(true)] out BundleItem? item)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(id);
+        if (AssetLink.IdError(id) is string error)
+            throw new InvalidDataException($"Asset '{id}': {error}");
+
+        return _items.TryGetValue(id, out item);
+    }
+
     internal ShareCatalog VerifyAll()
     {
-        const int BUFFER_SIZE = 64 * 1024;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
-            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            Array.ForEach(_catalog.Items, item => _CopyVerified(_archive, item, buffer, Stream.Null));
             return _catalog;
         }
     }
@@ -172,28 +194,28 @@ internal sealed class BundleArchive : IDisposable
             if (item.Format != format)
                 throw new InvalidDataException($"Converted asset format differs from recipe {item.Id}.");
         }
-        ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
+        ShareLimits.CheckAsset(BundleItem.PathFor(item.Id, item.Format), item.Length, mode);
         if (item.Sha256.Length != SHA256_DIGITS || !item.Sha256.All(char.IsAsciiHexDigit))
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
-    private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
+    private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
         using var stream = entry.Open();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var blocks = (int)(item.Length / buffer.Length);
-        Enumerable.Range(START, blocks).ToList().ForEach(_ => Append(buffer.Length));
-        Append((int)(item.Length % buffer.Length));
-        _ExpectEnd(stream, entry.FullName);
-        _CheckDigest(item, hash.GetHashAndReset());
-
-        void Append(int size)
+        Enumerable.InfiniteSequence((long)START, buffer.LongLength).First(offset =>
         {
+            var remaining = item.Length - offset;
+            var size = (int)Math.Min(remaining, buffer.Length);
             var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
-        }
+            destination.Write(bytes);
+            return size == remaining;
+        });
+        _ExpectEnd(stream, entry.FullName);
+        _CheckDigest(item, hash.GetHashAndReset());
     }
 
     private static void _CheckDigest(BundleItem item, byte[] digest)
