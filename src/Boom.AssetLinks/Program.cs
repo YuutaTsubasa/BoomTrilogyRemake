@@ -14,6 +14,7 @@ const string CHASE_RINGS = "read-lyric-rings";
 const string ARENA = "read-lyric-arena";
 const string BATTLE = "read-lyric-battle";
 const string COOK_ARENA = "cook-lyric-arena";
+const string CHECK_OPENING = "check-lyric-opening";
 const string INSPECT_WUX = "inspect-wux";
 
 const string HELP = "--help";
@@ -33,6 +34,7 @@ return args switch
     [ARENA, var mission, var movie] => Report(mission, () => ReadArena(mission, movie)),
     [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
     [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
+    [CHECK_OPENING, var source, var recipe] => Report(recipe, () => CheckOpening(source, recipe)),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
@@ -60,6 +62,7 @@ static int Usage()
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
+    Console.Error.WriteLine("Opening play check: check-lyric-opening <level .stream or extracted root> <recipe>");
     return FAILURE;
 }
 
@@ -180,6 +183,12 @@ static void CookArena(string root, string recipe)
     var terrain = ArenaTerrainCook.Read(root, input);
     using var output = Console.OpenStandardOutput();
     terrain.Write(output);
+}
+
+static void CheckOpening(string source, string recipe)
+{
+    using var input = File.OpenRead(recipe);
+    OpeningPlayCheck.Run(source, input, Console.Out);
 }
 
 static int Recipes(string directory, Func<AssetLink[], int> run)
