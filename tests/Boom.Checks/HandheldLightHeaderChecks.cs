@@ -21,17 +21,29 @@ public sealed class HandheldLightHeaderChecks
         Assert.AreEqual(LIGHT_ID, light.Id);
         Assert.AreEqual(DIRECTIONAL, light.Type);
         Assert.AreEqual(new Vector3(byte.MaxValue, HALF, DIM) * (DOUBLE_BRIGHTNESS / byte.MaxValue), light.Color);
-        Assert.AreEqual(Vector3.UnitZ, light.Direction(Vector3.UnitZ * DOUBLE_BRIGHTNESS));
+        Assert.AreEqual((light.Color, Vector3.UnitZ), light.Sample(Vector3.UnitZ * DOUBLE_BRIGHTNESS));
     }
 
     [TestMethod]
     public void AmbientHasNoDirectionAndUnsupportedLightsAreOmitted()
     {
-        Assert.AreEqual(Vector3.Zero, HandheldLightHeader.Read(_Header(AMBIENT)).Direction(Vector3.UnitX));
-        Assert.IsNull(HandheldLightHeader.Read(_Header(OTHER)).Direction(Vector3.UnitX));
+        var ambient = HandheldLightHeader.Read(_Header(AMBIENT));
+        Assert.AreEqual((ambient.Color, Vector3.Zero), ambient.Sample(Vector3.UnitX));
+        Assert.IsNull(HandheldLightHeader.Read(_Header(OTHER)).Sample(Vector3.UnitX));
         var sun = HandheldLightHeader.Read(_Header(DIRECTIONAL));
-        Assert.IsNull(sun.Direction(Vector3.Zero));
-        Assert.IsNull(sun.Direction(new(float.NaN)));
+        Assert.IsNull(sun.Sample(Vector3.Zero));
+        Assert.IsNull(sun.Sample(new(float.NaN)));
+    }
+
+    [TestMethod]
+    [DataRow(float.NaN)]
+    [DataRow(float.PositiveInfinity)]
+    [DataRow(float.NegativeInfinity)]
+    public void RejectsNonFiniteLightPower(float power)
+    {
+        var bytes = _Header(AMBIENT);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(POWER), power);
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldLightHeader.Read(bytes));
     }
 
     [TestMethod]

@@ -17,14 +17,17 @@ public readonly record struct HandheldLightHeader(uint Id, byte Type, Vector3 Co
 
         var color = new Vector3(bytes[RED], bytes[GREEN], bytes[BLUE]);
         var power = BinaryPrimitives.ReadSingleLittleEndian(bytes[POWER..]);
+        if (!float.IsFinite(power))
+            throw new InvalidDataException("Non-finite handheld light power.");
+
         var id = BinaryPrimitives.ReadUInt32LittleEndian(bytes[ID..]);
         return new(id, bytes[TYPE_OFFSET], color * (power / byte.MaxValue));
     }
 
-    public Vector3? Direction(Vector3 forward) => Type switch
+    public (Vector3 Color, Vector3 Direction)? Sample(Vector3 forward) => Type switch
     {
-        AMBIENT => Vector3.Zero,
-        DIRECTIONAL when forward.LengthSquared() is > ZERO_LENGTH and < float.PositiveInfinity => Vector3.Normalize(forward),
+        AMBIENT => (Color, Vector3.Zero),
+        DIRECTIONAL when forward.LengthSquared() is > ZERO_LENGTH and < float.PositiveInfinity => (Color, Vector3.Normalize(forward)),
         _ => null
     };
 }
