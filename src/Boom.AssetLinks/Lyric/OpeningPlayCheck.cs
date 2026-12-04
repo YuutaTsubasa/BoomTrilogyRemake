@@ -6,8 +6,7 @@ namespace Boom.Remake.Assets.Lyric;
 internal static class OpeningPlayCheck
 {
     private sealed record Route(string Name, bool Airborne, int Ticks, Vector3 Feet);
-    private const string MISSION = "levels/level01_lyricstomb/mission_mission0.xml", SECOND_ROAD = "S01_Road_02", PAD = "brbJumpPadRoad_01";
-    private const string MIDDLE = "L01-01b", LAST = "L01-01c", DESIGN = "S01_Design", COLLECTIBLES = "S01_Collectibles", END = "L01-10";
+    private const string END = "L01-10";
     private const string MUSIC = "Sounds:music_level_01:L01_05_GP_DiscoveredPath";
     private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 38, SWING_PERIOD = 12, EXIT_RINGS = 18;
     private const int DOUBLE_JUMP = 8, STOMP = 17, SPAWNS = 7, POSITIVE = 1;
@@ -15,19 +14,9 @@ internal static class OpeningPlayCheck
     private static readonly Route[] ROUTES = [new("ground", false, 493, new(757.48083f, 733.21045f, 85.85129f)),
         new("air", true, 469, new(756.82513f, 733.20325f, 85.85149f))];
 
-    public static void Run(string levelArchive, Stream recipe, TextWriter output)
+    public static void Run(OpeningStage stage, TextWriter output)
     {
-        var source = new ArenaCookSource(levelArchive);
-        var mission = source.Required(MISSION).ToArray();
-        var terrain = ArenaTerrainCook.Read(source, recipe);
-        var opening = Import(CryOpeningImporter.Read);
-        var first = Import(stream => CryRoadImporter.Read(stream, opening.Road));
-        var second = Import(stream => CryRoadImporter.Read(stream, SECOND_ROAD));
-        var pad = Import(stream => CryLaunchPadImporter.Read(stream, PAD));
-        var films = new[] { MIDDLE, LAST }.Select(name => Import(stream => CryChaseFilmImporter.Read(stream, name)));
-        var rings = Import(stream => CryChaseRingImporter.Read(stream, [DESIGN, COLLECTIBLES]));
-        var battle = Import(stream => CryBattleImporter.Read(stream, LAST));
-        var story = new ChaseStory(opening, new(opening, first, pad, second), films, rings: rings);
+        var story = stage.Begin();
         var arrived = Enumerable.Range(START, CHASE_TICKS).Any(tick =>
         {
             if (story.State.Movie is string movie)
@@ -40,13 +29,7 @@ internal static class OpeningPlayCheck
             throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.Rings.Count} rings and arrival={arrived}.");
 
         output.WriteLine($"Chase reached the arena in {story.State.Tick} frames with {story.State.Rings.Count} rings.");
-        Array.ForEach(ROUTES, route => _Fight(ArenaSession.FromChase(story, battle), battle.InputLockTicks, terrain, route, output));
-
-        T Import<T>(Func<Stream, T> read)
-        {
-            using var stream = new MemoryStream(mission, false);
-            return read(stream);
-        }
+        Array.ForEach(ROUTES, route => _Fight(stage.EnterArena(story), stage.Battle.InputLockTicks, stage.Terrain, route, output));
     }
 
     private static void _Fight(ArenaSession session, int lockTicks, ArenaTerrain terrain, Route route, TextWriter output)

@@ -69,7 +69,34 @@ public sealed class ChaseStoryChecks
         Assert.IsTrue(_Story(ChaseStoryState.Read(legacy)).State.Rings.IsEmpty);
     }
 
-    private static ChaseStory _Story(ChaseStoryState? save = null)
+    [TestMethod]
+    public void CookedStageKeepsTheChaseInputsRingSetAndArenaConfiguration()
+    {
+        var stage = _Stage();
+        using var file = new MemoryStream();
+        stage.Write(file);
+        file.Position = ZERO;
+        var cooked = OpeningStage.Read(file);
+        var first = stage.Begin();
+        Assert.IsTrue(first.FinishMovie(INTRO));
+        first.Step(default);
+        var second = cooked.Begin(first.State);
+        first.Step(default);
+        second.Step(default);
+        Assert.AreEqual(first.State.Rider, second.State.Rider);
+        Assert.IsTrue(first.State.Rings.SetEquals(second.State.Rings));
+        Assert.AreEqual(stage.Battle.Opening.Enemies.Single(), cooked.Battle.Opening.Enemies.Single());
+        Assert.AreEqual(stage.Terrain.Faces.Single().A, cooked.Terrain.Faces.Single().A);
+
+        using var unsupported = new MemoryStream();
+        (stage with { Version = ZERO }).Write(unsupported);
+        unsupported.Position = ZERO;
+        Assert.ThrowsExactly<InvalidDataException>(() => OpeningStage.Read(unsupported));
+    }
+
+    private static ChaseStory _Story(ChaseStoryState? save = null) => _Stage().Begin(save);
+
+    private static OpeningStage _Stage()
     {
         var first = Road(FIRST, ZERO, LENGTH);
         var second = Road(SECOND, LENGTH, LENGTH + LENGTH);
@@ -80,7 +107,11 @@ public sealed class ChaseStoryChecks
         var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
         var last = new ChaseFilmCue(LAST, ARENA_MUSIC, Trigger(LENGTH + NEXT), ZERO, arrival);
         var rings = new ChaseRings([new(FIRST, Vector3.UnitY), new(SECOND, Vector3.UnitY * LENGTH)]);
-        return new(opening, new(opening, first, pad, second), [middle, last], save, rings);
+        var spawn = new ArenaSpawn(new(NEXT, NEXT, ZERO), HERO, Vector3.Zero, ZERO, ZERO, NEXT, ZERO);
+        var next = spawn with { Id = new(MIDDLE_TICKS, MIDDLE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO };
+        var battle = new ArenaBattlePlan(new([spawn]), new([next]), NEXT, LAST, ARENA_MUSIC);
+        var terrain = new ArenaTerrain([new(Vector3.Zero, Vector3.UnitX, Vector3.UnitY)], []);
+        return new(OpeningStage.SCHEMA, opening, first, pad, second, [middle, last], rings, battle, terrain);
 
         static ChaseTrigger Trigger(float y) => new(Vector3.UnitY * y, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
             -Vector3.One * WINDOW, Vector3.One * WINDOW);
