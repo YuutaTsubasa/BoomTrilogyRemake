@@ -1,0 +1,51 @@
+using System.Numerics;
+using System.Xml.Linq;
+using Boom.Remake.Assets;
+using Boom.Remake.Assets.Lyric;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Boom.Checks;
+
+[TestClass]
+public sealed class CryMaterialSlotChecks
+{
+    private const string MODEL = "objects/hero/example.chr", LOCAL = "objects/hero/paint.mtl", PAINT = "paint", DDS = "art/hero.dds";
+    private const int FIRST = 0, ONE = 1, TWO = 2, THREE = 3, FOUR = 4;
+    private const float HALF = .5f;
+    private const string MATERIALS = """
+        <Material><SubMaterials>
+        <Material Shader="BRB_Illum" Opacity="1"><Textures><Texture Map="Diffuse" File="art\hero.tif"><TexMod TileU="2" OffsetV="0.5"/></Texture></Textures></Material>
+        <Material Shader="NoDraw"/><Material Shader="BRB_Glass"/><Material Opacity="0"/>
+        <Material Shader="BRB_Liquid"><PublicParams LiquidColor="0,1,0" FlowSpeed="2"/></Material>
+        </SubMaterials></Material>
+        """;
+
+    [TestMethod]
+    public void ResolvesLocalMaterialSlotsAndTheirOriginalDiffuseTexture()
+    {
+        var reads = FIRST;
+        var slots = new CryMaterialSlots(MODEL, p => p == LOCAL ? XElement.Parse(MATERIALS) : null, p =>
+        {
+            Assert.AreEqual(DDS, p);
+            ++reads;
+            return new byte[] { ONE };
+        });
+        var first = slots.Resolve(Part(FIRST))!;
+        Assert.AreEqual(new Vector2(TWO, ONE), first.Surface!.Scale);
+        Assert.AreEqual(new Vector2(FIRST, HALF), first.Surface.Offset);
+        Assert.AreEqual((float)FIRST, first.Surface.Cutout);
+        Assert.IsTrue(first.Surface.Lit);
+        Assert.AreEqual(DDS, first.DiffuseImage!.Name);
+        Assert.AreSame(first.DiffuseImage, slots.Resolve(Part(FIRST))!.DiffuseImage);
+        Assert.AreEqual(ONE, reads);
+        Assert.IsNull(slots.Resolve(Part(ONE)));
+        Assert.IsNotNull(slots.Resolve(Part(TWO))!.Surface!.Glass);
+        Assert.IsNull(slots.Resolve(Part(THREE)));
+        var liquid = slots.Resolve(Part(FOUR))!.Surface!;
+        Assert.IsFalse(liquid.Lit);
+        Assert.AreEqual(Vector3.UnitY, liquid.Water!.Color);
+        Assert.AreEqual((float)TWO, liquid.Water.Speed);
+
+        static CryPart Part(int slot) => new(PAINT, slot, [], [], [], []);
+    }
+}
