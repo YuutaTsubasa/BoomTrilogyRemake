@@ -27,6 +27,9 @@ internal static class ConversionRules
     public static void Validate(AssetLink link)
     {
         var options = link.Parameters;
+        if (link.Kind != AssetKind.TitleLayer && options.Milliseconds.HasValue)
+            throw new InvalidDataException("milliseconds is only supported by title-layer.");
+
         if (link.Kind != AssetKind.Image && (options.Scale != null || options.Filter != null))
             throw new InvalidDataException("scale and filter are only supported for image.");
 
@@ -41,6 +44,7 @@ internal static class ConversionRules
             case AssetKind.Image: _Image(link); break;
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.Texture: _Texture(link); break;
+            case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
