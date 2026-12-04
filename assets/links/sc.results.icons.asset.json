@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.results.icons",
+  "game": "sc",
+  "kind": "texture",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "png",
+  "parameters": {
+    "selector": "CounterIcons_C.tga"
+  }
+}
