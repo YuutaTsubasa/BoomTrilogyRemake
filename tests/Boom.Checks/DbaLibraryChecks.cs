@@ -55,7 +55,9 @@ public sealed class DbaLibraryChecks
         Assert.ThrowsExactly<InvalidDataException>(() => new DbaLibrary(bytes));
     }
 
-    private static byte[] _Build(int time, int rotation, int? positionOffset = null)
+    internal static byte[] BindClip(int joint, int end) => _Build(TIME8, QUAT48, joint: joint, end: end);
+
+    private static byte[] _Build(int time, int rotation, int? positionOffset = null, int joint = JOINT, int end = END)
     {
         using var stream = new MemoryStream();
         var header = Convert.FromHexString(HEADER);
@@ -76,9 +78,9 @@ public sealed class DbaLibraryChecks
         Float(ZERO); Float(ONE); Float(ZERO);
         stream.Write(quat); stream.Write(quat);
         Short(PATH.Length); stream.Write(Encoding.UTF8.GetBytes(PATH));
-        Int(ZERO); Int(ZERO); Int(ONE); Float((float)ONE / RATE); Int(START); Int(END);
+        Int(ZERO); Int(ZERO); Int(ONE); Float((float)ONE / RATE); Int(START); Int(end);
         stream.Write(new byte[MOTION_TAIL]);
-        Short(ZERO); Short(ONE); Int(JOINT); Int(ZERO); Int(ZERO); Int(ZERO); Int(ZERO);
+        Short(ZERO); Short(ONE); Int(joint); Int(ZERO); Int(ZERO); Int(ZERO); Int(ZERO);
         var data = stream.ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(LENGTH_FIELD), data.Length - header.Length);
         return data;

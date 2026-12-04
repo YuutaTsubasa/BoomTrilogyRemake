@@ -1,11 +1,14 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
+using Boom.Remake.Assets.Lyric;
 
 const int SUCCESS = 0, FAILURE = 1;
+const string COOK_MOTION = "cook-lyric-motion";
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 
 return args switch
 {
+    [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -16,8 +19,15 @@ return args switch
 
 static int Usage()
 {
+    Console.Error.WriteLine("Animation bake: cook-lyric-motion <bind rig.glb> <source.dba> (writes GLB to stdout)");
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id>");
     return FAILURE;
+}
+
+static void CookMotion(string rig, string database)
+{
+    using var output = Console.OpenStandardOutput();
+    LyricMotionCook.Write(output, File.ReadAllBytes(rig), File.ReadAllBytes(database));
 }
 
 static int Validate(string directory)
