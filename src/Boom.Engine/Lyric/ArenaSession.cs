@@ -28,16 +28,23 @@ public sealed class ArenaSession
 
     public ArenaFightFrame Step(ArenaInput input, IArenaPlayerTerrain terrain)
     {
-        if (Fight.Movie != null || Fight.Music != null)
+        if (Fight.Movie != null)
             return new(new([]), false);
 
-        if (!InputEnabled)
+        var cleared = Fight.Music != null;
+        if (!InputEnabled && !cleared)
             input = default;
 
         var moved = Player.Move(input, terrain);
         var fell = !moved.Grounded && moved.Feet.Z < Checkpoint.Z - PIT_DEPTH && !terrain.Height(moved.Feet, float.MinValue, moved.Feet.Z).HasValue;
         var stomp = (Player.Slamming || input.Slam && !Player.Grounded) && moved.Grounded;
         var next = fell ? new ArenaPlayer(Checkpoint, Player.Heading) : moved;
+        if (cleared)
+        {
+            Player = next;
+            return new(new([]), fell);
+        }
+
         var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
         Player = frame.Respawn ? new(Checkpoint, next.Heading) : next;
         return fell ? frame with { Respawn = true } : frame;
