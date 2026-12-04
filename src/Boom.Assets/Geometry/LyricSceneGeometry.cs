@@ -24,7 +24,8 @@ public static class LyricSceneGeometry
         GlbData.Open(level, bytes, data => Meshes(level, data));
 
     public static LyricSceneAsset ReadScene(string level, ReadOnlyMemory<byte> bytes) =>
-        GlbData.Open(level, bytes, data => new LyricSceneAsset(Meshes(level, data), LyricBrushLayout.Read(data.Root)));
+        GlbData.Open(level, bytes, data => new LyricSceneAsset(Meshes(level, data), LyricBrushLayout.Read(data.Root))
+            { Light = LyricSceneLight.Read(data.Root) });
 
     internal static Dictionary<string, CryPart[]> Meshes(string level, GlbData data)
     {
