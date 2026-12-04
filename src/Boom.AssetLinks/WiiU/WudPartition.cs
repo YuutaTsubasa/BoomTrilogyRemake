@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Boom.Remake.Assets.WiiU;
 
-public sealed record WudPartition(string Name, long Offset)
+public sealed partial record WudPartition(string Name, long Offset)
 {
     private const int TABLE_START = 0x18000, SECTOR_BYTES = 0x8000, KEY_BYTES = 16, COUNT = 0x1c;
     private const int ENTRIES = 0x800, ENTRY_BYTES = 0x80, NAME_BYTES = 0x1f, SECTOR_FIELD = 0x20;
