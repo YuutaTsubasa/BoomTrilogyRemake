@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Boom.Engine/Boom.Engine.csproj" />
     <Project Path="src/Boom.Analyzers/Boom.Analyzers.csproj" />
     <Project Path="src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
     <Project Path="src/Boom.Assets/Boom.Assets.csproj" />
