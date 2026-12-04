@@ -9,7 +9,7 @@ namespace Boom.Checks;
 public sealed class ChaseStoryChecks
 {
     private const string INTRO = "intro", MIDDLE = "middle", LAST = "last", MUSIC = "chase", ARENA_MUSIC = "battle";
-    private const string FIRST = "road A", SECOND = "road B", HERO = "lead";
+    private const string FIRST = "road A", SECOND = "road B", HERO = "Sonic", SWORDSMAN = "BrbCommando|Swordsman";
     private const int ZERO = 0, NEXT = 1, MIDDLE_TICKS = 3, TO_ARENA = 100;
     private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f;
 
@@ -72,7 +72,7 @@ public sealed class ChaseStoryChecks
     [TestMethod]
     public void CookedStageKeepsTheChaseInputsRingSetAndArenaConfiguration()
     {
-        var stage = _Stage();
+        var stage = Stage();
         using var file = new MemoryStream();
         stage.Write(file);
         file.Position = ZERO;
@@ -94,9 +94,9 @@ public sealed class ChaseStoryChecks
         Assert.ThrowsExactly<InvalidDataException>(() => OpeningStage.Read(unsupported));
     }
 
-    private static ChaseStory _Story(ChaseStoryState? save = null) => _Stage().Begin(save);
+    private static ChaseStory _Story(ChaseStoryState? save = null) => Stage().Begin(save);
 
-    private static OpeningStage _Stage()
+    internal static OpeningStage Stage()
     {
         var first = Road(FIRST, ZERO, LENGTH);
         var second = Road(SECOND, LENGTH, LENGTH + LENGTH);
@@ -107,7 +107,7 @@ public sealed class ChaseStoryChecks
         var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
         var last = new ChaseFilmCue(LAST, ARENA_MUSIC, Trigger(LENGTH + NEXT), ZERO, arrival);
         var rings = new ChaseRings([new(FIRST, Vector3.UnitY), new(SECOND, Vector3.UnitY * LENGTH)]);
-        var spawn = new ArenaSpawn(new(NEXT, NEXT, ZERO), HERO, Vector3.Zero, ZERO, ZERO, NEXT, ZERO);
+        var spawn = new ArenaSpawn(new(NEXT, NEXT, ZERO), SWORDSMAN, Vector3.Zero, ZERO, ZERO, NEXT, ZERO);
         var next = spawn with { Id = new(MIDDLE_TICKS, MIDDLE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO };
         var battle = new ArenaBattlePlan(new([spawn]), new([next]), NEXT, LAST, ARENA_MUSIC);
         var terrain = new ArenaTerrain([new(Vector3.Zero, Vector3.UnitX, Vector3.UnitY)], []);

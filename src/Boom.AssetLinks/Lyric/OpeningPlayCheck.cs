@@ -16,24 +16,30 @@ internal static class OpeningPlayCheck
 
     public static void Run(OpeningStage stage, TextWriter output)
     {
-        var story = stage.Begin();
+        var first = _Chase(stage);
+        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.Rings.Count} rings.");
+        Array.ForEach(ROUTES, route => _Fight(route == ROUTES[START] ? first : _Chase(stage), stage.Battle.InputLockTicks, route, output));
+    }
+
+    private static OpeningRun _Chase(OpeningStage stage)
+    {
+        var run = new OpeningRun(stage);
         var arrived = Enumerable.Range(START, CHASE_TICKS).Any(tick =>
         {
-            if (story.State.Movie is string movie)
-                story.FinishMovie(movie);
-
-            story.Step(new(tick < STEER_TICKS ? FULL : REST, tick == ROAD_JUMP));
-            return story.State.Arrived;
+            run.FinishMovie();
+            run.Step(new(tick < STEER_TICKS ? FULL : REST, tick == ROAD_JUMP), default);
+            return run.Phase == OpeningPhase.Arena;
         });
+        var story = run.Chase;
         if (!arrived || story.State.Tick != CHASE_TICKS || story.State.Rings.Count != ENTRY_RINGS)
             throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.Rings.Count} rings and arrival={arrived}.");
 
-        output.WriteLine($"Chase reached the arena in {story.State.Tick} frames with {story.State.Rings.Count} rings.");
-        Array.ForEach(ROUTES, route => _Fight(stage.EnterArena(story), stage.Battle.InputLockTicks, stage.Terrain, route, output));
+        return run;
     }
 
-    private static void _Fight(ArenaSession session, int lockTicks, ArenaTerrain terrain, Route route, TextWriter output)
+    private static void _Fight(OpeningRun run, int lockTicks, Route route, TextWriter output)
     {
+        var session = run.Arena!;
         var fight = session.Fight;
         var spawned = new HashSet<ArenaEnemyId>();
         var completed = Enumerable.Range(START, route.Ticks).Any(tick =>
@@ -43,19 +49,19 @@ internal static class OpeningPlayCheck
                 input = new(FULL, FULL, FULL, true, true, true);
             else if (route.Airborne && tick - lockTicks <= STOMP)
                 input = input with { Turn = TURN, Jump = tick - lockTicks is START or DOUBLE_JUMP, Slam = tick - lockTicks == STOMP };
-            var result = session.Step(input, terrain);
+            var result = run.Step(default, input) ?? throw new InvalidDataException($"{route.Name} stopped stepping at {fight.Tick}.");
             spawned.UnionWith(result.Events.Spawned.Select(enemy => enemy.Id));
             return result.Events.Movie != null;
         });
-        if (!completed || fight.Movie != END || fight.Tick != route.Ticks || !fight.Enemies.IsEmpty || fight.Rings != EXIT_RINGS
-            || spawned.Count != SPAWNS || Vector3.Distance(session.Player.Feet, route.Feet) > POSITION_TOLERANCE)
-            throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {session.Player.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {fight.Movie}.");
+        if (!completed || run.Movie != END || fight.Tick != route.Ticks || !fight.Enemies.IsEmpty || fight.Rings != EXIT_RINGS
+            || spawned.Count != SPAWNS || Vector3.Distance(run.Feet, route.Feet) > POSITION_TOLERANCE)
+            throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {run.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {run.Movie}.");
 
-        fight.FinishMovie(END);
-        if (fight.Music != MUSIC)
-            throw new InvalidDataException($"Unexpected {route.Name} post-battle music {fight.Music}.");
+        run.FinishMovie();
+        if (run.Phase != OpeningPhase.Cleared || run.Music != MUSIC || run.Step(default, default) != null)
+            throw new InvalidDataException($"Unexpected {route.Name} ending: {run.Phase}, music {run.Music}.");
 
-        output.WriteLine($"{route.Name} cleared {spawned.Count} enemies in {fight.Tick} frames with {fight.Rings} rings, {END}, {fight.Music}.");
+        output.WriteLine($"{route.Name} cleared {spawned.Count} enemies in {fight.Tick} frames with {fight.Rings} rings, {END}, {run.Music}.");
     }
 
     private static ArenaInput _Pursue(ArenaSession session, int tick)
