@@ -16,7 +16,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind is AssetKind.TreasureIndex or AssetKind.LevelTargets or AssetKind.ToyCatalog)
+        if (!waveOnly && link.Kind is AssetKind.TreasureIndex or AssetKind.LevelTargets or AssetKind.ToyCatalog or AssetKind.ToyModel)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -35,6 +35,18 @@ internal static class CardMediaImport
                 using var source = new CardAssetReader(image);
                 _CheckGame(source, link);
                 CardMovieImport.Write(source, link.Source, output);
+            };
+
+        if (link.Kind == AssetKind.ToyModel)
+            return output =>
+            {
+                using var source = new CardAssetReader(image);
+                _CheckGame(source, link);
+                source.Read(link.Source, (stream, length) =>
+                {
+                    HandheldToyGlb.Write(stream, length, ToyModelRecipe.Name(link), output);
+                    return true;
+                });
             };
 
         using var card = new CardAssetReader(image);
