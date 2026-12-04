@@ -7,7 +7,6 @@ internal static class TitleSamples
     private const int EMPTY = 0, NEXT = 1;
     private const int HEADER = 8, EXTENDED = 16, SIZE_MARKER = 1, TYPE = 4, COUNT = 8, PREFIX = 12;
 
-
     private static readonly byte[] MOVIE = "moov"u8.ToArray();
     private static readonly byte[] TRACK = "trak"u8.ToArray();
     private static readonly byte[] MEDIA = "mdia"u8.ToArray();
@@ -19,11 +18,8 @@ internal static class TitleSamples
 
     public static int Count(ReadOnlyMemory<byte> clip)
     {
-        var media = _Child(_Child(_Child(clip, MOVIE), TRACK), MEDIA);
-        var handler = _Child(media, HANDLER);
-        if (handler.Length < PREFIX || !handler.Span[COUNT..].StartsWith(VIDEO))
-            throw new InvalidDataException("Expected a video track in the title clip.");
-
+        var track = _Child(_Child(clip, MOVIE), TRACK, _IsVideo);
+        var media = _Child(track, MEDIA);
         var sizes = _Child(_Child(_Child(media, INFO), TABLE), SIZES);
         if (sizes.Length < PREFIX || BinaryPrimitives.ReadInt32BigEndian(sizes.Span[COUNT..]) <= EMPTY)
             throw new InvalidDataException("Missing title video samples.");
@@ -31,7 +27,13 @@ internal static class TitleSamples
         return BinaryPrimitives.ReadInt32BigEndian(sizes.Span[COUNT..]);
     }
 
-    private static ReadOnlyMemory<byte> _Child(ReadOnlyMemory<byte> parent, byte[] type)
+    private static bool _IsVideo(ReadOnlyMemory<byte> track)
+    {
+        var handler = _Child(_Child(track, MEDIA), HANDLER);
+        return handler.Length >= PREFIX && handler.Span[COUNT..].StartsWith(VIDEO);
+    }
+
+    private static ReadOnlyMemory<byte> _Child(ReadOnlyMemory<byte> parent, byte[] type, Func<ReadOnlyMemory<byte>, bool>? accept = null)
     {
         var offset = EMPTY;
         Enumerable.InfiniteSequence(EMPTY, NEXT).First(_ =>
@@ -56,9 +58,10 @@ internal static class TitleSamples
             if (size < (ulong)header || size > (ulong)rest.Length)
                 throw new InvalidDataException("Invalid title movie box size.");
 
-            if (rest[TYPE..HEADER].SequenceEqual(type))
+            var payload = parent.Slice(offset + header, (int)size - header);
+            if (rest[TYPE..HEADER].SequenceEqual(type) && (accept == null || accept(payload)))
             {
-                parent = parent.Slice(offset + header, (int)size - header);
+                parent = payload;
                 return true;
             }
 
