@@ -43,6 +43,17 @@ internal sealed unsafe class MenuFont : IDisposable
 
     public float Width(string text, float size) => _Glyphs(text).Sum(index => _metrics.Advance[index]) * size / _metrics.Em;
 
+    public string Fit(string text, float size, float available)
+    {
+        const string ELLIPSIS = "…";
+        if (Width(text, size) <= available)
+            return text;
+
+        var remaining = available - Width(ELLIPSIS, size);
+        var prefix = text.EnumerateRunes().TakeWhile(rune => (remaining -= Width(rune.ToString(), size)) >= EMPTY);
+        return string.Concat(prefix) + ELLIPSIS;
+    }
+
     public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, uint rgb)
     {
         var scale = size / _metrics.Em;

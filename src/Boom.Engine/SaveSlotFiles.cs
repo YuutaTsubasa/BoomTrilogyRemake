@@ -9,6 +9,7 @@ public sealed class SaveSlotFiles
     private const string SEPARATOR = "-", ARCHIVE_PREFIX = "removed-", COMPACT_GUID = "N";
     private const int FIRST = 0, LAST = 2, NUMBER_OFFSET = 1;
     public string Path { get; }
+    public string GameKey { get; }
 
     public SaveSlotFiles(string directory, string gameKey, int index)
     {
@@ -18,6 +19,7 @@ public sealed class SaveSlotFiles
         ArgumentOutOfRangeException.ThrowIfLessThan(index, FIRST);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(index, LAST);
         var stem = index == FIRST ? gameKey : gameKey + SEPARATOR + (index + NUMBER_OFFSET);
+        GameKey = gameKey;
         Path = System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), stem + EXTENSION);
     }
 
