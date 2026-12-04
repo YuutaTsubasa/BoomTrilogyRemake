@@ -60,6 +60,14 @@ public sealed class MenuStick
 
     public void Suspend() => _repeatAt = null;
 
+    public void Reset()
+    {
+        _x = CENTER;
+        _y = CENTER;
+        Direction = null;
+        Suspend();
+    }
+
     private MenuInput? _Action() => Direction switch
     {
         MenuDirection.Left or MenuDirection.Up => MenuInput.Previous,

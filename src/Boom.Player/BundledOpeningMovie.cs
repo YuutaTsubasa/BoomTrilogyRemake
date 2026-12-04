@@ -35,7 +35,7 @@ public static unsafe class BundledOpeningMovie
                 throw new InvalidDataException("The opening movie contains no frames.");
 
             using var sound = new MediaVoice(wave);
-            using var pads = new MenuGamepads();
+            using var pads = new MenuGamepads(window.Handle);
             var clock = Stopwatch.StartNew();
             var shown = FIRST;
             var spoken = new HashSet<MovieCaption>();
