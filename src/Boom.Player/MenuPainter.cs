@@ -13,7 +13,7 @@ internal static unsafe class MenuPainter
     private const float FULL_TOP = .18f, LYRIC_TOP = .20f, PANEL_TOP = .33f, FOOTER = 40, TEXT_SIZE = 20;
     private static readonly SDL_Color NAVY = new() { r = 17, g = 32, b = 51 }, GOLD = new() { r = 255, g = 206, b = 80 };
 
-    public static void Draw(SDL_Renderer* renderer, TrilogyMenu menu, MenuArtwork?[] art, MenuFont font, float[] widths, bool[][] saves)
+    public static void Draw(SDL_Renderer* renderer, TrilogyMenu menu, MenuArtwork?[] art, MenuFont font, float[] widths, MenuSaveSlots saves)
     {
         const byte DIM = 64, FOOTER_ALPHA = 234;
         const string CONTROLS = "Left / Right   Choose game      Enter   Select      Esc   Exit", TITLE = "Enter   Start      Esc   Back";
@@ -57,10 +57,10 @@ internal static unsafe class MenuPainter
             _Box(renderer, new() { x = left - GAP, w = GAP, h = HEIGHT }, NAVY, byte.MaxValue);
         });
         if (menu.Page == MenuPage.Slots && art[menu.Game] is {} selected)
-            _Slots(renderer, selected.Files, font, menu.Slot, saves[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
+            _Slots(renderer, selected.Files, font, menu.Slot, saves.Occupied[menu.Game], saves.Progress[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
         _Box(renderer, new() { y = HEIGHT - FOOTER, w = WIDTH, h = FOOTER }, NAVY, FOOTER_ALPHA);
         var legend = menu.Page switch { MenuPage.Library => CONTROLS, MenuPage.Title => TITLE,
-            _ when menu.Question != FileQuestion.None => QUESTION, _ when saves[menu.Game][menu.Slot] => HAS_SAVE, _ => FILES };
+            _ when menu.Question != FileQuestion.None => QUESTION, _ when saves.Occupied[menu.Game][menu.Slot] => HAS_SAVE, _ => FILES };
         font.Draw(renderer, legend, WIDTH * HALF, HEIGHT - FOOTER + (FOOTER - TEXT_SIZE) * HALF, TEXT_SIZE);
     }
 
@@ -78,7 +78,7 @@ internal static unsafe class MenuPainter
         texture.Draw(renderer, new() { x = panel.x + (panel.w - width) * HALF, y = panel.h * top, w = width, h = width * texture.Height / texture.Width });
     }
 
-    private static void _Slots(SDL_Renderer* renderer, PlayerTexture texture, MenuFont font, int active, bool[] saves, bool lyric)
+    private static void _Slots(SDL_Renderer* renderer, PlayerTexture texture, MenuFont font, int active, bool[] saves, SaveCardProgress?[] progress, bool lyric)
     {
         const int CARD = 192, CARD_HEIGHT = 320, SPACE = 30, TOP = 85, FILE_Y = 386, TILE = 70;
         const int USED = 277, EMPTY = 12, ATLAS_W = 260, ATLAS_H = 460, FILE_SIZE = 25, DETAIL_SIZE = 17, OFFSET = 7, ONE = 1;
@@ -106,7 +106,11 @@ internal static unsafe class MenuPainter
                     _Box(renderer, new() { x = x - CARD * HALF, y = label + TILE - GAP, w = CARD, h = GAP }, GOLD, byte.MaxValue);
             }
             font.Draw(renderer, FILE_PREFIX + number, x, label + GAP, FILE_SIZE, i == active);
-            font.Draw(renderer, saves[i] ? CONTINUE : NEW, x, label + SPACE + GAP, DETAIL_SIZE);
+            const string PERCENT = "%";
+            var detail = progress[i]?.Percent is int percent ? percent + PERCENT : progress[i]?.Level;
+            if (string.IsNullOrWhiteSpace(detail) || !saves[i])
+                detail = saves[i] ? CONTINUE : NEW;
+            font.Draw(renderer, font.Fit(detail, DETAIL_SIZE, CARD - OFFSET), x, label + SPACE + GAP, DETAIL_SIZE);
         });
     }
 

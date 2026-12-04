@@ -7,6 +7,7 @@ public sealed class MenuSaveSlots
     private readonly SaveSlotFiles[][] _files;
     private string? _fingerprint;
     public bool[][] Occupied { get; }
+    public SaveCardProgress?[][] Progress { get; }
     public string? Message { get; private set; }
 
     public MenuSaveSlots(string directory, IEnumerable<string> gameKeys)
@@ -17,6 +18,7 @@ public sealed class MenuSaveSlots
             throw new ArgumentException("Expected a save key for each game.", nameof(gameKeys));
 
         Occupied = Array.ConvertAll(_files, slots => Array.ConvertAll(slots, slot => slot.Occupied));
+        Progress = Array.ConvertAll(_files, slots => Array.ConvertAll(slots, SaveCardProgress.Read));
     }
 
     public TrilogyMenu Apply(TrilogyMenu current, MenuInput input, bool available)
@@ -35,6 +37,7 @@ public sealed class MenuSaveSlots
                 if (_fingerprint is null || slot.Archive(_fingerprint) is null)
                     Message = CHANGED;
                 Occupied[current.Game][current.Slot] = slot.Occupied;
+                Progress[current.Game][current.Slot] = SaveCardProgress.Read(slot);
                 return next.AfterRemoval();
             }
 

@@ -39,7 +39,7 @@ internal sealed unsafe class MenuScene : IDisposable
 
     public void Draw(TrilogyMenu menu, float[] widths, string? snapshot = null)
     {
-        MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves.Occupied);
+        MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves);
         FileDialog.Draw(_renderer, _font, menu, _saves.Message);
         if (snapshot != null)
             PlayerTexture.Snapshot(_renderer, snapshot);
