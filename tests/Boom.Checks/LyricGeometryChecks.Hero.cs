@@ -86,7 +86,7 @@ public sealed partial class LyricGeometryChecks
         Assert.ThrowsExactly<InvalidDataException>(() => _ = hero!.Clips!.Single().Pose.Value);
     }
 
-    private static byte[] _RigFile(string marker, bool broken = false, bool motion = false, float middle = HALF_SECOND)
+    private static byte[] _RigFile(string marker, bool broken = false, bool motion = false, float middle = HALF_SECOND, string? name = null)
     {
         var json = DOCUMENT.Replace(MESH, LEVEL, StringComparison.Ordinal)
             .Replace(ORIGINAL_NODES, RIG_NODES.Replace(MARKER, marker, StringComparison.Ordinal), StringComparison.Ordinal)
@@ -96,6 +96,7 @@ public sealed partial class LyricGeometryChecks
             json = json.Replace(RIG_VIEWS, RIG_VIEWS.TrimEnd(ARRAY_END) + MOTION_VIEWS, StringComparison.Ordinal)
                 .Replace(RIG_ACCESSORS, RIG_ACCESSORS.TrimEnd(ARRAY_END) + MOTION_ACCESSORS, StringComparison.Ordinal)
                 .Replace(RIG_LENGTH, MOTION_LENGTH, StringComparison.Ordinal).TrimEnd(OBJECT_END) + ANIMATION + DOCUMENT_END;
+        json = name == null ? json : json.Replace(LEVEL, name, StringComparison.Ordinal);
         return _File(json, motion ? MOTION_TOTAL : TOTAL, bytes =>
         {
             MemoryMarshal.Write(bytes.AsSpan(INVERSE_AT), Matrix4x4.Identity);
