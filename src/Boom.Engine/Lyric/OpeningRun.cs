@@ -4,10 +4,19 @@ namespace Boom.Remake.Engine.Lyric;
 
 public enum OpeningPhase { Chase, Arena, Cleared }
 
-public sealed class OpeningRun(OpeningStage stage, ChaseStoryState? saved = null)
+public sealed class OpeningRun
 {
-    public ChaseStory Chase { get; } = stage.Begin(saved);
+    private readonly OpeningStage _stage;
+    public ChaseStory Chase { get; }
     public ArenaSession? Arena { get; private set; }
+
+    public OpeningRun(OpeningStage stage, ChaseStoryState? saved = null)
+    {
+        _stage = stage;
+        Chase = stage.Begin(saved);
+        if (Chase.State.Arrived)
+            Arena = stage.EnterArena(Chase);
+    }
 
     public OpeningPhase Phase => Arena switch
     {
@@ -38,11 +47,11 @@ public sealed class OpeningRun(OpeningStage stage, ChaseStoryState? saved = null
             return null;
 
         if (Arena != null)
-            return Arena.Step(arena, stage.Terrain);
+            return Arena.Step(arena, _stage.Terrain);
 
         Chase.Step(chase);
         if (Chase.State.Arrived)
-            Arena = stage.EnterArena(Chase);
+            Arena = _stage.EnterArena(Chase);
         return null;
     }
 }

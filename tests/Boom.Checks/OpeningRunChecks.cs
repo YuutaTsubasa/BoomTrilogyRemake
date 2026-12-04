@@ -9,7 +9,7 @@ public sealed class OpeningRunChecks
 {
     private const string INTRO = "intro", MIDDLE = "middle", LAST = "last", MUSIC = "chase", ARENA_MUSIC = "battle";
     private const int ZERO = 0, NEXT = 1, ENOUGH = 200;
-    private const float LENGTH = 24;
+    private const float LENGTH = 24, FORWARD = 1;
 
     [TestMethod]
     public void MoviesHoldTheRunAndTheChaseHandsSonicToTheArena()
@@ -43,9 +43,17 @@ public sealed class OpeningRunChecks
         Assert.AreEqual(Vector3.UnitX * LENGTH, run.Feet);
         Assert.AreEqual(run.Chase.State.Rings.Count, run.Arena!.Fight.Rings);
 
+        var restored = new OpeningRun(ChaseStoryChecks.Stage(), run.Chase.State);
+        Assert.AreEqual(run.Phase, restored.Phase);
+        Assert.AreEqual(run.Feet, restored.Feet);
+        Assert.AreEqual(run.Arena.Fight.Tick, restored.Arena!.Fight.Tick);
         var tick = run.Arena.Fight.Tick;
-        Assert.IsNotNull(run.Step(default, default));
+        var input = new ArenaInput(FORWARD, ZERO, ZERO);
+        Assert.IsNotNull(run.Step(default, input));
+        Assert.IsNotNull(restored.Step(default, input));
         Assert.AreEqual(tick + NEXT, run.Arena.Fight.Tick);
+        Assert.AreEqual(run.Arena.Fight.Tick, restored.Arena.Fight.Tick);
+        Assert.AreEqual(run.Arena.Player, restored.Arena.Player);
         Assert.AreEqual(OpeningPhase.Arena, run.Phase);
     }
 }
