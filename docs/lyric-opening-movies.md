@@ -29,7 +29,17 @@ export PATH="$work/bin:$PATH"
 dotnet run --project src/Boom.AssetLinks -- import-wux <image.wux> <disc-key-file> <common-key-file> assets/links/rol.movie.intro.asset.json <media-directory>
 ```
 
-輸出的 MP4 使用 H.264 CRF 18、BT.601 視訊範圍和 AAC。四支原片各有十軌 48 kHz 單聲道，烘焙保留音軌的排列。前五軌對應 Bink ID 0–4 的語音，後五軌對應 ID 6–10 的背景聲。播放時需將所選語音與背景聲混合。打包時將 MP4 和對應的 Asset Link 交給 `pack-local`。
+輸出的 MP4 使用 H.264 CRF 18、BT.601 視訊範圍和 AAC。四支原片各有十軌 48 kHz 單聲道。Bink ID 0–4 各有一種語音，ID 6–10 則是五條背景聲。烘焙會依 ID 將背景聲與各種語音混為五條 48 kHz、256 kb/s AAC 立體聲軌，MP4 後面接著保存原十條單聲道。播放器直接選以下音軌即可。
+
+| MP4 音軌（從 0 起算） | Bink 語音 ID | 配音 | MP4 語言碼 |
+| ---: | ---: | --- | --- |
+| 0 | 0 | 英文 | `eng` |
+| 1 | 1 | 法文 | `fra` |
+| 2 | 2 | 德文 | `deu` |
+| 3 | 3 | 義文 | `ita` |
+| 4 | 4 | 西班牙文 | `spa` |
+
+打包時將 MP4 和對應的 Asset Link 交給 `pack-local`。
 
 ## 原版字幕
 

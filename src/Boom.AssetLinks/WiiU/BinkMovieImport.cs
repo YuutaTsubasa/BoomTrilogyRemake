@@ -9,9 +9,10 @@ internal static class BinkMovieImport
     private const string DECODER = "boom-bink-video", ENCODER = "ffmpeg", INPUT = "source.bk2", OUTPUT = "movie.mp4";
 
     private static readonly string[] INPUT_OPTIONS = ["-nostdin", "-v", "error", "-f", "yuv4mpegpipe", "-i", "pipe:0", "-threads", "1", "-i"];
-    private static readonly string[] MP4_OPTIONS = ["-map", "0:v:0", "-map", "1:a?", "-c:v", "libx264", "-threads:v", "1", "-crf", "18",
+    private static readonly string[] VIDEO_MAP = ["-map", "0:v:0"];
+    private static readonly string[] MP4_OPTIONS = ["-c:v", "libx264", "-threads:v", "1", "-crf", "18",
         "-pix_fmt", "yuv420p", "-vf", "scale=in_range=full:out_range=tv", "-color_range", "tv", "-colorspace", "smpte170m",
-        "-c:a", "aac", "-movflags", "+faststart", "-f", "mp4"];
+        "-c:a", "aac", "-threads:a", "1", "-movflags", "+faststart", "-f", "mp4"];
 
     public static void Write(WudFileReader disc, string path, Stream destination)
     {
@@ -37,7 +38,9 @@ internal static class BinkMovieImport
 
     private static void _Encode(string source, string output)
     {
-        using var encoder = _Start(ENCODER, [..INPUT_OPTIONS, source, ..MP4_OPTIONS, output], input: true);
+        using var input = File.OpenRead(source);
+        var audio = BinkAudioTracks.Options(input);
+        using var encoder = _Start(ENCODER, [..INPUT_OPTIONS, source, ..VIDEO_MAP, ..audio, ..MP4_OPTIONS, output], input: true);
         try
         {
             using var decoder = _Start(DECODER, [source], input: false);
