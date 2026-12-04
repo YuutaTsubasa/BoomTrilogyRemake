@@ -59,7 +59,7 @@ static int Usage()
     Console.Error.WriteLine("Chase rings: read-lyric-rings <mission.xml> <layer name> [more layers]");
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
-    Console.Error.WriteLine("Arena collision: cook-lyric-arena <extracted archive root> <recipe>");
+    Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
     return FAILURE;
 }
 
