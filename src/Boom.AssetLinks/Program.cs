@@ -15,6 +15,7 @@ const string READ_CRY = "read-cry";
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
+    [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, root, rig)),
     [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
@@ -38,6 +39,7 @@ return args switch
 
 static int Usage()
 {
+    Console.Error.WriteLine("Animation recipe: cook-lyric-motion <hero.asset.json> <extracted disc root> <bind rig.glb>");
     Console.Error.WriteLine("Animation bake: cook-lyric-motion <bind rig.glb> <source.dba> (writes GLB to stdout)");
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image>");
     return FAILURE;
@@ -56,6 +58,14 @@ static void InspectWux(string path, string? keyFile = null)
 
     var partitions = WudKeyFile.Read(keyFile, key => WudPartition.Read(image, key));
     Array.ForEach(partitions, partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
+}
+
+static void CookLinkedMotion(string recipe, string root, string rig)
+{
+    const int ROOT_SLASH = 1;
+    using var input = File.OpenRead(recipe);
+    using var output = Console.OpenStandardOutput();
+    LyricMotionRecipe.Bake(input, path => File.ReadAllBytes(Path.Combine(root, path[ROOT_SLASH..])), File.ReadAllBytes(rig), output);
 }
 
 static void CookMotion(string rig, string database)

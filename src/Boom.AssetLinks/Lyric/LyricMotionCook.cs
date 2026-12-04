@@ -10,9 +10,9 @@ public static class LyricMotionCook
     private const string EXTRAS = "extras", RIG = "boomHeroRig", LIBRARY = "boomMotionLibrary", ANIMATIONS = "animations";
     private const string ROTATION = "rotation", TRANSLATION = "translation", SCALE = "scale", LINEAR = "LINEAR";
     private const string INPUT = "input", OUTPUT = "output", INTERPOLATION = "interpolation", KEYS = "boomKeys";
-    private const string SCALAR = "SCALAR", VEC3 = "VEC3", VEC4 = "VEC4", RIG_INPUT = "Wii U bind rig";
+    private const string SCALAR = "SCALAR", VEC3 = "VEC3", VEC4 = "VEC4", RIG_INPUT = "Wii U bind rig", NAME = "name";
 
-    public static void Write(Stream output, ReadOnlyMemory<byte> rig, ReadOnlyMemory<byte> database)
+    public static void Write(Stream output, ReadOnlyMemory<byte> rig, ReadOnlyMemory<byte> database, string? expectedHero = null)
     {
         var library = new DbaLibrary(database);
         if (library.Clips.Length == ZERO)
@@ -25,6 +25,9 @@ public static class LyricMotionCook
             var bodyIndex = Enumerable.Range(ZERO, nodes.GetArrayLength()).Single(i =>
                 nodes[i].TryGetProperty(EXTRAS, out var extras) && extras.TryGetProperty(RIG, out var marker) && marker.GetInt32() == VERSION);
             var body = nodes[bodyIndex];
+            if (expectedHero != null && !string.Equals(body.GetProperty(NAME).GetString(), expectedHero, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Bind rig does not match selected Wii U hero {expectedHero}.");
+
             if (body.GetProperty(EXTRAS).TryGetProperty(LIBRARY, out _) ||
                 data.Root.TryGetProperty(ANIMATIONS, out var animations) && animations.GetArrayLength() > ZERO)
                 throw new InvalidDataException("Expected a bind rig without an animation library.");
