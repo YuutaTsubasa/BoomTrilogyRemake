@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Boom.Checks;
 using Boom.Remake.Assets;
@@ -22,6 +23,45 @@ public sealed unsafe class TrilogyPickerChecks
 
     [TestCleanup]
     public void CleanUp() => _directory.Delete(recursive: true);
+
+    [TestMethod]
+    public void FreshLinuxProfileReadsDefaultSlotsIndependentlyOfTheLaunchDirectory()
+    {
+        const string LINUX_REQUIRED = "This test exercises the Linux XDG data directory.";
+        const string APP = "BoomTriedRemake", SAVES = "saves", SLOT = "crystal-2.json";
+        const string LAUNCH = "launcher", PROFILE = "profile", SAVE_CONTENT = "{}";
+        const string EMPTY = "empty", OCCUPIED = "occupied", FRESH = "fresh", RESUMED = "resumed";
+        const string DOTNET = "dotnet", DATA_HOME = "XDG_DATA_HOME", VIDEO = "SDL_VIDEO_DRIVER", AUDIO = "SDL_AUDIO_DRIVER";
+        const string PLAYER = "Boom.Player.dll", PREVIEW = "menu-preview", GAME = "sc", SLOTS = "slots", SECOND_SLOT = "2";
+        if (!OperatingSystem.IsLinux())
+            Assert.Inconclusive(LINUX_REQUIRED);
+
+        var launch = _directory.CreateSubdirectory(LAUNCH).FullName;
+        var data = Path.Combine(_directory.FullName, PROFILE);
+        var old = Directory.CreateDirectory(Path.Combine(launch, APP, SAVES)).FullName;
+        File.WriteAllText(Path.Combine(old, SLOT), SAVE_CONTENT);
+        var bundle = _Pack();
+        var empty = Preview(EMPTY, data);
+        var occupied = Preview(OCCUPIED, old);
+        Assert.IsFalse(empty.SequenceEqual(occupied));
+        CollectionAssert.AreEqual(empty, Preview(FRESH));
+        Assert.IsFalse(Directory.Exists(data));
+        var saves = Directory.CreateDirectory(Path.Combine(data, APP, SAVES)).FullName;
+        File.Move(Path.Combine(old, SLOT), Path.Combine(saves, SLOT));
+        CollectionAssert.AreEqual(occupied, Preview(RESUMED));
+
+        byte[] Preview(string name, params string[] directory)
+        {
+            var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = launch };
+            start.Environment[DATA_HOME] = data;
+            start.Environment[VIDEO] = DUMMY;
+            start.Environment[AUDIO] = DUMMY;
+            var output = Path.Combine(launch, name + DOT + PNG);
+            CheckProcess.Run(start, [Path.Combine(AppContext.BaseDirectory, PLAYER), PREVIEW,
+                bundle, GAME, SLOTS, SECOND_SLOT, output, ..directory]).ExpectExit(OK);
+            return File.ReadAllBytes(output);
+        }
+    }
 
     [TestMethod]
     public void AMenuBundleWithoutMoviesCanStillSelectANewFile()

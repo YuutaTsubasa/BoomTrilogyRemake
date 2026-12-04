@@ -85,4 +85,14 @@ catch (Exception error) when (error is IOException or InvalidDataException or Js
     return FAILURE;
 }
 
-static string SaveDirectory(string[] optional) => optional.FirstOrDefault() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), APP_DIRECTORY, SAVES);
+static string SaveDirectory(string[] optional)
+{
+    if (optional.FirstOrDefault() is {} directory)
+        return directory;
+
+    var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+    if (!Path.IsPathFullyQualified(local))
+        throw new IOException("Could not locate the per-user data directory.");
+
+    return Path.Combine(local, APP_DIRECTORY, SAVES);
+}

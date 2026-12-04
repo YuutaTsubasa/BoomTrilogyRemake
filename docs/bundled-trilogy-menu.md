@@ -27,6 +27,8 @@ Windows 版會從執行包讀取三段 `*.menu.motion`，透過系統的 Media F
 
 遊戲端可用 `BundledTrilogyMenu.Run` 重用既有 SDL 視窗，從回傳的 `TrilogyMenu` 取得遊戲與欄位。獨立播放器會在選定後列印存檔檔名。欄位沿用實驗版命名，預設從 `%LOCALAPPDATA%/BoomTriedRemake/saves` 讀取是否存在，也可以用第三個參數指定測試存檔資料夾。這個入口只讀取存檔位置。
 
+Linux 的預設位置是 `$XDG_DATA_HOME/BoomTriedRemake/saves`，未設定時使用 `~/.local/share/BoomTriedRemake/saves`。如果舊版只在某個啟動目錄看得到進度，可用 `Boom.Player menu <素材包> <舊啟動目錄>/BoomTriedRemake/saves` 開啟原有欄位。
+
 下列指令用同一套繪圖流程擷取 Fire & Ice 的第二欄，適合核對原版構圖。可切換遊戲代號 `rol`、`sc`、`fi` 與頁面 `library`、`title`、`slots`。
 
 ```shell
