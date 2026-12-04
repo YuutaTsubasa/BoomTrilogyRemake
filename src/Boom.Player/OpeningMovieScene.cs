@@ -8,17 +8,20 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
 {
     private const float FILM_HEIGHT = 451f, SIZE = 19.5f, LINE = 23f, MARGIN = .9f, HALF = .5f;
     private const int EMPTY = 0;
-    private const uint WHITE = 0xffffff;
+    private const uint WHITE = 0xffffff, SHADOW = 0x131820;
+    private const float SHADOW_OFFSET = 1.5f;
     private const char SPACE = ' ';
     private readonly SDL_Renderer* _renderer;
     private readonly SDL_Texture* _texture;
     private readonly MenuFont _font;
     private readonly SDL_FRect _film;
+    private readonly bool _widescreen;
     private readonly Dictionary<MovieCaption, string[]> _wrapped = [];
     private bool _disposed;
 
-    public OpeningMovieScene(SDL_Renderer* renderer, LocalBundleReader bundle, YuvMovieFrames frames)
+    public OpeningMovieScene(SDL_Renderer* renderer, LocalBundleReader bundle, YuvMovieFrames frames, bool widescreen)
     {
+        _widescreen = widescreen;
         _renderer = renderer;
         if (!SDL_SetRenderLogicalPresentation(renderer, MenuPainter.WIDTH, MenuPainter.HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX))
             throw new IOException(SDL_GetError());
@@ -26,10 +29,11 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
         _font = new(renderer, bundle);
         try { _texture = YuvTexture.Create(renderer, frames); }
         catch { _font.Dispose(); throw; }
-        var scale = Math.Min((float)MenuPainter.WIDTH / frames.Width, FILM_HEIGHT / frames.Height);
+        var height = widescreen ? MenuPainter.HEIGHT : FILM_HEIGHT;
+        var scale = Math.Min((float)MenuPainter.WIDTH / frames.Width, height / frames.Height);
         _film = new() { w = frames.Width * scale, h = frames.Height * scale };
         _film.x = (MenuPainter.WIDTH - _film.w) * HALF;
-        _film.y = (FILM_HEIGHT - _film.h) * HALF;
+        _film.y = (height - _film.h) * HALF;
     }
 
     public void Draw(YuvMovieFrames frames, MovieCaption? cue, string? png = null)
@@ -44,9 +48,12 @@ internal sealed unsafe class OpeningMovieScene : IDisposable
         {
             if (!_wrapped.TryGetValue(cue, out var lines))
                 _wrapped.Add(cue, lines = _Wrap(cue.Text));
-            var top = FILM_HEIGHT + (MenuPainter.HEIGHT - FILM_HEIGHT - LINE * lines.Length) * HALF;
+            var top = _widescreen ? MenuPainter.HEIGHT * MARGIN - LINE * lines.Length : FILM_HEIGHT + (MenuPainter.HEIGHT - FILM_HEIGHT - LINE * lines.Length) * HALF;
             Array.ForEach(lines, text =>
             {
+                if (_widescreen)
+                    _font.Draw(_renderer, text, MenuPainter.WIDTH * HALF + SHADOW_OFFSET, top + SHADOW_OFFSET, SIZE, SHADOW);
+
                 _font.Draw(_renderer, text, MenuPainter.WIDTH * HALF, top, SIZE, cue.ColorRgb ?? WHITE);
                 top += LINE;
             });
