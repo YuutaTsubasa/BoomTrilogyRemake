@@ -21,12 +21,28 @@ public sealed unsafe class VulkanDepthChecks
     [TestMethod]
     public void CrossingTrianglesKeepTheNearestSurfaceAcrossDrawOrderAndResize()
     {
-        const string SKIP = "Set BOOM_DEPTH_SHADER_DIR to the compiled crossing shaders for software Vulkan.";
-        const uint SMALL = 8, WIDE = 32, SHORT = 12;
+        const string VIDEO = "BOOM_VULKAN_TEST_VIDEO", SKIP = "Set BOOM_VULKAN_TEST_VIDEO and BOOM_DEPTH_SHADER_DIR for software Vulkan.";
         var directory = Environment.GetEnvironmentVariable(SHADERS);
-        if (string.IsNullOrEmpty(directory))
+        var driver = Environment.GetEnvironmentVariable(VIDEO);
+        if (string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(driver))
             Assert.Inconclusive(SKIP);
 
+        var previous = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
+        const SDL_HintPriority PRIORITY = SDL_HintPriority.SDL_HINT_OVERRIDE;
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, PRIORITY));
+        try { _Check(directory); }
+        finally
+        {
+            if (previous == null)
+                SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+            else
+                SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, previous, PRIORITY);
+        }
+    }
+
+    private static void _Check(string directory)
+    {
+        const uint SMALL = 8, WIDE = 32, SHORT = 12;
         Assert.IsTrue(SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO), SDL_GetError());
         try
         {
