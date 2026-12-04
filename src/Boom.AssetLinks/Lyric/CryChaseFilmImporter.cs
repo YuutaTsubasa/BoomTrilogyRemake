@@ -7,18 +7,17 @@ namespace Boom.Remake.Assets.Lyric;
 public static class CryChaseFilmImporter
 {
     private sealed record Signal(XElement Trigger, int Delay);
-    private const string FILM = "Animations:PlayBinkFMV", TRIGGER = "entity:ProximityTrigger", ONCE = "Logic:Once",
+    private const string TRIGGER = "entity:ProximityTrigger", ONCE = "Logic:Once",
         ANY = "Logic:Any", FRAME_DELAY = "Time:FrameDelay", MUSIC = "Music:BrbMusicCue";
-    private const string GUID = "EntityGUID_64", INPUTS = "Inputs", VIDEO = "video", CUE = "CueName", SECONDS = "delay";
-    private const string PLAY = "Play", DONE = "Done", ENTER = "Enter", IN = "in", INPUT = "Input", OUT = "out", MUSIC_START = "Start_Music";
+    private const string GUID = "EntityGUID_64", INPUTS = "Inputs", CUE = "CueName", SECONDS = "delay";
+    private const string DONE = "Done", ENTER = "Enter", IN = "in", INPUT = "Input", OUT = "out", MUSIC_START = "Start_Music";
     private const int IMMEDIATE = 0, NEXT_TICK = 1;
 
     public static ChaseFilmCue Read(Stream mission, string movie)
     {
         var scene = new CryMissionScene(CryMissionDocument.Read(mission));
         var graphs = CryFlowGraph.Read(scene);
-        var cues = graphs.SelectMany(edges => edges.Where(edge => edge.In == PLAY && CryFlowGraph.Kind(edge.To) == FILM
-            && (string?)edge.To.Element(INPUTS)?.Attribute(VIDEO) == movie).SelectMany(play =>
+        var cues = graphs.SelectMany(edges => CryFlowGraph.Plays(edges, movie).SelectMany(play =>
         {
             var music = edges.Where(edge => edge.From == play.To && edge.Out == DONE && edge.In == MUSIC_START && CryFlowGraph.Kind(edge.To) == MUSIC)
                 .Select(edge => (string?)edge.To.Element(INPUTS)?.Attribute(CUE)).FirstOrDefault();

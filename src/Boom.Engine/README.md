@@ -68,3 +68,7 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 命令列回放會在下一個輸入 tick 前對待播影片送出完播事件。上述 3,635 格的操作停在最後一段影片，接著以一格中立輸入及 `story-save.json` 再執行一次即可抵達戰鬥場地。
 
 開場金環位於 `S01_Design` 和 `S01_Collectibles` 兩個圖層。用 `Boom.AssetLinks read-lyric-rings mission.pbxml S01_Design S01_Collectibles > rings.json` 匯出可見且可收集的靜態金環。在 `run-chase-story` 指令末尾加上 `--rings rings.json` 即可記錄每次拾取。金環以任務內的名稱保存；舊的劇情存檔從空集合開始。
+
+## 第一個戰鬥場地
+
+`Boom.AssetLinks read-lyric-arena mission.pbxml L01-01c > arena.json` 從淡出後的計時與啟動事件找出第一批敵人。每個敵人保有生成控制器、生成點、同點序號、類型、位置、朝向、波次與個別出場延遲。抵達場地後，將經過的模擬格數傳給 `ArenaSpawnPlan.Activate(elapsedTicks)`，可以取得當格啟動的控制器所屬敵人。
