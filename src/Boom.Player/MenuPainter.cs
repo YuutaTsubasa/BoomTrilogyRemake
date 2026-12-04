@@ -9,7 +9,6 @@ internal static unsafe class MenuPainter
     public const int WIDTH = 960, HEIGHT = 540;
     public const float HALF = .5f;
     private const float ORIGIN = 0f, MIN_LABEL_WIDTH = 130;
-    private const string CRYSTAL = "sc";
     private const float GAP = 3f, MARGIN = .94f, FULL_LOGO = .92f, PANEL_LOGO = .82f;
     private const float FULL_TOP = .18f, LYRIC_TOP = .20f, PANEL_TOP = .33f, FOOTER = 40, TEXT_SIZE = 20;
     private static readonly SDL_Color NAVY = new() { r = 17, g = 32, b = 51 }, GOLD = new() { r = 255, g = 206, b = 80 };
@@ -73,7 +72,7 @@ internal static unsafe class MenuPainter
     {
         var width = Math.Min(panel.w * MARGIN, panel.h * (full ? FULL_LOGO : PANEL_LOGO));
         var top = full ? (game.HasCardAtlas ? LYRIC_TOP : FULL_TOP) : PANEL_TOP;
-        var frame = full && game.Id == CRYSTAL ? CrystalTitleFrame.Logo(panel, FOOTER, (float)texture.Width / texture.Height)
+        var frame = full && game.Id == MenuGame.CRYSTAL ? CrystalTitleFrame.Logo(panel, FOOTER, (float)texture.Width / texture.Height)
             : new SDL_FRect { x = panel.x + (panel.w - width) * HALF, y = panel.h * top, w = width, h = width * texture.Height / texture.Width };
         texture.Draw(renderer, frame);
     }
