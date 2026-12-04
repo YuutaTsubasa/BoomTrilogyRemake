@@ -20,7 +20,8 @@ public readonly record struct CrystalCompletion(int Blueprints, int CrystalShard
 
 public readonly record struct FireIceCompletion(int Paintings, int Levels, int PerfectLevels, int Hammers, int Junk, int Mechs)
 {
-    private const int PAINTINGS = 36, LEVELS = 74, HAMMERS = 70, JUNK = 60, MECHS = 11;
+    internal const int LEVELS = 74;
+    private const int PAINTINGS = 36, HAMMERS = 70, JUNK = 60, MECHS = 11;
     private const float PERCENT_TO_WEIGHT = .01f, STANDARD = 20 * PERCENT_TO_WEIGHT, PERFECT_AND_HAMMER = 10 * PERCENT_TO_WEIGHT;
     private const float EMPTY = 0f, FULL = 1f, PERCENT = 100f;
     private const float COMPLETION_TOLERANCE = .00001f;

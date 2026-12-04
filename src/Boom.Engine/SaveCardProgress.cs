@@ -6,7 +6,8 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     private sealed record Stage(string[]? Treasures);
     private sealed record Journal(string? Current, string[]? Cleared, string[]? CollectionBadges,
         Dictionary<string, string[]>? Treasures, Dictionary<string, Stage>? Stages, Dictionary<string, Tokens>? AdventureRecords,
-        CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts, string[]? TradingCards, Dictionary<string, FireIceStageResult>? FireIceRecords);
+        CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts, string[]? TradingCards, Dictionary<string, FireIceStageResult>? FireIceRecords,
+        string[]? FireIceMechs);
     private const string CRYSTAL = "crystal", FIRE_ICE = "fire-ice", BLUEPRINT = "INST_BlueprintBox", SHARD = "INST_CrystalShardBox";
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
     private const int FIRST = 0, INITIAL_HAMMERS = 10;
@@ -21,10 +22,11 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
 
     public static SaveCardProgress? Read(SaveSlotFiles slot) => Read(slot, null);
 
-    public static SaveCardProgress? Read(SaveSlotFiles slot, IReadOnlyDictionary<string, Dictionary<string, string>>? index) =>
-        ReadWithLookup(slot, index == null ? null : (level, name) => index.GetValueOrDefault(level)?.GetValueOrDefault(name));
+    public static SaveCardProgress? Read(SaveSlotFiles slot, IReadOnlyDictionary<string, Dictionary<string, string>>? index,
+        Func<string, FireIceLevelGoals?>? goals = null) =>
+        ReadWithLookup(slot, index == null ? null : (level, name) => index.GetValueOrDefault(level)?.GetValueOrDefault(name), goals);
 
-    internal static SaveCardProgress? ReadWithLookup(SaveSlotFiles slot, Func<string, string, string?>? lookup)
+    internal static SaveCardProgress? ReadWithLookup(SaveSlotFiles slot, Func<string, string, string?>? lookup, Func<string, FireIceLevelGoals?>? goals = null)
     {
         try
         {
@@ -32,7 +34,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
             if (journal is null)
                 return null;
 
-            return _Progress(slot.GameKey, journal, lookup);
+            return _Progress(slot.GameKey, journal, lookup, goals);
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -40,7 +42,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
         }
     }
 
-    private static SaveCardProgress _Progress(string game, Journal journal, Func<string, string, string?>? lookup)
+    private static SaveCardProgress _Progress(string game, Journal journal, Func<string, string, string?>? lookup, Func<string, FireIceLevelGoals?>? goals)
     {
         if (game == CRYSTAL && journal.CrystalCounts is {} crystal)
             return new(crystal.Percent, journal.Current);
@@ -66,9 +68,14 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
 
             var paintings = items.Where(item => item.Kind == PAINTING).Select(item => (item.Level, item.Name))
                 .Union(finishes.SelectMany(pair => (pair.Value.PaintingPods ?? []).OfType<string>().Select(name => (Level: pair.Key, Name: name)))).ToArray();
-            var cards = (journal.TradingCards ?? []).Except(paintings.Select(item => item.Level)).Count();
-            var collected = new FireIceCompletion(paintings.Length + cards, cleared.Count, FIRST,
-                INITIAL_HAMMERS + items.Count(item => item.Kind == HAMMER), items.Count(item => item.Kind == JUNK), FIRST);
+            var cards = (journal.TradingCards ?? []).OfType<string>().Except(paintings.Select(item => item.Level)).ToArray();
+            var collected = new FireIceCompletion(paintings.Length + cards.Length, cleared.Count, FIRST,
+                INITIAL_HAMMERS + items.Count(item => item.Kind == HAMMER), items.Count(item => item.Kind == JUNK),
+                journal.FireIceMechs?.OfType<string>().Distinct().Count() ?? FIRST);
+            if (journal.FireIceMechs != null && goals != null && journal.FireIceRecords is {} tracked && cleared.SetEquals(tracked.Keys)
+                && FireIcePerfectCredit.Count(tracked, goals, items.Select(i => (i.Level, i.Kind)), paintings.Select(i => i.Level).Concat(cards)) is {} perfect)
+                return new((collected with { PerfectLevels = perfect }).Percent, journal.Current);
+
             var high = (collected with { PerfectLevels = cleared.Count }).Percent;
             return new(collected.Percent, journal.Current) { MaximumPercent = high == collected.Percent ? null : high };
         }
