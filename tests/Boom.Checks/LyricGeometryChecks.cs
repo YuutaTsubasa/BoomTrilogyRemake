@@ -48,6 +48,30 @@ public sealed class LyricGeometryChecks
     public void RejectsIncompatibleScene(string from, string to) =>
         Assert.ThrowsExactly<InvalidDataException>(() => LyricSceneGeometry.Read(LEVEL, _File(DOCUMENT.Replace(from, to, StringComparison.Ordinal))));
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ResolvesMaterialTextureOnceAndPrefersItsDdsAlternative(bool dds)
+    {
+        const string BINDING = "\"name\":\"objects/arch.cgf/stone/trim/7\"";
+        const string PBR = ",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}";
+        const string BUFFERS = "\"buffers\":", TEXTURE = "stone";
+        const string ALTERNATE = ",\"extensions\":{\"MSFT_texture_dds\":{\"source\":1}}";
+        const string IMAGES = "\"images\":[{\"name\":\"stone\",\"bufferView\":0,\"mimeType\":\"image/png\"},"
+            + "{\"bufferView\":2,\"mimeType\":\"image/vnd-ms.dds\"}],";
+        const string BEGIN = "\"textures\":[{\"source\":0", END = "}],";
+        const int POSITION_BYTES = 36, UV_BYTES = 24;
+        var json = DOCUMENT.Replace(BINDING, BINDING + PBR, StringComparison.Ordinal)
+            .Replace(BUFFERS, IMAGES + BEGIN + (dds ? ALTERNATE : string.Empty) + END + BUFFERS, StringComparison.Ordinal);
+        var sections = LyricSceneGeometry.Read(LEVEL, _File(json))[MESH];
+        var image = sections[FIRST].DiffuseImage;
+        Assert.IsNotNull(image);
+        Assert.AreSame(image, sections[SECOND].DiffuseImage);
+        Assert.AreEqual(TEXTURE, image.Name);
+        Assert.AreEqual(dds, image.IsDds);
+        Assert.AreEqual(dds ? UV_BYTES : POSITION_BYTES, image.Bytes.Length);
+    }
+
     private static byte[] _File(string json)
     {
         const int POSITION_X = 12, INDICES = 96;

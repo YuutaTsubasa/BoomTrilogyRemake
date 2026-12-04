@@ -4,7 +4,10 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public sealed record CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices);
+public sealed record CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices)
+{
+    public LyricDiffuseImage? DiffuseImage { get; init; }
+}
 
 public static class LyricSceneGeometry
 {
@@ -26,7 +29,8 @@ public static class LyricSceneGeometry
         if (!string.Equals(scene.GetProperty(NAME).GetString(), level, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("GLB scene does not match " + level);
 
-        var materials = root.GetProperty(MATERIALS).EnumerateArray().Select(item => item.GetProperty(NAME).GetString()).ToArray();
+        var materials = root.GetProperty(MATERIALS).EnumerateArray().ToArray();
+        var images = new LyricDiffuseImages(data);
         var vectors = new Dictionary<int, Vector3[]>();
         var coords = new Dictionary<int, Vector2[]>();
         return root.GetProperty(MESHES).EnumerateArray().ToDictionary(Name, mesh =>
@@ -36,7 +40,8 @@ public static class LyricSceneGeometry
 
         CryPart Part(string model, JsonElement primitive)
         {
-            var material = materials[primitive.GetProperty(MATERIAL).GetInt32()] ?? throw new InvalidDataException("Missing level material name.");
+            var binding = materials[primitive.GetProperty(MATERIAL).GetInt32()];
+            var material = binding.GetProperty(NAME).GetString() ?? throw new InvalidDataException("Missing level material name.");
 
             var prefix = model + SEPARATOR;
             var separator = material.LastIndexOf(SEPARATOR);
@@ -54,7 +59,8 @@ public static class LyricSceneGeometry
 
             return new(material[prefix.Length..separator], slot, Attribute(vectors, position, VEC3, count),
                 Attribute(vectors, attributes.GetProperty(NORMAL), VEC3, count),
-                Attribute(coords, attributes.GetProperty(UV), VEC2, count), data.Indices(indices, elements, count));
+                Attribute(coords, attributes.GetProperty(UV), VEC2, count), data.Indices(indices, elements, count))
+                { DiffuseImage = images.ForMaterial(binding) };
         }
 
         T[] Attribute<T>(Dictionary<int, T[]> cache, JsonElement index, string type, int count) where T : unmanaged
