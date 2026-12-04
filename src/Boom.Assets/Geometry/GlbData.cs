@@ -18,6 +18,7 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
     private const int MAGIC = 0x46546C67, VERSION = 2, JSON = 0x4E4F534A, BIN = 0x004E4942;
     private readonly JsonElement[] _accessors = root.GetProperty(ACCESSORS).EnumerateArray().ToArray();
     private readonly JsonElement[] _views = root.GetProperty(BUFFER_VIEWS).EnumerateArray().ToArray();
+    public ReadOnlyMemory<byte> Binary { get; } = binary;
     public JsonElement Root { get; } = root;
 
     public static T Open<T>(string name, ReadOnlyMemory<byte> bytes, Func<GlbData, T> decode)
@@ -62,7 +63,7 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
             throw new InvalidDataException("Expected an embedded GLB buffer.");
 
         var offset = view.TryGetProperty(OFFSET, out var value) ? value.GetInt32() : START;
-        return binary.Slice(offset, view.GetProperty(LENGTH_BYTES).GetInt32());
+        return Binary.Slice(offset, view.GetProperty(LENGTH_BYTES).GetInt32());
     }
 
     public T[] Read<T>(JsonElement index, string type, int component, int count) where T : unmanaged =>
