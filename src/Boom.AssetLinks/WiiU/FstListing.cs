@@ -9,19 +9,14 @@ internal static class FstListing
 
     public static void Print(string path) => _Print(WudFileTable.Parse(File.ReadAllBytes(path)));
 
-    public static void Game(string path, string discKeyFile, string commonKeyFile, string? entry = null)
-    {
-        using var image = new WuxStream(path);
-        using var reader = WudKeyFile.Read(discKeyFile, discKey => WudKeyFile.Read(commonKeyFile,
-            commonKey => WudGame.Open(image, discKey, commonKey)));
-        if (entry == null)
+    public static void Game(string path, string discKeyFile, string commonKeyFile, string? entry = null) =>
+        WudGame.WithFiles(path, discKeyFile, commonKeyFile, reader =>
         {
-            _Print(reader.Table);
-            return;
-        }
-
-        _Copy(reader, entry);
-    }
+            if (entry == null)
+                _Print(reader.Table);
+            else
+                _Copy(reader, entry);
+        });
 
     public static void PrintImage(string path, string discKeyFile, string name = SYSTEM, string? partitionKeyFile = null) =>
         _WithReader(path, discKeyFile, name, partitionKeyFile, reader => _Print(reader.Table));

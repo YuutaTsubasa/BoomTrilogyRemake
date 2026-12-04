@@ -9,6 +9,14 @@ public static class WudGame
     private const int PREFIX = 2, TITLE_ID = 0x1dc, ID_BYTES = 8, WRAPPED_KEY = 0x1bf, KEY_BYTES = 16;
     private const int MIN_TICKET = TITLE_ID + ID_BYTES, MAX_TICKET = 1024 * 1024, SINGLE = 1;
 
+    internal static void WithFiles(string path, string discKeyFile, string commonKeyFile, Action<WudFileReader> use)
+    {
+        using var image = new WuxStream(path);
+        using var reader = WudKeyFile.Read(discKeyFile, discKey => WudKeyFile.Read(commonKeyFile,
+            commonKey => Open(image, discKey, commonKey)));
+        use(reader);
+    }
+
     public static WudFileReader Open(Stream image, ReadOnlySpan<byte> discKey, ReadOnlySpan<byte> commonKey)
     {
         if (commonKey.Length != KEY_BYTES)

@@ -18,8 +18,10 @@ const string OPENING = "read-lyric-opening";
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
-    [COOK_HERO, var recipe, var root] => Report(recipe, () => CookLinkedMotion(recipe, root)),
-    [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, root, rig)),
+    [COOK_HERO, var recipe, var image, var discKey, var commonKey] => Report(recipe, () => WudGame.WithFiles(image, discKey, commonKey,
+        reader => CookLinkedMotion(recipe, reader.Read))),
+    [COOK_HERO, var recipe, var root] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root))),
+    [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, DiscDirectory(root), rig)),
     [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
@@ -45,6 +47,7 @@ return args switch
 
 static int Usage()
 {
+    Console.Error.WriteLine("Party hero WUX bake: cook-lyric-hero <hero.asset.json> <image.wux> <disc key file> <common key file>");
     Console.Error.WriteLine("Party hero bake: cook-lyric-hero <hero.asset.json> <extracted disc root> (writes GLB to stdout)");
     Console.Error.WriteLine("Animation recipe: cook-lyric-motion <hero.asset.json> <extracted disc root> <bind rig.glb>");
     Console.Error.WriteLine("Animation bake: cook-lyric-motion <bind rig.glb> <source.dba> (writes GLB to stdout)");
@@ -68,17 +71,20 @@ static void InspectWux(string path, string? keyFile = null)
     Array.ForEach(partitions, partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
 }
 
-static void CookLinkedMotion(string recipe, string root, string? rig = null)
+static void CookLinkedMotion(string recipe, Func<string, ReadOnlyMemory<byte>> source, string? rig = null)
 {
-    const int ROOT_SLASH = 1;
     using var input = File.OpenRead(recipe);
     using var output = Console.OpenStandardOutput();
     if (rig == null)
-        LyricHeroCook.Bake(input, ReadSource, DdsPng.Convert, output, material => Console.Error.WriteLine($"{recipe}: missing material {material}. Using the default surface."));
+        LyricHeroCook.Bake(input, source, DdsPng.Convert, output, material => Console.Error.WriteLine($"{recipe}: missing material {material}. Using the default surface."));
     else
-        LyricMotionRecipe.Bake(input, ReadSource, File.ReadAllBytes(rig), output);
+        LyricMotionRecipe.Bake(input, source, File.ReadAllBytes(rig), output);
+}
 
-    ReadOnlyMemory<byte> ReadSource(string path) => File.ReadAllBytes(Path.Combine(root, path[ROOT_SLASH..]));
+static Func<string, ReadOnlyMemory<byte>> DiscDirectory(string root)
+{
+    const int ROOT_SLASH = 1;
+    return path => File.ReadAllBytes(Path.Combine(root, path[ROOT_SLASH..]));
 }
 
 static void CookMotion(string rig, string database)

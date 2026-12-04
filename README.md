@@ -117,3 +117,9 @@ Boom.AssetLinks cook-lyric-hero assets/links/rol.model.sonic.asset.json C:/games
 ```
 
 將配方檔換成 Tails、Knuckles 或 Amy 的 Asset Link 即可烘焙對應角色。來源目錄下的 `content/Sonic_Crytek` 需保留原始目錄結構。FFmpeg 負責將 DDS 另轉為 GLB 的標準 PNG 圖片，烘焙產物同時保留原始 DDS，遊戲載入 GLB 時只需產物本身。
+
+若來源是本機 WUX，可直接提供映像、光碟金鑰檔與共用金鑰檔。這條指令會在記憶體內讀取配方所需的封存檔。
+
+```powershell
+Boom.AssetLinks cook-lyric-hero assets/links/rol.model.sonic.asset.json "C:/games/Rise of Lyric.wux" "C:/games/Rise of Lyric.disckey" C:/games/wiiu-common.key > Sonic.glb
+```
