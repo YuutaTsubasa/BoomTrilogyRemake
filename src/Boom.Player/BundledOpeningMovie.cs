@@ -36,7 +36,7 @@ public static unsafe class BundledOpeningMovie
             if (!frames.Next())
                 throw new InvalidDataException("The opening movie contains no frames.");
 
-            using var sound = new MediaVoice(wave);
+            using var sound = MediaVoice.OpenOptional(wave);
             var clock = Stopwatch.StartNew();
             var shown = FIRST;
             var spoken = new HashSet<MovieCaption>();
@@ -44,11 +44,11 @@ public static unsafe class BundledOpeningMovie
             var movieDone = false;
             DrawFrame();
             Enumerable.InfiniteSequence(FIRST, NEXT).First(_ => Finished());
-            return new OpeningPlayback(shown, spoken.Count, sound.QueuedFrames, ended);
+            return new OpeningPlayback(shown, spoken.Count, sound?.QueuedFrames ?? FIRST, ended);
 
             bool Finished()
             {
-                var audioDone = sound.Finished();
+                var audioDone = sound?.Finished() ?? true;
                 if (!movieDone && clock.Elapsed.TotalSeconds >= shown * frames.Seconds)
                 {
                     movieDone = !frames.Next();

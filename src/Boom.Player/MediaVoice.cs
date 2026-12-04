@@ -7,6 +7,8 @@ namespace Boom.Remake.Player;
 
 internal sealed unsafe class MediaVoice : IDisposable
 {
+    private sealed class AudioDeviceUnavailable(string? message) : IOException(message);
+
     private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, MAX_BUFFER_SAMPLES = 65536, EMPTY = 0, SAMPLE_BYTES = sizeof(short);
     private const nint NO_USER_DATA = 0;
     private readonly PcmPlayback _playback;
@@ -19,6 +21,16 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     public long QueuedFrames { get; private set; }
 
+    public static MediaVoice? OpenOptional(PcmWave wave, PcmEventMode mode = PcmEventMode.Once)
+    {
+        try { return new(wave, mode); }
+        catch (AudioDeviceUnavailable error)
+        {
+            Console.Error.WriteLine(error.Message);
+            return null;
+        }
+    }
+
     public MediaVoice(PcmWave wave, PcmEventMode mode = PcmEventMode.Once)
     {
         _channels = wave.Channels;
@@ -26,7 +38,7 @@ internal sealed unsafe class MediaVoice : IDisposable
         _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * SAMPLE_BYTES);
         _playback = PcmPlayback.FromEvent(wave, mode);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
-            throw new IOException(SDL_GetError());
+            throw new AudioDeviceUnavailable(SDL_GetError());
 
         try
         {
@@ -34,19 +46,19 @@ internal sealed unsafe class MediaVoice : IDisposable
             var spec = new SDL_AudioSpec { format = format, channels = wave.Channels, freq = wave.SampleRate };
             _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, NO_USER_DATA);
             if (_stream == null)
-                throw new IOException(SDL_GetError());
+                throw new AudioDeviceUnavailable(SDL_GetError());
 
             SDL_AudioSpec device;
             int frames;
             if (!SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(_stream), &device, &frames))
-                throw new IOException(SDL_GetError());
+                throw new AudioDeviceUnavailable(SDL_GetError());
 
             _devicePeriod = TimeSpan.FromSeconds((double)frames / device.freq);
             if (mode == PcmEventMode.Repeat)
                 _repeatBuffer = new short[checked(_chunk * _channels)];
             _Queue();
             if (!SDL_ResumeAudioStreamDevice(_stream))
-                throw new IOException(SDL_GetError());
+                throw new AudioDeviceUnavailable(SDL_GetError());
         }
         catch
         {

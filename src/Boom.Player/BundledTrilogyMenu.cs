@@ -104,9 +104,9 @@ public static unsafe class BundledTrilogyMenu
 
             var title = MenuGame.ALL[menu.Game].Id + MUSIC;
             if (bundle.TryReadSoundEvent(title + EVENT, out var sound))
-                music = new(sound.Wave, sound.Event.Mode);
+                music = MediaVoice.OpenOptional(sound.Wave, sound.Event.Mode);
             else if (bundle.TryRead(title, out var bytes))
-                music = new(PcmWaveReader.Read(bytes), PcmEventMode.Repeat);
+                music = MediaVoice.OpenOptional(PcmWaveReader.Read(bytes), PcmEventMode.Repeat);
         }
     }
 
