@@ -23,3 +23,38 @@ jobs:
       - run: |
           dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
           cmp assets/original/ui/library.json artifacts/library.json
+      - name: Check that a single-file player opens the replaceable bundle beside it
+        run: |
+          app="$RUNNER_TEMP/offline-player"
+          printf 'packaging fixture' > "$RUNNER_TEMP/input.boomassets"
+          dotnet publish src/Boom.Player -c Release -r linux-x64 --self-contained false \
+            -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true \
+            "-p:BoomBundle=$RUNNER_TEMP/input.boomassets" -o "$app"
+          cmp "$RUNNER_TEMP/input.boomassets" "$app/boom.boomassets"
+          cp artifacts/boom.boomshare "$app/boom.boomassets"
+          cd "$RUNNER_TEMP"
+          export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$RUNNER_TEMP/player-cache"
+          if "$app/Boom.Player" 2>player-error.txt; then exit 1; fi
+          grep -Fx 'Expected CatalogMode Local, found Share.' player-error.txt
+          test -z "$(find "$DOTNET_BUNDLE_EXTRACT_BASE_DIR" -name '*.boomassets' -print -quit)"
+  windows-path-launch:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - run: dotnet run -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/path-check.boomshare
+      - run: dotnet publish src/Boom.Player -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -o artifacts/player
+      - name: Launch by name from another directory
+        shell: pwsh
+        run: |
+          $player = (Resolve-Path artifacts/player).Path
+          Copy-Item artifacts/path-check.boomshare "$player/boom.boomassets"
+          Set-Location $env:RUNNER_TEMP
+          $env:PATH = "$player;$env:PATH"
+          cmd.exe /d /c Boom.Player.exe 2> player-error.txt
+          if ($LASTEXITCODE -ne 1 -or (Get-Content player-error.txt -Raw).Trim() -ne 'Expected CatalogMode Local, found Share.') {
+            throw "Unexpected player result: $(Get-Content player-error.txt -Raw)"
+          }
+          exit 0
