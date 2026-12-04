@@ -8,12 +8,16 @@ public enum FileQuestion { None, StartNew, Delete, ConfirmDeletion }
 
 public sealed record TrilogyMenu
 {
+    private sealed record SlotPrompt(FileQuestion Question, bool Yes = false);
+    private union MenuLocation(MenuPage, SlotPrompt);
+
     public const int GAMES = 3, FILES = 3;
     private const int FIRST = 0, NEXT = 1;
+    private MenuLocation Location { get; init; }
     public int Game { get; private init; }
-    public MenuPage Page { get; private init; }
-    public FileQuestion Question { get; private init; }
-    public bool Yes { get; private init; }
+    public MenuPage Page => Location switch { MenuPage page => page, SlotPrompt => MenuPage.Slots };
+    public FileQuestion Question => Location is SlotPrompt prompt ? prompt.Question : FileQuestion.None;
+    public bool Yes => Location is SlotPrompt { Yes: true };
     public ImmutableArray<int> Slots { get; private init; }
     public int Slot => Slots[Game];
 
@@ -35,49 +39,47 @@ public sealed record TrilogyMenu
             throw new ArgumentException("Expected a valid file index for each game.", nameof(slots));
 
         Game = game;
-        Page = page;
+        Location = page;
     }
 
     public TrilogyMenu Apply(MenuInput input, bool available) => Apply(input, available, occupied: true);
 
-    public TrilogyMenu Apply(MenuInput input, bool available, bool occupied)
+    public TrilogyMenu Apply(MenuInput input, bool available, bool occupied) => Location switch
     {
-        if (Page is MenuPage.Play or MenuPage.Closed or MenuPage.RemoveFile)
-            return this;
+        SlotPrompt prompt => _Answer(prompt, input, available, occupied),
+        MenuPage page => _Navigate(page, input, available, occupied)
+    };
 
-        if (Question != FileQuestion.None)
-            return _Answer(input, available, occupied);
-
-        return (Page, input) switch
+    private TrilogyMenu _Navigate(MenuPage page, MenuInput input, bool available, bool occupied) =>
+        (page, input) switch
         {
-            (_, MenuInput.Close) or (MenuPage.Library, MenuInput.Back) => this with { Page = MenuPage.Closed },
-            (MenuPage.Slots, MenuInput.Back) => this with { Page = MenuPage.Title },
-            (MenuPage.Title, MenuInput.Back) => this with { Page = MenuPage.Library },
-            (MenuPage.Library, MenuInput.Confirm) when available => this with { Page = MenuPage.Title },
-            (MenuPage.Title, MenuInput.Confirm) when available => this with { Page = MenuPage.Slots },
-            (MenuPage.Slots, MenuInput.Confirm) when available => occupied ? this with { Page = MenuPage.Play } : this with { Question = FileQuestion.StartNew },
-            (MenuPage.Slots, MenuInput.Delete) when occupied => this with { Question = FileQuestion.Delete },
+            (MenuPage.Play or MenuPage.Closed or MenuPage.RemoveFile, _) => this,
+            (_, MenuInput.Close) or (MenuPage.Library, MenuInput.Back) => this with { Location = MenuPage.Closed },
+            (MenuPage.Slots, MenuInput.Back) => this with { Location = MenuPage.Title },
+            (MenuPage.Title, MenuInput.Back) => this with { Location = MenuPage.Library },
+            (MenuPage.Library, MenuInput.Confirm) when available => this with { Location = MenuPage.Title },
+            (MenuPage.Title, MenuInput.Confirm) when available => this with { Location = MenuPage.Slots },
+            (MenuPage.Slots, MenuInput.Confirm) when available => this with { Location = occupied ? MenuPage.Play : new SlotPrompt(FileQuestion.StartNew) },
+            (MenuPage.Slots, MenuInput.Delete) when occupied => this with { Location = new SlotPrompt(FileQuestion.Delete) },
             (MenuPage.Library, MenuInput.Previous or MenuInput.Next) => this with { Game = Move(Game, GAMES, input == MenuInput.Next) },
             (MenuPage.Slots, MenuInput.Previous or MenuInput.Next) => this with { Slots = Slots.SetItem(Game, Move(Slot, FILES, input == MenuInput.Next)) },
             _ => this
         };
 
-    }
-
-    public TrilogyMenu AfterRemoval() => Page == MenuPage.RemoveFile ? this with { Page = MenuPage.Slots }
+    public TrilogyMenu AfterRemoval() => Page == MenuPage.RemoveFile ? this with { Location = MenuPage.Slots }
         : throw new InvalidOperationException("No save removal was confirmed.");
 
-    private TrilogyMenu _Answer(MenuInput input, bool available, bool occupied) => input switch
+    private TrilogyMenu _Answer(SlotPrompt prompt, MenuInput input, bool available, bool occupied) => input switch
     {
-        MenuInput.Close => this with { Page = MenuPage.Closed, Question = FileQuestion.None, Yes = false },
-        MenuInput.Previous or MenuInput.Next => this with { Yes = !Yes },
-        MenuInput.Confirm when Yes && Question == FileQuestion.StartNew && available && !occupied
-            => this with { Page = MenuPage.Play, Question = FileQuestion.None, Yes = false },
-        MenuInput.Confirm when Yes && Question == FileQuestion.Delete && occupied
-            => this with { Question = FileQuestion.ConfirmDeletion, Yes = false },
-        MenuInput.Confirm when Yes && Question == FileQuestion.ConfirmDeletion && occupied
-            => this with { Page = MenuPage.RemoveFile, Question = FileQuestion.None, Yes = false },
-        MenuInput.Confirm or MenuInput.Back => this with { Question = FileQuestion.None, Yes = false },
+        MenuInput.Close => this with { Location = MenuPage.Closed },
+        MenuInput.Previous or MenuInput.Next => this with { Location = prompt with { Yes = !prompt.Yes } },
+        MenuInput.Confirm when prompt is { Yes: true, Question: FileQuestion.StartNew } && available && !occupied
+            => this with { Location = MenuPage.Play },
+        MenuInput.Confirm when prompt is { Yes: true, Question: FileQuestion.Delete } && occupied
+            => this with { Location = new SlotPrompt(FileQuestion.ConfirmDeletion) },
+        MenuInput.Confirm when prompt is { Yes: true, Question: FileQuestion.ConfirmDeletion } && occupied
+            => this with { Location = MenuPage.RemoveFile },
+        MenuInput.Confirm or MenuInput.Back => this with { Location = MenuPage.Slots },
         _ => this
     };
 
