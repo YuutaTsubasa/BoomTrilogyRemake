@@ -30,11 +30,25 @@ try
     {
         using var library = new LocalBundleReader(menuPath);
         using var menuWindow = new PlayWindow(TITLE, WIDTH, HEIGHT);
-        var state = BundledTrilogyMenu.Run(menuWindow, library, SaveDirectory(rest));
+        var directory = SaveDirectory(rest);
+        var state = BundledTrilogyMenu.Run(menuWindow, library, directory);
         if (state.Page == MenuPage.Play)
-            Console.WriteLine($"Selected {MenuGame.ALL[state.Game].Name}, {MenuGame.ALL[state.Game].SaveName(state.Slot)}.");
+        {
+            var selected = MenuGame.ALL[state.Game];
+            var file = selected.SaveName(state.Slot);
+            if (!File.Exists(Path.Combine(directory, file)) && BundledOpeningMovie.Play(menuWindow, library, selected.Id) is {} opening)
+            {
+                OpeningCommands.Report(selected.Id, opening);
+                if (opening.End == PlaybackEnd.Closed)
+                    return SUCCESS;
+            }
+            Console.WriteLine($"Selected {selected.Name}, {file}.");
+        }
         return SUCCESS;
     }
+
+    if (OpeningCommands.Run(args, TITLE, WIDTH, HEIGHT))
+        return SUCCESS;
 
     if (args is not [var path, var pictureId, var soundId])
     {

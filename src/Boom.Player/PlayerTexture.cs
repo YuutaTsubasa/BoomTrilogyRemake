@@ -40,6 +40,32 @@ internal sealed unsafe class PlayerTexture : IDisposable
             throw new IOException(SDL_GetError());
     }
 
+    public static void Snapshot(SDL_Renderer* renderer, string path)
+    {
+        const string PNG = ".png";
+        if (!path.EndsWith(PNG, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Snapshots require a .png destination.");
+
+        var destination = Path.GetFullPath(path);
+        var temporary = Path.Combine(Path.GetDirectoryName(destination)!, Path.GetRandomFileName());
+        var surface = SDL_RenderReadPixels(renderer, null);
+        if (surface == null)
+            throw new IOException(SDL_GetError());
+
+        try
+        {
+            if (!SDL_SavePNG(surface, temporary))
+                throw new IOException(SDL_GetError());
+
+            File.Move(temporary, destination, overwrite: true);
+        }
+        finally
+        {
+            SDL_DestroySurface(surface);
+            File.Delete(temporary);
+        }
+    }
+
     public void Dispose()
     {
         if (Handle == null)

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text;
 using Boom.Remake.Assets;
 using SDL;
 using static SDL.SDL3;
@@ -9,20 +10,23 @@ internal sealed unsafe class MenuFont : IDisposable
 {
     private sealed record Metrics(int Em, int Cell, int Columns, string Letters, float[] Advance);
     private const string ATLAS = "ui.font.barlow", METRICS = "ui.font.metrics";
-    private const int EMPTY = 0;
+    private const int EMPTY = 0, MISSING = -1;
+    private const char REPLACEMENT = '?';
     private const int OVERHANG = 3;
     private const float ASCENT_PAD = .18f;
     private readonly PlayerTexture _texture;
     private readonly Metrics _metrics;
+    private readonly int _replacement;
 
     public MenuFont(SDL_Renderer* renderer, LocalBundleReader bundle)
     {
         _metrics = JsonSerializer.Deserialize<Metrics>(bundle.Read(METRICS)) ?? throw new InvalidDataException(METRICS);
         if (_metrics.Em <= EMPTY || _metrics.Cell <= OVERHANG || _metrics.Columns <= EMPTY
-            || _metrics.Letters == null || _metrics.Advance == null || _metrics.Advance.Length != _metrics.Letters.Length
+            || string.IsNullOrEmpty(_metrics.Letters) || _metrics.Advance == null || _metrics.Advance.Length != _metrics.Letters.Length
             || _metrics.Advance.Any(value => !float.IsFinite(value) || value < EMPTY))
             throw new InvalidDataException(METRICS);
 
+        _replacement = Math.Max(EMPTY, _metrics.Letters.IndexOf(REPLACEMENT));
         _texture = new(renderer, bundle.Read(ATLAS));
         if ((long)_metrics.Cell * _metrics.Columns > _texture.Width || _metrics.Letters.Length > (long)(_texture.Height / _metrics.Cell) * _metrics.Columns)
         {
@@ -33,14 +37,19 @@ internal sealed unsafe class MenuFont : IDisposable
 
     public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, bool gold = false)
     {
-        const byte GOLD_G = 206, GOLD_B = 80;
-        var scale = size / _metrics.Em;
-        var glyphs = text.Select(letter => _metrics.Letters.IndexOf(letter)).ToArray();
-        if (glyphs.Any(index => index < EMPTY))
-            throw new InvalidDataException($"Missing menu glyph in {text}.");
+        const uint GOLD = 0xffce50, WHITE = 0xffffff;
+        Draw(renderer, text, center, top, size, gold ? GOLD : WHITE);
+    }
 
+    public float Width(string text, float size) => _Glyphs(text).Sum(index => _metrics.Advance[index]) * size / _metrics.Em;
+
+    public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, uint rgb)
+    {
+        var scale = size / _metrics.Em;
+        var glyphs = _Glyphs(text);
         var x = center - glyphs.Sum(index => _metrics.Advance[index]) * scale * MenuPainter.HALF;
-        if (!SDL_SetTextureColorMod(_texture.Handle, byte.MaxValue, gold ? GOLD_G : byte.MaxValue, gold ? GOLD_B : byte.MaxValue))
+        var color = System.Drawing.Color.FromArgb((int)rgb);
+        if (!SDL_SetTextureColorMod(_texture.Handle, color.R, color.G, color.B))
             throw new IOException(SDL_GetError());
 
         Array.ForEach(glyphs, index =>
@@ -52,6 +61,15 @@ internal sealed unsafe class MenuFont : IDisposable
             _texture.Draw(renderer, target, region);
             x += _metrics.Advance[index] * scale;
         });
+    }
+
+    private int[] _Glyphs(string text)
+    {
+        return text.EnumerateRunes().Select(rune =>
+        {
+            var index = rune.IsBmp ? _metrics.Letters.IndexOf((char)rune.Value) : MISSING;
+            return index < EMPTY ? _replacement : index;
+        }).ToArray();
     }
 
     public void Dispose() => _texture.Dispose();
