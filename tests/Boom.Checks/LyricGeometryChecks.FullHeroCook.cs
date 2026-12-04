@@ -17,6 +17,7 @@ public sealed partial class LyricGeometryChecks
     private const string ENEMY_MODEL = "objects/characters/3_grunts/commando_swordsman/commando_swordsman.chr";
     private const string ENEMY_MOTION = "animations/characters/3_grunts/commando_swordsman/commando_swordsman.dba";
     private const string ENEMY_PAINT = "objects/characters/3_grunts/commando_swordsman/paint.mtl";
+    private const string SONIC_LINK = "rol.model.sonic", SWORDSMAN_LINK = "rol.model.commando-swordsman", STAGE_ENEMY = "BrbCommando|Swordsman";
     private const string SKIN_MATERIAL = """<Material Shader="brb_illum"><Textures><Texture Map="Diffuse" File="art/paint.tif"/></Textures></Material>""";
 
     [TestMethod]
@@ -56,7 +57,18 @@ public sealed partial class LyricGeometryChecks
             return image;
         }, output);
         CollectionAssert.AreEqual(new[] { TOMB, GLOBAL_SOURCE, HERO_SOURCE }, opened);
-        var actor = LyricHeroAsset.Read(actorName, output.ToArray())!;
+        var isPlayer = actorName == SONIC;
+        var kind = isPlayer ? actorName : STAGE_ENEMY;
+        var reads = FIRST;
+        var cast = new LyricOpeningCast(id =>
+        {
+            Assert.AreEqual(isPlayer ? SONIC_LINK : SWORDSMAN_LINK, id);
+            ++reads;
+            return output.ToArray();
+        });
+        var actor = cast.Find(kind);
+        Assert.AreSame(actor, cast.Find(kind));
+        Assert.AreEqual(SECOND, reads);
         Assert.AreEqual(PAINT, actor.Parts.Single().Material);
         Assert.AreEqual(DIFFUSE, actor.Parts.Single().DiffuseImage!.Name);
         Assert.AreEqual((uint)ROOT_JOINT, actor.Bones.First().Id);

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Boom.Remake.Assets;
 
 internal enum Game { Rol, Sc, Fi }
-internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene, LevelIndex, CampaignMap, Character }
+internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene, LevelIndex, CampaignMap, Character, OpeningStage }
 internal enum AssetFormat { Png, Wav, Mp3, Json, Xml, Glb }
 internal enum ImageFilter { Nearest, Bilinear, Bicubic, Lanczos }
 

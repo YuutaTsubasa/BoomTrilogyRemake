@@ -19,6 +19,7 @@ const string CHASE_RINGS = "read-lyric-rings";
 const string ARENA = "read-lyric-arena";
 const string BATTLE = "read-lyric-battle";
 const string COOK_ARENA = "cook-lyric-arena";
+const string CHECK_OPENING_BUNDLE = "check-lyric-opening-bundle";
 const string CHECK_OPENING = "check-lyric-opening", COOK_OPENING = "cook-lyric-opening";
 const string INSPECT_WUX = "inspect-wux";
 
@@ -52,6 +53,10 @@ return args switch
     [BATTLE, var mission, var movie] => Report(mission, () => ReadBattle(mission, movie)),
     [COOK_ARENA, var root, var recipe] => Report(recipe, () => CookArena(root, recipe)),
     [CHECK_OPENING, var cooked] => Report(cooked, () => CheckCookedOpening(cooked)),
+    [COOK_OPENING, var link, var terrain, var image, var discKey, var commonKey] => Report(link, () => WudGame.WithFiles(image, discKey, commonKey,
+        reader => CookLinkedOpening(link, terrain, reader.Read))),
+    [COOK_OPENING, var link, var terrain, var root] => Report(link, () => CookLinkedOpening(link, terrain, DiscDirectory(root))),
+    [CHECK_OPENING_BUNDLE, var bundle] => Report(bundle, () => CheckOpeningBundle(bundle)),
     [COOK_OPENING, var source, var recipe] => Report(recipe, () => CookOpening(source, recipe)),
     [CHECK_OPENING, var source, var recipe] => Report(recipe, () => CheckOpening(source, recipe)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -88,6 +93,8 @@ static int Usage()
     Console.Error.WriteLine("Arena opening: read-lyric-arena <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena battle: read-lyric-battle <mission.xml> <preceding movie>");
     Console.Error.WriteLine("Arena collision: cook-lyric-arena <level .stream or extracted root> <recipe>");
+    Console.Error.WriteLine("Opening stage recipe: cook-lyric-opening <stage.asset.json> <terrain recipe> <disc root | image.wux disc.key common.key>");
+    Console.Error.WriteLine("Opening bundle: check-lyric-opening-bundle <local.assets.zip>");
     Console.Error.WriteLine("Offline opening: cook-lyric-opening <level .stream or extracted root> <recipe> | check-lyric-opening <cooked.json>");
     Console.Error.WriteLine("Opening play check: check-lyric-opening <level .stream or extracted root> <recipe>");
     return FAILURE;
@@ -239,6 +246,30 @@ static void CookOpening(string source, string recipe)
     using var input = File.OpenRead(recipe);
     using var output = Console.OpenStandardOutput();
     OpeningStageCook.Read(source, input).Write(output);
+}
+
+static void CookLinkedOpening(string link, string terrain, Func<string, ReadOnlyMemory<byte>> read)
+{
+    using var recipe = File.OpenRead(link);
+    using var settings = File.OpenRead(terrain);
+    using var output = Console.OpenStandardOutput();
+    OpeningStageCook.Read(recipe, settings, read).Write(output);
+}
+
+static void CheckOpeningBundle(string file)
+{
+    using var bundle = new LocalBundleReader(file);
+    using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
+    var stage = OpeningStage.Read(data);
+    var cast = new LyricOpeningCast(bundle.Read);
+    var players = stage.Films.Select(f => f.Arrival?.Hero).OfType<string>();
+    var enemies = stage.Battle.Opening.Enemies.Concat(stage.Battle.Reinforcements.Enemies).Select(e => e.Kind);
+    Array.ForEach(players.Concat(enemies).Distinct(StringComparer.Ordinal).ToArray(), actor =>
+    {
+        var rig = cast.Find(actor);
+        Console.WriteLine($"{actor}: {rig.Bones.Length} joints, {rig.Clips!.Length} clips.");
+    });
+    OpeningPlayCheck.Run(stage, Console.Out);
 }
 
 static void CheckCookedOpening(string file)

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Assets.Lyric;
@@ -8,9 +9,20 @@ public static class OpeningStageCook
     private const string MISSION = "levels/level01_lyricstomb/mission_mission0.xml", SECOND_ROAD = "S01_Road_02", PAD = "brbJumpPadRoad_01";
     private const string MIDDLE = "L01-01b", LAST = "L01-01c", DESIGN = "S01_Design", COLLECTIBLES = "S01_Collectibles";
 
-    public static OpeningStage Read(string levelArchive, Stream recipe)
+    public static OpeningStage Read(Stream assetLink, Stream terrainRecipe, Func<string, ReadOnlyMemory<byte>> readDiscFile)
     {
-        var source = new ArenaCookSource(levelArchive);
+        var link = JsonSerializer.Deserialize<AssetLink>(assetLink, AssetLink.JSON);
+        link.Validate();
+        if (link.Kind != AssetKind.OpeningStage)
+            throw new InvalidDataException($"Expected a Wii U opening stage recipe: {link.Id}.");
+
+        return _Read(new ArenaCookSource(readDiscFile(link.Source)), terrainRecipe);
+    }
+
+    public static OpeningStage Read(string levelArchive, Stream recipe) => _Read(new ArenaCookSource(levelArchive), recipe);
+
+    private static OpeningStage _Read(ArenaCookSource source, Stream recipe)
+    {
         var mission = source.Required(MISSION).ToArray();
         var opening = Import(CryOpeningImporter.Read);
         var first = Import(stream => CryRoadImporter.Read(stream, opening.Road));
