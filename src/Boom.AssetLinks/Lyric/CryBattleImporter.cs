@@ -13,6 +13,8 @@ public static class CryBattleImporter
     private const int ONE = 1, NOW = 0;
     private const string GROUP_ROLE = "reinforcement group", GATE_ROLE = "controller completion gate", TIMER_ROLE = "battle clear timer";
     private const string FILM_ROLE = "battle clear film", MUSIC_ROLE = "battle clear music";
+    private const string CONTROL = "BRB:CharacterSetInput", DISABLE = "Disable", ENABLE = "Enable", FADED = "FadedOut";
+    private const string LOCK_ROLE = "input lock", RELEASE_ROLE = "input release timer";
 
     public static ArenaBattlePlan Read(Stream mission, string movie)
     {
@@ -40,10 +42,22 @@ public static class CryBattleImporter
         var timer = _One(_Targets(edges, end, OUT, TIMER, IN), TIMER_ROLE);
         var film = _One(_Targets(edges, timer, OUT, FILM, PLAY), FILM_ROLE);
         var music = _One(_Targets(edges, film, DONE, MUSIC, START), MUSIC_ROLE);
-        var seconds = CryCoordinates.Number(_Input(timer, SECONDS));
-        var delay = Math.Max(ONE, checked((int)MathF.Ceiling(seconds * RoadChase.HERTZ)));
-        return new(opening, new(spawns), delay, _Input(film, VIDEO), _Input(music, CUE));
+        return new(opening, new(spawns), _Delay(timer), _Input(film, VIDEO), _Input(music, CUE), _InputLock(edges, movie));
     }
+
+    private static int _InputLock(CryFlowEdge[] edges, string movie)
+    {
+        var starts = CryFlowGraph.Plays(edges, movie).Where(play => CryChaseArrival.Fade(edges, play) != null).ToArray();
+        var locks = starts.SelectMany(play => _Targets(edges, play.From, play.Out, CONTROL, DISABLE)).Distinct().ToArray();
+        if (locks.Length == NOW)
+            return NOW;
+
+        var control = _One(locks, LOCK_ROLE);
+        var timers = starts.SelectMany(play => _Targets(edges, CryChaseArrival.Fade(edges, play)!, FADED, TIMER, IN));
+        return _Delay(_One(timers.Where(timer => _Targets(edges, timer, OUT, CONTROL, ENABLE).Contains(control)).Distinct(), RELEASE_ROLE));
+    }
+
+    private static int _Delay(XElement timer) => Math.Max(ONE, checked((int)MathF.Ceiling(CryCoordinates.Number(_Input(timer, SECONDS)) * RoadChase.HERTZ)));
 
     private static XElement _All(CryFlowEdge[] edges, HashSet<XElement> sources)
     {
