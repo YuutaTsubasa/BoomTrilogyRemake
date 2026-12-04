@@ -31,6 +31,8 @@ Boom.AssetLinks read-lyric-road mission.pbxml S01_Road_01 > chase-road.json
 
 ## 開場操作回放
 
+彈射圈將角色送到它連結的固定目標。落地時對齊第二條跑道離目標最近的取樣點並將橫移歸零，玩家從跑道中央重新換線。
+
 `OpeningChase` 使用開場、第一條跑道、彈射圈與落地跑道四份素材。呼叫 `Step(input)` 會依角色當前位置處理走跑、起跳與落地，用 `Feet` 與 `Changed` 可取得角色位置與狀態更新。`ChaseSegment.Write(stream)` 能在跑道上或飛行中存檔；將 `ChaseSegment.Read(stream)` 的結果傳入建構子即可接續。
 
 命令列工具 `Boom.Replay` 使用同一個引擎，從 JSON 載入每段輸入持續的格數、左右軸與跳躍。以下回放前 12 格向右，接著放開方向，第 31 格跳躍，最後維持中立輸入 3,604 格。只需匯出的 JSON 即可重跑。
