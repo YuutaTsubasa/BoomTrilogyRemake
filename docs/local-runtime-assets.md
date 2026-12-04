@@ -36,3 +36,11 @@ Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 最後一條指令只讀本機 bundle。它依開場劇情與生成點裡的角色名稱載入 Sonic 和劍士，再用地面與空中兩套操作跑完首戰。關卡 JSON 包含電影和音樂的觸發時機與識別字；影音檔由各自的媒體素材配方供應。
 
 `cook-lyric-scene` 把關卡的地形筆刷、室內筆刷與任務檔裡帶 `.cgf` 模型的實體寫成一個 GLB。每個節點保留原版的世界矩陣、邊界與圖層；網格附 DDS 漫反射貼圖與原版材質的裁切、透明設定。根節點另外記錄任務檔 `Environment/Lighting` 的太陽方向，以及 TimeOfDay 的太陽、天空與地面顏色乘上各自倍率後的值。找不到的模型或材質會列在標準錯誤輸出。
+
+有了執行包後，可用 Vulkan 離屏繪出某一幀確認畫面，不會開視窗：
+
+```powershell
+Boom.Player capture-lyric opening.boomassets 1500 chase.png
+```
+
+數字是從追逐開頭起算的 60 Hz 模擬步數。抵達首戰後改用首戰的鏡頭。
