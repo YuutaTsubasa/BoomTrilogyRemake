@@ -6,11 +6,13 @@ using Boom.Remake.Assets.Handheld;
 const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux", INSPECT_CCI = "inspect-cci";
+const string READ_CCI = "read-cci";
 
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
     [INSPECT_CCI, var card] => Report(card, () => InspectCard(card)),
+    [READ_CCI, var card, var entry] => Report(card, () => ReadCard(card, entry)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
     [READ, var bundle, var id] => Report(bundle, () => Read(bundle, id)),
     [PACK, var directory, var output] => Pack(directory, output, null),
@@ -21,7 +23,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> | inspect-cci <image>");
+    Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image> | inspect-cci <image> | read-cci <image> <asset path>");
     return FAILURE;
 }
 
@@ -40,6 +42,13 @@ static void InspectCard(string path)
     using var card = File.OpenRead(path);
     var rom = CardRomFs.Read(card);
     Console.WriteLine($"3DS product {rom.ProductCode}, RomFS at {rom.Offset}, {rom.Length} bytes.");
+}
+
+static void ReadCard(string path, string entry)
+{
+    using var reader = new CardAssetReader(path);
+    using var output = Console.OpenStandardOutput();
+    reader.CopyTo(entry, output);
 }
 
 static int Validate(string directory)

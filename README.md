@@ -10,6 +10,8 @@ Shattered Crystal 和 Fire & Ice 可用 `dotnet run --project src/Boom.AssetLink
 
 ## 檢查 Asset Link
 
+要取出配方的來源檔，可用 `dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-cci <映像路徑> /Scripts/LevelList.xmb > LevelList.xmb`。路徑使用映像內名稱及大小寫，成功時標準輸出只有檔案內容。C# 匯入器可共用一個 `CardAssetReader`，依序使用 `CopyTo(path, stream)` 將來源直接送入轉換器。
+
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
 
 每個 WUX 讀取器各自維護讀取位置和索引快取。若要平行匯入多個檔案，每個工作開啟自己的讀取器。
