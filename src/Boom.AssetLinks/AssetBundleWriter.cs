@@ -68,10 +68,11 @@ internal static class AssetBundleWriter
     private static BundleItem _Add(ZipArchive zip, string id, AssetFormat format, string path, string? expectedHash, CatalogMode mode, long total)
     {
         using var source = File.OpenRead(path);
-        ShareLimits.CheckAsset(path, source.Length, format, mode);
+        var entryName = BundleItem.PathFor(id, format);
+        ShareLimits.CheckAsset(entryName, source.Length, mode);
         if (mode == CatalogMode.Share)
             ShareLimits.CheckTotal(total + source.Length);
-        using var entry = _Entry(zip, BundleItem.PathFor(id, format));
+        using var entry = _Entry(zip, entryName);
         using var digest = SHA256.Create();
         using var writer = new CryptoStream(entry, digest, CryptoStreamMode.Write);
         source.CopyTo(writer);
