@@ -14,6 +14,18 @@ jobs:
         with:
           dotnet-version: '11.0.x'
       - run: dotnet test -c Release --output Detailed
+      - name: Check lint in a new C# project
+        run: |
+          probe=artifacts/lint-project
+          mkdir -p "$probe"
+          echo '<Project Sdk="Microsoft.NET.Sdk" />' > "$probe/Probe.csproj"
+          for declaration in 'record' 'record class'; do
+            echo "public sealed $declaration Item(int Count);" > "$probe/Item.cs"
+            if dotnet build "$probe" -c Release > "$probe/build.log" 2>&1; then exit 1; fi
+            grep -F 'error YTS0018' "$probe/build.log"
+          done
+          echo 'public readonly record struct Item(int Count);' > "$probe/Item.cs"
+          dotnet build "$probe" -c Release --no-restore
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare
       - run: |

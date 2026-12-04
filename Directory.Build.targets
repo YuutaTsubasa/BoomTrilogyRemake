@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <_BoomAnalyzerProject>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', 'src', 'Boom.Analyzers', 'Boom.Analyzers.csproj'))</_BoomAnalyzerProject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(MSBuildProjectFullPath)' != '$(_BoomAnalyzerProject)'">
+    <ProjectReference Include="$(_BoomAnalyzerProject)" Exclude="@(ProjectReference->'%(FullPath)')"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Update="@(ProjectReference->WithMetadataValue('FullPath', '$(_BoomAnalyzerProject)'))" OutputItemType="Analyzer" />
+  </ItemGroup>
+</Project>
