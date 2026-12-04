@@ -20,7 +20,7 @@ internal sealed unsafe class PortableTitleMovie : TitleMovie
         try
         {
             using var input = File.OpenRead(file.FilePath);
-            _count = TitleSamples.Count(input);
+            _count = new MovieTracks(input).VideoSampleCount();
             _Open(TimeSpan.Zero);
             Texture = new(renderer, _frames);
         }

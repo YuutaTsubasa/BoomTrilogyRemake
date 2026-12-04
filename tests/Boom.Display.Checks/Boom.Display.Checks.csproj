@@ -1,6 +1,7 @@
 <Project Sdk="MSTest.Sdk/4.5.3">
   <ItemGroup>
     <None Update="Fixtures/test-pattern.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/links/sc.movie.intro*.asset.json" Link="opening/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Boom.Player/Boom.Player.csproj" />
     <ProjectReference Include="../../src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
     <Compile Include="../Boom.Checks/CheckProcess.cs" Link="CheckProcess.cs" />

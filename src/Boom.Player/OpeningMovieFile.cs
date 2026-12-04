@@ -20,8 +20,12 @@ internal sealed class OpeningMovieFile : IDisposable
 
     public MoviePipe Video() => _file.Video();
 
-    public PcmWave Audio()
+    public PcmWave? Audio()
     {
+        using (var input = File.OpenRead(_file.FilePath))
+            if (!new MovieTracks(input).HasAudio())
+                return null;
+
         using var pipe = _file.Decode(AUDIO);
         using var pcm = new MemoryStream();
         var block = new byte[BLOCK];
