@@ -23,6 +23,26 @@ public sealed class FireIceStageResultChecks
     }
 
     [TestMethod]
+    public void ChallengeOnlyFlagsAndPersonalBestsReferToOneZone()
+    {
+        const string LEVEL = "Sub/ZoneB", GAME = "fire-ice";
+        const int WON = 1, INITIAL_HAMMERS = 10;
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var slot = new SaveSlotFiles(dir.FullName, GAME, ZERO);
+            var records = new Dictionary<string, FireIceStageResult> { [LEVEL] = FireIceStageResult.Finish(null, RINGS, FAST, null) };
+            using var payload = JsonSerializer.SerializeToDocument(new { Cleared = new[] { LEVEL }, FireIceRecords = records });
+            new SaveFile<JsonDocument>(slot.Path).Write(payload);
+            var result = SaveCardProgress.Read(slot, new Dictionary<string, Dictionary<string, string>>());
+            var expected = new FireIceCompletion(ZERO, WON, ZERO, INITIAL_HAMMERS, ZERO, ZERO);
+            Assert.AreEqual(expected.Percent, result?.Percent);
+            Assert.IsNull(result?.MaximumPercent);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [TestMethod]
     public void SeparatePodWinsAndTheirStageLegacyFlagAreCountedOnce()
     {
         const string GAME = "fire-ice", LEVEL = "Sub/ZoneA", TYPE = "PaintingItemPod";
