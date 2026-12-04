@@ -4,6 +4,5 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
-    <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
