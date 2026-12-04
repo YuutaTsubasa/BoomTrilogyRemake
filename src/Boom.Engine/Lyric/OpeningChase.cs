@@ -43,29 +43,27 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
     {
         ChaseSegment.Riding riding => _Runner(riding.Ride).FeetAt(riding.Ride),
         ChaseSegment.Flying flying => _Flight(flying).At(flying.Frame),
-        _ => throw new ArgumentException("Unknown opening chase segment.", nameof(state))
+        null => throw new ArgumentException("Missing opening chase segment.", nameof(state))
     };
 
-    public override ChaseSegment Advance(ChaseSegment state, ChaseInput input)
+    public override ChaseSegment Advance(ChaseSegment state, ChaseInput input) => state switch
     {
-        if (state is ChaseSegment.Flying flying)
-        {
-            var flight = _Flight(flying);
-            return flying.Frame == flight.Frames ? _landing : flying with { Frame = flying.Frame + NEXT };
-        }
+        ChaseSegment.Flying flying => flying.Frame == _Flight(flying).Frames ? _landing : flying with { Frame = flying.Frame + NEXT },
+        ChaseSegment.Riding riding => _AdvanceRide(riding.Ride, input),
+        null => throw new ArgumentException("Missing opening chase segment.", nameof(state))
+    };
 
-        if (state is not ChaseSegment.Riding riding)
-            throw new ArgumentException("Unknown opening chase segment.", nameof(state));
-
-        var runner = _Runner(riding.Ride);
-        if (riding.Ride.Road == _first.Name)
+    private ChaseSegment _AdvanceRide(ChaseRide ride, ChaseInput input)
+    {
+        var runner = _Runner(ride);
+        if (ride.Road == _first.Name)
         {
-            var feet = runner.FeetAt(riding.Ride);
+            var feet = runner.FeetAt(ride);
             if (_pad.Launch(feet) != null)
                 return new ChaseSegment.Flying(feet, FIRST_AIR_FRAME);
         }
 
-        return new ChaseSegment.Riding(runner.Advance(riding.Ride, input));
+        return new ChaseSegment.Riding(runner.Advance(ride, input));
     }
 
     private RoadDefinition _Road(ChaseRide? ride) => ride?.Road == _first.Name ? _first : ride?.Road == _second.Name ? _second

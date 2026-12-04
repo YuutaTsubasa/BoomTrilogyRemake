@@ -27,7 +27,7 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or I
 static int Run(string opening, string first, string pad, string second, string inputs, string? saved)
 {
     var course = new OpeningChase(Read(opening, ChaseOpening.Read), Read(first, RoadDefinition.Read),
-        Read(pad, ChaseLaunchPad.Read), Read(second, RoadDefinition.Read), saved == null ? null : Read(saved, ChaseSegment.Read));
+        Read(pad, ChaseLaunchPad.Read), Read(second, RoadDefinition.Read), saved == null ? (ChaseSegment?)null : Read(saved, ChaseSegment.Read));
     using var commands = File.OpenRead(inputs);
     ChaseReplay.Run(course, commands);
     using var output = Console.OpenStandardOutput();

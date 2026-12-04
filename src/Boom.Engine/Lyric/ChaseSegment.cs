@@ -4,15 +4,45 @@ using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine.Lyric;
 
-[JsonDerivedType(typeof(ChaseSegment.Riding), "road")]
-[JsonDerivedType(typeof(ChaseSegment.Flying), "flight")]
-public abstract record ChaseSegment
+[JsonConverter(typeof(ChaseSegment.SaveConverter))]
+public union ChaseSegment(ChaseSegment.Riding, ChaseSegment.Flying)
 {
-    public sealed record Riding(ChaseRide Ride) : ChaseSegment;
-    public sealed record Flying(Vector3 Start, int Frame) : ChaseSegment;
+    [JsonDerivedType(typeof(Riding), "road")]
+    [JsonDerivedType(typeof(Flying), "flight")]
+    private interface ISavedCase
+    {
+        ChaseSegment Restore();
+    }
+
+    public sealed record Riding(ChaseRide Ride) : ISavedCase
+    {
+        ChaseSegment ISavedCase.Restore() => this;
+    }
+
+    public sealed record Flying(Vector3 Start, int Frame) : ISavedCase
+    {
+        ChaseSegment ISavedCase.Restore() => this;
+    }
+
+    private sealed class SaveConverter : JsonConverter<ChaseSegment>
+    {
+        public override ChaseSegment Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            JsonSerializer.Deserialize<ISavedCase>(ref reader, options)?.Restore()
+                ?? throw new InvalidDataException("Missing opening chase state.");
+
+        public override void Write(Utf8JsonWriter writer, ChaseSegment value, JsonSerializerOptions options)
+        {
+            ISavedCase payload = value switch
+            {
+                Riding riding => riding,
+                Flying flying => flying,
+                null => throw new InvalidDataException("Missing opening chase state.")
+            };
+            JsonSerializer.Serialize(writer, payload, options);
+        }
+    }
 
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
-    public static ChaseSegment Read(Stream input) => JsonSerializer.Deserialize<ChaseSegment>(input, RoadDefinition.JSON)
-        ?? throw new InvalidDataException("Missing opening chase state.");
+    public static ChaseSegment Read(Stream input) => JsonSerializer.Deserialize<ChaseSegment>(input, RoadDefinition.JSON);
 }
