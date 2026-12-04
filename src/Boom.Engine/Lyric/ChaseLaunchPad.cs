@@ -5,7 +5,7 @@ namespace Boom.Remake.Engine.Lyric;
 
 public sealed class ChaseLaunchPad
 {
-    private const float REST = 0, ONE = 1;
+    private const float REST = 0, AFFINE_W = 1;
     private readonly Matrix4x4 _inverse;
     public Vector3 Position { get; }
     public Vector3 AxisX { get; }
@@ -21,7 +21,7 @@ public sealed class ChaseLaunchPad
         Vector3 target, float speed, float duration)
     {
         var worldAxes = new Matrix4x4(axisX.X, axisX.Y, axisX.Z, REST, axisY.X, axisY.Y, axisY.Z, REST,
-            axisZ.X, axisZ.Y, axisZ.Z, REST, REST, REST, REST, ONE);
+            axisZ.X, axisZ.Y, axisZ.Z, REST, REST, REST, REST, AFFINE_W);
         if (!Matrix4x4.Invert(worldAxes, out _inverse) || !_Finite(position) || !_Finite(axisX) || !_Finite(axisY) || !_Finite(axisZ)
             || !_Finite(min) || !_Finite(max) || Vector3.Min(min, max) != min || !_Finite(target)
             || !float.IsFinite(speed) || speed <= REST || !float.IsFinite(duration) || duration < REST)
