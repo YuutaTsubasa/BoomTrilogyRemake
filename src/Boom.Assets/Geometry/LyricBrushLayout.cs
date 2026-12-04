@@ -40,16 +40,16 @@ internal static class LyricBrushLayout
                     return null;
 
                 var path = names[node.GetProperty(MESH).GetInt32()] ?? throw new InvalidDataException("Missing brush model.");
-                var min = _Vector<Vector3>(brush.GetProperty(MIN));
-                var max = _Vector<Vector3>(brush.GetProperty(MAX));
+                var min = _Packed<Vector3>(brush.GetProperty(MIN));
+                var max = _Packed<Vector3>(brush.GetProperty(MAX));
                 if (Vector3.Min(min, max) != min)
                     throw new InvalidDataException("Inverted bounds for " + path);
 
-                return new Brush(path, min, max, _Vector<Matrix4x4>(node.GetProperty(MATRIX)), brush.GetProperty(LAYER).GetInt32());
+                return new Brush(path, min, max, _Packed<Matrix4x4>(node.GetProperty(MATRIX)), brush.GetProperty(LAYER).GetInt32());
             }).OfType<Brush>().ToArray();
     }
 
-    private static T _Vector<T>(JsonElement value) where T : unmanaged
+    private static T _Packed<T>(JsonElement value) where T : unmanaged
     {
         var values = value.EnumerateArray().Select(item => item.GetSingle()).ToArray();
         if (values.Length != System.Runtime.CompilerServices.Unsafe.SizeOf<T>() / FLOAT_BYTES || !values.All(float.IsFinite))
