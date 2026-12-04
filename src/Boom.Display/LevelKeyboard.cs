@@ -28,7 +28,7 @@ public sealed unsafe class LevelKeyboard
         }
         else if (type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED && evt.window.windowID == id)
             _focused = true;
-        else if (_focused && type == SDL_EventType.SDL_EVENT_KEY_DOWN && evt.key.windowID == id && _held.Add(evt.key.scancode))
+        else if (_focused && type == SDL_EventType.SDL_EVENT_KEY_DOWN && evt.key.windowID == id && _held.Add(evt.key.scancode) && !evt.key.repeat)
             _pressed.Add(evt.key.scancode);
         else if (type == SDL_EventType.SDL_EVENT_KEY_UP && evt.key.windowID == id)
             _held.Remove(evt.key.scancode);
