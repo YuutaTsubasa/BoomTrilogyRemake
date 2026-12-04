@@ -32,7 +32,7 @@ public static unsafe class BundledTrilogyMenu
     private static TrilogyMenu _Run(PlayWindow window, SDL_Renderer* renderer, LocalBundleReader bundle, string saves, TrilogyMenu menu)
     {
         using var scene = new MenuScene(renderer, bundle, saves);
-        using var pads = new MenuGamepads();
+        using var pads = new MenuGamepads(window.Handle);
         var indices = Enumerable.Range(FIRST, TrilogyMenu.GAMES).ToArray();
         MediaVoice? music = null;
         try

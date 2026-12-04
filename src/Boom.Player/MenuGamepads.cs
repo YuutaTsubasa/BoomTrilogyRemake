@@ -12,11 +12,15 @@ internal sealed unsafe class MenuGamepads : IDisposable
     private const int FIRST = 0;
     private readonly Dictionary<SDL_JoystickID, Pad> _pads = [];
     private readonly bool _ready;
+    private readonly SDL_WindowID _windowId;
+    private bool _focused;
     private SDL_JoystickID? _active;
     public MenuControls Controls { get; private set; } = MenuControls.KEYBOARD;
 
-    public MenuGamepads()
+    public MenuGamepads(SDL_Window* window)
     {
+        _windowId = SDL_GetWindowID(window);
+        _focused = SDL_GetKeyboardFocus() == window;
         _ready = SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_GAMEPAD);
         if (!_ready)
             return;
@@ -31,7 +35,15 @@ internal sealed unsafe class MenuGamepads : IDisposable
     public MenuInput? Read(SDL_Event evt)
     {
         var type = (SDL_EventType)evt.type;
-        if (type is SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
+        if (type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST && evt.window.windowID == _windowId)
+        {
+            _focused = false;
+            _Keyboard();
+            Array.ForEach(_pads.Values.ToArray(), pad => pad.Stick.Reset());
+        }
+        else if (type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED && evt.window.windowID == _windowId)
+            _focused = true;
+        else if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !evt.key.repeat && evt.key.windowID == _windowId)
             _Keyboard();
         if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED && _ready)
             _Open(evt.gdevice.which);
@@ -41,6 +53,9 @@ internal sealed unsafe class MenuGamepads : IDisposable
             if (_active == evt.gdevice.which)
                 _Keyboard();
         }
+        if (!_focused)
+            return null;
+
         if (type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION && _pads.TryGetValue(evt.gaxis.which, out var axisPad))
         {
             var move = (SDL_GamepadAxis)evt.gaxis.axis switch

@@ -23,6 +23,7 @@ public sealed unsafe partial class TrilogyPickerChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, ENABLED, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var other = new PlayWindow(TITLE, WIDTH, HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack());
         var saves = _directory.CreateSubdirectory(SAVES);
@@ -46,6 +47,14 @@ public sealed unsafe partial class TrilogyPickerChecks
             var movement = Enumerable.Range(FIRST, bindings.Count).Select(i => bindings[i])
                 .Single(binding => binding.output_type == SDL_GamepadBindingType.SDL_GAMEPAD_BINDTYPE_AXIS
                     && binding.output.axis.axis == axis);
+            Focus(window, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED);
+            Focus(window, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST);
+            Focus(other, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED);
+            var backgroundBack = new SDL_Event { gbutton = new() { type = SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                which = id, button = (byte)SDL_GAMEPAD_BUTTON_EAST } };
+            Assert.IsTrue(SDL_PushEvent(&backgroundBack));
+            Focus(window, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED);
+            Focus(other, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST);
             Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, movement.input.axis.axis, short.MaxValue));
             SDL_UpdateJoysticks();
             Assert.IsTrue(SDL_SetJoystickVirtualAxis(stick, movement.input.axis.axis, CENTER));
@@ -68,6 +77,12 @@ public sealed unsafe partial class TrilogyPickerChecks
             Assert.AreEqual(FIRST_FILE, selected.Slot);
             Assert.AreEqual(DATA, File.ReadAllText(slot.Path));
             SDL_FlushEvent(SDL_EventType.SDL_EVENT_QUIT);
+
+            static void Focus(PlayWindow target, SDL_EventType type)
+            {
+                var evt = new SDL_Event { window = new() { type = type, windowID = SDL_GetWindowID(target.Handle) } };
+                Assert.IsTrue(SDL_PushEvent(&evt));
+            }
         }
         finally
         {

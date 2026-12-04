@@ -44,6 +44,19 @@ public sealed class MenuStickChecks
     }
 
     [TestMethod]
+    public void ResetClearsBothAxesAndThePendingRepeat()
+    {
+        var stick = new MenuStick();
+        Assert.AreEqual(MenuInput.Next, stick.Move(short.MaxValue, START));
+        Assert.IsNull(stick.MoveVertical(short.MinValue, START));
+        stick.Reset();
+        Assert.IsNull(stick.Direction);
+        Assert.IsNull(stick.Repeat(LATE));
+        Assert.IsNull(stick.Move(DRIFT, LATE));
+        Assert.AreEqual(MenuInput.Next, stick.Move(ENGAGE, LATE));
+    }
+
+    [TestMethod]
     public void ReleasingReversingAndChangingInputDoNotRepeatTheOldDirection()
     {
         var stick = new MenuStick();
