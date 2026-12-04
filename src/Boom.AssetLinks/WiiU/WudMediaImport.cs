@@ -1,4 +1,5 @@
 using Boom.Remake.Images;
+using System.Text.Json;
 
 namespace Boom.Remake.Assets.WiiU;
 
@@ -12,12 +13,21 @@ internal static class WudMediaImport
         var link = RecipeDirectory.ReadFile(recipe);
         var texture = link.Kind == AssetKind.Texture && link.Format == AssetFormat.Png;
         var music = link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav && link.Source.EndsWith(ACB, StringComparison.OrdinalIgnoreCase);
-        if (link.Game != Game.Rol || !(texture || music))
-            throw new InvalidDataException("Expected a Wii U PNG atlas or ACB WAV recipe.");
+        var locations = link.Kind == AssetKind.LocationNames;
+        if (link.Game != Game.Rol || !(texture || music || locations))
+            throw new InvalidDataException("Expected a Wii U atlas, ACB WAV, or location-name recipe.");
 
         using var volume = new WuxStream(image);
         using var reader = WudKeyFile.Read(discKey, disc => WudKeyFile.Read(commonKey, common => WudGame.Open(volume, disc, common)));
         var source = _Read(reader, link.Source);
+        if (locations)
+        {
+            var strings = CryArchive.FindDefault(CryArchive.Read(source), LyricLocationNames.ENTRY).Decode();
+            var names = LyricLocationNames.Read(strings);
+            ImportedAsset.Write(directory, link, output => JsonSerializer.Serialize(output, names), image, discKey, commonKey, recipe);
+            return;
+        }
+
         var selector = link.Parameters.Selector!;
         if (texture)
         {
