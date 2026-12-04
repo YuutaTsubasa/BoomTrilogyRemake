@@ -12,6 +12,7 @@ internal sealed unsafe class MenuScene : IDisposable
     private readonly MenuFont _font;
     private readonly MenuArtwork?[] _art = new MenuArtwork?[TrilogyMenu.GAMES];
     private readonly MenuSaveSlots _saves;
+    public MenuControls Controls { get; set; } = MenuControls.KEYBOARD;
 
     public MenuScene(SDL_Renderer* renderer, LocalBundleReader bundle, string directory)
     {
@@ -40,7 +41,7 @@ internal sealed unsafe class MenuScene : IDisposable
 
     public void Draw(TrilogyMenu menu, float[] widths, string? snapshot = null)
     {
-        MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves);
+        MenuPainter.Draw(_renderer, menu, _art, _font, widths, _saves, Controls);
         FileDialog.Draw(_renderer, _font, menu, _saves.Message);
         if (snapshot != null)
             PlayerTexture.Snapshot(_renderer, snapshot);
