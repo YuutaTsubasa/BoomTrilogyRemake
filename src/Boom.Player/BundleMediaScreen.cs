@@ -18,9 +18,8 @@ public static unsafe class BundleMediaScreen
         var audio = PcmWaveReader.Read(bundle.Read(soundId));
         return window.Render(pictureId, (_, renderer) =>
         {
-            var texture = _Texture(renderer, picture);
-            try { return _Show(window, renderer, texture, audio); }
-            finally { SDL_DestroyTexture(texture); }
+            using var texture = new PlayerTexture(renderer, picture);
+            return _Show(window, renderer, texture.Handle, audio);
         });
     }
 
@@ -35,7 +34,7 @@ public static unsafe class BundleMediaScreen
         using var voice = new MediaVoice(wave);
         var end = PlaybackEnd.Completed;
         Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => Finished());
-        return new((int)width, (int)height, voice.QueuedFrames, end);
+        return new((int)width, (int)height, checked((int)voice.QueuedFrames), end);
 
         bool Finished()
         {
@@ -69,30 +68,6 @@ public static unsafe class BundleMediaScreen
             if (!SDL_SetRenderDrawColor(renderer, byte.MinValue, byte.MinValue, byte.MinValue, byte.MaxValue)
                 || !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, null, null) || !SDL_RenderPresent(renderer))
                 throw new IOException(SDL_GetError());
-        }
-    }
-
-    private static SDL_Texture* _Texture(SDL_Renderer* renderer, byte[] png)
-    {
-        fixed (byte* source = png)
-        {
-            var input = SDL_IOFromConstMem((nint)source, (nuint)png.Length);
-            if (input == null)
-                throw new IOException(SDL_GetError());
-
-            var surface = SDL_LoadPNG_IO(input, true);
-            if (surface == null)
-                throw new IOException(SDL_GetError());
-
-            try
-            {
-                var texture = SDL_CreateTextureFromSurface(renderer, surface);
-                if (texture == null)
-                    throw new IOException(SDL_GetError());
-
-                return texture;
-            }
-            finally { SDL_DestroySurface(surface); }
         }
     }
 }
