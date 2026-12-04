@@ -8,6 +8,7 @@ const string INSPECT_WUX = "inspect-wux";
 
 const string HELP = "--help";
 const string LIST_CRY = "list-cry";
+const string READ_CRY = "read-cry";
 
 return args switch
 {
@@ -27,6 +28,7 @@ return args switch
     [FstListing.IMAGE, var image, var key, var partition, var partitionKey] => Report(image, () => FstListing.PrintImage(image, key, partition, partitionKey)),
     [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
     [LIST_CRY, var archive] => Report(archive, () => ListCry(archive)),
+    [READ_CRY, var archive, var name] => Report(archive, () => ReadCry(archive, name)),
     [var directory] => Validate(directory),
     _ => Help()
 };
@@ -129,6 +131,7 @@ static int Help(bool requested = false)
     var status = Usage();
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
     Console.Error.WriteLine("Wii U CryEngine entries: list-cry <local .stream file>");
+    Console.Error.WriteLine("Wii U CryEngine payload: read-cry <local .stream file> <asset name>");
     Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
     Console.Error.WriteLine("Wii U file data: read-wux <image> <disc-key-file> [partition partition-key-file] <asset path>");
     Console.Error.WriteLine("Wii U game assets: list-wux <image> <disc-key-file> <common-key-file> | read-wux <image> <disc-key-file> <common-key-file> <asset path>");
@@ -140,4 +143,13 @@ static void ListCry(string archive)
     var entries = CryArchive.Read(File.ReadAllBytes(archive));
     Array.ForEach(entries.ToArray(), entry =>
         Console.WriteLine($"{entry.Variant}\t{entry.Stored.Length}\t{entry.ExpandedLength}\t{entry.Name}"));
+}
+
+static void ReadCry(string archive, string name)
+{
+    var entries = CryArchive.Read(File.ReadAllBytes(archive));
+    var match = CryArchive.DefaultAssets(entries).FirstOrDefault(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new FileNotFoundException($"No CryEngine asset named {name}.", name);
+    using var output = Console.OpenStandardOutput();
+    output.Write(match.Decode().Span);
 }
