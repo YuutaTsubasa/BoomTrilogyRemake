@@ -83,6 +83,31 @@ public sealed class AssetLinkChecks
     }
 
     [TestMethod]
+    [DataRow("sc", "Sonic")]
+    [DataRow("sc", "Tails")]
+    [DataRow("sc", "Knuckles")]
+    [DataRow("sc", "Sticks")]
+    [DataRow("fi", "Sonic")]
+    [DataRow("fi", "Tails")]
+    [DataRow("fi", "Knuckles")]
+    [DataRow("fi", "Sticks")]
+    [DataRow("fi", "Amy")]
+    public void PlayableHeroSelectsItsModel(string game, string hero)
+    {
+        const string ID = "id", GAME = "game", KIND = "kind", FORMAT = "format", SC = "sc";
+        const string MODEL = ".model.", HERO = "hero", GLB = "glb";
+        const string BEACH = "/Levels/Coast/Beach01/All_Combined.asan.cooked", KODIAK = "/Levels/Kodiak01/ZoneA/All_Combined.asan.cooked";
+        var id = game + MODEL + hero.ToLowerInvariant();
+        var recipe = JsonNode.Parse(_Recipe(id))!;
+        Assert.AreEqual(id, recipe[ID]!.GetValue<string>());
+        Assert.AreEqual(game, recipe[GAME]!.GetValue<string>());
+        Assert.AreEqual(HERO, recipe[KIND]!.GetValue<string>());
+        Assert.AreEqual(game == SC ? BEACH : KODIAK, recipe[SOURCE]!.GetValue<string>());
+        Assert.AreEqual(GLB, recipe[FORMAT]!.GetValue<string>());
+        Assert.AreEqual(hero, recipe[PARAMETERS]![SELECTOR]!.GetValue<string>());
+    }
+
+    [TestMethod]
     public void EmptyDirectoryFails() => _Check(_directory.FullName).ExpectExit(FAILURE);
 
     [TestMethod]

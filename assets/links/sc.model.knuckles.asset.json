@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.model.knuckles",
+  "game": "sc",
+  "kind": "hero",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {
+    "selector": "Knuckles"
+  }
+}
