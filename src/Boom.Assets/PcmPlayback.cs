@@ -11,7 +11,6 @@ public sealed class PcmPlayback
 
     private PcmPlayback(PcmWave wave, PlaybackMode mode)
     {
-        ArgumentNullException.ThrowIfNull(wave);
         ArgumentNullException.ThrowIfNull(wave.Samples);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(wave.Channels);
         if (wave.Samples.Length % wave.Channels != COMPLETE_FRAME_REMAINDER)
