@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Boom.Checks;
 
-internal sealed record CheckProcess(int ExitCode, string Output, string Error)
+internal sealed record class CheckProcess(int ExitCode, string Output, string Error)
 {
     private const string DOTNET = "dotnet";
 

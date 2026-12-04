@@ -3,7 +3,7 @@ using System.Collections.Frozen;
 
 namespace Boom.Remake.Assets;
 
-public sealed record Afs2Track(uint Id, long Offset, long Length);
+public sealed record class Afs2Track(uint Id, long Offset, long Length);
 
 public sealed class Afs2Bank
 {

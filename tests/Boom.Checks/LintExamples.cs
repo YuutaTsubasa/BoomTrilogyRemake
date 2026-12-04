@@ -61,6 +61,12 @@ internal static class LintExamples
         ("NumericDefault", "public static int Run() => default(int);", "YTS0015"),
         ("ImplicitDefault", "public static int Run() => default;", "YTS0015"),
         ("Tight", "public static int Run(bool flag, int a, int b) { if (flag) return a; return b; }", "YTS0016"),
+        ("BareRecord", "public sealed record Item(int Count);", "YTS0018"),
+        ("BareRecordBody", "public abstract record Item<T> {}", "YTS0018"),
+        ("ValueRecord", "public readonly record struct Item(int Count);", null),
+        ("MutableRecord", "public record struct Item(int Count);", null),
+        ("ReferenceRecord", "public sealed record class Item(int Count);", null),
+        ("OrdinaryClass", "public sealed class Item {}", null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)

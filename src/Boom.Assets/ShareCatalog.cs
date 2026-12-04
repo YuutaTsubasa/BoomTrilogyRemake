@@ -2,7 +2,7 @@ namespace Boom.Remake.Assets;
 
 internal enum CatalogMode { Share, Local }
 
-internal sealed record BundleItem(string Id, AssetFormat Format, long Length, string Sha256)
+internal sealed record class BundleItem(string Id, AssetFormat Format, long Length, string Sha256)
 {
     public static string PathFor(string id, AssetFormat format)
     {
@@ -11,7 +11,7 @@ internal sealed record BundleItem(string Id, AssetFormat Format, long Length, st
     }
 }
 
-internal sealed record ShareCatalog(int Version, CatalogMode Mode, AssetLink[] Recipes, BundleItem[] Items)
+internal sealed record class ShareCatalog(int Version, CatalogMode Mode, AssetLink[] Recipes, BundleItem[] Items)
 {
     public const int VERSION = 1;
     public const string INDEX = "catalog.json";

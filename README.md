@@ -116,6 +116,8 @@ YTS0001 與 YTS0015 共用具名常值的判斷，允許常數、靜態唯讀欄
 
 YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法中。素材掃描器決定哪些檔案屬性需要略過，再以 `CombineFlags` 組合這些旗標。
 
+YTS0018 要求寫明 `record struct` 或 `record class`。小型資料若適合按值複製，優先用 `readonly record struct`。需要共用身分或管理生命週期的物件用 `class`。若需要參考型別，同時需要 record 的值相等或 `with` 複製語意，可明寫 `record class`。將既有的 `record` 拼成 `record class` 會保留原有語意。
+
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 
 編譯器用同一組 `YTS` 加四位數字識別專案的風格規則。新增規則沿用下一個可用編號，既有編號與規則的對應保持固定。若沿用較早分支的診斷設定，可依下表更新。

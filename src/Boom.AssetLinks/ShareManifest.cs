@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-internal sealed record ShareManifest(int Version, Dictionary<string, string> Items)
+internal sealed record class ShareManifest(int Version, Dictionary<string, string> Items)
 {
     private const int SCHEMA = 1;
 

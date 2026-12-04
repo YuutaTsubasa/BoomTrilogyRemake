@@ -2,7 +2,7 @@ using Boom.Remake.IO;
 
 namespace Boom.Remake.Assets;
 
-internal sealed record OriginalAsset(string Id, AssetFormat Format, string SourcePath, string Hash)
+internal sealed record class OriginalAsset(string Id, AssetFormat Format, string SourcePath, string Hash)
 {
     private const string ORIGINAL = "original", ALL_FILES = "*";
     private const char DOT = '.';
