@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Boom.Remake.Engine;
 
 public abstract class Simulation<TState, TInput>(TState initial)
@@ -11,6 +13,29 @@ public abstract class Simulation<TState, TInput>(TState initial)
     protected void Publish(TState next)
     {
         State = next;
-        Collections.ObserverDispatch.Notify(Changed, next);
+        var observers = Changed;
+        if (observers == null)
+            return;
+
+        if (observers.HasSingleTarget)
+            observers(next);
+        else
+            _NotifyMany(observers, next);
+    }
+
+    private static void _NotifyMany(Action<TState> observers, TState next)
+    {
+        List<Exception>? failures = null;
+        Array.ForEach(observers.GetInvocationList(), listener =>
+        {
+            try { ((Action<TState>)listener)(next); }
+            catch (Exception error) { (failures ??= []).Add(error); }
+        });
+
+        if (failures is [var single])
+            ExceptionDispatchInfo.Throw(single);
+
+        if (failures != null)
+            throw new AggregateException(failures);
     }
 }
