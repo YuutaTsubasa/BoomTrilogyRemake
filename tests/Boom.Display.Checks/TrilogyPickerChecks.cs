@@ -41,6 +41,7 @@ public sealed unsafe class TrilogyPickerChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
         var saves = _directory.CreateSubdirectory(SAVES);
+        using var other = new PlayWindow(TITLE, WIDTH, HEIGHT);
         var existing = Path.Combine(saves.FullName, EXISTING);
         File.WriteAllText(existing, SAVE_CONTENT);
         using var bundle = new LocalBundleReader(_Pack());
@@ -48,7 +49,8 @@ public sealed unsafe class TrilogyPickerChecks
         {
             Array.ForEach(Enumerable.Range(FIRST, TrilogyMenu.FILES).ToArray(), slot =>
             {
-                _Navigate(game, slot);
+                _Press(other, SDL_Scancode.SDL_SCANCODE_ESCAPE);
+                _Navigate(window, game, slot);
                 var result = BundledTrilogyMenu.Run(window, bundle, saves.FullName);
                 Assert.AreEqual(MenuPage.Play, result.Page);
                 Assert.AreEqual(game, result.Game);
@@ -60,21 +62,22 @@ public sealed unsafe class TrilogyPickerChecks
         Assert.AreEqual(SAVE_CONTENT, File.ReadAllText(existing));
     }
 
-    private static void _Navigate(int game, int slot)
+    private static void _Navigate(PlayWindow window, int game, int slot)
     {
-        Array.ForEach(Enumerable.Range(FIRST, game).ToArray(), _ => _Press(SDL_Scancode.SDL_SCANCODE_RIGHT));
-        _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
-        _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
-        _Press(SDL_Scancode.SDL_SCANCODE_ESCAPE);
-        _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
-        Array.ForEach(Enumerable.Range(FIRST, slot).ToArray(), _ => _Press(SDL_Scancode.SDL_SCANCODE_RIGHT));
-        _Press(SDL_Scancode.SDL_SCANCODE_RETURN);
+        Array.ForEach(Enumerable.Range(FIRST, game).ToArray(), _ => _Press(window, SDL_Scancode.SDL_SCANCODE_RIGHT));
+        _Press(window, SDL_Scancode.SDL_SCANCODE_RETURN);
+        _Press(window, SDL_Scancode.SDL_SCANCODE_RETURN);
+        _Press(window, SDL_Scancode.SDL_SCANCODE_ESCAPE);
+        _Press(window, SDL_Scancode.SDL_SCANCODE_RETURN);
+        Array.ForEach(Enumerable.Range(FIRST, slot).ToArray(), _ => _Press(window, SDL_Scancode.SDL_SCANCODE_RIGHT));
+        _Press(window, SDL_Scancode.SDL_SCANCODE_RETURN);
     }
 
-    private static void _Press(SDL_Scancode key)
+    private static void _Press(PlayWindow window, SDL_Scancode key)
     {
         var evt = new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_KEY_DOWN };
         evt.key.scancode = key;
+        evt.key.windowID = SDL_GetWindowID(window.Handle);
         Assert.IsTrue(SDL_PushEvent(&evt));
     }
 
