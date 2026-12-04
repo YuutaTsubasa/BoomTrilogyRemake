@@ -17,13 +17,12 @@ public readonly record struct ArenaInput(float Forward, float Side, float Turn, 
 public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
 {
     internal const float REST = 0f;
-    public const int HOVER_TICKS = RoadChase.HERTZ * 2;
-    public const float HOVER_LIFT = .65f;
-    private const int NEXT = 1, NO_HOVER = 0;
+    public const float GLIDE_DESCENT = -2.85f;
+    private const int NEXT = 1;
     private static readonly int HEROES = Enum.GetValues<LyricHero>().Length;
     public LyricHero Hero { get; init; }
     public bool TripleJumpUsed { get; init; }
-    public int HoverTicks { get; init; }
+    public bool Gliding { get; init; }
     private const float STEP = 1f / RoadChase.HERTZ, RUN_SPEED = 10f, TURN_SPEED = 2.3f, JUMP_SPEED = 9f, FALL_ACCELERATION = 25f, SLAM_SPEED = 24f;
     private const float STEP_UP = .6f, STEP_DOWN = .8f, SONIC_HEIGHT = 1.05f, HEAD = 1.45f, FULL = 1f, ZERO = 0f;
 
@@ -42,12 +41,9 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
         var airJump = input.Jump && !Grounded && (!AirJumpUsed || amy && !TripleJumpUsed) && !Slamming;
         var vertical = ((input.Jump && Grounded || airJump) ? JUMP_SPEED : FallSpeed) - FALL_ACCELERATION * STEP;
         var slam = Slamming || input.Slam && !Grounded;
-        var hover = Grounded ? NO_HOVER : HoverTicks;
-        if (hero == LyricHero.Tails && input.HoldJump && !slam && !Grounded && vertical < HOVER_LIFT && hover < HOVER_TICKS)
-        {
-            hover += NEXT;
-            vertical = HOVER_LIFT;
-        }
+        var gliding = hero == LyricHero.Tails && input.HoldJump && !slam && !Grounded && vertical < GLIDE_DESCENT;
+        if (gliding)
+            vertical = GLIDE_DESCENT;
         if (slam)
             vertical = -SLAM_SPEED;
 
@@ -66,7 +62,7 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
         {
             Hero = hero,
             TripleJumpUsed = !floor.HasValue && (TripleJumpUsed || airJump && AirJumpUsed),
-            HoverTicks = floor.HasValue ? NO_HOVER : hover
+            Gliding = !floor.HasValue && gliding
         };
     }
 }
