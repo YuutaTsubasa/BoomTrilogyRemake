@@ -12,6 +12,7 @@ public static unsafe class BundledTrilogyMenu
     private const int FIRST = 0, NEXT = 1, MOVING_MS = 15, IDLE_MS = 65;
     private const float EASE = 12, SNAP = .35f, FULL = 1;
     private const string TITLE = "Sonic Boom", MUSIC = ".music.title";
+    private const string EVENT = ".event";
 
     public static TrilogyMenu Run(PlayWindow window, LocalBundleReader bundle, string saves, TrilogyMenu? initial = null)
     {
@@ -95,10 +96,14 @@ public static unsafe class BundledTrilogyMenu
         {
             music?.Dispose();
             music = null;
-            if (!scene.Available(menu.Game) || !bundle.TryRead(MenuGame.ALL[menu.Game].Id + MUSIC, out var bytes))
+            if (!scene.Available(menu.Game))
                 return;
 
-            music = new(PcmWaveReader.Read(bytes), repeat: true);
+            var title = MenuGame.ALL[menu.Game].Id + MUSIC;
+            if (bundle.TryReadSoundEvent(title + EVENT, out var sound))
+                music = new(sound.Wave, sound.Event.Mode);
+            else if (bundle.TryRead(title, out var bytes))
+                music = new(PcmWaveReader.Read(bytes), PcmEventMode.Repeat);
         }
     }
 

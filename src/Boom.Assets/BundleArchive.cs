@@ -10,6 +10,7 @@ internal sealed class BundleArchive : IDisposable
     private const int START = 0, END_OF_STREAM = -1;
     private readonly ZipArchive _archive;
     private readonly ShareCatalog _catalog;
+    public ShareCatalog Catalog => _catalog;
     private readonly Dictionary<string, BundleItem> _items;
     private readonly Lock _gate = new();
     private bool _disposed;
@@ -111,6 +112,16 @@ internal sealed class BundleArchive : IDisposable
             }
             expected.Add(BundleItem.PathFor(item.Id, item.Format));
         });
+        if (mode == CatalogMode.Local)
+        {
+            var waves = catalog.Recipes.Where(link => link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav)
+                .Select(link => link.Id).ToHashSet(StringComparer.Ordinal);
+            Array.ForEach(catalog.Recipes, link =>
+            {
+                if (link.Kind == AssetKind.SoundEvent && !waves.Contains(link.Parameters.WaveId!))
+                    throw new InvalidDataException($"Missing WAV recipe {link.Parameters.WaveId} for {link.Id}.");
+            });
+        }
         if (mode == CatalogMode.Local && recipes.Any())
             throw new InvalidDataException($"Missing converted asset {recipes.Keys.First()}.");
 
