@@ -1,0 +1,45 @@
+using System.Numerics;
+
+namespace Boom.Remake.Engine.Lyric;
+
+public sealed class ArenaSession
+{
+    private const float PIT_DEPTH = 18f;
+    private const string SONIC = "Sonic";
+    private readonly ArenaBattlePlan _plan;
+    public ArenaFight Fight { get; }
+    public ArenaPlayer Player { get; private set; }
+    public Vector3 Checkpoint { get; set; }
+    public bool InputEnabled => Fight.Tick >= _plan.InputLockTicks;
+
+    public ArenaSession(ChaseArrival arrival, int rings, ArenaBattlePlan plan)
+    {
+        if (!arrival.Hero.Equals(SONIC, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Expected Sonic at the opening arena.");
+
+        _plan = plan;
+        Fight = new(plan, rings);
+        Player = new(arrival.Position, arrival.Heading);
+        Checkpoint = arrival.Position;
+    }
+
+    public static ArenaSession FromChase(ChaseStory chase, ArenaBattlePlan plan) =>
+        new(chase.Arrival ?? throw new InvalidOperationException("The road chase has not reached the arena."), chase.State.Rings.Count, plan);
+
+    public ArenaFightFrame Step(ArenaInput input, IArenaPlayerTerrain terrain)
+    {
+        if (Fight.Movie != null || Fight.Music != null)
+            return new(new([]), false);
+
+        if (!InputEnabled)
+            input = default;
+
+        var moved = Player.Move(input, terrain);
+        var fell = !moved.Grounded && moved.Feet.Z < Checkpoint.Z - PIT_DEPTH && !terrain.Height(moved.Feet, float.MinValue, moved.Feet.Z).HasValue;
+        var stomp = (Player.Slamming || input.Slam && !Player.Grounded) && moved.Grounded;
+        var next = fell ? new ArenaPlayer(Checkpoint, Player.Heading) : moved;
+        var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
+        Player = frame.Respawn ? new(Checkpoint, next.Heading) : next;
+        return fell ? frame with { Respawn = true } : frame;
+    }
+}

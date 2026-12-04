@@ -10,13 +10,14 @@ public sealed class ArenaBattlePlan
     public int MovieDelay { get; }
     public string Movie { get; }
     public string Music { get; }
+    public int InputLockTicks { get; }
 
-    public ArenaBattlePlan(ArenaSpawnPlan opening, ArenaSpawnPlan reinforcements, int movieDelay, string movie, string music)
+    public ArenaBattlePlan(ArenaSpawnPlan opening, ArenaSpawnPlan reinforcements, int movieDelay, string movie, string music, int inputLockTicks = ZERO)
     {
         if (opening == null || reinforcements == null || opening.Enemies.Any(enemy => enemy.ActivationTick <= ZERO)
             || reinforcements.Enemies.Any(enemy => enemy.ActivationTick != ZERO)
             || opening.Enemies.Select(enemy => enemy.Id.Controller).Intersect(reinforcements.Enemies.Select(enemy => enemy.Id.Controller)).Any()
-            || movieDelay <= ZERO || string.IsNullOrWhiteSpace(movie) || string.IsNullOrWhiteSpace(music))
+            || movieDelay <= ZERO || inputLockTicks < ZERO || string.IsNullOrWhiteSpace(movie) || string.IsNullOrWhiteSpace(music))
             throw new InvalidDataException("Invalid opening battle plan.");
 
         Opening = opening;
@@ -24,6 +25,7 @@ public sealed class ArenaBattlePlan
         MovieDelay = movieDelay;
         Movie = movie;
         Music = music;
+        InputLockTicks = inputLockTicks;
     }
 
     public static ArenaBattlePlan Read(Stream input) => JsonSerializer.Deserialize<ArenaBattlePlan>(input, RoadDefinition.JSON)
