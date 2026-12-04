@@ -50,3 +50,13 @@ Boom.Replay run-chase opening.json chase-road.json launch.json landing-road.json
 ```
 
 追逐過程中的影片由關卡的空間觸發區啟動。`read-lyric-chase-film <mission.pbxml> <movie name>` 將對應的區域、延遲與完播後的音樂匯出。執行時以 `ChaseFilmCue.Read(stream)` 載入，將每格移動前後的世界座標交給 `Enter(before, after, tick)`。玩家進入區域時會取得應播放的 tick；一直留在區域內時不會重複觸發。
+
+`ChaseStory` 由第一段影片開始。玩家觀看影片時暫停角色模擬，播放器完播後呼叫 `FinishMovie(movieName)`。第二段途中影片會回到原位置，最後一段影片則依關卡的淡出訊號把當前角色移到戰鬥場地。抵達後從 `Arrival` 取得角色、位置與朝向，從 `State.Music` 取得音樂。存讀 `ChaseStoryState` 會保留待播放影片與事件排程。
+
+```powershell
+Boom.AssetLinks read-lyric-chase-film mission.pbxml L01-01b > middle.json
+Boom.AssetLinks read-lyric-chase-film mission.pbxml L01-01c > ending.json
+Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-road.json middle.json ending.json inputs.json > story-save.json
+```
+
+命令列回放會在下一個輸入 tick 前對待播影片送出完播事件。上述 3,635 格的操作停在最後一段影片，接著以一格中立輸入及 `story-save.json` 再執行一次即可抵達戰鬥場地。

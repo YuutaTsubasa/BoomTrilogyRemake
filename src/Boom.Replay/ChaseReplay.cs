@@ -13,7 +13,17 @@ public static class ChaseReplay
         RespectRequiredConstructorParameters = true
     };
 
-    public static void Run(OpeningChase course, Stream commands)
+    public static void Run(OpeningChase course, Stream commands) => _Run(commands, course.Step);
+
+    public static void Run(ChaseStory story, Stream commands) => _Run(commands, input =>
+    {
+        if (story.State.Movie is string movie)
+            story.FinishMovie(movie);
+
+        story.Step(input);
+    });
+
+    private static void _Run(Stream commands, Action<ChaseInput> step)
     {
         var inputs = JsonSerializer.Deserialize<InputRun[]>(commands, JSON);
         if (inputs == null || inputs.Any(run => run == null || run.Ticks <= FIRST || !float.IsFinite(run.Side)))
@@ -22,10 +32,10 @@ public static class ChaseReplay
         Array.ForEach(inputs, run =>
         {
             var input = new ChaseInput(run.Side, run.Jump);
-            Enumerable.Range(FIRST, run.Ticks).Aggregate(course, (game, _) =>
+            Enumerable.Range(FIRST, run.Ticks).Aggregate(input, (command, _) =>
             {
-                game.Step(input);
-                return game;
+                step(command);
+                return command;
             });
         });
     }

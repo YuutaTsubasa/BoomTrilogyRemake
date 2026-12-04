@@ -1,0 +1,73 @@
+using System.Numerics;
+using Boom.Remake.Engine.Lyric;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Boom.Checks;
+
+[TestClass]
+public sealed class ChaseStoryChecks
+{
+    private const string INTRO = "intro", MIDDLE = "middle", LAST = "last", MUSIC = "chase", ARENA_MUSIC = "battle";
+    private const string FIRST = "road A", SECOND = "road B", HERO = "lead";
+    private const int ZERO = 0, NEXT = 1, MIDDLE_TICKS = 3, TO_ARENA = 100;
+    private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f;
+
+    [TestMethod]
+    public void PlaybackCompletionResumesMovementAndLoadsTheLeadCharacterInTheArena()
+    {
+        var story = _Story();
+        var waiting = story.State;
+        story.Step(default);
+        Assert.AreSame(waiting, story.State);
+        Assert.IsFalse(story.FinishMovie(LAST));
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Assert.AreEqual(MUSIC, story.State.Music);
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        Assert.AreEqual(MIDDLE, story.State.Movie);
+        Assert.IsFalse(story.FinishMovie(INTRO));
+        using var slot = new MemoryStream();
+        story.State.Write(slot);
+        slot.Position = ZERO;
+        var loaded = _Story(ChaseStoryState.Read(slot));
+        Assert.AreEqual(story.Feet, loaded.Feet);
+        Assert.IsTrue(loaded.FinishMovie(MIDDLE));
+        Array.ForEach(Enumerable.Range(ZERO, TO_ARENA).ToArray(), _ => loaded.Step(default));
+        Assert.AreEqual(LAST, loaded.State.Movie);
+        var before = loaded.State.Tick;
+        loaded.Step(default);
+        Assert.AreEqual(before, loaded.State.Tick);
+        Assert.IsTrue(loaded.FinishMovie(LAST));
+        Assert.AreEqual(ARENA_MUSIC, loaded.State.Music);
+        loaded.Step(default);
+        Assert.IsTrue(loaded.State.Arrived);
+        Assert.AreEqual(HERO, loaded.Arrival?.Hero);
+        Assert.AreEqual(Vector3.UnitX * LENGTH, loaded.Feet);
+        Assert.AreEqual(before + NEXT, loaded.State.Tick);
+        var end = loaded.State;
+        loaded.Step(default);
+        Assert.AreSame(end, loaded.State);
+    }
+
+    private static ChaseStory _Story(ChaseStoryState? save = null)
+    {
+        var first = Road(FIRST, ZERO, LENGTH);
+        var second = Road(SECOND, LENGTH, LENGTH + LENGTH);
+        var opening = new ChaseOpening(INTRO, MUSIC, FIRST, Vector3.Zero);
+        var pad = new ChaseLaunchPad(Vector3.UnitY * PAD_AT, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
+            -Vector3.One, Vector3.One, Vector3.UnitY * LENGTH, SPEED, SECONDS);
+        var middle = new ChaseFilmCue(MIDDLE, null, Trigger(NEXT), NEXT);
+        var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
+        var last = new ChaseFilmCue(LAST, ARENA_MUSIC, Trigger(LENGTH + NEXT), ZERO, arrival);
+        return new(opening, new(opening, first, pad, second), [middle, last], save);
+
+        static ChaseTrigger Trigger(float y) => new(Vector3.UnitY * y, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
+            -Vector3.One * WINDOW, Vector3.One * WINDOW);
+
+        static RoadDefinition Road(string name, float from, float to)
+        {
+            var a = Vector3.UnitY * from;
+            var b = Vector3.UnitY * to;
+            return new(name, WIDTH, [new(a, a, a, ZERO), new(b, b, b, ZERO)]);
+        }
+    }
+}
