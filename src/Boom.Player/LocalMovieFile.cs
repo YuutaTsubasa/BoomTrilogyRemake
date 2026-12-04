@@ -1,3 +1,5 @@
+using Boom.Remake.Assets;
+
 namespace Boom.Remake.Player;
 
 internal sealed class LocalMovieFile : IDisposable
@@ -8,11 +10,34 @@ internal sealed class LocalMovieFile : IDisposable
     private readonly string _path;
     private bool _disposed;
 
-    public LocalMovieFile(byte[] bytes)
+    private LocalMovieFile() => _path = Path.Combine(_directory.FullName, INPUT);
+
+    public LocalMovieFile(byte[] bytes) : this()
     {
-        _path = Path.Combine(_directory.FullName, INPUT);
         try { File.WriteAllBytes(_path, bytes); }
         catch { Dispose(); throw; }
+    }
+
+    public static LocalMovieFile? TryOpen(LocalBundleReader bundle, string id)
+    {
+        var movie = new LocalMovieFile();
+        var verified = false;
+        try
+        {
+            using (var output = File.Create(movie._path))
+            {
+                if (!bundle.TryCopyMovieTo(id, output))
+                    return null;
+            }
+
+            verified = true;
+            return movie;
+        }
+        finally
+        {
+            if (!verified)
+                movie.Dispose();
+        }
     }
 
     public MoviePipe Video(TimeSpan seek = default) => new(_path, VIDEO, seek);

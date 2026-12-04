@@ -11,6 +11,8 @@ public sealed class LocalBundleReader(string path) : IDisposable
 
     public bool TryRead(string id, [NotNullWhen(true)] out byte[]? bytes) => _archive.TryRead(id, out bytes);
 
+    public bool TryCopyMovieTo(string id, Stream destination) => _archive.TryCopyMovieTo(id, destination);
+
     public bool TryReadSoundEvent(string id, [NotNullWhen(true)] out BundledSoundEvent? sound)
     {
         if (!TryRead(id, out var content))

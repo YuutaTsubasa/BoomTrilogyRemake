@@ -4,14 +4,19 @@ using Boom.Remake.Assets;
 
 namespace Boom.Remake.Player;
 
-internal sealed class OpeningMovieFile(byte[] bytes) : IDisposable
+internal sealed class OpeningMovieFile : IDisposable
 {
     private const int FIRST = 0, BLOCK = 65536, MAX_AUDIO = 64 * 1024 * 1024, NEXT = 1;
     private const int RATE = 24000, STEREO = 2;
     private const int FRAME_BYTES = sizeof(short) * STEREO;
     private static readonly string[] AUDIO = ["-map", "0:a:0", "-vn", "-ar", RATE.ToString(CultureInfo.InvariantCulture), "-ac",
         STEREO.ToString(CultureInfo.InvariantCulture), "-c:a", "pcm_s16le", "-f", "s16le"];
-    private readonly LocalMovieFile _file = new(bytes);
+    private readonly LocalMovieFile _file;
+
+    private OpeningMovieFile(LocalMovieFile file) => _file = file;
+
+    public static OpeningMovieFile? TryOpen(LocalBundleReader bundle, string id) =>
+        LocalMovieFile.TryOpen(bundle, id) is { } file ? new(file) : null;
 
     public MoviePipe Video() => _file.Video();
 
