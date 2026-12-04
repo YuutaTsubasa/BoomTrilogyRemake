@@ -18,12 +18,26 @@ internal static class AtomicFile
     }
 
     private const FileShare READERS_AND_REPLACEMENT = FileShare.Read + (int)FileShare.Delete;
+    private const int MAX_SNAPSHOT_BYTES = 1024 * 1024;
 
     public static T? Read<T>(string path, Func<Stream, T> read) where T : class
     {
-        using var publication = Publication.Acquire();
-        using var stream = _Open(path);
-        return stream is null ? null : read(stream);
+        byte[] bytes;
+        using (Publication.Acquire())
+        {
+            using var file = _Open(path);
+            if (file is null)
+                return null;
+
+            var length = file.Length;
+            if (length > MAX_SNAPSHOT_BYTES)
+                return read(file);
+
+            bytes = new byte[(int)length];
+            file.ReadExactly(bytes);
+        }
+        using var snapshot = new MemoryStream(bytes, writable: false);
+        return read(snapshot);
     }
 
     public static void Write(string path, Action<FileStream> write)
