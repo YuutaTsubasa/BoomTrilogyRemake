@@ -47,6 +47,11 @@ public sealed unsafe class LyricControlsChecks
             _Focus(window, true, keys.Handle);
             Assert.AreEqual(default, controls.Arena());
             Assert.AreEqual(default, controls.Chase());
+
+            _Key(window, keys, SDL_SCANCODE_SPACE, true, repeat: true);
+            _Key(window, keys, SDL_SCANCODE_W, true, repeat: true);
+            Assert.AreEqual(new ArenaInput(FULL, CENTER, CENTER), controls.Arena());
+            Assert.IsTrue(keys.Held(SDL_SCANCODE_SPACE));
         });
     }
 
@@ -122,7 +127,7 @@ public sealed unsafe class LyricControlsChecks
         Array.ForEach(handlers, handle => handle(evt));
     }
 
-    private static void _Key(PlayWindow window, LevelKeyboard keys, SDL_Scancode key, bool down) => keys.Handle(new() { key = new() {
+    private static void _Key(PlayWindow window, LevelKeyboard keys, SDL_Scancode key, bool down, bool repeat = false) => keys.Handle(new() { key = new() {
         type = down ? SDL_EventType.SDL_EVENT_KEY_DOWN : SDL_EventType.SDL_EVENT_KEY_UP,
-        windowID = SDL_GetWindowID(window.Handle), scancode = key, down = down } });
+        windowID = SDL_GetWindowID(window.Handle), scancode = key, down = down, repeat = repeat } });
 }
