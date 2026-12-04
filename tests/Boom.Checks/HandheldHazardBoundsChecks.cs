@@ -48,4 +48,14 @@ public sealed class HandheldHazardBoundsChecks
         Assert.IsTrue(hazard.Touches(Vector3.Zero, Vector3.Zero, Matrix4x4.CreateTranslation(left), Matrix4x4.CreateTranslation(right)));
         Assert.ThrowsExactly<InvalidDataException>(() => hazard.Touches(Vector3.Zero, Vector3.Zero, Matrix4x4.CreateScale(Vector3.Zero), Matrix4x4.Identity));
     }
+
+    [TestMethod]
+    public void RotatingAThinArmBringsItsLongAxisIntoThePlayersLane()
+    {
+        const float THIN = .15f, REACH = 3f;
+        var arm = new HandheldHazardBounds(new(new(-LONG, -HALF, -THIN), new(LONG, HALF, THIN)), Matrix4x4.Identity);
+        var player = Vector3.UnitZ * REACH;
+        Assert.IsFalse(arm.Touches(player, player, Matrix4x4.Identity, Matrix4x4.Identity));
+        Assert.IsTrue(arm.Touches(player, player, Matrix4x4.Identity, Matrix4x4.CreateRotationY(QUARTER_TURN)));
+    }
 }
