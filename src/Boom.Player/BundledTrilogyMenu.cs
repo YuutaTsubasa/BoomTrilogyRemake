@@ -118,7 +118,7 @@ public static unsafe class BundledTrilogyMenu
         if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle))
             return MenuInput.Close;
 
-        if (type != SDL_EventType.SDL_EVENT_KEY_DOWN || evt.key.repeat)
+        if (!window.IsKeyPress(evt))
             return null;
 
         return evt.key.scancode switch

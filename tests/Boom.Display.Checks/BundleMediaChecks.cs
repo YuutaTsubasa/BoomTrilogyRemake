@@ -30,8 +30,15 @@ public sealed unsafe class BundleMediaChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var reader = new LocalBundleReader(_Bundle());
         using var window = new PlayWindow(PICTURE, WIDTH, HEIGHT);
+        using var other = new PlayWindow(STAGE, WIDTH, HEIGHT);
         Assert.IsTrue(SDL_SetWindowSize(window.Handle, LARGE_WIDTH, LARGE_HEIGHT));
         Assert.IsTrue(SDL_SyncWindow(window.Handle));
+        var escape = new SDL_Event { key = new() { type = SDL_EventType.SDL_EVENT_KEY_DOWN,
+            windowID = SDL_GetWindowID(other.Handle), scancode = SDL_Scancode.SDL_SCANCODE_ESCAPE } };
+        Assert.IsTrue(SDL_PushEvent(&escape));
+        escape.key.windowID = SDL_GetWindowID(window.Handle);
+        escape.key.repeat = true;
+        Assert.IsTrue(SDL_PushEvent(&escape));
         var result = BundleMediaScreen.Play(window, reader, PICTURE, SOUND);
         Assert.AreEqual(new MediaPlayback(PIXEL, PIXEL, FRAMES, PlaybackEnd.Completed), result);
         Assert.IsFalse(window.Closed);
@@ -43,8 +50,7 @@ public sealed unsafe class BundleMediaChecks
             Assert.AreEqual(LARGE_HEIGHT, height);
             return SDL_RenderPresent(renderer);
         }));
-        var escape = new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_KEY_DOWN };
-        escape.key.scancode = SDL_Scancode.SDL_SCANCODE_ESCAPE;
+        escape.key.repeat = false;
         Assert.IsTrue(SDL_PushEvent(&escape));
         Assert.AreEqual(PlaybackEnd.Skipped, BundleMediaScreen.Play(window, reader, PICTURE, SOUND).End);
         Assert.IsFalse(window.Closed);

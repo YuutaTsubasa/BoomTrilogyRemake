@@ -50,6 +50,7 @@ public sealed unsafe partial class TrilogyPickerChecks
             Focus(window, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED);
             Focus(window, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST);
             Focus(other, SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED);
+            _Press(other, SDL_Scancode.SDL_SCANCODE_ESCAPE);
             var backgroundBack = new SDL_Event { gbutton = new() { type = SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN,
                 which = id, button = (byte)SDL_GAMEPAD_BUTTON_EAST } };
             Assert.IsTrue(SDL_PushEvent(&backgroundBack));
