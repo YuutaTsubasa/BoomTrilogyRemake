@@ -2,13 +2,19 @@ using System.Text.Json;
 using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Replays;
 
-const string CHASE = "run-chase", STORY = "run-chase-story", RINGS = "--rings";
+const string CHASE = "run-chase", STORY = "run-chase-story", RINGS = "--rings", ARENA = "run-arena";
 const int SUCCESS = 0, FAILURE = 1;
 
 try
 {
     switch (args)
     {
+        case [ARENA, var story, var ending, var battle, var terrain, var inputs]:
+            using (var commands = File.OpenRead(inputs))
+            using (var output = Console.OpenStandardOutput())
+                ArenaReplay.Run(Read(story, ChaseStoryState.Read), Read(ending, ChaseFilmCue.Read), Read(battle, ArenaBattlePlan.Read),
+                    Read(terrain, ArenaTerrain.Read), commands, output);
+            return SUCCESS;
         case [CHASE, var opening, var first, var pad, var second, var inputs]:
             return Run(opening, first, pad, second, inputs, null, null);
         case [CHASE, var opening, var first, var pad, var second, var inputs, var saved]:
@@ -24,6 +30,7 @@ try
         default:
             Console.Error.WriteLine("Usage: Boom.Replay run-chase <opening> <first road> <launch pad> <landing road> <inputs> [saved state]");
             Console.Error.WriteLine("       Boom.Replay run-chase-story <opening> <first road> <launch pad> <landing road> <middle film> <last film> <inputs> [story save] [--rings <layout>]");
+            Console.Error.WriteLine("       Boom.Replay run-arena <arrived story save> <last film> <battle> <terrain> <inputs>");
             return FAILURE;
     }
 }
