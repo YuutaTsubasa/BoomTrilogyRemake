@@ -11,6 +11,7 @@ const string READ_CCI = "read-cci", IMPORT_CCI_WAV = "import-cci-wav", IMPORT_CC
 const string HELP = "--help";
 const string LIST_CRY = "list-cry";
 const string READ_CRY = "read-cry";
+const string IMPORT_WUX = "import-wux";
 
 return args switch
 {
@@ -34,6 +35,8 @@ return args switch
     [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
     [LIST_CRY, var archive] => Report(archive, () => ListCry(archive)),
     [READ_CRY, var archive, var name] => Report(archive, () => ReadCry(archive, name)),
+    [IMPORT_WUX, var image, var discKey, var commonKey, var recipe, var directory] =>
+        Report(recipe, () => WudTextureImport.Run(image, discKey, commonKey, recipe, directory)),
     [var directory] => Validate(directory),
     _ => Help()
 };
@@ -83,7 +86,7 @@ static int ImportCard(string card, string recipe, string directory, bool waveOnl
     if (Report(card, () => write = CardMediaImport.Read(card, link)) == FAILURE)
         return FAILURE;
 
-    return Report(directory, () => CardMediaImport.Write(card, recipe, directory, link, write!));
+    return Report(directory, () => ImportedAsset.Write(directory, link, write!, card, recipe));
 }
 
 static int Validate(string directory)
@@ -164,6 +167,7 @@ static int Help(bool requested = false)
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
     Console.Error.WriteLine("Wii U CryEngine entries: list-cry <local .stream file>");
     Console.Error.WriteLine("Wii U CryEngine payload: read-cry <local .stream file> <asset name>");
+    Console.Error.WriteLine("Wii U atlas import: import-wux <image> <disc key file> <common key file> <texture recipe> <output directory>");
     Console.Error.WriteLine("Wii U image file table: list-wux <image> <disc-key-file> [partition partition-key-file]");
     Console.Error.WriteLine("Wii U file data: read-wux <image> <disc-key-file> [partition partition-key-file] <asset path>");
     Console.Error.WriteLine("Wii U game assets: list-wux <image> <disc-key-file> <common-key-file> | read-wux <image> <disc-key-file> <common-key-file> <asset path>");
@@ -180,8 +184,7 @@ static void ListCry(string archive)
 static void ReadCry(string archive, string name)
 {
     var entries = CryArchive.Read(File.ReadAllBytes(archive));
-    var match = CryArchive.DefaultAssets(entries).FirstOrDefault(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-        ?? throw new FileNotFoundException($"No CryEngine asset named {name}.", name);
+    var match = CryArchive.FindDefault(entries, name);
     using var output = Console.OpenStandardOutput();
     output.Write(match.Decode().Span);
 }
