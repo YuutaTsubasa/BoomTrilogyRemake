@@ -22,7 +22,7 @@ public sealed class OpeningChaseChecks
         var ticks = START;
         course.Changed += _ => ticks++;
         _Run(course, START_FLIGHT);
-        Assert.IsInstanceOfType<ChaseSegment.Flying>(course.State);
+        Assert.IsTrue(course.State is ChaseSegment.Flying);
         using var save = new MemoryStream();
         course.State.Write(save);
         save.Position = START;
@@ -34,7 +34,7 @@ public sealed class OpeningChaseChecks
         Assert.AreEqual(TOTAL_TICKS, ticks);
         Assert.AreEqual(course.State, restored.State);
         Assert.AreEqual(course.Feet, restored.Feet);
-        Assert.AreEqual(SECOND, ((ChaseSegment.Riding)course.State).Ride.Road);
+        Assert.IsTrue(course.State is ChaseSegment.Riding { Ride.Road: SECOND });
         Assert.IsTrue(course.AtRoadEnd);
     }
 
@@ -45,9 +45,12 @@ public sealed class OpeningChaseChecks
         var initial = course.State;
         const string INVALID = """[{"ticks":10,"side":0,"jump":false},{"ticks":0,"side":0,"jump":false}]""";
         Assert.ThrowsExactly<InvalidDataException>(() => _Run(course, INVALID));
-        Assert.AreSame(initial, course.State);
+        Assert.AreSame(initial.Value, course.State.Value);
         Assert.ThrowsExactly<InvalidDataException>(() => _Course(new ChaseSegment.Flying(Vector3.Zero, START)));
         Assert.ThrowsExactly<InvalidDataException>(() => _Course(new ChaseSegment.Riding(null!)));
+        ChaseSegment missing = default;
+        Assert.ThrowsExactly<ArgumentException>(() => _Course(missing));
+        Assert.ThrowsExactly<ArgumentException>(() => course.Advance(missing, new(REST, false)));
     }
 
     private static void _Run(OpeningChase course, string inputs)
