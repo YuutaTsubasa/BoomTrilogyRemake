@@ -7,7 +7,7 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
     private sealed record Journal(string? Current, string[]? Cleared, string[]? CollectionBadges,
         Dictionary<string, string[]>? Treasures, Dictionary<string, Stage>? Stages, Dictionary<string, Tokens>? AdventureRecords,
         CrystalCompletion? CrystalCounts, FireIceCompletion? FireIceCounts, string[]? TradingCards, Dictionary<string, FireIceStageResult>? FireIceRecords,
-        string[]? FireIceMechs);
+        string[]? FireIceMechs, CrystalToyWallet? ToyWallet);
     private const string CRYSTAL = "crystal", FIRE_ICE = "fire-ice", BLUEPRINT = "INST_BlueprintBox", SHARD = "INST_CrystalShardBox";
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
     private const int FIRST = 0, INITIAL_HAMMERS = 10;
@@ -83,7 +83,8 @@ public sealed record SaveCardProgress(int? Percent, string? Level)
         var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<Tokens>();
         var tokens = records.Count(record => record is { RingToken: true }) + records.Count(record => record is { TimeToken: true });
         var badges = cleared.Count + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
-        var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges, FIRST);
+        var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges,
+            journal.ToyWallet?.CompletionCount ?? FIRST);
         return new(counted.Percent, journal.Current);
 
         int Count(string prefix, string prefab) => items.Count(item => lookup == null ? item.Name.StartsWith(prefix, StringComparison.Ordinal) : item.Kind == prefab);

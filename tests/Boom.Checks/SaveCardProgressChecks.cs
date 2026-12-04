@@ -42,6 +42,8 @@ public sealed class SaveCardProgressChecks
     [DataRow(FIRE_ICE, """{"Cleared":[],"Treasures":{}}""", 1)]
     [DataRow(FIRE_ICE, """{"Cleared":["Kodiak01/ZoneA"],"FireIceCounts":{"Paintings":4,"Levels":3,"Hammers":11}}""", 4)]
     [DataRow(CRYSTAL, """{"CrystalCounts":{"Blueprints":48,"CrystalShards":40,"RingAndTimeTokens":36,"Badges":34,"SequenceSteps":61}}""", 100)]
+    [DataRow(CRYSTAL, """{"Cleared":[],"ToyWallet":{"Tokens":12,"RegularToys":7,"SpecialToy":false}}""", 1)]
+    [DataRow(CRYSTAL, """{"Cleared":[],"ToyWallet":{"Tokens":60,"RegularToys":0,"SpecialToy":false}}""", 0)]
     public void ReadsNewAndTypedHandheldSaves(string game, string json, int expected) => Assert.AreEqual(expected, _Read(game, json)?.Percent);
 
     [TestMethod]
