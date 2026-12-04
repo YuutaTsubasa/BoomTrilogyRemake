@@ -34,7 +34,7 @@ public sealed class ArenaBattleChecks
         <Entity EntityId="6" EntityClass="BrbSpawnController" EntityGuid="coop"><Properties b_MultiplayerOnly="1"/></Entity>
         </Mission>
         """;
-    private static string Scene => ArenaSpawnChecks.SCENE.Replace(NODES_END, NODES).Replace(EDGES_END, EDGES).Replace(MISSION_END, CONTROLLERS);
+    internal static string Scene => ArenaSpawnChecks.SCENE.Replace(NODES_END, NODES).Replace(EDGES_END, EDGES).Replace(MISSION_END, CONTROLLERS);
 
     [TestMethod]
     public void FinalKillsActivateReinforcementsAndStartTheMovieTimer()
