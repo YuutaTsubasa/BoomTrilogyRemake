@@ -30,3 +30,7 @@ dotnet run --project src/Boom.AssetLinks -- import-wux <image.wux> <disc-key-fil
 ```
 
 輸出的 MP4 使用 H.264 CRF 18、BT.601 視訊範圍和 AAC。四支原片各有十軌 48 kHz 單聲道，烘焙保留音軌的排列。前五軌對應 Bink ID 0–4 的語音，後五軌對應 ID 6–10 的背景聲。播放時需將所選語音與背景聲混合。打包時將 MP4 和對應的 Asset Link 交給 `pack-local`。
+
+## 原版字幕
+
+四張 `rol.movie.*.captions.en` 配方會從英文在地化封存檔讀取原版 BCSV 字串與逐格時間表，再以同一支 Bink 影片標頭的幀率換算成毫秒。使用與影片相同的 `import-wux` 命令，將配方改成 `assets/links/rol.movie.intro.captions.en.asset.json`，即可輸出讓離線播放器讀取的字幕 JSON。英文四段依序有 7、2、5、2 條非空字幕。其他語言可複用配方，改用個別的 ID 和 `French`、`German`、`Italian`、`Japanese` 或 `Spanish` selector。
