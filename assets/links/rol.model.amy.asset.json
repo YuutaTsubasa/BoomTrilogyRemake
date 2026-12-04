@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.model.amy",
+  "game": "rol",
+  "kind": "hero",
+  "source": "/content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream",
+  "format": "glb",
+  "parameters": {
+    "selector": "Amy"
+  }
+}
