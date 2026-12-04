@@ -6,11 +6,14 @@ using Boom.Remake.Player;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
 const string MENU = "menu", TITLE = "Sonic Boom", APP_DIRECTORY = "BoomTriedRemake", SAVES = "saves";
-const string PREVIEW = "menu-preview";
+const string PREVIEW = "menu-preview", PACKAGED_BUNDLE = "boom.assets.zip";
 const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
 try
 {
+    if (args is [])
+        args = [MENU, Path.Combine(AppContext.BaseDirectory, PACKAGED_BUNDLE)];
+
     if (args is [PREVIEW, var previewPath, var code, var pageName, var number, var png, .. var optional] && optional is [] or [_])
     {
         var game = Array.FindIndex(MenuGame.ALL, item => item.Id == code);
