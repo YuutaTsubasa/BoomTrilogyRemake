@@ -154,3 +154,5 @@ Boom.AssetLinks cook-lyric-hero assets/links/rol.model.sonic.asset.json "C:/game
 ```
 
 墳墓首戰的劍士使用 `rol.model.commando-swordsman.asset.json`。以 `cook-lyric-character` 取代 `cook-lyric-hero`，可用同樣的 WUX 或來源目錄將劍士的網格、材質與戰鬥動畫寫成 GLB。
+
+執行時用 `LyricHeroAsset.Read(name, glb)` 讀回角色，再交給 `new LyricSkinnedPose(rig)`。`Pose(clip, seconds)` 依動畫名稱（不含路徑與副檔名，例如 `run_fast`）在 CPU 上算出蒙皮後的頂點位置與法線，預設循環播放，`loop: false` 會停在最後一格。根骨骼的位移固定在原地，角色的移動交給模擬。找不到的動畫回傳綁定姿勢。
