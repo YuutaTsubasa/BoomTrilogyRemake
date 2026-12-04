@@ -2,8 +2,25 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Player;
+using Boom.Remake.Player.Lyric;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
+const string CAPTURE_LYRIC = "capture-lyric";
+if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture] && int.TryParse(tickText, out var ticks))
+{
+    try
+    {
+        using var lyric = new LocalBundleReader(bundlePath);
+        LyricCapture.Run(lyric, ticks, picture);
+        return SUCCESS;
+    }
+    catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine(error.Message);
+        return FAILURE;
+    }
+}
+
 if (args is not [var path, var pictureId, var soundId])
 {
     Console.Error.WriteLine("Usage: Boom.Player <local.boomassets> <PNG asset ID> <WAV asset ID>");

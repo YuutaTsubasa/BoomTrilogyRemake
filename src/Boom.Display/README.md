@@ -8,7 +8,11 @@
 
 需要 Vulkan 的畫面可在主執行緒用 `new VulkanDevice(window.Handle)` 接手同一個視窗，再透過 `Present` 把繪圖命令錄到當幀的交換鏈材質。回呼收到的寬高以像素計。視窗最小化時，SDL 可能略過該幀。回呼應在返回前結束已開啟的 render pass。切回 SDL renderer 前先釋放 GPU 資源及 `VulkanDevice`，原來的 `PlayWindow` 可接著使用。離屏繪圖可傳入空視窗指標，透過 `Handle` 建立自己的目標材質。
 
-Linux CI 另外在 Xvfb 虛擬顯示器用 Mesa 軟體 Vulkan 跑視窗交接測試。本機可指定 Mesa 的 `VK_DRIVER_FILES` 和 `BOOM_VULKAN_TEST_VIDEO=x11`，以 `xvfb-run -a dotnet test --project tests/Boom.Display.Checks -c Release` 重跑。
+`SceneGeometry` 收集多個 `CryPart` 網格的頂點與索引，共用同一個頂點陣列的部件只上傳一次，同名貼圖也只建一份。`SceneRenderer` 把它們上傳到 GPU，並以 `VulkanDevice.RenderDepth` 繪製：先畫不透明與裁切部件，再畫不寫入深度的透明部件。視錐外的實例會跳過。`Pose(model, vertices)` 在下一次 `Render` 前換掉一個模型的頂點，`SkinnedPose` 用 CPU 依原版骨架與動畫算出這些頂點。DDS 貼圖以 BC1、BC2、BC3 格式直接上傳。`SceneCapture.Rgba` 可在離屏目標上繪製並讀回像素。
+
+著色器原始碼在 `Scene/Shaders`。修改後用 Vulkan SDK 的 `glslc -O mesh.vert -o mesh.vert.spv`（`mesh.frag` 相同）重新編譯，再提交兩個 `.spv` 檔；它們以嵌入資源隨組件發佈。
+
+Linux CI 另外在 Xvfb 虛擬顯示器用 Mesa 軟體 Vulkan 跑視窗交接測試。本機可指定 Mesa 的 `VK_DRIVER_FILES` 和 `BOOM_VULKAN_TEST_VIDEO=x11`，以 `xvfb-run -a dotnet test --project tests/Boom.Display.Checks -c Release` 重跑。設定 `BOOM_VULKAN_TEST_VIDEO` 時也會跑場景繪製檢查：近的面在兩種繪製順序下都蓋住遠的面，換掉頂點後畫面跟著移動。Windows 上可設 `BOOM_VULKAN_TEST_VIDEO=windows` 用本機的 Vulkan 驅動跑，不會開視窗。
 
 關卡進入時以視窗的 `Handle` 建立 `using var pad = new LevelGamepad(window.Handle)`。逐一將 SDL 事件交給 `Handle`。每個模擬步可用 `Pressed` 讀取新按鍵、`Held` 讀取長按、`Axis` 讀取排除死區後的搖桿值。完成該步後呼叫 `FinishStep()`，因此即使兩幀之間按下又放開也能觸發一次。用完先釋放手把，再關閉視窗。
 
