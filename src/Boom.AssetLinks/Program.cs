@@ -6,6 +6,8 @@ const int SUCCESS = 0, FAILURE = 1;
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux";
 
+const string HELP = "--help";
+
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
@@ -15,8 +17,10 @@ return args switch
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),
     [INSPECT_WUX] => WuxUsage(),
+    [HELP] => Help(requested: true),
+    [FstListing.COMMAND, var table] => Report(table, () => FstListing.Print(table)),
     [var directory] => Validate(directory),
-    _ => Usage()
+    _ => Help()
 };
 
 static int Usage()
@@ -96,7 +100,7 @@ static void Read(string bundle, string id)
 static int Recipes(string directory, Func<AssetLink[], int> run)
 {
     if (!Directory.Exists(directory))
-        return Usage();
+        return Help();
 
     AssetLink[] links = [];
     if (Report(directory, () => links = RecipeDirectory.Read(directory)) == FAILURE)
@@ -123,4 +127,11 @@ static int WuxUsage()
 {
     Console.Error.WriteLine("Usage: inspect-wux <image> [disc-key-file]");
     return FAILURE;
+}
+
+static int Help(bool requested = false)
+{
+    var status = Usage();
+    Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
+    return requested ? SUCCESS : status;
 }
