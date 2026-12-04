@@ -12,7 +12,7 @@ public sealed class LyricSession
     public const string ENEMY_RUN_CLIP = "nav_run_forward", ENEMY_IDLE_CLIP = "nav_idle";
     public const string AIR_CLIP = "jump_idle", DOUBLE_JUMP_CLIP = "doublejump_start", TRIPLE_JUMP_CLIP = "triplejump_start";
     private const float STILL = 1e-6f;
-    private const int FIRST = 0, NO_HOVER = 0;
+    private const int FIRST = 0;
     private readonly OpeningStage _stage;
     private int _clipStart;
     public OpeningRun Run { get; }
@@ -72,7 +72,7 @@ public sealed class LyricSession
     {
         null => CHASE_CLIP,
         { Grounded: false, Hero: LyricHero.Amy, TripleJumpUsed: true } => TRIPLE_JUMP_CLIP,
-        { Grounded: false, HoverTicks: > NO_HOVER } => AIR_CLIP,
+        { Grounded: false, Gliding: true } => AIR_CLIP,
         { Grounded: false, AirJumpUsed: true } => DOUBLE_JUMP_CLIP,
         { Grounded: false } => AIR_CLIP,
         _ when Moving => ARENA_RUN_CLIP,
