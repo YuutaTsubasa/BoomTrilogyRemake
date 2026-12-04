@@ -5,7 +5,7 @@ using Boom.Remake.Assets.Lyric;
 using Boom.Remake.Assets.WiiU;
 
 const int SUCCESS = 0, FAILURE = 1;
-const string COOK_MOTION = "cook-lyric-motion";
+const string COOK_MOTION = "cook-lyric-motion", COOK_HERO = "cook-lyric-hero";
 const string PACK = "pack-share", VERIFY = "verify-share", READ = "read-share";
 const string INSPECT_WUX = "inspect-wux";
 
@@ -18,6 +18,7 @@ const string OPENING = "read-lyric-opening";
 return args switch
 {
     [INSPECT_WUX, var image] => Report(image, () => InspectWux(image)),
+    [COOK_HERO, var recipe, var root] => Report(recipe, () => CookLinkedMotion(recipe, root)),
     [COOK_MOTION, var recipe, var root, var rig] => Report(recipe, () => CookLinkedMotion(recipe, root, rig)),
     [COOK_MOTION, var rig, var database] => Report(rig, () => CookMotion(rig, database)),
     [VERIFY, var bundle] => Report(bundle, () => Verify(bundle)),
@@ -44,6 +45,7 @@ return args switch
 
 static int Usage()
 {
+    Console.Error.WriteLine("Party hero bake: cook-lyric-hero <hero.asset.json> <extracted disc root> (writes GLB to stdout)");
     Console.Error.WriteLine("Animation recipe: cook-lyric-motion <hero.asset.json> <extracted disc root> <bind rig.glb>");
     Console.Error.WriteLine("Animation bake: cook-lyric-motion <bind rig.glb> <source.dba> (writes GLB to stdout)");
     Console.Error.WriteLine($"Usage: Boom.AssetLinks <recipe directory> | pack-share <recipe directory> <output{ShareBundle.EXTENSION}> [share.json] | verify-share <bundle> | read-share <bundle> <id> | inspect-wux <image>");
@@ -66,12 +68,17 @@ static void InspectWux(string path, string? keyFile = null)
     Array.ForEach(partitions, partition => Console.WriteLine($"{partition.Name} at {partition.Offset}"));
 }
 
-static void CookLinkedMotion(string recipe, string root, string rig)
+static void CookLinkedMotion(string recipe, string root, string? rig = null)
 {
     const int ROOT_SLASH = 1;
     using var input = File.OpenRead(recipe);
     using var output = Console.OpenStandardOutput();
-    LyricMotionRecipe.Bake(input, path => File.ReadAllBytes(Path.Combine(root, path[ROOT_SLASH..])), File.ReadAllBytes(rig), output);
+    if (rig == null)
+        LyricHeroCook.Bake(input, ReadSource, DdsPng.Convert, output);
+    else
+        LyricMotionRecipe.Bake(input, ReadSource, File.ReadAllBytes(rig), output);
+
+    ReadOnlyMemory<byte> ReadSource(string path) => File.ReadAllBytes(Path.Combine(root, path[ROOT_SLASH..]));
 }
 
 static void CookMotion(string rig, string database)

@@ -22,7 +22,7 @@ public sealed class CryVisibleMeshChecks
     [DataRow(WORD, true)]
     public void ReadsVisibleSubsetWithAuthoredOrRebuiltNormals(int width, bool normals)
     {
-        var mesh = CryVisibleMesh.Read(_Mesh(width, normals)).Single();
+        var mesh = CryVisibleMesh.Read(MeshFixture(width, normals)).Single();
         Assert.AreEqual(SLOT, mesh.Slot);
         CollectionAssert.AreEqual(new[] { ZERO, ONE, TWO }, mesh.Indices);
         CollectionAssert.AreEqual(new[] { Vector3.UnitX, Vector3.UnitX + Vector3.UnitX, Vector3.UnitX + Vector3.UnitY }, mesh.Vertices);
@@ -33,7 +33,7 @@ public sealed class CryVisibleMeshChecks
     [TestMethod]
     public void SkipsHelpersAndRejectsAnInvalidVertexReference()
     {
-        var chunks = _Mesh(WORD, false);
+        var chunks = MeshFixture(WORD, false);
         var node = chunks[NODE_ID].Data.ToArray();
         node[ZERO] = HIDDEN;
         var helpers = new Dictionary<int, CryModelChunk>(chunks) { [NODE_ID] = new(NODE, node) };
@@ -44,7 +44,7 @@ public sealed class CryVisibleMeshChecks
         Assert.ThrowsExactly<InvalidDataException>(() => CryVisibleMesh.Read(chunks));
     }
 
-    private static Dictionary<int, CryModelChunk> _Mesh(int width, bool authoredNormals)
+    internal static Dictionary<int, CryModelChunk> MeshFixture(int width, bool authoredNormals)
     {
         var node = new byte[NODE_BYTES];
         var mesh = new byte[MESH_BYTES];

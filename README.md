@@ -107,3 +107,13 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0008–YTS0010 | FRR008–FRR010 | for／foreach、while／do、抑制 while 診斷的 pragma |
 | YTS0011–YTS0012 | FRR011–FRR012 | 位元運算、提前返回 |
 | YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
+
+### 烘焙 Wii U 角色
+
+準備本機抽出的遊戲目錄與可在 PATH 找到的 FFmpeg。下列 PowerShell 7.4+ 指令會依 Sonic 的 Asset Link 讀取關卡和共用封存檔，將網格、材質、骨架及完整動畫庫寫入同一個 GLB。
+
+```powershell
+Boom.AssetLinks cook-lyric-hero assets/links/rol.model.sonic.asset.json C:/games/rol-extracted > Sonic.glb
+```
+
+將配方檔換成 Tails、Knuckles 或 Amy 的 Asset Link 即可烘焙對應角色。來源目錄下的 `content/Sonic_Crytek` 需保留原始目錄結構。FFmpeg 負責將 DDS 另轉為 GLB 的標準 PNG 圖片，烘焙產物同時保留原始 DDS，遊戲載入 GLB 時只需產物本身。

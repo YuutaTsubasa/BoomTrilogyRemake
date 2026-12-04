@@ -17,7 +17,7 @@ public sealed class CryCharacterSkinChecks
     [TestMethod]
     public void ConvertsWorldBindsToParentSpaceAndRemapsRepeatedSkinVertices()
     {
-        var (bones, vertices, map) = _Fixture();
+        var (bones, vertices, map) = SkinFixture();
         var rig = CryCharacterSkin.Read(bones, vertices, map);
         var root = rig.Bones[FIRST];
         var tip = rig.Bones[ONE];
@@ -39,7 +39,7 @@ public sealed class CryCharacterSkinChecks
     [TestMethod]
     public void RejectsInvalidParentMapAndNonfiniteWeights()
     {
-        var (bones, vertices, map) = _Fixture();
+        var (bones, vertices, map) = SkinFixture();
         BinaryPrimitives.WriteUInt16BigEndian(map, TWO);
         Assert.ThrowsExactly<InvalidDataException>(() => CryCharacterSkin.Read(bones, vertices, map));
         BinaryPrimitives.WriteUInt16BigEndian(map, FIRST);
@@ -51,7 +51,7 @@ public sealed class CryCharacterSkinChecks
         Assert.ThrowsExactly<InvalidDataException>(() => CryCharacterSkin.Read(bones.AsMemory(ONE), vertices, map));
     }
 
-    private static (byte[], byte[], byte[]) _Fixture()
+    internal static (byte[], byte[], byte[]) SkinFixture()
     {
         var bones = new byte[PREFIX + TWO * BONE];
         var vertices = new byte[PREFIX + TWO * VERTEX];
