@@ -32,4 +32,14 @@ public sealed class LyricHudChecks
         var small = LyricHud.Quads(font, RINGS, WIDTH, SMALL).First(quad => quad.Color == LyricHud.GOLD);
         Assert.AreEqual((gold.Max - gold.Min) * SMALL / HEIGHT, small.Max - small.Min);
     }
+
+    [TestMethod]
+    public void BundlesWithoutTheFontDrawNoHudButABrokenFontStillFails()
+    {
+        byte[] bytes = [RINGS];
+        Assert.IsNull(LyricHud.Font(_ => null));
+        Assert.IsNull(LyricHud.Font(id => id == HudFont.METRICS_ID ? bytes : null));
+        Assert.IsNull(LyricHud.Font(id => id == HudFont.ATLAS_ID ? bytes : null));
+        Assert.Throws<Exception>(() => LyricHud.Font(_ => bytes));
+    }
 }

@@ -10,6 +10,9 @@ public static class LyricHud
     private const float MARGIN = .04f, SIZE = .06f, GAP = .3f, SHADOW = .045f;
     public static readonly Vector4 GOLD = new(1f, .81f, .31f, 1f), WHITE = Vector4.One, NAVY = new(.04f, .08f, .2f, .85f);
 
+    public static HudFont? Font(Func<string, byte[]?> read) =>
+        read(HudFont.METRICS_ID) is byte[] metrics && read(HudFont.ATLAS_ID) is byte[] atlas ? HudFont.Read(metrics, atlas) : null;
+
     public static HudQuad[] Quads(HudFont font, int rings, uint width, uint height)
     {
         var size = height * SIZE;
