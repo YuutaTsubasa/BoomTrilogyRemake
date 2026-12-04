@@ -37,10 +37,12 @@ public sealed class LyricVisuals
         var actor = Heroes[session.Hero];
         var hero = actor.Models[FIRST];
         renderer.Pose(hero, actor.Vertices(session.Clip, session.ClipSeconds));
-        var enemies = session.Swordsmen.Take(Swordsman.Models.Length).Select((enemy, slot) =>
+        var drawn = session.Swordsmen.Take(Swordsman.Models.Length).ToArray();
+        var poses = drawn.Select(enemy => enemy.Clip).Distinct().ToDictionary(clip => clip, clip => Swordsman.Vertices(clip, session.Seconds));
+        var enemies = drawn.Select((enemy, slot) =>
         {
             var model = Swordsman.Models[slot];
-            renderer.Pose(model, Swordsman.Vertices(enemy.Clip, session.Seconds));
+            renderer.Pose(model, poses[enemy.Clip]);
             return new SceneInstance(model, Placement(enemy.Position, enemy.Heading));
         });
         var spin = Matrix4x4.CreateRotationZ(session.Seconds * RING_SPIN);
