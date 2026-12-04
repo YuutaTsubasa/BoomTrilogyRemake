@@ -6,7 +6,7 @@ using Boom.Remake.Player;
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
 if (args is not [var path, var pictureId, var soundId])
 {
-    Console.Error.WriteLine("Usage: Boom.Player <local.assets.zip> <PNG asset ID> <WAV asset ID>");
+    Console.Error.WriteLine("Usage: Boom.Player <local.boomassets> <PNG asset ID> <WAV asset ID>");
     return FAILURE;
 }
 

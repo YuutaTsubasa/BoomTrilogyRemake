@@ -6,7 +6,7 @@ using static SDL.SDL3;
 namespace Boom.Remake.Player;
 
 public enum PlaybackEnd { Completed, Skipped, Closed }
-public sealed record MediaPlayback(int Width, int Height, int QueuedFrames, PlaybackEnd End);
+public readonly record struct MediaPlayback(int Width, int Height, int QueuedFrames, PlaybackEnd End);
 
 public static unsafe class BundleMediaScreen
 {

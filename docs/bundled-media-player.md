@@ -3,7 +3,7 @@
 在資料夾放入本機執行包，執行播放器並指定 PNG 與 WAV 的素材 ID。例如下列指令會顯示 Fire & Ice 的標誌，播放一次開場音樂。Esc 可以略過。播放期間調整視窗，圖像會維持原比例。
 
 ```shell
-Boom.Player boom.assets.zip fi.title.sonic-logo fi.music.title
+Boom.Player boom.boomassets fi.title.sonic-logo fi.music.title
 ```
 
 可在專案根目錄建立獨立 Windows 版本。將 publish 目錄和已建立的執行包複製到播放端即可使用。

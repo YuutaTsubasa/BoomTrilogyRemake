@@ -57,7 +57,7 @@ public sealed unsafe class BundleMediaChecks
 
     private string _Bundle()
     {
-        const string LOCAL = "local", BUNDLE = "boom.assets.zip", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";
+        const string LOCAL = "local", BUNDLE = "boom.boomassets", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";
         const string IMAGE = "png", AUDIO = "wav", PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY9sAAAAASUVORK5CYII=";
         const int VERSION = 1;
         var output = Path.Combine(_directory.FullName, BUNDLE);
