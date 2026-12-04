@@ -17,9 +17,9 @@ public sealed class CryArchiveChecks
     [TestMethod]
     public void KeepsPayloadBoundariesAndPrefersTheDefaultVariantByName()
     {
-        var first = _Entry(UPPER_NAME, TWO, THREE, PLATFORM);
-        var next = _Entry(LOWER_NAME, START, TWO, DEFAULT_VARIANT);
-        var empty = _Entry(EMPTY_NAME, START, START, PLATFORM, []);
+        var first = EntryFixture(UPPER_NAME, TWO, THREE, PLATFORM);
+        var next = EntryFixture(LOWER_NAME, START, TWO, DEFAULT_VARIANT);
+        var empty = EntryFixture(EMPTY_NAME, START, START, PLATFORM, []);
         byte[] archive = [.. SIGNATURE, .. first, .. next, .. empty];
         var entries = CryArchive.Read(archive);
         Assert.AreEqual(THREE, entries.Count);
@@ -36,7 +36,7 @@ public sealed class CryArchiveChecks
     public void AcceptsAnEmptyArchiveAndRejectsPartialRecords()
     {
         Assert.IsEmpty(CryArchive.Read(SIGNATURE));
-        byte[] archive = [.. SIGNATURE, .. _Entry(UPPER_NAME, START, TWO, PLATFORM)];
+        byte[] archive = [.. SIGNATURE, .. EntryFixture(UPPER_NAME, START, TWO, PLATFORM)];
         Enumerable.Range(SIGNATURE.Length + ONE, archive.Length - SIGNATURE.Length - ONE).ToList().ForEach(length =>
             Assert.ThrowsExactly<InvalidDataException>(() => CryArchive.Read(archive.AsMemory(START, length))));
         archive[START] = byte.MaxValue;
@@ -50,11 +50,11 @@ public sealed class CryArchiveChecks
     [DataRow(START, THREE)]
     public void RejectsNegativeAndOversizedLengths(int packed, int expanded)
     {
-        byte[] archive = [.. SIGNATURE, .. _Entry(UPPER_NAME, packed, expanded, PLATFORM)];
+        byte[] archive = [.. SIGNATURE, .. EntryFixture(UPPER_NAME, packed, expanded, PLATFORM)];
         Assert.ThrowsExactly<InvalidDataException>(() => CryArchive.Read(archive));
     }
 
-    private static byte[] _Entry(string name, int packed, int expanded, int variant, byte[]? payload = null)
+    internal static byte[] EntryFixture(string name, int packed, int expanded, int variant, byte[]? payload = null)
     {
         var header = new byte[HEADER];
         BinaryPrimitives.WriteInt32BigEndian(header, packed);

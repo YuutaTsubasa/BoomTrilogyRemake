@@ -1,0 +1,61 @@
+using System.Buffers.Binary;
+using System.Text;
+using Boom.Remake.Assets;
+using Boom.Remake.Assets.Lyric;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Boom.Checks;
+
+public sealed partial class LyricGeometryChecks
+{
+    private const int ROOT_JOINT = 321, SKIN_CHUNK = 10, VERTEX_CHUNK = 11, MAP_CHUNK = 12, MATERIAL_CHUNK = 13;
+    private const int MODEL_NODE = 7, SUBSETS_CHUNK = 2, MATERIAL_AT = 76, NAME_AT = 8, SLOT_AT = 32, NAME_LENGTH = 128, INDEX_WIDTH = 2;
+    private const string PAINT = "paint", PAINT_MTL = "objects/characters/1_heroes/sonic/paint.mtl", DIFFUSE = "art/paint.dds";
+    private const string SKIN_FILE = "objects/characters/1_heroes/sonic/sonic.chr", MOTION_FILE = "animations/characters/1_heroes/sonic/sonic.dba";
+    private const string GLOBAL_SOURCE = "/content/Sonic_Crytek/global_textures.wiiu.stream", HERO_SOURCE = "/content/Sonic_Crytek/heroes.wiiu.stream";
+    private const string SKIN_MATERIAL = """<Material Shader="brb_illum"><Textures><Texture Map="Diffuse" File="art/paint.tif"/></Textures></Material>""";
+
+    [TestMethod]
+    public void BakesTheOriginalCharacterMotionAndSharedSkinTextureFromOneRecipe()
+    {
+        var skin = CryCharacterSkinChecks.SkinFixture();
+        var chunks = CryVisibleMeshChecks.MeshFixture(INDEX_WIDTH, true);
+        chunks[SKIN_CHUNK] = new(CryCharacterSkin.BONE_DESCRIPTORS, skin.Item1);
+        chunks[VERTEX_CHUNK] = new(CryCharacterSkin.INTERNAL_VERTICES, skin.Item2);
+        chunks[MAP_CHUNK] = new(CryCharacterSkin.EXTERNAL_VERTEX_MAP, skin.Item3);
+        var node = chunks[MODEL_NODE].Data.ToArray();
+        BinaryPrimitives.WriteInt32BigEndian(node.AsSpan(MATERIAL_AT), MATERIAL_CHUNK);
+        chunks[MODEL_NODE] = chunks[MODEL_NODE] with { Data = node };
+        var sets = chunks[SUBSETS_CHUNK].Data.ToArray();
+        BinaryPrimitives.WriteInt32BigEndian(sets.AsSpan(SLOT_AT), FIRST);
+        chunks[SUBSETS_CHUNK] = chunks[SUBSETS_CHUNK] with { Data = sets };
+        var name = new byte[NAME_AT + NAME_LENGTH];
+        Encoding.UTF8.GetBytes(PAINT).CopyTo(name, NAME_AT);
+        chunks[MATERIAL_CHUNK] = new(FIRST, name);
+        var chr = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
+        byte[] image = [INDEX_WIDTH, MODEL_NODE];
+        byte[] local = [..STREAM_MAGIC, ..Entry(SKIN_FILE, chr), ..Entry(PAINT_MTL, Encoding.UTF8.GetBytes(SKIN_MATERIAL))];
+        byte[] global = [..STREAM_MAGIC, ..Entry(DIFFUSE, image)];
+        byte[] heroes = [..STREAM_MAGIC, ..Entry(MOTION_FILE, DbaLibraryChecks.BindClip(ROOT_JOINT, COOK_END))];
+        var opened = new List<string>();
+        using var recipe = _HeroRecipe(SONIC);
+        using var output = new MemoryStream();
+        LyricHeroCook.Bake(recipe, path =>
+        {
+            opened.Add(path);
+            return path switch { TOMB => local, GLOBAL_SOURCE => global, HERO_SOURCE => heroes, _ => throw new InvalidDataException(path) };
+        }, diffuse =>
+        {
+            CollectionAssert.AreEqual(image, diffuse.Bytes.ToArray());
+            return image;
+        }, output);
+        CollectionAssert.AreEqual(new[] { TOMB, GLOBAL_SOURCE, HERO_SOURCE }, opened);
+        var actor = LyricHeroAsset.Read(SONIC, output.ToArray())!;
+        Assert.AreEqual(PAINT, actor.Parts.Single().Material);
+        Assert.AreEqual(DIFFUSE, actor.Parts.Single().DiffuseImage!.Name);
+        Assert.AreEqual((uint)ROOT_JOINT, actor.Bones.First().Id);
+        Assert.IsTrue(actor.Clips!.Single().Pose.Value.Tracks.ContainsKey(ROOT_JOINT));
+
+        static byte[] Entry(string path, byte[] payload) => CryArchiveChecks.EntryFixture(path, FIRST, payload.Length, ROOT, payload);
+    }
+}

@@ -126,6 +126,11 @@ public sealed class CryCollisionChecks
         Array.ForEach(Enumerable.Range(ZERO, AXES).ToArray(), i => BinaryPrimitives.WriteSingleBigEndian(node.AsSpan(NODE_MATRIX + i * DIAGONAL), ONE));
         BinaryPrimitives.WriteSingleBigEndian(node.AsSpan(TRANSLATION), CENTIMETRES);
         (uint Type, int Id, byte[] Data)[] records = [(NODE, NODE_ID, node), (MESH, MESH_ID, mesh), (PHYSICS, PHYSICS_ID, physics), ..streams];
+        return ChunkFile(records);
+    }
+
+    internal static byte[] ChunkFile((uint Type, int Id, byte[] Data)[] records)
+    {
         var first = HEADER + WORD + records.Length * ENTRY;
         var data = new byte[first + records.Sum(record => CHUNK_HEADER + record.Data.Length)];
         MAGIC.CopyTo(data, ZERO);
