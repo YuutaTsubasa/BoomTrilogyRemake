@@ -41,22 +41,6 @@ public sealed class LocalBundleChecks
     }
 
     [TestMethod]
-    public void DefaultNameAndExplicitLegacyNameProduceIdenticalArchives()
-    {
-        var expected = File.ReadAllBytes(Output);
-        File.Delete(Output);
-        CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName).ExpectExit(OK);
-        CollectionAssert.AreEqual(expected, File.ReadAllBytes(Output));
-        var legacy = Path.Combine(_directory.FullName, LEGACY);
-        CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName, legacy).ExpectExit(OK);
-        CollectionAssert.AreEqual(expected, File.ReadAllBytes(legacy));
-        CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, legacy).ExpectExit(OK);
-        var read = CheckProcess.Dotnet(_directory.FullName, APP, READ, legacy, ID);
-        read.ExpectExit(OK);
-        Assert.AreEqual(CONTENT, read.Output);
-    }
-
-    [TestMethod]
     public void MissingImportedFilePreservesPreviousBundle()
     {
         var original = File.ReadAllBytes(Output);
@@ -99,6 +83,22 @@ public sealed class LocalBundleChecks
         var failed = CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output);
         failed.ExpectExit(FAILURE);
         Assert.Contains(diagnostic, failed.Error);
+    }
+
+    [TestMethod]
+    public void DefaultNameAndExplicitLegacyNameProduceIdenticalArchives()
+    {
+        var expected = File.ReadAllBytes(Output);
+        File.Delete(Output);
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName).ExpectExit(OK);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(Output));
+        var legacy = Path.Combine(_directory.FullName, LEGACY);
+        CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName, legacy).ExpectExit(OK);
+        CollectionAssert.AreEqual(expected, File.ReadAllBytes(legacy));
+        CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, legacy).ExpectExit(OK);
+        var read = CheckProcess.Dotnet(_directory.FullName, APP, READ, legacy, ID);
+        read.ExpectExit(OK);
+        Assert.AreEqual(CONTENT, read.Output);
     }
 
     private CheckProcess _Pack() => CheckProcess.Dotnet(_directory.FullName, APP, PACK, _directory.FullName, _directory.FullName, Output);
