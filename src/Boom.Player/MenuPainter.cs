@@ -71,7 +71,11 @@ internal static unsafe class MenuPainter
     private static void _Logo(SDL_Renderer* renderer, PlayerTexture texture, SDL_FRect panel, bool full, bool lyric)
     {
         var width = Math.Min(panel.w * MARGIN, panel.h * (full ? FULL_LOGO : PANEL_LOGO));
-        var top = full ? (lyric ? LYRIC_TOP : FULL_TOP) : PANEL_TOP;
+        var top = full
+            ? (lyric
+                ? LYRIC_TOP
+                : FULL_TOP)
+            : PANEL_TOP;
         texture.Draw(renderer, new() { x = panel.x + (panel.w - width) * HALF, y = panel.h * top, w = width, h = width * texture.Height / texture.Width });
     }
 
