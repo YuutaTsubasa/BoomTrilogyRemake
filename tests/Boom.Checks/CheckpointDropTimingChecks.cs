@@ -21,13 +21,13 @@ public sealed class CheckpointDropTimingChecks
         Assert.AreEqual(FADING, timing.FadeStart);
         Assert.AreEqual(FADE, timing.FadeTicks);
         Assert.AreEqual(LANDING, timing.Duration);
-        Assert.AreEqual(CLEAR, timing.ActorFrame(BLACK));
-        Assert.AreEqual(CLEAR, timing.ActorFrame(ACTOR));
-        Assert.AreEqual(RATE, timing.ActorFrame(ACTOR + STEP));
+        Assert.AreEqual(CLEAR, timing.ActorTimeInFrames(BLACK));
+        Assert.AreEqual(CLEAR, timing.ActorTimeInFrames(ACTOR));
+        Assert.AreEqual(RATE, timing.ActorTimeInFrames(ACTOR + STEP));
         Assert.AreEqual(OPAQUE, timing.MatteOpacity(FADING));
         Assert.AreEqual((float)(FADE - STEP) / FADE, timing.MatteOpacity(FADING + STEP));
         Assert.AreEqual(CLEAR, timing.MatteOpacity(FADING + FADE));
-        Assert.AreEqual((float)FRAMES, timing.ActorFrame(int.MaxValue));
+        Assert.AreEqual((float)FRAMES, timing.ActorTimeInFrames(int.MaxValue));
     }
 
     [TestMethod]
@@ -36,7 +36,7 @@ public sealed class CheckpointDropTimingChecks
         var restored = JsonSerializer.Deserialize<int>(JsonSerializer.Serialize(FADING + STEP));
         var timing = Beach;
         Assert.AreEqual(timing.MatteOpacity(FADING + STEP), timing.MatteOpacity(restored));
-        Assert.AreEqual(timing.ActorFrame(FADING + STEP), timing.ActorFrame(restored));
+        Assert.AreEqual(timing.ActorTimeInFrames(FADING + STEP), timing.ActorTimeInFrames(restored));
         Assert.AreEqual(restored + STEP, timing.Next(restored));
         Assert.AreEqual(LANDING - STEP, timing.Next(LANDING - STEP - STEP));
         Assert.IsNull(timing.Next(LANDING - STEP));
@@ -48,7 +48,7 @@ public sealed class CheckpointDropTimingChecks
     {
         var timing = new CheckpointDropTiming(IMMEDIATE, IMMEDIATE, HOLD, FADE, STEP, RATE);
         Assert.AreEqual(HOLD + FADE, timing.Duration);
-        Assert.AreEqual((float)STEP, timing.ActorFrame(HOLD));
+        Assert.AreEqual((float)STEP, timing.ActorTimeInFrames(HOLD));
         Assert.AreEqual(OPAQUE, timing.MatteOpacity(HOLD));
     }
 

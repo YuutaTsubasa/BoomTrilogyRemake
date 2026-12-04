@@ -2,9 +2,9 @@ namespace Boom.Remake.Engine;
 
 public sealed class CheckpointDropTiming
 {
-    private const int ONE = 1;
-    private const float ZERO = 0f;
-    private readonly float _framesPerTick, _clipFrames;
+    private const int NEXT_TICK = 1;
+    private const float FIRST_FRAME = 0f, TRANSPARENT = 0f, OPAQUE = 1f;
+    private readonly float _framesPerTick, _clipLengthInFrames;
 
     public int BlackTicks { get; }
     public int ActorStart { get; }
@@ -12,34 +12,34 @@ public sealed class CheckpointDropTiming
     public int FadeTicks { get; }
     public int Duration { get; }
 
-    public CheckpointDropTiming(int blackTicks, int revealDelay, int fadeDelay, int fadeTicks, float clipFrames, float framesPerTick)
+    public CheckpointDropTiming(int blackTicks, int revealDelay, int fadeDelay, int fadeTicks, float clipLengthInFrames, float framesPerTick)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(blackTicks);
         ArgumentOutOfRangeException.ThrowIfNegative(revealDelay);
         ArgumentOutOfRangeException.ThrowIfNegative(fadeDelay);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fadeTicks);
-        if (!float.IsFinite(clipFrames) || clipFrames <= ZERO)
-            throw new ArgumentOutOfRangeException(nameof(clipFrames));
+        if (!float.IsFinite(clipLengthInFrames) || clipLengthInFrames <= FIRST_FRAME)
+            throw new ArgumentOutOfRangeException(nameof(clipLengthInFrames));
 
-        if (!float.IsFinite(framesPerTick) || framesPerTick <= ZERO)
+        if (!float.IsFinite(framesPerTick) || framesPerTick <= FIRST_FRAME)
             throw new ArgumentOutOfRangeException(nameof(framesPerTick));
 
-        (_clipFrames, _framesPerTick, BlackTicks, FadeTicks) = (clipFrames, framesPerTick, blackTicks, fadeTicks);
+        (_clipLengthInFrames, _framesPerTick, BlackTicks, FadeTicks) = (clipLengthInFrames, framesPerTick, blackTicks, fadeTicks);
         checked
         {
             ActorStart = blackTicks + revealDelay;
             FadeStart = ActorStart + fadeDelay;
-            Duration = Math.Max(FadeStart + FadeTicks, ActorStart + (int)Math.Ceiling((double)clipFrames / framesPerTick));
+            Duration = Math.Max(FadeStart + FadeTicks, ActorStart + (int)Math.Ceiling((double)clipLengthInFrames / framesPerTick));
         }
     }
 
     public int? Next(int elapsed)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(elapsed);
-        return elapsed >= Duration - ONE ? null : elapsed + ONE;
+        return elapsed >= Duration - NEXT_TICK ? null : elapsed + NEXT_TICK;
     }
 
-    public float ActorFrame(int elapsed) => (float)Math.Clamp(((double)elapsed - ActorStart) * _framesPerTick, ZERO, _clipFrames);
+    public float ActorTimeInFrames(int elapsed) => (float)Math.Clamp(((double)elapsed - ActorStart) * _framesPerTick, FIRST_FRAME, _clipLengthInFrames);
 
-    public float MatteOpacity(int elapsed) => Math.Clamp((float)(((double)FadeStart + FadeTicks - elapsed) / FadeTicks), ZERO, ONE);
+    public float MatteOpacity(int elapsed) => Math.Clamp((float)(((double)FadeStart + FadeTicks - elapsed) / FadeTicks), TRANSPARENT, OPAQUE);
 }
