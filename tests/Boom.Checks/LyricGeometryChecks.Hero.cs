@@ -86,7 +86,34 @@ public sealed partial class LyricGeometryChecks
         Assert.ThrowsExactly<InvalidDataException>(() => _ = hero!.Clips!.Single().Pose.Value);
     }
 
-    private static byte[] _RigFile(string marker, bool broken = false, bool motion = false, float middle = HALF_SECOND)
+    [TestMethod]
+    public void SharesPartyDataWithinOneGameAndKeepsIndependentLibrariesIsolated()
+    {
+        const string SONIC = "Sonic", SONIC_ID = "rol.model.sonic", TAILS_ID = "rol.model.tails";
+        const string SONIC_MODEL = "objects/characters/1_heroes/sonic/sonic.chr";
+        const string TAILS_MODEL = "objects/characters/1_heroes/tails/tails.chr", ENEMY = "objects/characters/enemy.chr";
+        var calls = new List<string>();
+        var content = _RigFile(MOTION, motion: true, name: SONIC);
+        var party = new LyricPartyAssets(Read);
+        Assert.IsNull(party.Find(ENEMY));
+        Assert.IsEmpty(calls);
+        var sonic = party.Find(SONIC_MODEL);
+        Assert.IsNotNull(sonic);
+        Assert.AreSame(sonic, party.Find(SONIC_MODEL.ToUpperInvariant()));
+        Assert.IsNull(party.Find(TAILS_MODEL));
+        Assert.IsNull(party.Find(TAILS_MODEL));
+        var separate = new LyricPartyAssets(Read);
+        Assert.AreNotSame(sonic, separate.Find(SONIC_MODEL));
+        CollectionAssert.AreEqual(new[] { SONIC_ID, TAILS_ID, SONIC_ID }, calls);
+
+        byte[]? Read(string id)
+        {
+            calls.Add(id);
+            return id == SONIC_ID ? content : null;
+        }
+    }
+
+    private static byte[] _RigFile(string marker, bool broken = false, bool motion = false, float middle = HALF_SECOND, string name = LEVEL)
     {
         var json = DOCUMENT.Replace(MESH, LEVEL, StringComparison.Ordinal)
             .Replace(ORIGINAL_NODES, RIG_NODES.Replace(MARKER, marker, StringComparison.Ordinal), StringComparison.Ordinal)
@@ -96,7 +123,7 @@ public sealed partial class LyricGeometryChecks
             json = json.Replace(RIG_VIEWS, RIG_VIEWS.TrimEnd(ARRAY_END) + MOTION_VIEWS, StringComparison.Ordinal)
                 .Replace(RIG_ACCESSORS, RIG_ACCESSORS.TrimEnd(ARRAY_END) + MOTION_ACCESSORS, StringComparison.Ordinal)
                 .Replace(RIG_LENGTH, MOTION_LENGTH, StringComparison.Ordinal).TrimEnd(OBJECT_END) + ANIMATION + DOCUMENT_END;
-        return _File(json, motion ? MOTION_TOTAL : TOTAL, bytes =>
+        return _File(json.Replace(LEVEL, name, StringComparison.Ordinal), motion ? MOTION_TOTAL : TOTAL, bytes =>
         {
             MemoryMarshal.Write(bytes.AsSpan(INVERSE_AT), Matrix4x4.Identity);
             var weights = MemoryMarshal.Cast<byte, Vector4>(bytes.AsSpan(WEIGHTS_AT, TOTAL - WEIGHTS_AT));
