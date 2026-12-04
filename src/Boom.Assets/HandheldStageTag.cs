@@ -10,10 +10,14 @@ public static class HandheldStageTag
     private const int FIRST = 0;
     private const uint DAMAGE_VOLUME = 0xbbf9fa56, DAMAGE_TYPE = 0xb32db729, WATER = 2;
     private const uint HINT = 0x5b2a3ed4, HEADER_KEY = 0x7ec7d68d, MESSAGE_KEY = 0x63b68be7;
+    private const uint WEATHER_TRIGGER = 0x8f3845d7, WEATHER_EFFECT = 0x7faad4a0;
     private const int NAME_BYTES = 64;
     private const byte TERMINATOR = 0;
 
     public static bool IsDamageWater(ReadOnlyMemory<byte> payload) => ReadUInt32(payload, DAMAGE_VOLUME, DAMAGE_TYPE) == WATER;
+
+    public static string? ReadWeatherEffect(ReadOnlyMemory<byte> payload) =>
+        _Field(payload, WEATHER_TRIGGER, WEATHER_EFFECT) is {} effect ? _Name(effect) : null;
 
     public static uint? ReadUInt32(ReadOnlyMemory<byte> payload, uint kind, uint key)
     {
