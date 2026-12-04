@@ -9,10 +9,12 @@ public sealed class WorldTravel
     public string? Movie { get; private set; }
     public ImmutableArray<LevelExit> Trail { get; private set; } = [];
 
-    public WorldTravel(Func<string, LevelStage> load, string level, int savepoint)
+    public int Rings => Roam.Rings;
+
+    public WorldTravel(Func<string, LevelStage> load, string level, int savepoint, int rings = LevelRoam.NO_RINGS)
     {
         _load = load;
-        Roam = new(_Load(level), savepoint);
+        Roam = new(_Load(level), savepoint, rings);
     }
 
     public LevelExit? Step(ArenaInput input)
@@ -22,7 +24,7 @@ public sealed class WorldTravel
 
         Trail = Trail.Add(exit);
         Movie = exit.Movie;
-        Roam = new(_Load(exit.Level), exit.Savepoint);
+        Roam = new(_Load(exit.Level), exit.Savepoint, Roam.Rings);
         return exit;
     }
 

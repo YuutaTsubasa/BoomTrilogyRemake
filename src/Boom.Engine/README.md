@@ -112,3 +112,5 @@ Boom.Replay run-arena arrived-story.json ending.json battle.json terrain.json in
 `LevelRoam(stage, savepoint)` 讓角色在任一關卡的 `LevelStage` 裡自由移動：從該存檔點出發，掉坑回到抵達點，走進出口範圍時 `Step` 回傳那個 `LevelExit`（目標關卡、存檔點號碼、過場影片），之後不再移動，由呼叫端載入下一關。
 
 `WorldTravel(load, level, savepoint)` 串起關卡：目前關卡的 `LevelRoam` 走到出口時，記下出口、要播的影片，並用 `load` 載入目標關卡、站在出口指定的存檔點。影片播完前（`FinishMovie`）不前進。
+
+關卡的 `LevelStage.Rings` 收錄任務檔裡所有可撿、未隱藏的 `brbRing`（同名的金環以 EntityId 區分）。`LevelRoam` 沿用追逐段的撿取距離（腳底 1.8 m）把金環加進手上的數量；數量上限 999,999，照原版 `BRBRingBank::Add_GlobalRings` 的上限。`WorldTravel` 換關時把數量帶進下一關，已撿過的金環在重新載入關卡時重新出現。

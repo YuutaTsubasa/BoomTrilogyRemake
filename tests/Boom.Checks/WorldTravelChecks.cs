@@ -7,8 +7,8 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class WorldTravelChecks
 {
-    private const string TOMB = "level01_lyricstomb", HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit", START = "start", RETURN = "return";
-    private const int HUB_RETURN = 20, NONE = 0, LIMIT = 600, ONE = 1;
+    private const string TOMB = "level01_lyricstomb", HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit", START = "start", RETURN = "return", RING = "ring#1";
+    private const int HUB_RETURN = 20, NONE = 0, LIMIT = 600, ONE = 1, BANKED = 3, TWO_LEVELS = 2;
     private const float GROUND = 0f, WIDE = 10f, LIFT = 2f, AHEAD = 8f, FULL = 1f, HUB_Y = 100f;
     private const string STUCK = "The hero never left the level.";
     private static readonly ArenaInput RUN = new(FULL, GROUND, GROUND);
@@ -36,6 +36,21 @@ public sealed class WorldTravelChecks
     }
 
     [TestMethod]
+    public void TheRingCountCarriesIntoEachNextLevel()
+    {
+        var travel = new WorldTravel(_Stage, TOMB, LevelStage.LEVEL_START, BANKED);
+
+        _Leave(travel);
+        Assert.AreEqual(BANKED + ONE, travel.Rings);
+        Assert.IsEmpty(travel.Roam.Collected);
+        travel.FinishMovie(MOVIE);
+        _Leave(travel);
+
+        Assert.AreEqual(BANKED + TWO_LEVELS, travel.Rings);
+        Assert.AreEqual(ROAD, travel.Roam.Stage.Level);
+    }
+
+    [TestMethod]
     public void ALoaderThatReturnsTheWrongLevelIsRefused() =>
         Assert.Throws<InvalidDataException>(() => new WorldTravel(_ => _Stage(ROAD), TOMB, LevelStage.LEVEL_START));
 
@@ -55,6 +70,7 @@ public sealed class WorldTravelChecks
             new(new(-WIDE, y - WIDE, GROUND), new(WIDE, y + WIDE, GROUND), new(-WIDE, y + WIDE, GROUND)),
         ], []),
         [new(EXIT, [new(new(GROUND, y + AHEAD, GROUND), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, -Vector3.One with { Z = GROUND }, Vector3.One * LIFT)], movie, next, savepoint)],
-        [new(START, LevelStage.LEVEL_START, new(GROUND, y, LIFT), GROUND), new(RETURN, HUB_RETURN, new(GROUND, y, LIFT), GROUND)]);
+        [new(START, LevelStage.LEVEL_START, new(GROUND, y, LIFT), GROUND), new(RETURN, HUB_RETURN, new(GROUND, y, LIFT), GROUND)],
+        new([new ChaseRing(RING, new(GROUND, y + AHEAD / LIFT, FULL))]));
     }
 }

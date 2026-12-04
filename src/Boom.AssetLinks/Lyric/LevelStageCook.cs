@@ -49,7 +49,8 @@ public static class LevelStageCook
             }).DistinctBy(face => (face.A, face.B, face.C)).ToImmutableArray();
         var exits = CryLevelExitImporter.Read(new MemoryStream(mission, false));
         var arrivals = CryLevelExitImporter.Arrivals(new MemoryStream(mission, false));
-        return new(LevelStage.SCHEMA, recipe.Level, new(faces, []), exits, arrivals);
+        var rings = CryChaseRingImporter.Level(new MemoryStream(mission, false));
+        return new(LevelStage.SCHEMA, recipe.Level, new(faces, []), exits, arrivals, rings);
     }
 
     private static IEnumerable<ArenaTriangle> _Faces(CryCollisionShape shape, Matrix4x4 world)
