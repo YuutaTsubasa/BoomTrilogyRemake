@@ -2,9 +2,13 @@
 
 本專案使用 C# 與 .NET 11 逐步重製 Sonic Boom 三部曲。第一個可以執行的工具是素材配方檢查器。
 
-## 檢查 Asset Link
+## 檢查遊戲映像
 
 匯入 Rise of Lyric 前，可用 `dotnet run --project src/Boom.AssetLinks -- inspect-wux <映像路徑>` 讀取自己 Wii U 映像開頭的產品代碼、邏輯容量與扇區大小。讀取器依 WUX 索引還原扇區順序，可直接跳讀，磁碟上無須產生整份 WUD。此命令只讀標頭與產品代碼，完整遊戲素材的匯入會在後續步驟使用此讀取器。
+
+Shattered Crystal 和 Fire & Ice 可用 `dotnet run --project src/Boom.AssetLinks -- inspect-cci <映像路徑>` 檢查已解密的 3DS 卡匣映像。工具讀取第一個遊戲分割區，核對 NCSD、NCCH 和 RomFS 的 IVFC 標頭，列出產品代碼、RomFS 的檔案偏移量與位元組數。
+
+## 檢查 Asset Link
 
 在專案根目錄執行以下指令，只需要 .NET 11 SDK。
 
