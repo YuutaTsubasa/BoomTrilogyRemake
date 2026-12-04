@@ -30,7 +30,17 @@ public sealed partial class WudFileReader : IDisposable
         _cipher.SetKey(key);
     }
 
-    public void CopyTo(string path, Stream destination)
+    public void CopyTo(string path, Stream destination) => _Copy(path, destination, null);
+
+    public byte[] ReadPrefix(string path, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        using var output = new MemoryStream();
+        _Copy(path, output, length);
+        return output.ToArray();
+    }
+
+    private void _Copy(string path, Stream destination, int? prefix)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(destination);
@@ -46,6 +56,14 @@ public sealed partial class WudFileReader : IDisposable
 
         if (section.HashType is not (RAW or RAW_STREAM or INTERLEAVED))
             throw new InvalidDataException($"Unsupported Wii U section hash mode {section.HashType}.");
+
+        if (prefix is { } length)
+        {
+            if ((uint)length > file.Length)
+                throw new EndOfStreamException($"Truncated Wii U file header: {path}");
+
+            file = file with { Length = (uint)length };
+        }
 
         if (file.Length == START)
             return;

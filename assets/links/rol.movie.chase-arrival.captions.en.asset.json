@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.movie.chase-arrival.captions.en",
+  "game": "rol",
+  "kind": "movie-captions",
+  "source": "/content/Sonic_Crytek/Movies/L01-01c.bk2",
+  "format": "json",
+  "parameters": {
+    "selector": "English"
+  }
+}

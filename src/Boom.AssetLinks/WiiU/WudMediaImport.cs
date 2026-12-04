@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets.WiiU;
@@ -13,14 +14,23 @@ internal static class WudMediaImport
         var texture = link.Kind == AssetKind.Texture && link.Format == AssetFormat.Png;
         var music = link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav && link.Source.EndsWith(ACB, StringComparison.OrdinalIgnoreCase);
         var movie = link.Kind == AssetKind.Movie;
-        if (link.Game != Game.Rol || !(texture || music || movie))
-            throw new InvalidDataException("Expected a Wii U atlas, ACB audio or movie recipe.");
+        var captions = link.Kind == AssetKind.MovieCaptions;
+        if (link.Game != Game.Rol || !(texture || music || movie || captions))
+            throw new InvalidDataException("Expected a Wii U atlas, ACB audio, movie or caption recipe.");
 
         using var volume = new WuxStream(image);
         using var reader = WudKeyFile.Read(discKey, disc => WudKeyFile.Read(commonKey, common => WudGame.Open(volume, disc, common)));
         if (movie)
         {
             ImportedAsset.Write(directory, link, output => BinkMovieImport.Write(reader, link.Source, output), image, discKey, commonKey, recipe);
+            return;
+        }
+
+        if (captions)
+        {
+            var archive = _Read(reader, MovieCaptionRecipe.WiiArchive(link));
+            var cues = LyricMovieCaptions.FromArchive(archive, link.Source, reader.ReadPrefix(link.Source, LyricMovieCaptions.HEADER));
+            ImportedAsset.Write(directory, link, output => JsonSerializer.Serialize(output, cues, AssetLink.JSON), image, discKey, commonKey, recipe);
             return;
         }
 

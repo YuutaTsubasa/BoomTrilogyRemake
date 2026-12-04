@@ -31,6 +31,8 @@ public sealed partial class WudFileReaderChecks
         using var output = new MemoryStream();
         reader.CopyTo(PATH, output);
         CollectionAssert.AreEqual(plain.AsSpan(offset, TEST_LENGTH).ToArray(), output.ToArray());
+        CollectionAssert.AreEqual(plain.AsSpan(offset, BLOCK).ToArray(), reader.ReadPrefix(PATH, BLOCK));
+        Assert.ThrowsExactly<EndOfStreamException>(() => reader.ReadPrefix(PATH, TEST_LENGTH + ONE));
     }
 
     [TestMethod]

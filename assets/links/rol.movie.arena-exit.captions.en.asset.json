@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.movie.arena-exit.captions.en",
+  "game": "rol",
+  "kind": "movie-captions",
+  "source": "/content/Sonic_Crytek/Movies/L01-10.bk2",
+  "format": "json",
+  "parameters": {
+    "selector": "English"
+  }
+}

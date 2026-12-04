@@ -68,8 +68,8 @@ internal static class ConversionRules
     private static void _Movie(AssetLink link)
     {
         const string SC = "/Movies/MOV_Intro.moflex", FI = "/Movies/MOV01_FireIceIntro.moflex";
-        const string WII_MOVIES = "/content/Sonic_Crytek/Movies/", BINK = ".bk2";
-        var wii = link.Game == Game.Rol && link.Source.StartsWith(WII_MOVIES, StringComparison.Ordinal) && link.Source.EndsWith(BINK, EXTENSION_CASE);
+
+        var wii = MovieCaptionRecipe.IsWiiMovie(link);
         if (!wii && (link.Game, link.Source) is not ((Game.Sc, SC) or (Game.Fi, FI)))
             throw new InvalidDataException("Expected the handheld opening movie or a Wii U Bink 2 disc movie.");
 
