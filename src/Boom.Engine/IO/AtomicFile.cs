@@ -60,6 +60,17 @@ internal static class AtomicFile
         }
     }
 
+    public static bool MoveIf(string path, string destination, Func<Stream, bool> matches)
+    {
+        using var publication = Publication.Acquire();
+        using var stream = _Open(path);
+        if (stream is null || !matches(stream))
+            return false;
+
+        File.Move(path, destination);
+        return true;
+    }
+
     private static FileStream? _Open(string path)
     {
         try { return File.Open(path, FileMode.Open, FileAccess.Read, READERS_AND_REPLACEMENT); }
