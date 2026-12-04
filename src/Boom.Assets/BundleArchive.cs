@@ -73,6 +73,8 @@ internal sealed class BundleArchive : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
             Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            if (_catalog.Mode == CatalogMode.Local)
+                ConvertedXml.Validate(_archive, _catalog.Recipes);
             return _catalog;
         }
     }
