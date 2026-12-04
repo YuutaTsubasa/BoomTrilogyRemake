@@ -1,0 +1,69 @@
+using System.Collections.Immutable;
+using System.Numerics;
+
+namespace Boom.Remake.Engine.Lyric;
+
+public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
+{
+    private const int START = 0, NEXT = 1;
+    private readonly ChaseOpening _opening;
+    private readonly OpeningChase _course;
+    private readonly ImmutableDictionary<string, ChaseFilmCue> _films;
+    private readonly ChaseRings? _rings;
+    public ChaseArrival? Arrival => State.Arrived ? _films[State.ExitMovie!].Arrival : null;
+    public Vector3 Feet => Arrival?.Position ?? (State.Tick == START ? _opening.Destination : _course.FeetAt(State.Rider));
+
+    public ChaseStory(ChaseOpening opening, OpeningChase course, IEnumerable<ChaseFilmCue> films, ChaseStoryState? saved = null, ChaseRings? rings = null)
+        : base(saved ?? new(course.State, START, opening.Movie, null, [], ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), null, START, false))
+    {
+        _opening = opening;
+        _course = course;
+        _rings = rings;
+        _films = films.ToImmutableDictionary(cue => cue.Movie, StringComparer.Ordinal);
+        if (_films.ContainsKey(opening.Movie) || State.Tick < START || State.Played.IsDefault || State.Scheduled == null || State.Rings == null
+            || State.Movie != null && State.Movie != opening.Movie && !_films.ContainsKey(State.Movie)
+            || State.Played.Any(name => !_films.ContainsKey(name))
+            || State.Scheduled.Any(pair => !_films.ContainsKey(pair.Key) || State.Played.Contains(pair.Key))
+            || State.ExitMovie != null && (!_films.TryGetValue(State.ExitMovie, out var exit) || exit.Arrival == null)
+            || State.Arrived && State.ExitMovie == null)
+            throw new InvalidDataException("Invalid opening story state or movie set.");
+
+        _ = course.FeetAt(State.Rider);
+    }
+
+    public bool FinishMovie(string movie)
+    {
+        if (State.Movie == null || State.Movie != movie)
+            return false;
+
+        var music = movie == _opening.Movie ? _opening.Music : _films[movie].Music;
+        Publish(State with { Movie = null, Music = music ?? State.Music });
+        return true;
+    }
+
+    public override ChaseStoryState Advance(ChaseStoryState state, ChaseInput input)
+    {
+        if (state.Movie != null || state.Arrived)
+            return state;
+
+        var next = checked(state.Tick + NEXT);
+        if (state.ExitMovie != null && state.Tick >= state.ExitAt)
+            return state with { Tick = next, Arrived = true };
+
+        var before = state.Tick == START ? _opening.Destination : _course.FeetAt(state.Rider);
+        var rider = _course.Advance(state.Rider, input);
+        var after = _course.FeetAt(rider);
+        var rings = _rings?.Collect(after, state.Rings) ?? state.Rings;
+        var scheduled = _films.Values.Aggregate(state.Scheduled, (pending, cue) =>
+            !state.Played.Contains(cue.Movie) && !pending.ContainsKey(cue.Movie) && cue.Enter(before, after, state.Tick) is int due
+                ? pending.Add(cue.Movie, due) : pending);
+        var movie = scheduled.Where(pair => pair.Value <= state.Tick).OrderBy(pair => pair.Value)
+            .ThenBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key).FirstOrDefault();
+        if (movie == null)
+            return state with { Tick = next, Rider = rider, Scheduled = scheduled, Rings = rings };
+
+        var arrival = _films[movie].Arrival;
+        return state with { Tick = next, Rider = rider, Movie = movie, Scheduled = scheduled.Remove(movie), Played = state.Played.Add(movie), Rings = rings,
+            ExitMovie = arrival != null ? movie : state.ExitMovie, ExitAt = arrival is {} landing ? checked(state.Tick + landing.DelayTicks) : state.ExitAt };
+    }
+}

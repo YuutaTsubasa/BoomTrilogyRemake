@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.model.commando-swordsman",
+  "game": "rol",
+  "kind": "character",
+  "source": "/content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream",
+  "format": "glb",
+  "parameters": {
+    "selector": "objects/characters/3_grunts/commando_swordsman/commando_swordsman.chr"
+  }
+}

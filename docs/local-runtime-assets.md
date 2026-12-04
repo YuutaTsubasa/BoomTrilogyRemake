@@ -19,3 +19,17 @@ Boom.AssetLinks pack-local boom.boomshare imported boom.boomassets
 執行 `Boom.AssetLinks pack-local recipes imported` 會在目前目錄產生 `boom.boomassets`。舊版的 `.assets.zip` 可直接驗證與讀取，既有腳本也可繼續指定這個輸出副檔名。
 
 本機執行包與 `pack-share` 產生的 `.boomshare` 都採用 ZIP 容器。本機包的 `catalog.json` 標示 `mode: local`，轉好的素材位於 `data/<id>.<format>`。Git 會忽略 `*.boomassets` 和 `*.assets.zip`。
+
+### Wii U 開場追逐與首戰
+
+先將 `assets/links` 中的 `rol.opening.lyrics-tomb.asset.json`、`rol.model.sonic.asset.json` 和 `rol.model.commando-swordsman.asset.json` 放到本機的 `opening-links` 目錄，並建立 `opening-imported` 目錄。以下是 PowerShell 7.4+ 的做法，`$image`、`$discKey` 和 `$commonKey` 各自指向本機來源檔。
+
+```powershell
+Boom.AssetLinks cook-lyric-opening opening-links/rol.opening.lyrics-tomb.asset.json assets/cook/rol.opening-arena.json $image $discKey $commonKey > opening-imported/rol.opening.lyrics-tomb.json
+Boom.AssetLinks cook-lyric-hero opening-links/rol.model.sonic.asset.json $image $discKey $commonKey > opening-imported/rol.model.sonic.glb
+Boom.AssetLinks cook-lyric-character opening-links/rol.model.commando-swordsman.asset.json $image $discKey $commonKey > opening-imported/rol.model.commando-swordsman.glb
+Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets
+Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
+```
+
+最後一條指令只讀本機 bundle。它依開場劇情與生成點裡的角色名稱載入 Sonic 和劍士，再用地面與空中兩套操作跑完首戰。關卡 JSON 包含電影和音樂的觸發時機與識別字；影音檔由各自的媒體素材配方供應。

@@ -1,0 +1,6 @@
+{
+  "level": "level01_lyricstomb",
+  "precedingMovie": "L01-01c",
+  "horizontalRadius": 40,
+  "staticEntities": ["S03_Blocking_Rock_GE_01"]
+}

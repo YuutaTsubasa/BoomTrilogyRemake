@@ -4,6 +4,8 @@ internal static class ConversionRules
 {
     private const int MIN_SCALE = 1, MAX_SCALE = 4, MIN_KBPS = 64, MAX_KBPS = 320;
     private const string WII_STREAM = ".wiiu.stream", HANDHELD_ARCHIVE = ".asan.cooked", LEVEL_PACKAGE = "/All_Combined.asan.cooked";
+    private const string TOMB = "/content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream";
+    private const string CHARACTERS = "objects/characters/", CHARACTER_EXTENSION = ".chr";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
     private const string IGC = "/Levels/IGCCharacters/", SCRIPT_ROOT = "/Scripts/", DIRECTOR = "/Director.xmb";
@@ -43,6 +45,8 @@ internal static class ConversionRules
             case AssetKind.Texture: _Texture(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
+            case AssetKind.OpeningStage: _OpeningStage(link); break;
+            case AssetKind.Character: _Character(link); break;
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
             case AssetKind.LevelIndex:
@@ -168,6 +172,23 @@ internal static class ConversionRules
         _SourceExtension(link, WII_STREAM);
         if (link.Parameters.Entry is not string entry || !RecipePath.IsEntry(entry) || !entry.EndsWith(XML, EXTENSION_CASE))
             throw new InvalidDataException("particle entry must be a relative XML archive path.");
+    }
+
+    private static void _OpeningStage(AssetLink link)
+    {
+        _Format(link, AssetFormat.Json);
+        _Selector(link, required: false);
+        if (link.Game != Game.Rol || link.Source != TOMB)
+            throw new InvalidDataException("Expected the Wii U opening tomb archive.");
+    }
+
+    private static void _Character(AssetLink link)
+    {
+        _Model(link, named: true);
+        var path = link.Parameters.Selector!;
+        if (link.Game != Game.Rol || !RecipePath.IsEntry(path) || !path.StartsWith(CHARACTERS, StringComparison.OrdinalIgnoreCase)
+            || !path.EndsWith(CHARACTER_EXTENSION, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(Path.GetFileNameWithoutExtension(path)))
+            throw new InvalidDataException("A character recipe must select a Wii U CHR under objects/characters/.");
     }
 
     private static void _Model(AssetLink link, bool named)
