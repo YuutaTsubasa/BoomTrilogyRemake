@@ -20,11 +20,12 @@ public static unsafe class BundledTrilogyMenu
         return window.Render(TITLE, (_, renderer) => _Run(window, renderer, bundle, saves, menu));
     }
 
-    public static void Preview(PlayWindow window, LocalBundleReader bundle, string saves, TrilogyMenu menu, string png) =>
+    public static void Preview(PlayWindow window, LocalBundleReader bundle, string saves, TrilogyMenu menu, string png, TimeSpan time = default) =>
         window.Render(TITLE, (_, renderer) =>
         {
             using var scene = new MenuScene(renderer, bundle, saves);
             var widths = Enumerable.Range(FIRST, TrilogyMenu.GAMES).Select(i => MenuPainter.WIDTH * menu.PanelShare(i)).ToArray();
+            scene.Advance(menu, widths, time);
             scene.Draw(menu, widths, png);
             return true;
         });
@@ -37,6 +38,7 @@ public static unsafe class BundledTrilogyMenu
         try
         {
             var widths = Array.ConvertAll(indices, Target);
+            var movieClock = Stopwatch.StartNew();
             var clock = Stopwatch.StartNew();
             var redraw = true;
             SetMusic();
@@ -62,14 +64,15 @@ public static unsafe class BundledTrilogyMenu
                     moving = moving || widths[i] != target;
                     redraw = true;
                 });
-                if (redraw)
+                var frameChanged = scene.Advance(menu, widths, movieClock.Elapsed);
+                if (redraw || frameChanged)
                 {
                     scene.Draw(menu, widths);
                     redraw = false;
                 }
                 music?.Finished();
                 SDL_Event evt;
-                if (!SDL_WaitEventTimeout(&evt, moving ? MOVING_MS : IDLE_MS))
+                if (!SDL_WaitEventTimeout(&evt, scene.Wait(menu, widths, movieClock.Elapsed, moving ? MOVING_MS : IDLE_MS)))
                     return false;
 
                 var type = (SDL_EventType)evt.type;
