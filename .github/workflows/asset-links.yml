@@ -34,6 +34,7 @@ jobs:
             "-p:BoomFfmpegLicense=$RUNNER_TEMP/notice.txt" -o "$app"
           cmp "$RUNNER_TEMP/input.boomassets" "$app/boom.boomassets"
           cmp "$(command -v ffmpeg)" "$app/ffmpeg"
+          "$app/ffmpeg" -version
           cmp "$RUNNER_TEMP/notice.txt" "$app/licenses/FFmpeg-LICENSE.txt"
           cp artifacts/boom.boomshare "$app/boom.boomassets"
           cd "$RUNNER_TEMP"
