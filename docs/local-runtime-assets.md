@@ -51,4 +51,4 @@ Boom.Player capture-lyric opening.boomassets 1500 chase.png
 Boom.Player play-lyric opening.boomassets
 ```
 
-模擬固定 60 Hz，按鍵見 README 的「關卡操作」。Esc 或手把 Start 離開，關掉視窗也會結束。目前影片直接跳過，也還沒有聲音。
+模擬固定 60 Hz，按鍵見 README 的「關卡操作」。Esc 或手把 Start 離開，關掉視窗也會結束。執行包裡有 `rol.music.lyrics-tomb.*` 的 WAV 時，會依追逐與首戰的音樂事件切換配樂並依原版循環點重複；沒有就保持安靜。目前影片直接跳過，也還沒有音效。

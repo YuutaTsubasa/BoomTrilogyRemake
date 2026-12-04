@@ -23,6 +23,7 @@ public static unsafe class LyricWindow
         var visuals = new LyricVisuals(bundle.Read);
         using var gpu = new VulkanDevice(window.Handle);
         using var renderer = new SceneRenderer(gpu, visuals.Geometry);
+        using var music = new LevelMusic(id => bundle.TryRead(id, out var wave) ? wave : null, LyricMusic.Tracks);
         using var pad = new LevelGamepad(window.Handle);
         var keys = new LevelKeyboard(window.Handle);
         var controls = new LyricControls(pad, keys);
@@ -50,6 +51,7 @@ public static unsafe class LyricWindow
                 controls.FinishStep();
             });
             lag %= STEP_NS;
+            music.Update(session.Run.Music);
             if (session.Run.Phase == OpeningPhase.Cleared)
             {
                 end = LyricEnd.Cleared;

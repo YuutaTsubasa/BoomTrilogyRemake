@@ -36,6 +36,8 @@ Shattered Crystal 的八個冒險關卡各自收錄下列三張圖集。同一�
 
 三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
 
+《Rise of Lyric》Lyric's Tomb 的三首關卡配樂 `rol.music.lyrics-tomb.opening-chase`、`combat-intro`、`discovered-path` 同樣是 `sample` 配方，selector 是 `music_level_01.acb` 的曲目名 `L01_01_GP_OpeningChase`、`L01_03_GP_CombatIntro`、`L01_05_GP_DiscoveredPath`，對應開場關卡資料裡的三個 FMOD 音樂事件。
+
 匯入 `sample` 為 WAV 時，若來源含有循環點，就在 RIFF 的 `smpl` 區塊寫入一段向前無限循環（`type`、`fraction`、`playCount` 均為 0）。起點與終點都是從 0 起算的取樣格，每格包含同一時刻的所有聲道。WAV 的終點**包含**最後一格，因此來源區間 `[start, end)` 要寫成 `start` 與 `end - 1`。Rise of Lyric 標題曲寫入的起訖格為 0 與 3,972,413。
 
 來源沒有循環點時省略 `smpl`。兩款 3DS 的原版標題曲都是單聲道，Shattered Crystal 為 44.1 kHz，Fire & Ice 為 24 kHz。兩首都沒有取樣循環點，標題畫面播放至曲末時從頭重播。
