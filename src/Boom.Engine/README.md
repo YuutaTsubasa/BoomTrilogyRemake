@@ -53,4 +53,6 @@ Boom.Replay run-chase opening.json chase-road.json launch.json landing-road.json
 Boom.Replay run-chase opening.json chase-road.json launch.json landing-road.json next-inputs.json save.json > next-save.json
 ```
 
+開場最後一段影片的 `Time:FrameDelay` 節點沒有指定 `delay`，實際於進入觸發區的下一格播放。若節點有明示 `delay`，匯入器沿用實驗版的秒數規則，在 60 Hz 下向上取整且至少等一格。開場的原版資料可驗證前者，明示秒數目前以合成測試覆蓋。
+
 追逐過程中的影片由關卡的空間觸發區啟動。`read-lyric-chase-film <mission.pbxml> <movie name>` 將對應的區域、延遲與完播後的音樂匯出。執行時以 `ChaseFilmCue.Read(stream)` 載入，將每格移動前後的世界座標交給 `Enter(before, after, tick)`。玩家進入區域時會取得應播放的 tick；一直留在區域內時不會重複觸發。
