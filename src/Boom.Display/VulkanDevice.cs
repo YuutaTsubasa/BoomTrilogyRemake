@@ -3,7 +3,7 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Display;
 
-public sealed unsafe class VulkanDevice : IDisposable
+public sealed unsafe partial class VulkanDevice : IDisposable
 {
     public delegate void Draw(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height);
     public const SDL_GPUShaderFormat SHADER_FORMAT = SDL_GPUShaderFormat.SDL_GPU_SHADERFORMAT_SPIRV;
@@ -26,6 +26,9 @@ public sealed unsafe class VulkanDevice : IDisposable
                 throw new InvalidOperationException("SDL did not select the requested Vulkan driver.");
 
             ColorFormat = SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            const SDL_GPUTextureFormat Z32 = SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+            DepthFormat = SDL_GPUTextureSupportsFormat(Handle, Z32, SDL_GPUTextureType.SDL_GPU_TEXTURETYPE_2D, DEPTH_TARGET)
+                ? Z32 : SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_D16_UNORM;
             if (window == null)
                 return;
 
@@ -79,6 +82,9 @@ public sealed unsafe class VulkanDevice : IDisposable
         if (Handle == null)
             return;
 
+        if (_depth != null)
+            SDL_ReleaseGPUTexture(Handle, _depth);
+        _depth = null;
         if (_window != null)
             SDL_ReleaseWindowFromGPUDevice(Handle, _window);
         _window = null;
