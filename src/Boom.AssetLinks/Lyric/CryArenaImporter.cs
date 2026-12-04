@@ -19,13 +19,18 @@ public static class CryArenaImporter
     public static ArenaSpawnPlan Read(Stream mission, string movie)
     {
         var scene = new CryMissionScene(CryMissionDocument.Read(mission));
+        return Opening(scene, movie).Plan;
+    }
+
+    internal static (CryFlowEdge[] Edges, ArenaSpawnPlan Plan) Opening(CryMissionScene scene, string movie)
+    {
         var plans = CryFlowGraph.Read(scene).SelectMany(edges => CryFlowGraph.Plays(edges, movie).Select(play =>
         {
             var fade = CryChaseArrival.Fade(edges, play);
             var timers = edges.Where(edge => edge.From == fade && edge.Out == FADED && CryFlowGraph.Kind(edge.To) == TIMER && edge.In == IN);
-            return timers.SelectMany(timer => _Spawns(edges, timer.To, scene)).ToImmutableArray();
-        })).Where(plan => !plan.IsEmpty).ToArray();
-        return plans is [var plan] ? new(plan) : throw new InvalidDataException($"Expected one combat activation sequence after {movie}.");
+            return (Edges: edges, Spawns: timers.SelectMany(timer => _Spawns(edges, timer.To, scene)).ToImmutableArray());
+        })).Where(plan => !plan.Spawns.IsEmpty).ToArray();
+        return plans is [var plan] ? (plan.Edges, new(plan.Spawns)) : throw new InvalidDataException($"Expected one combat activation sequence after {movie}.");
     }
 
     private static IEnumerable<ArenaSpawn> _Spawns(CryFlowEdge[] edges, XElement timer, CryMissionScene scene)
@@ -41,10 +46,10 @@ public static class CryArenaImporter
             .Select(edge => scene.Find((string?)edge.To.Attribute(GUID))
                 ?? throw new InvalidDataException("Missing opening arena spawn controller.")).Distinct();
         return groups.Where(entity => (string?)entity.Element(PROPS)?.Attribute(MULTIPLAYER) != ON)
-            .SelectMany(controller => _Group(controller, activation, scene));
+            .SelectMany(controller => Group(controller, activation, scene));
     }
 
-    private static IEnumerable<ArenaSpawn> _Group(XElement controller, int activation, CryMissionScene scene)
+    internal static IEnumerable<ArenaSpawn> Group(XElement controller, int activation, CryMissionScene scene)
     {
         var id = _Integer(controller, ID);
         var delay = controller.Element(PROPS)?.Attribute(SPAWN_DELAY) is {} seconds ? CryCoordinates.Number(seconds.Value) : NO_DELAY;

@@ -12,7 +12,7 @@ public sealed class ArenaSpawnChecks
     private const string MOVIE = "last film", KIND = "test-enemy";
     private const int ZERO = 0, ONE = 1, TWO = 2, CONTROLLER = 3, POINT = 2, ACTIVATION = 12, SPACING = 6;
     private const float WORLD_X = 10, WORLD_Y = 4;
-    private const string SCENE = """
+    internal const string SCENE = """
         <Mission>
           <Entity EntityId="1" EntityClass="Parent" Pos="10,0,0" Scale="2,2,2"/>
           <Entity EntityId="2" EntityClass="BrbSpawnPoint" ParentId="1" Pos="0,2,0">

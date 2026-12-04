@@ -72,3 +72,5 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 ## 第一個戰鬥場地
 
 `Boom.AssetLinks read-lyric-arena mission.pbxml L01-01c > arena.json` 從淡出後的計時與啟動事件找出第一批敵人。每個敵人保有生成控制器、生成點、同點序號、類型、位置、朝向、波次與個別出場延遲。抵達場地後，將經過的模擬格數傳給 `ArenaSpawnPlan.Activate(elapsedTicks)`，可以取得當格啟動的控制器所屬敵人。
+
+`Boom.AssetLinks read-lyric-battle mission.pbxml L01-01c > battle.json` 另外讀取增援、清場後的延遲、影片及後續配樂。從角色抵達場地後的第一個模擬格開始，將該格實際擊敗的敵人 ID 傳給 `ArenaBattle.Step`。第一批全滅時，回傳的 `Spawned` 會包含增援。擊敗增援後，等原版計時器到期才會收到 `Movie`。影片播完後呼叫 `FinishMovie` 即可取得 `Music`。
