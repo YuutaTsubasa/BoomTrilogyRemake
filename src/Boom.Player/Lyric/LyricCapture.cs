@@ -23,19 +23,27 @@ public static unsafe class LyricCapture
         return name != null;
     }
 
-    public static void Run(LocalBundleReader bundle, int ticks, string output, LyricHero hero = LyricHero.Sonic)
+    public static LyricSession Prepare(OpeningStage stage, int ticks, LyricHero hero)
     {
-        using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
-        var session = new LyricSession(OpeningStage.Read(data));
-        session.Advance(ticks);
-        if (hero != LyricHero.Sonic && session.Run.Arena == null)
-            throw new InvalidDataException($"Only Sonic runs the chase; capture {hero} at an arena tick.");
+        var switches = (int)hero;
+        if (ticks < switches)
+            throw new InvalidDataException($"Selecting {hero} takes {switches} arena ticks; capture at tick {switches} or later.");
 
-        Enumerable.Range(FIRST, (int)hero).Aggregate(session, (playing, _) =>
+        var session = new LyricSession(stage);
+        session.Advance(ticks - switches);
+        Enumerable.Range(FIRST, switches).Aggregate(session, (playing, _) =>
         {
             playing.Step(default, new ArenaInput(STILL, STILL, STILL) { NextHero = true });
             return playing;
         });
+        return session.Hero == hero ? session
+            : throw new InvalidDataException($"{hero} needs the {switches} ticks before tick {ticks} in the arena with input enabled; pick a later arena tick.");
+    }
+
+    public static void Run(LocalBundleReader bundle, int ticks, string output, LyricHero hero = LyricHero.Sonic)
+    {
+        using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
+        var session = Prepare(OpeningStage.Read(data), ticks, hero);
         var run = session.Run;
 
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO))
@@ -52,7 +60,7 @@ public static unsafe class LyricCapture
             var pixels = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, texture, width, height) =>
                 renderer.Render(commands, texture, width, height, view, instances));
             SceneCapture.SavePng(pixels, (int)WIDTH, (int)HEIGHT, output);
-            Console.WriteLine($"Tick {run.Chase.State.Tick}, {run.Phase}, {session.Hero} ({session.Clip}): feet {run.Feet}, {instances.Length} instances, {visuals.Geometry.Vertices.Count} vertices, {visuals.Geometry.Textures.Count} textures.");
+            Console.WriteLine($"Tick {session.Ticks}, {run.Phase}, {session.Hero} ({session.Clip}): feet {run.Feet}, {instances.Length} instances, {visuals.Geometry.Vertices.Count} vertices, {visuals.Geometry.Textures.Count} textures.");
         }
         finally { SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO); }
     }

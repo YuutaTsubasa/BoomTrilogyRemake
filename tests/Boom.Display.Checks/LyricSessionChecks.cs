@@ -102,6 +102,33 @@ public sealed class LyricSessionChecks
         Assert.AreEqual(LyricSession.TRIPLE_JUMP_CLIP, session.Clip);
     }
 
+    [TestMethod]
+    public void CaptureShowsTheRequestedHeroAtTheRequestedTickOrRefuses()
+    {
+        var probe = new LyricSession(_Stage());
+        Assert.IsTrue(Enumerable.Range(ZERO, ENOUGH).Any(_ =>
+        {
+            probe.Step(default, default);
+            return probe.Run.Phase == OpeningPhase.Arena;
+        }));
+        var arena = probe.Ticks;
+        var late = arena + SETTLE;
+
+        var sonic = LyricCapture.Prepare(_Stage(), late, LyricHero.Sonic);
+        var amy = LyricCapture.Prepare(_Stage(), late, LyricHero.Amy);
+        Assert.AreEqual(late, sonic.Ticks);
+        Assert.AreEqual(late, amy.Ticks);
+        Assert.AreEqual(LyricHero.Amy, amy.Hero);
+        Assert.AreEqual(sonic.Run.Arena!.Fight.Tick, amy.Run.Arena!.Fight.Tick);
+        Assert.AreEqual(sonic.Run.Feet, amy.Run.Feet);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(), arena, LyricHero.Tails));
+        Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(SETTLE), late, LyricHero.Tails));
+        Assert.AreEqual(LyricHero.Tails, LyricCapture.Prepare(_Stage(SETTLE), late + NEXT, LyricHero.Tails).Hero);
+        Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(), CHASE_TICKS, LyricHero.Amy));
+        Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(), NEXT, LyricHero.Amy));
+    }
+
     private static void _StepEach(LyricSession session, int ticks)
     {
         if (ticks == ZERO)
@@ -111,7 +138,7 @@ public sealed class LyricSessionChecks
         _StepEach(session, ticks - NEXT);
     }
 
-    private static OpeningStage _Stage()
+    private static OpeningStage _Stage(int lockTicks = ZERO)
     {
         var opening = new ChaseOpening(INTRO, MUSIC, FIRST, Vector3.Zero);
         var pad = new ChaseLaunchPad(Vector3.UnitY * PAD_AT, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
@@ -119,7 +146,7 @@ public sealed class LyricSessionChecks
         var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
         var last = new ChaseFilmCue(LAST, ARENA_MUSIC, Trigger(LENGTH + NEXT), ZERO, arrival);
         var spawn = new ArenaSpawn(new(NEXT, NEXT, ZERO), SWORDSMAN, Vector3.Zero, ZERO, ZERO, NEXT, ZERO);
-        var battle = new ArenaBattlePlan(new([spawn]), new([spawn with { Id = new(CHASE_TICKS, CHASE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO }]), NEXT, LAST, ARENA_MUSIC);
+        var battle = new ArenaBattlePlan(new([spawn]), new([spawn with { Id = new(CHASE_TICKS, CHASE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO }]), NEXT, LAST, ARENA_MUSIC, lockTicks);
         var terrain = new ArenaTerrain([new(new(-GROUND, -GROUND, ZERO), new(GROUND, -GROUND, ZERO), Vector3.UnitY * GROUND)], []);
         return new(OpeningStage.SCHEMA, opening, Road(FIRST, ZERO, LENGTH), pad, Road(SECOND, LENGTH, LENGTH + LENGTH), [last],
             new ChaseRings([new(NEAR, Vector3.UnitY), new(FAR, new(GROUND, PAD_AT, ZERO))]), battle, terrain);
