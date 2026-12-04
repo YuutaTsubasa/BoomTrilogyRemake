@@ -68,8 +68,11 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
         return new ChaseSegment.Riding(runner.Advance(riding.Ride, input));
     }
 
-    private RoadDefinition _Road(ChaseRide? ride) => ride?.Road == _first.Name ? _first : ride?.Road == _second.Name ? _second
-        : throw new InvalidDataException("The saved ride refers to another road.");
+    private RoadDefinition _Road(ChaseRide? ride) => ride?.Road == _first.Name
+        ? _first
+        : ride?.Road == _second.Name
+            ? _second
+            : throw new InvalidDataException("The saved ride refers to another road.");
 
     private RoadChase _Runner(ChaseRide ride) => _Road(ride) == _first ? _firstRide : _secondRide;
 

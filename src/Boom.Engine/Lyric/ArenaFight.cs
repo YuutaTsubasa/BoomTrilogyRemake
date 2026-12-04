@@ -42,10 +42,13 @@ public sealed class ArenaFight
         var hit = false;
         Array.ForEach(active, enemy =>
         {
-            var damage = stompLanded && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach ? STOMP_DAMAGE
-                : attack && enemy == target ? HIT_DAMAGE : NO_DAMAGE;
+            var damage = stompLanded && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach
+                ? STOMP_DAMAGE
+                : attack && enemy == target
+                    ? HIT_DAMAGE
+                    : NO_DAMAGE;
             var (next, contact) = enemy.Advance(feet, damage, terrain);
-            hit |= contact;
+            hit = hit || contact;
             if (next == null)
             {
                 updated.Remove(enemy.Spawn.Id);
