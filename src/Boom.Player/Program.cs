@@ -13,7 +13,8 @@ try
 {
     if (args is [])
     {
-        var directory = Path.GetDirectoryName(Path.GetFullPath(Environment.GetCommandLineArgs()[COMMAND]))!;
+        var entry = Environment.GetCommandLineArgs()[COMMAND];
+        var directory = Path.GetDirectoryName(Path.IsPathFullyQualified(entry) ? entry : Environment.ProcessPath) ?? AppContext.BaseDirectory;
         var packaged = Path.Combine(directory, PACKAGED_BUNDLE);
         var legacy = Path.Combine(directory, LEGACY_BUNDLE);
         args = [MENU, !File.Exists(packaged) && File.Exists(legacy) ? legacy : packaged];
