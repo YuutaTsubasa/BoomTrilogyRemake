@@ -16,9 +16,11 @@ public sealed class TreasureSceneChecks
     private const uint ITEM_KIND = 0x04b6fb5b, PREFAB = 0x79f40122;
 
     [TestMethod]
-    public void ReadsPlacedPrefabsWithUnrelatedInstanceNamesAndIgnoresTemplates()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ReadsPlacedPrefabsWithUnrelatedInstanceNamesAndIgnoresTemplates(bool standalone)
     {
-        var data = _Scene([.. _Instance(FIRST, HAMMER, true), .. _Instance(SECOND, JUNK, true), .. _Instance(UNUSED, HAMMER, false)]);
+        var data = _Scene([.. _Instance(FIRST, HAMMER, true), .. _Instance(SECOND, JUNK, true), .. _Instance(UNUSED, HAMMER, false)], standalone);
         var found = AsanTreasureReader.Read(new MemoryStream(data), data.Length);
         CollectionAssert.AreEquivalent(new[] { FIRST, SECOND }, found.Keys.ToArray());
         Assert.AreEqual(HAMMER, found[FIRST]);
@@ -34,7 +36,11 @@ public sealed class TreasureSceneChecks
         Assert.ThrowsExactly<InvalidDataException>(() => AsanTreasureReader.Read(new MemoryStream(damaged), damaged.Length));
     }
 
-    private static byte[] _Scene(byte[] instances) => _Chunk(WORLD, _Chunk(FORM, _Chunk(PROFILE, instances)));
+    private static byte[] _Scene(byte[] instances, bool standalone = false)
+    {
+        var form = _Chunk(FORM, _Chunk(PROFILE, instances));
+        return standalone ? form : _Chunk(WORLD, form);
+    }
 
     private static byte[] _Instance(string name, string prefab, bool placed, ushort valueOffset = VALUE_OFFSET)
     {
