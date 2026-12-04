@@ -10,7 +10,8 @@ internal static class ConvertedXml
         const int FIRST = 0, NEXT = 1;
         recipes.Where(link => link.Format == AssetFormat.Xml).ToList().ForEach(link =>
         {
-            using var input = archive.GetEntry(BundleItem.PathFor(link.Id, link.Format))!.Open();
+            var path = BundleItem.PathFor(link.Id, RecipeEnum<AssetFormat>.Name(link.Format));
+            using var input = archive.GetEntry(path)!.Open();
             try
             {
                 using var reader = XmlReader.Create(input);
