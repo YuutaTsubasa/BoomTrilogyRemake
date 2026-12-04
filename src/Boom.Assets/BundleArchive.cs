@@ -70,7 +70,7 @@ internal sealed class BundleArchive : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var buffer = new byte[BUFFER_SIZE];
-            Array.ForEach(_catalog.Items, item => _VerifyContent(_archive, item, buffer));
+            Array.ForEach(_catalog.Items, item => _CopyVerified(_archive, item, buffer, Stream.Null));
             return _catalog;
         }
     }
@@ -167,12 +167,12 @@ internal sealed class BundleArchive : IDisposable
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
-    private static void _VerifyContent(ZipArchive archive, BundleItem item, byte[] buffer)
+    private static void _CopyVerified(ZipArchive archive, BundleItem item, byte[] buffer, Stream destination)
     {
         var entry = archive.GetEntry(BundleItem.PathFor(item.Id, item.Format))!;
         if (ConvertedJson.Matches(item.Id, item.Format))
         {
-            _ReadItem(entry, item);
+            destination.Write(_ReadItem(entry, item));
             return;
         }
 
@@ -189,6 +189,7 @@ internal sealed class BundleArchive : IDisposable
             var bytes = buffer.AsSpan(START, size);
             stream.ReadExactly(bytes);
             hash.AppendData(bytes);
+            destination.Write(bytes);
         }
     }
 
