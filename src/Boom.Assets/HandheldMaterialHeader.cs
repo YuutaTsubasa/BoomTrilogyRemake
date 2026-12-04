@@ -14,7 +14,8 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
     private const byte TRANSLUCENT = 2, ADDITIVE = 3;
     private const ushort OPAQUE = 0;
     private const uint NO_TEXTURE = 0;
-    private const char NAME_TERMINATOR = '\0';
+    private const byte NAME_TERMINATOR = 0;
+    private const int NOT_FOUND = -1;
     private const string INVISIBLE = "Invis", MISSPELLED_INVISIBLE = "Invsible", NODES = "Nodes";
 
     public bool Opaque => BlendWord == OPAQUE;
@@ -31,7 +32,9 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
         var blend = BinaryPrimitives.ReadUInt16LittleEndian(bytes[BLEND..]);
         var flags = bytes[FLAGS];
         var write = BitHelper.GetBits(flags, WRITE_START, WRITE_BITS);
-        var name = Encoding.ASCII.GetString(bytes.Slice(NAME, NAME_BYTES)).TrimEnd(NAME_TERMINATOR);
+        var field = bytes.Slice(NAME, NAME_BYTES);
+        var end = field.IndexOf(NAME_TERMINATOR);
+        var name = Encoding.ASCII.GetString(end == NOT_FOUND ? field : field[..end]);
         var hidden = write == NO_WRITE || write == VOLUME_WRITE && (name.Contains(INVISIBLE, StringComparison.OrdinalIgnoreCase)
             || name.Contains(MISSPELLED_INVISIBLE, StringComparison.OrdinalIgnoreCase)) || diffuse == NO_TEXTURE && name.EndsWith(NODES, StringComparison.OrdinalIgnoreCase);
         var tint = new Vector4(bytes[RED], bytes[GREEN], bytes[BLUE], bytes[ALPHA]) / byte.MaxValue;

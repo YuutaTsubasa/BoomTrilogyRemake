@@ -15,6 +15,7 @@ public sealed class HandheldMaterialHeaderChecks
     private const byte NO_WRITES = 0, VOLUME = 1, VISIBLE = 2, LIT = 18, RED = 255, GREEN = 64, BLUE = 128, ALPHA = 192;
     private const ushort OPAQUE = 0, GLASS = 2, GLOW = 3, UPPER_BYTE = 256;
     private const string SAMPLE = "Sample", HELPER = "Sample_INVIS", TYPO = "Sample_Invsible", NODES = "Sample_nOdes";
+    private const string PADDED_VISIBLE = "Sample\0Invisible", PADDED_NODES = "Sample_Nodes\0Other";
 
     [TestMethod]
     public void ReadsIdentifiersTintLightingAndBothBlendBytes()
@@ -44,6 +45,8 @@ public sealed class HandheldMaterialHeaderChecks
         Assert.IsFalse(Hidden(HELPER, VISIBLE));
         Assert.IsTrue(Hidden(NODES, VISIBLE, UNTEXTURED));
         Assert.IsFalse(Hidden(NODES, VISIBLE));
+        Assert.IsFalse(Hidden(PADDED_VISIBLE, VOLUME));
+        Assert.IsTrue(Hidden(PADDED_NODES, VISIBLE, UNTEXTURED));
     }
 
     [TestMethod]
