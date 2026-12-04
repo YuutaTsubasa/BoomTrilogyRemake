@@ -47,7 +47,7 @@ public sealed class LyricSaveCardChecks
         var result = LyricSaveCard.Read(slot, _Goals);
         Assert.IsNotNull(result);
         const string NONZERO = "1%  test-level";
-        Assert.AreEqual(NONZERO, (result with { ShowLocation = true }).Label);
+        Assert.AreEqual(NONZERO, (result.Value with { ShowLocation = true }).Label);
     }
 
     [TestMethod]

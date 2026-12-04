@@ -3,6 +3,7 @@ namespace Boom.Remake.Engine;
 public sealed class MenuSaveSlots
 {
     private const int FIRST = 0;
+    private static readonly int[] SLOT_INDICES = Enumerable.Range(FIRST, TrilogyMenu.FILES).ToArray();
     private const string CHANGED = "Save data changed. Select the file again.", UNAVAILABLE = "Could not access this save file.";
     private readonly SaveSlotFiles[][] _files;
     private readonly Func<SaveSlotFiles, SaveCardProgress?> _readProgress;
@@ -14,8 +15,7 @@ public sealed class MenuSaveSlots
     public MenuSaveSlots(string directory, IEnumerable<string> gameKeys, Func<SaveSlotFiles, SaveCardProgress?>? readProgress = null)
     {
         _readProgress = readProgress ?? SaveCardProgress.Read;
-        _files = gameKeys.Select(key => Enumerable.Range(FIRST, TrilogyMenu.FILES)
-            .Select(index => new SaveSlotFiles(directory, key, index)).ToArray()).ToArray();
+        _files = gameKeys.Select(key => Array.ConvertAll(SLOT_INDICES, index => new SaveSlotFiles(directory, key, index))).ToArray();
         if (_files.Length != TrilogyMenu.GAMES)
             throw new ArgumentException("Expected a save key for each game.", nameof(gameKeys));
 
@@ -27,19 +27,31 @@ public sealed class MenuSaveSlots
     {
         Message = null;
         var slot = _files[current.Game][current.Slot];
-        var occupied = slot.Occupied;
-        Occupied[current.Game][current.Slot] = occupied;
-        var next = current.Apply(input, available, occupied);
+        var occupied = Occupied[current.Game][current.Slot];
         try
         {
+            if (current.Page == MenuPage.Slots && input is MenuInput.Confirm or MenuInput.Delete)
+            {
+                var changed = _Refresh(current.Game, current.Slot);
+                occupied = Occupied[current.Game][current.Slot];
+                if (changed && (current.Question == FileQuestion.None || input == MenuInput.Confirm && current.Yes))
+                {
+                    Message = CHANGED;
+                    return current.Question == FileQuestion.None ? current : current.Apply(MenuInput.Back, available, occupied);
+                }
+            }
+            var next = current.Apply(input, available, occupied);
+            if (current.Page == MenuPage.Title && next.Page == MenuPage.Slots)
+                Array.ForEach(SLOT_INDICES, index => _Refresh(next.Game, index));
+            else if (next.Page == MenuPage.Slots && current.Slot != next.Slot)
+                _Refresh(next.Game, next.Slot);
             if (current.Question == FileQuestion.None && next.Question == FileQuestion.Delete)
                 _fingerprint = slot.Fingerprint();
             if (next.Page == MenuPage.RemoveFile)
             {
                 if (_fingerprint is null || slot.Archive(_fingerprint) is null)
                     Message = CHANGED;
-                Occupied[current.Game][current.Slot] = slot.Occupied;
-                Progress[current.Game][current.Slot] = _readProgress(slot);
+                _Refresh(current.Game, current.Slot);
                 return next.AfterRemoval();
             }
 
@@ -50,5 +62,16 @@ public sealed class MenuSaveSlots
             Message = UNAVAILABLE;
             return current.Question == FileQuestion.None ? current : current.Apply(MenuInput.Back, available, occupied);
         }
+    }
+
+    private bool _Refresh(int game, int index)
+    {
+        var slot = _files[game][index];
+        var occupied = slot.Occupied;
+        var progress = occupied ? _readProgress(slot) : null;
+        var changed = Occupied[game][index] != occupied || Progress[game][index] != progress;
+        Occupied[game][index] = occupied;
+        Progress[game][index] = progress;
+        return changed;
     }
 }

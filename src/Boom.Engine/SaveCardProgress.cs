@@ -1,6 +1,6 @@
 namespace Boom.Remake.Engine;
 
-public sealed record SaveCardProgress(int? Percent, string? Level)
+public readonly record struct SaveCardProgress(int? Percent, string? Level)
 {
     private sealed record Tokens(bool RingToken, bool TimeToken);
     private sealed record Stage(string[]? Treasures);

@@ -30,8 +30,8 @@ internal sealed class BundledSaveProgress
             return SaveCardProgress.Read(slot, _indices.GetValueOrDefault(slot.GameKey));
 
         var progress = LyricSaveCard.Read(slot, () => _objectives);
-        if (progress?.Level is {} level && _locations?.GetValueOrDefault(level) is {} name && !string.IsNullOrWhiteSpace(name))
-            return progress with { Level = name, ShowLocation = progress.Percent.HasValue };
+        if (progress is { Level: {} level } card && _locations?.GetValueOrDefault(level) is {} name && !string.IsNullOrWhiteSpace(name))
+            return card with { Level = name, ShowLocation = card.Percent.HasValue };
 
         return progress;
     }
