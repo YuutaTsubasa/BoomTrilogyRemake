@@ -35,6 +35,8 @@ if (args is [PLAY_LYRIC, var lyricPath])
         using var window = new PlayWindow(LYRIC_TITLE, WIDTH, HEIGHT);
         var result = LyricWindow.Play(window, lyric);
         Console.WriteLine($"Tick {result.Ticks}, {result.Phase}: {result.End}. Music: {result.Music ?? NO_MUSIC}.");
+        if (result.AudioError is string audio)
+            Console.Error.WriteLine($"Music was silent because the audio device failed: {audio}");
         return SUCCESS;
     }
     catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)

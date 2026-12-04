@@ -9,6 +9,7 @@ namespace Boom.Display.Checks;
 public sealed class LevelMusicChecks
 {
     private const string CHASE = "chase-event", FIGHT = "fight-event", UNKNOWN = "other-event", CHASE_ID = "rol.music.chase", FIGHT_ID = "rol.music.fight";
+    private const string NO_DEVICE = "No audio device.";
     private const int RATE = 8000, CHANNELS = 1, FRAMES = 400, LOOP_START = 100, SILENT = 0;
 
     [TestMethod]
@@ -42,6 +43,23 @@ public sealed class LevelMusicChecks
         Assert.IsNull(music.Playing);
         music.Update(CHASE);
         Assert.AreEqual(CHASE_ID, music.Playing);
+    }
+
+    [TestMethod]
+    public void MissingAudioDeviceSilencesTheMusicButBrokenTracksStillFail()
+    {
+        using var output = new MemoryStream();
+        PcmWaveWriter.Write(output, RATE, CHANNELS, new short[FRAMES], new SampleLoop(LOOP_START, FRAMES - CHANNELS));
+        var wave = output.ToArray();
+        var tracks = new Dictionary<string, string> { [CHASE] = CHASE_ID, [FIGHT] = FIGHT_ID };
+        using var music = new LevelMusic(id => id == CHASE_ID ? wave : [], tracks, pcm => pcm.Channels == CHANNELS ? throw new IOException(NO_DEVICE) : throw new InvalidDataException(NO_DEVICE));
+
+        music.Update(CHASE);
+        Assert.IsNull(music.Playing);
+        Assert.AreEqual(NO_DEVICE, music.DeviceError);
+        music.Update(CHASE);
+        Assert.IsNull(music.Playing);
+        Assert.ThrowsExactly<InvalidDataException>(() => music.Update(FIGHT));
     }
 
     [TestMethod]
