@@ -10,7 +10,7 @@ public sealed class LyricSessionChecks
 {
     private const string NEAR = "near", FAR = "far", INTRO = "intro", LAST = "last", MUSIC = "chase", ARENA_MUSIC = "battle";
     private const string FIRST = "road A", SECOND = "road B", HERO = "Sonic", SWORDSMAN = "BrbCommando|Swordsman";
-    private const int ZERO = 0, NEXT = 1, CHASE_TICKS = 3, SECOND_RING = 2, ENOUGH = 200, SETTLE = 30;
+    private const int ZERO = 0, NEXT = 1, CHASE_TICKS = 3, SECOND_RING = 2, ENOUGH = 200, SETTLE = 30, AMY = 3;
     private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f, FORWARD = 1, CLOSE = 1e-4f, GROUND = 96;
 
     [TestMethod]
@@ -23,6 +23,11 @@ public sealed class LyricSessionChecks
         Assert.IsFalse(LyricCapture.TryTicks(WORDS, out _));
         Assert.IsTrue(LyricCapture.TryTicks(CAPTURE, out var ticks));
         Assert.AreEqual(CAPTURE_TICKS, ticks);
+        const string AMY_NAME = "aMy", NUMBER = "1", UNKNOWN = "Sticks";
+        Assert.IsTrue(LyricCapture.TryHero(AMY_NAME, out var hero));
+        Assert.AreEqual(LyricHero.Amy, hero);
+        Assert.IsFalse(LyricCapture.TryHero(NUMBER, out _));
+        Assert.IsFalse(LyricCapture.TryHero(UNKNOWN, out _));
 
         var session = new LyricSession(_Stage());
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => session.Advance(-NEXT));
@@ -81,6 +86,20 @@ public sealed class LyricSessionChecks
         Assert.AreEqual(LyricSession.ARENA_RUN_CLIP, session.Clip);
         var ahead = new Vector3(MathF.Sin(session.Heading), MathF.Cos(session.Heading), ZERO);
         Assert.IsLessThan(ZERO, Vector3.Dot(session.Camera.Eye - session.Run.Feet, ahead));
+
+        Array.ForEach(Enumerable.Range(ZERO, AMY).ToArray(), _ => session.Step(default, new ArenaInput(ZERO, ZERO, ZERO) { NextHero = true }));
+        Assert.AreEqual(LyricHero.Amy, session.Hero);
+        var jump = new ArenaInput(ZERO, ZERO, ZERO, true);
+        session.Step(default, jump);
+        Assert.AreEqual(LyricSession.AIR_CLIP, session.Clip);
+        Assert.AreEqual(ZERO, session.ClipSeconds);
+        session.Step(default, jump);
+        Assert.AreEqual(LyricSession.DOUBLE_JUMP_CLIP, session.Clip);
+        session.Step(default, default);
+        Assert.AreEqual(LyricSession.DOUBLE_JUMP_CLIP, session.Clip);
+        Assert.AreEqual(NEXT / (float)RoadChase.HERTZ, session.ClipSeconds);
+        session.Step(default, jump);
+        Assert.AreEqual(LyricSession.TRIPLE_JUMP_CLIP, session.Clip);
     }
 
     private static void _StepEach(LyricSession session, int ticks)

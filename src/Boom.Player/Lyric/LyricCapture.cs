@@ -11,14 +11,31 @@ namespace Boom.Remake.Player.Lyric;
 public static unsafe class LyricCapture
 {
     private const uint WIDTH = 1280, HEIGHT = 720;
+    private const int FIRST = 0;
+    private const float STILL = 0f;
 
     public static bool TryTicks(string text, out int ticks) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out ticks);
 
-    public static void Run(LocalBundleReader bundle, int ticks, string output)
+    public static bool TryHero(string text, out LyricHero hero)
+    {
+        var name = Enum.GetNames<LyricHero>().FirstOrDefault(name => name.Equals(text, StringComparison.OrdinalIgnoreCase));
+        hero = name == null ? LyricHero.Sonic : Enum.Parse<LyricHero>(name);
+        return name != null;
+    }
+
+    public static void Run(LocalBundleReader bundle, int ticks, string output, LyricHero hero = LyricHero.Sonic)
     {
         using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
         var session = new LyricSession(OpeningStage.Read(data));
         session.Advance(ticks);
+        if (hero != LyricHero.Sonic && session.Run.Arena == null)
+            throw new InvalidDataException($"Only Sonic runs the chase; capture {hero} at an arena tick.");
+
+        Enumerable.Range(FIRST, (int)hero).Aggregate(session, (playing, _) =>
+        {
+            playing.Step(default, new ArenaInput(STILL, STILL, STILL) { NextHero = true });
+            return playing;
+        });
         var run = session.Run;
 
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO))
@@ -35,7 +52,7 @@ public static unsafe class LyricCapture
             var pixels = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, texture, width, height) =>
                 renderer.Render(commands, texture, width, height, view, instances));
             SceneCapture.SavePng(pixels, (int)WIDTH, (int)HEIGHT, output);
-            Console.WriteLine($"Tick {run.Chase.State.Tick}, {run.Phase}: feet {run.Feet}, {instances.Length} instances, {visuals.Geometry.Vertices.Count} vertices, {visuals.Geometry.Textures.Count} textures.");
+            Console.WriteLine($"Tick {run.Chase.State.Tick}, {run.Phase}, {session.Hero} ({session.Clip}): feet {run.Feet}, {instances.Length} instances, {visuals.Geometry.Vertices.Count} vertices, {visuals.Geometry.Textures.Count} textures.");
         }
         finally { SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO); }
     }
