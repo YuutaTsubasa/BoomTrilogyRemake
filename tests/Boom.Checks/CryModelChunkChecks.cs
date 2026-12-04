@@ -31,7 +31,7 @@ public sealed class CryModelChunkChecks
         Assert.AreEqual(NODE, node.Type);
         Assert.AreEqual(EXPECTED_INT, node.Int(INT_AT));
         Assert.AreEqual(EXPECTED_FLOAT, node.Float(FLOAT_AT));
-        Assert.AreEqual(EXPECTED_SHORT, node.Short(SHORT_AT));
+        Assert.AreEqual(EXPECTED_SHORT, node.UInt16(SHORT_AT));
         Assert.AreEqual(NAME, node.Text(TEXT_AT, TEXT_LENGTH));
         Assert.AreEqual(SUFFIX, node.Text(SUFFIX_AT, SUFFIX_LENGTH));
         Assert.IsTrue(model[MESH_ID].Data.IsEmpty);

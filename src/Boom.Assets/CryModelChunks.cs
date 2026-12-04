@@ -10,7 +10,7 @@ public sealed record CryModelChunk(uint Type, ReadOnlyMemory<byte> Data)
 
     public int Int(int at) => BinaryPrimitives.ReadInt32BigEndian(Data.Span[at..]);
     public float Float(int at) => BinaryPrimitives.ReadSingleBigEndian(Data.Span[at..]);
-    public int Short(int at) => BinaryPrimitives.ReadUInt16BigEndian(Data.Span[at..]);
+    public int UInt16(int at) => BinaryPrimitives.ReadUInt16BigEndian(Data.Span[at..]);
 
     public string Text(int at, int size)
     {
