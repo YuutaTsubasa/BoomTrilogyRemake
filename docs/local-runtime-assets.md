@@ -22,18 +22,20 @@ Boom.AssetLinks pack-local boom.boomshare imported boom.boomassets
 
 ### Wii U 開場追逐與首戰
 
-先將 `assets/links` 中的 `rol.opening.lyrics-tomb.asset.json`、`rol.scene.lyrics-tomb.asset.json`、`rol.model.sonic.asset.json` 和 `rol.model.commando-swordsman.asset.json` 放到本機的 `opening-links` 目錄，並建立 `opening-imported` 目錄。以下是 PowerShell 7.4+ 的做法，`$image`、`$discKey` 和 `$commonKey` 各自指向本機來源檔。
+先將 `assets/links` 中的 `rol.opening.lyrics-tomb.asset.json`、`rol.scene.lyrics-tomb.asset.json`、`rol.model.sonic.asset.json`、`rol.model.tails.asset.json`、`rol.model.knuckles.asset.json`、`rol.model.amy.asset.json` 和 `rol.model.commando-swordsman.asset.json` 放到本機的 `opening-links` 目錄，並建立 `opening-imported` 目錄。以下是 PowerShell 7.4+ 的做法，`$image`、`$discKey` 和 `$commonKey` 各自指向本機來源檔。
 
 ```powershell
 Boom.AssetLinks cook-lyric-opening opening-links/rol.opening.lyrics-tomb.asset.json assets/cook/rol.opening-arena.json $image $discKey $commonKey > opening-imported/rol.opening.lyrics-tomb.json
 Boom.AssetLinks cook-lyric-scene opening-links/rol.scene.lyrics-tomb.asset.json $image $discKey $commonKey > opening-imported/rol.scene.lyrics-tomb.glb
-Boom.AssetLinks cook-lyric-hero opening-links/rol.model.sonic.asset.json $image $discKey $commonKey > opening-imported/rol.model.sonic.glb
+'sonic', 'tails', 'knuckles', 'amy' | ForEach-Object {
+    Boom.AssetLinks cook-lyric-hero "opening-links/rol.model.$_.asset.json" $image $discKey $commonKey > "opening-imported/rol.model.$_.glb"
+}
 Boom.AssetLinks cook-lyric-character opening-links/rol.model.commando-swordsman.asset.json $image $discKey $commonKey > opening-imported/rol.model.commando-swordsman.glb
-Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets
+Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets assets/share.json
 Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 ```
 
-最後一條指令只讀本機 bundle。它依開場劇情與生成點裡的角色名稱載入 Sonic 和劍士，再用地面與空中兩套操作跑完首戰。關卡 JSON 包含電影和音樂的觸發時機與識別字；影音檔由各自的媒體素材配方供應。
+最後一條指令只讀本機 bundle。它依開場劇情與生成點裡的角色名稱載入 Sonic 和劍士，再用地面與空中兩套操作跑完首戰，並確認兩次都抵達場地中央的 20 號檢查點。關卡 JSON 包含電影和音樂的觸發時機與識別字；影音檔由各自的媒體素材配方供應。它也收錄任務檔裡有觸發範圍的 `brbCheckpoint`：範圍取自檢查點自己的 `Area` 球體，或 `Area/Entities` 指向它的 AreaSphere、AreaBox。重生位置是檢查點位置加上 `vector_CheckpointOffset`；`b__offset_localspace` 為 1 時，偏移量會先套用檢查點的旋轉。`read-lyric-checkpoints <mission.xml>` 會列出匯入結果。關卡也收錄 `b_collectible` 不是 0 且有 `s_stat` 的 `BRBCrown`，位置取自任務檔的世界座標；`read-lyric-crowns <mission.xml>` 會列出它們。`BrbTubeRide` 也一起收錄：入口範圍是 `Area/Entities` 指向它的 AreaBox，路徑是 `spline_Path` 指定的 `SmoothPath` 控制點，速度是 `fSpeed`（沒寫時 30）；`read-lyric-tubes <mission.xml>` 會列出它們。
 
 `cook-lyric-scene` 把關卡的地形筆刷、室內筆刷與任務檔裡帶 `.cgf` 模型的實體寫成一個 GLB。每個節點保留原版的世界矩陣、邊界與圖層；網格附 DDS 漫反射貼圖與原版材質的裁切、透明設定。根節點另外記錄任務檔 `Environment/Lighting` 的太陽方向，以及 TimeOfDay 的太陽、天空與地面顏色乘上各自倍率後的值。找不到的模型或材質會列在標準錯誤輸出。
 
@@ -43,7 +45,7 @@ Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 Boom.Player capture-lyric opening.boomassets 1500 chase.png
 ```
 
-數字是從追逐開頭起算的 60 Hz 模擬步數。抵達首戰後改用首戰的鏡頭。
+數字是從追逐開頭起算的 60 Hz 模擬步數。抵達首戰後改用首戰的鏡頭。首戰中可在最後加上 `tails`、`knuckles` 或 `amy`，換成那名角色再拍；追逐只有 Sonic。
 
 要即時遊玩，開一個 Vulkan 視窗：
 
@@ -51,4 +53,10 @@ Boom.Player capture-lyric opening.boomassets 1500 chase.png
 Boom.Player play-lyric opening.boomassets
 ```
 
-模擬固定 60 Hz，按鍵見 README 的「關卡操作」。追逐路上畫出還沒撿的金環，首戰畫出出場的劍士，各自依移動與否播跑步或待機動畫。Esc 或手把 Start 離開，關掉視窗也會結束。目前影片直接跳過，也還沒有聲音。
+模擬固定 60 Hz，按鍵見 README 的「關卡操作」。追逐路上畫出還沒撿的金環，首戰畫出出場的劍士，各自依移動與否播跑步或待機動畫。首戰中可依序換成 Sonic、Tails、Knuckles、Amy，畫面換成那名角色自己的 Wii U 模型；空中播跳躍、二段跳或 Amy 的三段跳動畫。Esc 或手把 Start 離開，關掉視窗也會結束。畫面左上角顯示目前的金環數，字型是選單用的 Barlow，由上面打包指令最後的 `assets/share.json` 帶進執行包。沒帶字型的執行包仍可遊玩與截圖，只是不畫金環數。執行包裡有 `rol.music.lyrics-tomb.*` 的 WAV 時，會依追逐與首戰的音樂事件切換配樂並依原版循環點重複；沒有就保持安靜。目前影片直接跳過，也還沒有音效。
+
+換關：原版在任務的流程圖裡用 `BRB:Save:LaunchLevel` 換關，參數是目標關卡名與 `SavepointNumber`。`read-lyric-exits <mission.xml>` 列出由區域觸發的換關（`entity:AreaTrigger` 的 Enter 直接接到 LaunchLevel，或中間先播一段 `PlayBinkFMV`），連同觸發它的 AreaBox。由對話或任務流程觸發的換關不在其中。`read-lyric-arrival <mission.xml> <save point>` 印出抵達位置：目標關卡裡 `i__checkpoint_num` 等於該號碼的 `brbCheckpoint`，加上它的 `vector_CheckpointOffset`。
+
+關卡舞台：`cook-lyric-level <level archive> <recipe.json>` 把一整個關卡做成 `LevelStage`（整關的 `terrain.dat`／`indoor.dat` 筆刷碰撞、配方列出的任務幾何、換關出口、所有存檔點的抵達位置；存檔點 0 沒有對應檢查點時用關卡的 `SpawnPoint`）。配方只有 `level` 與 `staticEntities`。`check-lyric-level <stage.json> <save point> <frames>` 從該存檔點站上去、不操作跑指定格數，印出落地位置。關卡舞台格式改成第 2 版（加上金環）後，舊的第 1 版檔案讀取時會被拒收，請用同一個配方重新執行 `cook-lyric-level`。
+
+換關的觸發鏈：從 LaunchLevel 往回追最多 8 個節點，只經過延遲、單次、任一、淡出、播放影片與播放 sequence 這些傳遞節點，追到 `entity:AreaTrigger` 或 `entity:ProximityTrigger` 的 Enter 為止；路上最靠近換關的影片就是換關前播的影片。由頭目、收集品或故事條件觸發的換關不在其中。`check-lyric-world <stage directory>` 讀一個資料夾裡做好的關卡舞台，逐一檢查每個出口：目標關卡在不在、目標存檔點有沒有抵達位置、出口範圍裡有沒有地面。

@@ -10,7 +10,7 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class ChaseRingChecks
 {
-    private const string LAYER = "track", RING = "on track", MISSING = "missing";
+    private const string LAYER = "track", RING = "on track", MISSING = "missing", NEXT_LEVEL = "next level", FIRST_ID = "#2", ARENA_ID = "#5";
     private const int START = 0, ONE = 1;
     private const float X = 6, Y = 4, REACH = 1.8f, MISS = 1.81f;
     private const string MISSION = """
@@ -41,6 +41,15 @@ public sealed class ChaseRingChecks
         Assert.IsTrue(collected.SetEquals([RING]));
         Assert.IsTrue(restored.Collect(position, collected).SetEquals([RING]));
         Assert.IsTrue(empty.IsEmpty);
+    }
+
+    [TestMethod]
+    public void AWholeLevelKeepsEveryLayersRingsApartByEntity()
+    {
+        using var mission = new MemoryStream(Encoding.UTF8.GetBytes(MISSION.Replace(NEXT_LEVEL, RING, StringComparison.Ordinal)));
+        var level = CryChaseRingImporter.Level(mission);
+
+        CollectionAssert.AreEquivalent(new[] { RING + FIRST_ID, RING + ARENA_ID }, level.Items.Select(ring => ring.Name).ToArray());
     }
 
     [TestMethod]

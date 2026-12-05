@@ -1,5 +1,6 @@
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Display.Hud;
 using Boom.Remake.Display.Scene;
 using Boom.Remake.Engine.Lyric;
 using SDL;
@@ -7,8 +8,8 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Player.Lyric;
 
-public enum LyricEnd { Left, Closed, Cleared }
-public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End);
+public enum LyricEnd { Left, Closed }
+public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End, string? Music, string? AudioError = null);
 
 public static unsafe class LyricWindow
 {
@@ -23,6 +24,8 @@ public static unsafe class LyricWindow
         var visuals = new LyricVisuals(bundle.Read);
         using var gpu = new VulkanDevice(window.Handle);
         using var renderer = new SceneRenderer(gpu, visuals.Geometry);
+        using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
+        using var music = new LevelMusic(id => bundle.TryRead(id, out var wave) ? wave : null, LyricMusic.Tracks);
         using var pad = new LevelGamepad(window.Handle);
         var keys = new LevelKeyboard(window.Handle);
         var controls = new LyricControls(pad, keys);
@@ -30,7 +33,7 @@ public static unsafe class LyricWindow
         var clock = SDL_GetTicksNS();
         var lag = NO_LAG;
         Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).First(_ => Frame());
-        return new(session.Ticks, session.Run.Phase, end);
+        return new(session.Ticks, session.Run.Phase, end, music.Playing, music.DeviceError);
 
         bool Frame()
         {
@@ -50,18 +53,14 @@ public static unsafe class LyricWindow
                 controls.FinishStep();
             });
             lag %= STEP_NS;
-            if (session.Run.Phase == OpeningPhase.Cleared)
-            {
-                end = LyricEnd.Cleared;
-                return true;
-            }
-
+            music.Update(session.Run.Music);
             gpu.Present((commands, target, width, height) =>
             {
                 var instances = visuals.Frame(renderer, session);
                 var (eye, look) = session.Camera;
                 var view = LyricCamera.Look(eye, look, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
+                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, width, height));
             });
             return false;
         }

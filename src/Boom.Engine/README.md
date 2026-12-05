@@ -79,9 +79,9 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 
 要遊玩這場戰鬥，用進場時的金環數和上述計畫建立 `ArenaFight`。每格先移動角色，再將腳底世界座標、普通攻擊輸入、重擊落地狀態與 `IArenaTerrain` 傳入 `Step`。場地提供滑動碰撞、地面高度，以及每個生成點允許追擊的範圍。引擎會處理劍士的追擊、擊退、受擊與金環損失，並將清場事件交給任務。繪圖使用 `Visible` 取得當前波次已完成個別生成延遲的敵人。零環受傷時，回傳的 `Respawn` 交由遊戲還原檢查點。
 
-從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。角色抵達下一個檢查點時可更新 `session.Checkpoint`。戰鬥影片與接續音樂由 `session.Fight` 提供。
+從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan, checkpoints)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。`checkpoints` 是關卡的 `LevelCheckpoint` 清單。角色走進某個檢查點的球形或方形範圍，而且它的編號比目前的大時，`session.Checkpoint` 與 `CheckpointHeading` 就改成那個檢查點的重生位置與朝向。掉坑或零環受傷都回到這裡。`crowns` 是關卡的 `LevelCrown` 清單。原版把皇冠登記成 0.6 m 的磁吸球，角色以骨盆關節為中心有 0.9 m 的目標球，兩球重疊（骨盆距皇冠不到 1.5 m）就拿到；拿到的 `s_stat` 會放進 `session.Crowns`。`tubes` 是關卡的 `TubeRide` 清單。角色走進管道的入口範圍就上管（`JumpToEnter` 的管道要上升速度至少 0.1 m/s 才進得去），先以管道速度移向路徑上最近的點，再沿路徑前進；到終點放開，交回重力。乘坐中 `session.Riding` 記著是哪條管道和走了多遠，操作輸入不生效。戰鬥影片與接續音樂由 `session.Fight` 提供。
 
-播放器要從頭玩完開場時，用 `new OpeningRun(stage, saved)` 把兩段接在一起。每格呼叫 `Step(chaseInput, arenaInput)`：追逐階段只讀第一個，抵達後自動換成戰鬥場，只讀第二個。`Movie` 不是空值時模擬暫停，播完呼叫 `FinishMovie()`。`Phase` 依序是 `Chase`、`Arena`、`Cleared`；看完戰鬥結束的影片後進入 `Cleared`，不再前進。`Music` 和 `Feet` 會依目前階段取自追逐或戰鬥場。從已抵達戰鬥場的 `ChaseStoryState` 讀回時，一開始就在 `Arena` 階段，第一格就讀戰鬥輸入。`check-lyric-opening-bundle` 也透過它跑完整段開場。
+播放器要從頭玩完開場時，用 `new OpeningRun(stage, saved)` 把兩段接在一起。每格呼叫 `Step(chaseInput, arenaInput)`：追逐階段只讀第一個，抵達後自動換成戰鬥場，只讀第二個。`Movie` 不是空值時模擬暫停，播完呼叫 `FinishMovie()`。`Phase` 依序是 `Chase`、`Arena`、`Cleared`；看完戰鬥結束的影片後進入 `Cleared`：戰鬥不再前進，但角色照樣讀第二個輸入在整個墓穴自由移動，掉進坑裡會回到檢查點。`Music` 和 `Feet` 會依目前階段取自追逐或戰鬥場。從已抵達戰鬥場的 `ChaseStoryState` 讀回時，一開始就在 `Arena` 階段，第一格就讀戰鬥輸入。`check-lyric-opening-bundle` 也透過它跑完整段開場。
 
 `ArenaTerrain` 可直接作為這段場地。將已套用世界變換的碰撞三角形與各生成點的追擊多邊形交給建構子，再用 `Write` 烘焙。遊戲讀回 `ArenaTerrain.Read` 後，就能在本機查詢地面、天花板、牆面和追擊邊界。三角形使用 Z 軸向上的遊戲世界座標，頂點依碰撞面朝向排列。追擊多邊形會自動從最後一點閉合到第一點。
 
@@ -91,7 +91,7 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 Boom.AssetLinks cook-lyric-arena level01_lyricstomb.wiiu.stream assets/cook/rol.opening-arena.json > terrain.json
 ```
 
-第一個參數也接受已解出的目錄，目錄內保留原版 `levels/` 和 `objects/` 的相對路徑。配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
+第一個參數也接受已解出的目錄，目錄內保留原版 `levels/` 和 `objects/` 的相對路徑。配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。`rol.opening-arena.json` 的範圍是 1280 公尺，涵蓋整個 Lyric's Tomb（約 21 萬個三角形），戰鬥後才能繼續探索；只烘焙戰鬥場時可以把範圍縮小。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
 
 要從新遊戲重現開場追逐與第一場戰鬥，可使用本機的美版關卡封裝執行
 
@@ -108,3 +108,11 @@ Boom.Replay run-arena arrived-story.json ending.json battle.json terrain.json in
 ```
 
 操作檔是 JSON 陣列，例如 `[{"ticks":12,"forward":1,"side":0,"turn":0,"attack":true}]`。每段必填持續格數與三個方向軸，`jump`、`slam`、`attack` 預設為假。每一格都會套用該段完整輸入，所以一次按下跳躍鍵要寫成 `ticks: 1` 的單格 `jump: true`，接著在鬆開時使用 `jump: false`。再次按下才能觸發二段跳。命令輸出角色位置、持環、存活敵數與過場狀態。打完時會模擬影片完播，輸出片名與下一首配樂。
+
+Knuckles 會攀牆：地形三角形的 `Climbable` 標記來自原版材質的 SurfaceType `mat_brb_climbable`。Knuckles 朝牆推（偏離牆的法線不超過 60°），從腳上 0.75 m 往前 0.6 m 的射線打到可攀爬牆面就抓住，`player.Climbing` 記著抓的點與牆面法線。攀爬時前後推是上下（2.59 m/s）、左右推是橫移（3.0 m/s），速度取自原版攀爬動畫的根位移；往上爬到牆頂會翻上去，往下爬碰到地面就放開，跳躍則離開牆面。
+
+`LevelRoam(stage, savepoint)` 讓角色在任一關卡的 `LevelStage` 裡自由移動：從該存檔點出發，掉坑回到抵達點，走進出口範圍時 `Step` 回傳那個 `LevelExit`（目標關卡、存檔點號碼、過場影片），之後不再移動，由呼叫端載入下一關。
+
+`WorldTravel(load, level, savepoint)` 串起關卡：目前關卡的 `LevelRoam` 走到出口時，記下出口、要播的影片，並用 `load` 載入目標關卡、站在出口指定的存檔點。影片播完前（`FinishMovie`）不前進。
+
+關卡的 `LevelStage.Rings` 收錄任務檔裡所有可撿、未隱藏的 `brbRing`（同名的金環以 EntityId 區分）。`LevelRoam` 沿用追逐段的撿取距離（腳底 1.8 m）把金環加進手上的數量；數量上限 999,999，照原版 `BRBRingBank::Add_GlobalRings` 的上限。`WorldTravel` 換關時把數量帶進下一關，已撿過的金環在重新載入關卡時重新出現。
