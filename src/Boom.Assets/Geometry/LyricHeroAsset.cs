@@ -17,7 +17,6 @@ public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[
     private const string JOINTS = "joints", ID = "jointId", LOCAL = "localBind", INVERSE = "inverseBindMatrices";
     private const string INVERSE_W = "inverseBindW", CHILDREN = "children", MAT4 = "MAT4";
     private const int VERSION = 1, NO_PARENT = -1, EMPTY = 0, FIRST = 0, REMAINING = 1;
-    private const float UNIT = 1f, WEIGHT_TOLERANCE = 0.01f;
 
     public static LyricHeroAsset? Read(string name, ReadOnlyMemory<byte> bytes) => GlbData.Open<LyricHeroAsset?>(name, bytes, data =>
     {
@@ -43,10 +42,7 @@ public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[
             throw new InvalidDataException("Missing Wii U hero skin.");
 
         var skin = VertexSkin.Read(data, streams[FIRST], count);
-        if (skin.Any(v => v.A >= bones.Length || v.B >= bones.Length || v.C >= bones.Length || v.D >= bones.Length
-            || Vector4.Min(v.Weights, Vector4.Zero) != Vector4.Zero
-            || !(Math.Abs(Vector4.Dot(v.Weights, Vector4.One) - UNIT) <= WEIGHT_TOLERANCE))
-            || streams.Skip(REMAINING).Any(other => !VertexSkin.Read(data, other, count).AsSpan().SequenceEqual(skin)))
+        if (skin.Any(v => !v.Fits(bones.Length)) || streams.Skip(REMAINING).Any(other => !VertexSkin.Read(data, other, count).AsSpan().SequenceEqual(skin)))
             throw new InvalidDataException("Inconsistent Wii U hero skin.");
 
         return new LyricHeroAsset(bones, skin, parts) { Clips = GlbMotionLibrary.Read(data, extras, rig, bones) };

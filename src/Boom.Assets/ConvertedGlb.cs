@@ -11,6 +11,10 @@ internal static class ConvertedGlb
     private const string BUFFERS = "buffers", VIEWS = "bufferViews", ACCESSORS = "accessors", URI = "uri";
     private const string BUFFER = "buffer", LENGTH = "byteLength", OFFSET = "byteOffset";
     private static readonly string FORMAT = RecipeEnum<AssetFormat>.Name(AssetFormat.Glb);
+    private static readonly Type[] COPY_ERRORS = [typeof(InvalidDataException), typeof(EndOfStreamException), typeof(JsonException),
+        typeof(InvalidOperationException), typeof(KeyNotFoundException), typeof(FormatException)];
+    private static readonly Type[] READ_ERRORS = [typeof(InvalidDataException), typeof(JsonException), typeof(KeyNotFoundException),
+        typeof(InvalidOperationException), typeof(IndexOutOfRangeException), typeof(ArgumentException), typeof(OverflowException), typeof(FormatException)];
 
     public static bool Matches(string id, string format) => format == FORMAT && AssetLink.IsReserved(id);
 
@@ -33,7 +37,7 @@ internal static class ConvertedGlb
             output.Write(chunk);
             return binLength;
         }
-        catch (Exception error) when (error is InvalidDataException or EndOfStreamException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        catch (Exception error) when (COPY_ERRORS.Any(type => type.IsInstanceOfType(error)))
         {
             throw new InvalidDataException($"Invalid GLB {id}: {error.Message}", error);
         }
@@ -51,8 +55,7 @@ internal static class ConvertedGlb
             var length = _ValidateViews(document.RootElement, chunkLength);
             return decode(document.RootElement, binary[..length]);
         }
-        catch (Exception error) when (error is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException
-            or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException)
+        catch (Exception error) when (READ_ERRORS.Any(type => type.IsInstanceOfType(error)))
         {
             throw new InvalidDataException($"Invalid GLB {id}: {error.Message}", error);
         }
@@ -61,13 +64,15 @@ internal static class ConvertedGlb
     private static int _JsonLength(ReadOnlySpan<byte> header, long total)
     {
         var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(header[JSON_LENGTH_AT..]);
-        if (BinaryPrimitives.ReadInt32LittleEndian(header) != MAGIC || BinaryPrimitives.ReadInt32LittleEndian(header[WORD..]) != VERSION
-            || BinaryPrimitives.ReadInt32LittleEndian(header[TOTAL_AT..]) != total || BinaryPrimitives.ReadInt32LittleEndian(header[JSON_TAG_AT..]) != JSON
-            || jsonLength < START || jsonLength % WORD != START || jsonLength > total - HEADER - CHUNK_HEADER)
+        if (!_Header(header, total) || jsonLength < START || jsonLength % WORD != START || jsonLength > total - HEADER - CHUNK_HEADER)
             throw new InvalidDataException("Invalid GLB header or JSON chunk length.");
 
         return jsonLength;
     }
+
+    private static bool _Header(ReadOnlySpan<byte> header, long total) =>
+        BinaryPrimitives.ReadInt32LittleEndian(header) == MAGIC && BinaryPrimitives.ReadInt32LittleEndian(header[WORD..]) == VERSION
+        && BinaryPrimitives.ReadInt32LittleEndian(header[TOTAL_AT..]) == total && BinaryPrimitives.ReadInt32LittleEndian(header[JSON_TAG_AT..]) == JSON;
 
     private static int _BinLength(ReadOnlySpan<byte> chunk, long expected)
     {

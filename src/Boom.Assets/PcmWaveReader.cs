@@ -66,9 +66,7 @@ public static class PcmWaveReader
             return null;
         }
 
-        if (chunk.Length != SAMPLER_HEADER + SAMPLER_SIZE || !chunk.StartsWith(SAMPLER) || _Word(chunk, CHUNK_SIZE) != SAMPLER_SIZE
-            || _Word(chunk, LOOP_COUNT) != SINGLE_LOOP || _Word(chunk, EXTRA_BYTES) != NO_EXTRA_DATA || _Word(chunk, TYPE) != FORWARD
-            || _Word(chunk, FRACTION) != WHOLE_FRAME || _Word(chunk, PLAY_COUNT) != INFINITE)
+        if (chunk.Length != SAMPLER_HEADER + SAMPLER_SIZE || !chunk.StartsWith(SAMPLER) || !_OneLoop(chunk) || !_Forever(chunk))
             throw new InvalidDataException("Expected one forward infinite sampler loop.");
 
         var start = _Word(chunk, START);
@@ -78,6 +76,12 @@ public static class PcmWaveReader
 
         return new((int)start, (int)end + END_OFFSET);
     }
+
+    private static bool _OneLoop(ReadOnlySpan<byte> chunk) =>
+        _Word(chunk, CHUNK_SIZE) == SAMPLER_SIZE && _Word(chunk, LOOP_COUNT) == SINGLE_LOOP && _Word(chunk, EXTRA_BYTES) == NO_EXTRA_DATA;
+
+    private static bool _Forever(ReadOnlySpan<byte> chunk) =>
+        _Word(chunk, TYPE) == FORWARD && _Word(chunk, FRACTION) == WHOLE_FRAME && _Word(chunk, PLAY_COUNT) == INFINITE;
 
     private static uint _Word(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
     private static ushort _Short(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(bytes[offset..]);

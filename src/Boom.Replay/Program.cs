@@ -4,6 +4,8 @@ using Boom.Remake.Replays;
 
 const string CHASE = "run-chase", STORY = "run-chase-story", RINGS = "--rings", ARENA = "run-arena";
 const int SUCCESS = 0, FAILURE = 1;
+Type[] expected = [typeof(IOException), typeof(UnauthorizedAccessException), typeof(InvalidDataException), typeof(JsonException),
+    typeof(ArgumentException), typeof(OverflowException)];
 
 try
 {
@@ -34,7 +36,7 @@ try
             return FAILURE;
     }
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException or OverflowException)
+catch (Exception ex) when (expected.Any(type => type.IsInstanceOfType(ex)))
 {
     Console.Error.WriteLine(ex.Message);
     return FAILURE;

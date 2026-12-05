@@ -22,13 +22,15 @@ public static class CryOpeningImporter
         if (intros is not [var intro])
             throw new InvalidDataException("Expected one opening movie linked to the player spawn.");
 
-        var roads = graphs.SelectMany(edges => edges).Where(edge => CryFlowGraph.Kind(edge.From) == TRIGGER && edge.Out == ENTER
-            && CryFlowGraph.Kind(edge.To) == PLAYER_ROAD && edge.In == ENABLE && scene.Find((string?)edge.From.Attribute(GUID)) is {} entity
+        var roads = graphs.SelectMany(edges => edges).Where(edge => _RoadSwitch(edge) && scene.Find((string?)edge.From.Attribute(GUID)) is {} entity
             && scene.Gate(entity)?.Contains(intro.Destination) == true).Select(edge => (string?)edge.To.Element(INPUTS)?.Attribute(ROAD))
             .OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
         return roads is [var road] ? new(intro.Movie, intro.Music, road, intro.Destination)
             : throw new InvalidDataException("Expected one chase road at the movie destination.");
     }
+
+    private static bool _RoadSwitch(CryFlowEdge edge) => CryFlowGraph.Kind(edge.From) == TRIGGER && edge.Out == ENTER
+        && CryFlowGraph.Kind(edge.To) == PLAYER_ROAD && edge.In == ENABLE;
 
     private static Intro? _Intro(CryFlowEdge[] edges, CryMissionScene scene, HashSet<string> triggers)
     {

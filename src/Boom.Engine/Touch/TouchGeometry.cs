@@ -6,8 +6,9 @@ public readonly record struct TouchRect(float Left, float Top, float Width, floa
 {
     private const float ZERO = 0f;
 
-    public bool Contains(TouchPoint point) => Width > ZERO && Height > ZERO
-        && point.X >= Left && point.X <= Left + Width && point.Y >= Top && point.Y <= Top + Height;
+    public bool Contains(TouchPoint point) => _Spans(Left, Width, point.X) && _Spans(Top, Height, point.Y);
+
+    private static bool _Spans(float start, float length, float value) => length > ZERO && value >= start && value <= start + length;
 }
 
 public readonly record struct TouchCircle(TouchPoint Center, float Radius)

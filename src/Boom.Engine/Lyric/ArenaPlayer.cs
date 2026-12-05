@@ -44,7 +44,8 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
         move /= Math.Max(FULL, move.Length());
         var hero = input.NextHero ? (LyricHero)(((int)Hero + NEXT) % HEROES) : Hero;
         var amy = hero == LyricHero.Amy;
-        var airJump = input.Jump && !Grounded && (!AirJumpUsed || amy && !TripleJumpUsed) && !Slamming;
+        var spareJump = !AirJumpUsed || amy && !TripleJumpUsed;
+        var airJump = input.Jump && !Grounded && spareJump && !Slamming;
         var launch = input.Jump && Grounded
             ? JUMP_SPEED
             : airJump

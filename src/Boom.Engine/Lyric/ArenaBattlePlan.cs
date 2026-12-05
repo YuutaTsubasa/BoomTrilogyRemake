@@ -14,10 +14,8 @@ public sealed class ArenaBattlePlan
 
     public ArenaBattlePlan(ArenaSpawnPlan opening, ArenaSpawnPlan reinforcements, int movieDelay, string movie, string music, int inputLockTicks = ZERO)
     {
-        if (opening == null || reinforcements == null || opening.Enemies.Any(enemy => enemy.ActivationTick <= ZERO)
-            || reinforcements.Enemies.Any(enemy => enemy.ActivationTick != ZERO)
-            || opening.Enemies.Select(enemy => enemy.Id.Controller).Intersect(reinforcements.Enemies.Select(enemy => enemy.Id.Controller)).Any()
-            || movieDelay <= ZERO || inputLockTicks < ZERO || string.IsNullOrWhiteSpace(movie) || string.IsNullOrWhiteSpace(music))
+        if (!_Waves(opening, reinforcements) || movieDelay <= ZERO || inputLockTicks < ZERO
+            || string.IsNullOrWhiteSpace(movie) || string.IsNullOrWhiteSpace(music))
             throw new InvalidDataException("Invalid opening battle plan.");
 
         Opening = opening;
@@ -32,4 +30,8 @@ public sealed class ArenaBattlePlan
         ?? throw new InvalidDataException("Missing opening battle plan.");
 
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+
+    private static bool _Waves(ArenaSpawnPlan? opening, ArenaSpawnPlan? reinforcements) => opening != null && reinforcements != null
+        && opening.Enemies.All(enemy => enemy.ActivationTick > ZERO) && reinforcements.Enemies.All(enemy => enemy.ActivationTick == ZERO)
+        && !opening.Enemies.Select(enemy => enemy.Id.Controller).Intersect(reinforcements.Enemies.Select(enemy => enemy.Id.Controller)).Any();
 }

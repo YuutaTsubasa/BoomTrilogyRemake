@@ -16,14 +16,18 @@ public static class ArenaTerrainCook
     private const float MARGIN = .34f;
     private static readonly JsonSerializerOptions JSON = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, RespectRequiredConstructorParameters = true };
 
+    private static bool _Named(Recipe recipe) =>
+        !string.IsNullOrWhiteSpace(recipe.Level) && RecipePath.IsFileName(recipe.Level) && !string.IsNullOrWhiteSpace(recipe.PrecedingMovie);
+
+    private static bool _Listed(ImmutableArray<string> entities) => !entities.IsDefault && !entities.Any(string.IsNullOrWhiteSpace)
+        && entities.Distinct(StringComparer.Ordinal).Count() == entities.Length;
+
     public static ArenaTerrain Read(string source, Stream recipeFile) => Read(new ArenaCookSource(source), recipeFile);
 
     internal static ArenaTerrain Read(ArenaCookSource source, Stream recipeFile)
     {
         var recipe = JsonSerializer.Deserialize<Recipe>(recipeFile, JSON);
-        if (string.IsNullOrWhiteSpace(recipe.Level) || !RecipePath.IsFileName(recipe.Level) || string.IsNullOrWhiteSpace(recipe.PrecedingMovie)
-            || !float.IsFinite(recipe.HorizontalRadius) || recipe.HorizontalRadius <= FIRST || recipe.StaticEntities.IsDefault
-            || recipe.StaticEntities.Any(string.IsNullOrWhiteSpace) || recipe.StaticEntities.Distinct(StringComparer.Ordinal).Count() != recipe.StaticEntities.Length)
+        if (!_Named(recipe) || !float.IsFinite(recipe.HorizontalRadius) || recipe.HorizontalRadius <= FIRST || !_Listed(recipe.StaticEntities))
             throw new InvalidDataException("Invalid opening arena terrain recipe.");
 
         var prefix = LEVELS + recipe.Level + SEPARATOR;

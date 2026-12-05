@@ -146,6 +146,8 @@ YTS0019 要求區塊陳述式（`if`／`else`、`switch`、`try`、`using`、`lo
 
 YTS0020 限制控制流程最多巢狀三層，對應 Sonar 的 S134。計入 `if`、`switch`、`try`、`using` 區塊、`lock`、`checked`／`unchecked` 和迴圈；`else if` 與緊接的第二個 `using` 不另加一層，lambda 和區域函式從零重算。第四層的陳述式報錯，改法是把內層移到自己的方法。
 
+YTS0021 限制一個運算式裡的條件運算子最多四個，定義照 Sonar 的 S1067：計入 `&&`、`||`、`?:`、`??=` 和模式的 `and`、`or`；`??`、比較、算術與位元運算、括號、`!`、`not` 只是穿過、不計數；遇到呼叫、`is`、lambda 等其他節點就從那裡重新算。`Equals` 方法不檢查。超過時把一段條件抽成名稱有意義的方法或區域變數。
+
 除了 YTS 規則，所有專案也載入 [IDisposableAnalyzers](https://github.com/DotNetAnalyzers/IDisposableAnalyzers)（MIT，版本固定在 `Directory.Build.props` 的 `IDisposableAnalyzersVersion`），檢查沒有釋放或重複釋放的 `IDisposable`。誤報用 `[SuppressMessage(…, Justification = "…")]` 寫明原因，不整條關掉。`JsonElement.EnumerateArray()` 接 LINQ 時改用 `Items()`，它會釋放列舉器並回傳陣列。
 
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
@@ -164,6 +166,7 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0017 | | 巢狀條件運算式的換行與縮排 |
 | YTS0019 | | 區塊結束後空一行 |
 | YTS0020 | | 控制流程巢狀最多三層 |
+| YTS0021 | | 一個運算式最多四個條件運算子 |
 
 ### 烘焙 Wii U 角色
 

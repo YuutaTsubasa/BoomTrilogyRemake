@@ -7,6 +7,7 @@ namespace Boom.Remake.Assets;
 internal static class LevelExitCommand
 {
     public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival", COOK = "cook-lyric-level", LINKED = "cook-lyric-level-link", ROAM = "check-lyric-level", WORLD = "check-lyric-world";
+    public static readonly string[] COMMANDS = [EXITS, ARRIVAL, COOK, LINKED, ROAM, WORLD];
     private const int FIRST_FRAME = 0;
     private const string SPACE = " ", NONE = "-", MISSING = "No checkpoint with that save point number.";
 

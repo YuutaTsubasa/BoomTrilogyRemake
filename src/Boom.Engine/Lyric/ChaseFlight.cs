@@ -13,8 +13,7 @@ public sealed class ChaseFlight
 
     public ChaseFlight(Vector3 start, Vector3 target, float speed, float duration)
     {
-        if (!_Finite(start) || !_Finite(target) || !float.IsFinite(speed) || speed <= FIRST
-            || !float.IsFinite(duration) || duration < FIRST)
+        if (!Finite.Points(start, target) || !(float.IsFinite(speed) && speed > FIRST) || !(float.IsFinite(duration) && duration >= FIRST))
             throw new ArgumentException("A chase flight requires finite endpoints, positive speed and nonnegative duration.");
 
         _start = start;
@@ -36,6 +35,4 @@ public sealed class ChaseFlight
         var time = frame * STEP;
         return _start + _velocity * time - Vector3.UnitZ * (GRAVITY * HALF * time * ((frame - NEXT) * STEP));
     }
-
-    private static bool _Finite(Vector3 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
 }

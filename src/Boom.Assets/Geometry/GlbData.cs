@@ -38,13 +38,17 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
         var bytes = View(view);
         if (accessor.GetProperty(ACCESSOR_TYPE).GetString() != type || accessor.GetProperty(COMPONENT).GetInt32() != component
             || accessor.GetProperty(COUNT).GetInt32() != count || bytes.Length != checked(count * Unsafe.SizeOf<T>())
-            || accessor.TryGetProperty(OFFSET, out var offset) && offset.GetInt32() != START
-            || accessor.TryGetProperty(NORMALIZED, out var normalized) && normalized.GetBoolean()
-            || accessor.TryGetProperty(SPARSE, out _) || _views[view].TryGetProperty(STRIDE, out _))
+            || !_Tight(accessor, _views[view]))
             throw new InvalidDataException("Unsupported packed GLB accessor.");
 
         return bytes;
     }
+
+    private static bool _Tight(JsonElement accessor, JsonElement view) => _Plain(accessor) && !view.TryGetProperty(STRIDE, out _);
+
+    private static bool _Plain(JsonElement accessor) =>
+        (!accessor.TryGetProperty(OFFSET, out var offset) || offset.GetInt32() == START)
+        && (!accessor.TryGetProperty(NORMALIZED, out var normalized) || !normalized.GetBoolean()) && !accessor.TryGetProperty(SPARSE, out _);
 
     public int[] Indices(JsonElement index, int count, int vertices)
     {

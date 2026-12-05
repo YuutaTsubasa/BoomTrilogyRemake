@@ -17,8 +17,8 @@ public sealed class RoadPath
     {
         ArgumentNullException.ThrowIfNull(controls);
         var points = controls.ToArray();
-        if (points.Length < MIN_STEPS || points.Any(p => !_Finite(p.Position) || !_Finite(p.Incoming)
-            || !_Finite(p.Outgoing) || !float.IsFinite(p.BankDegrees)))
+        if (points.Length < MIN_STEPS || points.Any(p => !Finite.Point(p.Position) || !Finite.Point(p.Incoming)
+            || !Finite.Point(p.Outgoing) || !float.IsFinite(p.BankDegrees)))
             throw new ArgumentException("A road requires at least two finite control points.", nameof(controls));
 
         var right = Vector3.UnitX;
@@ -91,7 +91,7 @@ public sealed class RoadPath
 
     public float NearestDistance(Vector3 feet)
     {
-        if (!_Finite(feet))
+        if (!Finite.Point(feet))
             throw new ArgumentOutOfRangeException(nameof(feet));
 
         return _samples.MinBy(sample => Vector3.DistanceSquared(sample.Position, feet)).Distance;
@@ -99,6 +99,4 @@ public sealed class RoadPath
 
     private static RoadFrame _Frame(Vector3 position, Quaternion rotation) => new(position,
         Vector3.Transform(Vector3.UnitY, rotation), Vector3.Transform(Vector3.UnitZ, rotation));
-
-    private static bool _Finite(Vector3 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
 }

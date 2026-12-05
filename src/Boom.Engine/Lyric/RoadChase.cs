@@ -56,9 +56,12 @@ public sealed class RoadChase : Simulation<ChaseRide, ChaseInput>
 
     private static void _Validate(RoadDefinition road, ChaseRide state)
     {
-        if (state.Road != road.Name || !float.IsFinite(state.Distance) || state.Distance < REST || state.Distance > road.Path.Length
-            || !float.IsFinite(state.Lane) || Math.Abs(state.Lane) > road.HalfWidth || !float.IsFinite(state.Lift)
-            || state.Lift < REST || !float.IsFinite(state.LiftSpeed) || state.Lift == REST && state.LiftSpeed != REST)
+        if (state.Road != road.Name || !_Within(state.Distance, road.Path.Length) || !_Within(Math.Abs(state.Lane), road.HalfWidth)
+            || !_Within(state.Lift, float.MaxValue) || !_Settled(state))
             throw new ArgumentException("Invalid chase state for this road.", nameof(state));
     }
+
+    private static bool _Within(float value, float limit) => float.IsFinite(value) && value >= REST && value <= limit;
+
+    private static bool _Settled(ChaseRide state) => float.IsFinite(state.LiftSpeed) && (state.Lift > REST || state.LiftSpeed == REST);
 }

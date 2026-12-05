@@ -77,7 +77,7 @@ return args switch
     [LevelExitCommand.COOK, var archive, var recipe] => Report(recipe, () => LevelExitCommand.Cook(archive, recipe)),
     [LevelExitCommand.ROAM, var stage, var savepoint, var frames] => Report(stage, () => LevelExitCommand.Roam(stage, savepoint, frames)),
     [LevelExitCommand.WORLD, var directory] => Report(directory, () => LevelExitCommand.World(directory)),
-    [LevelExitCommand.EXITS or LevelExitCommand.ARRIVAL or LevelExitCommand.COOK or LevelExitCommand.LINKED or LevelExitCommand.ROAM or LevelExitCommand.WORLD, ..] => LevelExitCommand.Usage(),
+    [var level, ..] when LevelExitCommand.COMMANDS.Contains(level) => LevelExitCommand.Usage(),
     [PACK, var directory, var output] => Pack(directory, output, null),
     [PACK, var directory, var output, var manifest] => Pack(directory, output, manifest),
     [INSPECT_WUX, var image, var keyFile] => Report(image, () => InspectWux(image, keyFile)),

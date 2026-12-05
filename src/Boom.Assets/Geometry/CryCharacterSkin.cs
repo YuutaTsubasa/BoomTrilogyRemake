@@ -10,7 +10,7 @@ public readonly record struct CryCharacterSkin(Bone[] Bones, VertexSkin[] Vertic
     private const int PREFIX = 32, BONE_BYTES = 584, BIND = 264, NAME = 312, NAME_BYTES = 256, PARENT = 572;
     private const int VERTEX_BYTES = 64, JOINTS = 36, WEIGHTS = 44, WORD = sizeof(float), HALF = sizeof(ushort);
     private const int ZERO = 0, FIRST = 0, Y = 1, Z = 2, W = 3, COLUMNS = 4, ROOT = -1;
-    private const float UNIT = 1f, WEIGHT_TOLERANCE = 0.01f;
+    private const float UNIT = 1f;
     private const byte TERMINATOR = 0;
 
     public static CryCharacterSkin Read(ReadOnlyMemory<byte> descriptors, ReadOnlyMemory<byte> vertices, ReadOnlyMemory<byte> map)
@@ -45,8 +45,7 @@ public readonly record struct CryCharacterSkin(Bone[] Bones, VertexSkin[] Vertic
             int Joint(int component) => BinaryPrimitives.ReadUInt16BigEndian(vertices.Span[(start + JOINTS + component * HALF)..]);
             float Weight(int component) => BinaryPrimitives.ReadSingleBigEndian(vertices.Span[(start + WEIGHTS + component * WORD)..]);
             var skin = new VertexSkin(Joint(FIRST), Joint(Y), Joint(Z), Joint(W), new(Weight(FIRST), Weight(Y), Weight(Z), Weight(W)));
-            if (skin.A >= bones.Length || skin.B >= bones.Length || skin.C >= bones.Length || skin.D >= bones.Length
-                || Vector4.Min(skin.Weights, Vector4.Zero) != Vector4.Zero || !(MathF.Abs(Vector4.Dot(skin.Weights, Vector4.One) - UNIT) <= WEIGHT_TOLERANCE))
+            if (!skin.Fits(bones.Length))
                 throw new InvalidDataException("Invalid Wii U character skin weights.");
 
             return skin;

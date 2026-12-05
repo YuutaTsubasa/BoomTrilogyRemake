@@ -13,7 +13,7 @@ public sealed class ChaseLaunchPad : ChaseTrigger
     public ChaseLaunchPad(Vector3 position, Vector3 axisX, Vector3 axisY, Vector3 axisZ, Vector3 min, Vector3 max,
         Vector3 target, float speed, float duration) : base(position, axisX, axisY, axisZ, min, max)
     {
-        if (!Finite(target) || !float.IsFinite(speed) || speed <= REST || !float.IsFinite(duration) || duration < REST)
+        if (!Finite.Point(target) || !float.IsFinite(speed) || speed <= REST || !float.IsFinite(duration) || duration < REST)
             throw new InvalidDataException("Invalid chase launch target or flight speed.");
 
         Target = target;

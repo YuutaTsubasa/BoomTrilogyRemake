@@ -17,8 +17,8 @@ public sealed class ChaseFilmCue
         ArgumentException.ThrowIfNullOrWhiteSpace(movie);
         ArgumentNullException.ThrowIfNull(trigger);
         ArgumentOutOfRangeException.ThrowIfNegative(delayTicks);
-        if (arrival is {} landing && (string.IsNullOrWhiteSpace(landing.Hero) || !float.IsFinite(landing.Position.X)
-            || !float.IsFinite(landing.Position.Y) || !float.IsFinite(landing.Position.Z) || !float.IsFinite(landing.Heading) || landing.DelayTicks < NEXT_TICK))
+        if (arrival is {} landing && (string.IsNullOrWhiteSpace(landing.Hero) || !Finite.Point(landing.Position) || !float.IsFinite(landing.Heading)
+            || landing.DelayTicks < NEXT_TICK))
             throw new InvalidDataException("Invalid chase arrival.");
 
         Movie = movie;

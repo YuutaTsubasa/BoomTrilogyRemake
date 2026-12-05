@@ -16,14 +16,16 @@ public sealed class ArenaSpawnPlan
 
     public ArenaSpawnPlan(ImmutableArray<ArenaSpawn> enemies)
     {
-        if (enemies.IsDefaultOrEmpty || enemies.Any(spawn => string.IsNullOrWhiteSpace(spawn.Kind)
-            || !float.IsFinite(spawn.Position.X) || !float.IsFinite(spawn.Position.Y) || !float.IsFinite(spawn.Position.Z)
-            || !float.IsFinite(spawn.Heading) || spawn.Id.Index < NONE || spawn.Wave < NONE || spawn.ActivationTick < NONE || spawn.DelayTicks < NONE)
+        if (enemies.IsDefaultOrEmpty || !enemies.All(_Placed) || !enemies.All(_Counted)
             || enemies.Select(spawn => spawn.Id).Distinct().Count() != enemies.Length)
             throw new InvalidDataException("Invalid or duplicate opening arena spawns.");
 
         Enemies = enemies;
     }
+
+    private static bool _Placed(ArenaSpawn spawn) => !string.IsNullOrWhiteSpace(spawn.Kind) && Finite.Point(spawn.Position) && float.IsFinite(spawn.Heading);
+
+    private static bool _Counted(ArenaSpawn spawn) => spawn.Id.Index >= NONE && spawn.Wave >= NONE && spawn.ActivationTick >= NONE && spawn.DelayTicks >= NONE;
 
     public IEnumerable<ArenaSpawn> Activate(int elapsedTicks) => Enemies.Where(spawn => spawn.ActivationTick == elapsedTicks);
 

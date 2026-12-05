@@ -33,8 +33,8 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
         var field = bytes.Slice(NAME, NAME_BYTES);
         var end = field.IndexOf(NAME_TERMINATOR);
         var name = Encoding.ASCII.GetString(end == NOT_FOUND ? field : field[..end]);
-        var hidden = write == NO_WRITE || write == VOLUME_WRITE && (name.Contains(INVISIBLE, StringComparison.OrdinalIgnoreCase)
-            || name.Contains(MISSPELLED_INVISIBLE, StringComparison.OrdinalIgnoreCase)) || diffuse == NO_TEXTURE && name.EndsWith(NODES, StringComparison.OrdinalIgnoreCase);
+        var invisible = name.Contains(INVISIBLE, StringComparison.OrdinalIgnoreCase) || name.Contains(MISSPELLED_INVISIBLE, StringComparison.OrdinalIgnoreCase);
+        var hidden = write == NO_WRITE || write == VOLUME_WRITE && invisible || diffuse == NO_TEXTURE && name.EndsWith(NODES, StringComparison.OrdinalIgnoreCase);
         var tint = new Vector4(bytes[RED], bytes[GREEN], bytes[BLUE], bytes[ALPHA]) / byte.MaxValue;
         return new(id, diffuse, tint, hidden, BitHelper.GetBit(flags, LIGHTING_BIT), bytes[BLEND], bytes[CULL]);
     }

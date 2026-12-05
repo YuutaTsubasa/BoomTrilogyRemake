@@ -18,11 +18,14 @@ public readonly record struct LevelStage(int Version, string Level, ArenaTerrain
     public static LevelStage Read(Stream input)
     {
         var stage = JsonSerializer.Deserialize<LevelStage>(input, RoadDefinition.JSON);
-        if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Level) || stage.Terrain == null || stage.Rings == null || stage.Exits.IsDefault || stage.Arrivals.IsDefaultOrEmpty)
+        if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Level) || !_Complete(stage))
             throw new InvalidDataException("Invalid Wii U level stage or unsupported version.");
 
         return stage;
     }
+
+    private static bool _Complete(LevelStage stage) =>
+        stage.Terrain != null && stage.Rings != null && !stage.Exits.IsDefault && !stage.Arrivals.IsDefaultOrEmpty;
 
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 

@@ -7,6 +7,12 @@ public readonly record struct VertexSkin(int A, int B, int C, int D, Vector4 Wei
 {
     private readonly record struct JointSet(ushort A, ushort B, ushort C, ushort D);
     private const string JOINTS = "JOINTS_0", WEIGHTS = "WEIGHTS_0", VEC4 = "VEC4";
+    private const float UNIT = 1f, WEIGHT_TOLERANCE = 0.01f;
+
+    public bool Fits(int bones) => _Joins(bones) && Vector4.Min(Weights, Vector4.Zero) == Vector4.Zero
+        && MathF.Abs(Vector4.Dot(Weights, Vector4.One) - UNIT) <= WEIGHT_TOLERANCE;
+
+    private bool _Joins(int bones) => A < bones && B < bones && C < bones && D < bones;
 
     public Vector3 Apply(Vector3 position, Matrix4x4[] pose) =>
         Vector3.Transform(position, pose[A]) * Weights.X + Vector3.Transform(position, pose[B]) * Weights.Y

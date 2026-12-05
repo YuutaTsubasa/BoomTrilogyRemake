@@ -40,8 +40,10 @@ public readonly record struct HandheldTextureScroll
     private static HandheldTextureScroll _Add(HandheldTextureScroll motion, ReadOnlyMemory<byte> payload)
     {
         var bytes = payload.Span;
-        if (bytes.Length != CHANNEL_BYTES || bytes[VERSION_OFFSET] != VERSION || bytes[MODE] != BASIC || bytes[FLAGS] != BASIC
-            || Number(DELAY_MIN) != NO_TIMER || Number(DELAY_MAX) != NO_TIMER || Number(PLAY_TIME) != NO_TIMER)
+        if (bytes.Length != CHANNEL_BYTES || bytes[VERSION_OFFSET] != VERSION || bytes[MODE] != BASIC || bytes[FLAGS] != BASIC)
+            return motion;
+
+        if (Number(DELAY_MIN) != NO_TIMER || Number(DELAY_MAX) != NO_TIMER || Number(PLAY_TIME) != NO_TIMER)
             return motion;
 
         var axis = new Axis(Number(SPEED), Number(LIMIT), Number(STEPS));

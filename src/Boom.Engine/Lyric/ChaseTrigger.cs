@@ -17,8 +17,7 @@ public class ChaseTrigger
     {
         var axes = new Matrix4x4(axisX.X, axisX.Y, axisX.Z, REST, axisY.X, axisY.Y, axisY.Z, REST,
             axisZ.X, axisZ.Y, axisZ.Z, REST, REST, REST, REST, AFFINE_W);
-        if (!Matrix4x4.Invert(axes, out _inverse) || !Finite(position) || !Finite(axisX) || !Finite(axisY) || !Finite(axisZ)
-            || !Finite(min) || !Finite(max) || Vector3.Min(min, max) != min)
+        if (!Matrix4x4.Invert(axes, out _inverse) || !Finite.Points(position, axisX, axisY, axisZ, min, max) || Vector3.Min(min, max) != min)
             throw new InvalidDataException("Invalid chase trigger bounds or transform.");
 
         Position = position;
@@ -34,6 +33,4 @@ public class ChaseTrigger
         var local = Vector3.TransformNormal(feet - Position, _inverse);
         return local == Vector3.Clamp(local, Min, Max);
     }
-
-    protected static bool Finite(Vector3 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
 }

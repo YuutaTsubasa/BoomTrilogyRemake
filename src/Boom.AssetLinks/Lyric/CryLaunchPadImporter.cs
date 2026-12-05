@@ -17,9 +17,7 @@ public static class CryLaunchPadImporter
     {
         var scene = new CryMissionScene(CryMissionDocument.Read(mission));
         var matches = scene.Entities.Where(entity => (string?)entity.Attribute(CLASS) == ROAD_PAD && (string?)entity.Attribute(NAME) == name).ToArray();
-        if (matches is not [var entity] || entity.Element(PROPERTIES) is not {} props
-            || (string?)props.Attribute(ACTIVE) == OFF || (string?)props.Attribute(HIT) != ON
-            || (string?)props.Attribute(FORCED) != ON || (string?)props.Attribute(ARCH) != ON || (string?)props.Attribute(INTERRUPT) == ON)
+        if (matches is not [var entity] || entity.Element(PROPERTIES) is not {} props || !_ForcedArc(props))
             throw new InvalidDataException($"Expected one active, forced, uninterrupted arc launch named {name}.");
 
         var link = entity.Element(LINKS)?.Element(LINK);
@@ -36,4 +34,7 @@ public static class CryLaunchPadImporter
 
     private static Vector3 _Bound(XElement area, string key) => area.Attribute(key) is {} value
         ? CryCoordinates.Vector(value.Value) : throw new InvalidDataException($"Launch area is missing {key}.");
+
+    private static bool _ForcedArc(XElement props) => (string?)props.Attribute(ACTIVE) != OFF && (string?)props.Attribute(HIT) == ON
+        && (string?)props.Attribute(FORCED) == ON && (string?)props.Attribute(ARCH) == ON && (string?)props.Attribute(INTERRUPT) != ON;
 }

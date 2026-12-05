@@ -217,6 +217,28 @@ internal static class LintExamples
             [System.Diagnostics.CodeAnalysis.SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP004", Justification = "The process exits next.")]
             public static long Run(string path) => System.IO.File.OpenRead(path).Length;
             """, null),
+        ("CrowdedCondition", "public bool Run(bool a, bool b, bool c, bool d, bool e, bool f) => a && b || c && d || e && f;", "YTS0021"),
+        ("CrowdedPattern", """
+            public enum Kind { A, B, C, D, E, F }
+            public bool Run(Kind kind) => kind is Kind.A or Kind.B or Kind.C or Kind.D or Kind.E or Kind.F;
+            """, "YTS0021"),
+        ("FourConditions", """
+            const int LOW = 1;
+            public bool Run(bool a, bool b, int x, string? s) => a && b || x > LOW && (s ?? string.Empty).Length > LOW ? a : b;
+            """, null),
+        ("NamedConditions", """
+            public bool Run(bool a, bool b, bool c) => _Both(a, b) && _Both(b, c) && _Both(a, c);
+            private static bool _Both(bool x, bool y) => x && y;
+            """, null),
+        ("EqualsMethod", """
+            public int A { get; init; }
+            public int B { get; init; }
+            public int C { get; init; }
+            public int D { get; init; }
+            public override bool Equals(object? other) =>
+                other is EqualsMethod item && item.A == A && item.B == B && item.C == C && item.D == D && item.GetType() == GetType();
+            public override int GetHashCode() => A;
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)

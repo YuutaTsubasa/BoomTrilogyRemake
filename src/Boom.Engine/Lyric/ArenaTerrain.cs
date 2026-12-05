@@ -42,7 +42,10 @@ public sealed class ArenaTerrain : IArenaPlayerTerrain
         }
 
         private static bool _Inside(Vector3 min, Vector3 max, Vector3 feet, float floor, float ceiling) =>
-            feet.X >= min.X && feet.X <= max.X && feet.Y >= min.Y && feet.Y <= max.Y && min.Z <= ceiling && max.Z >= floor;
+            _Over(min, max, feet) && min.Z <= ceiling && max.Z >= floor;
+
+        private static bool _Over(Vector3 min, Vector3 max, Vector3 feet) =>
+            feet.X >= min.X && feet.X <= max.X && feet.Y >= min.Y && feet.Y <= max.Y;
     }
 
     private const float ENEMY_HEIGHT = 1.45f, ZERO = 0f;

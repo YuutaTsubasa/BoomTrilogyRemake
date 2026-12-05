@@ -37,9 +37,7 @@ public static class CryArenaImporter
     {
         var delay = timer.Element(INPUTS)?.Attribute(SECONDS) is {} seconds ? CryCoordinates.Number(seconds.Value) : NO_DELAY;
         var activation = Math.Max(FIRST_TICK, checked((int)MathF.Ceiling(delay * RoadChase.HERTZ)));
-        var gates = edges.Where(edge => edge.From == timer && edge.Out == OUT && CryFlowGraph.Kind(edge.To) == ANY
-            && edge.In.StartsWith(IN, StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(edge.In.AsSpan(IN.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index >= FIRST_GATE)
+        var gates = edges.Where(edge => edge.From == timer && edge.Out == OUT && CryFlowGraph.Kind(edge.To) == ANY && _GateInput(edge.In))
             .Select(edge => edge.To).ToHashSet();
         var groups = edges.Where(edge => gates.Contains(edge.From) && edge.Out.Equals(OUT, StringComparison.OrdinalIgnoreCase)
             && edge.In == ACTIVATE && CryFlowGraph.Kind(edge.To) == CONTROLLER)
@@ -82,4 +80,7 @@ public static class CryArenaImporter
         return int.TryParse(raw.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
             ? value : throw new InvalidDataException($"Invalid arena integer in {key}.");
     }
+
+    private static bool _GateInput(string port) => port.StartsWith(IN, StringComparison.OrdinalIgnoreCase)
+        && int.TryParse(port.AsSpan(IN.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index >= FIRST_GATE;
 }

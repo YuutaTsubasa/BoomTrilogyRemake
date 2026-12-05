@@ -53,8 +53,9 @@ internal static class OpeningPlayCheck
             spawned.UnionWith(result.Events.Spawned.Select(enemy => enemy.Id));
             return result.Events.Movie != null;
         });
-        if (!completed || run.Movie != END || fight.Tick != route.Ticks || !fight.Enemies.IsEmpty || fight.Rings != EXIT_RINGS
-            || spawned.Count != SPAWNS || Vector3.Distance(run.Feet, route.Feet) > POSITION_TOLERANCE || session.CheckpointNumber != ARENA_CHECKPOINT)
+        var won = fight.Tick == route.Ticks && fight.Enemies.IsEmpty && fight.Rings == EXIT_RINGS;
+        var arrived = Vector3.Distance(run.Feet, route.Feet) <= POSITION_TOLERANCE && session.CheckpointNumber == ARENA_CHECKPOINT;
+        if (!completed || run.Movie != END || !won || spawned.Count != SPAWNS || !arrived)
             throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {run.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {run.Movie}, checkpoint {session.CheckpointNumber}.");
 
         run.FinishMovie();

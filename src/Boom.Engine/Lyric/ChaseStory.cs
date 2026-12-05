@@ -26,16 +26,21 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
         _course = course;
         _rings = rings;
         _films = films.ToImmutableDictionary(cue => cue.Movie, StringComparer.Ordinal);
-        if (_films.ContainsKey(opening.Movie) || State.Tick < START || State.Played.IsDefault || State.Scheduled == null || State.Rings == null
-            || State.Movie != null && State.Movie != opening.Movie && !_films.ContainsKey(State.Movie)
-            || State.Played.Any(name => !_films.ContainsKey(name))
-            || State.Scheduled.Any(pair => !_films.ContainsKey(pair.Key) || State.Played.Contains(pair.Key))
-            || State.ExitMovie != null && (!_films.TryGetValue(State.ExitMovie, out var exit) || exit.Arrival == null)
-            || State.Arrived && State.ExitMovie == null)
+        if (_films.ContainsKey(opening.Movie) || !_Recorded(State) || !_Known(State, opening.Movie) || !_Leaving(State))
             throw new InvalidDataException("Invalid opening story state or movie set.");
 
         _ = course.FeetAt(State.Rider);
     }
+
+    private static bool _Recorded(ChaseStoryState state) =>
+        state.Tick >= START && !state.Played.IsDefault && state.Scheduled != null && state.Rings != null;
+
+    private bool _Known(ChaseStoryState state, string opening) =>
+        (state.Movie == null || state.Movie == opening || _films.ContainsKey(state.Movie)) && state.Played.All(_films.ContainsKey)
+        && state.Scheduled.All(pair => _films.ContainsKey(pair.Key) && !state.Played.Contains(pair.Key));
+
+    private bool _Leaving(ChaseStoryState state) =>
+        (state.ExitMovie == null || _films.TryGetValue(state.ExitMovie, out var exit) && exit.Arrival != null) && (!state.Arrived || state.ExitMovie != null);
 
     public bool FinishMovie(string movie)
     {

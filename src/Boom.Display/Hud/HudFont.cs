@@ -23,18 +23,22 @@ public sealed unsafe class HudFont
 
     public HudFont(HudFontMetrics metrics, int width, int height, byte[] rgba)
     {
-        if (metrics.Em <= EMPTY || metrics.Cell <= OVERHANG || metrics.Columns <= EMPTY || string.IsNullOrEmpty(metrics.Letters)
-            || metrics.Advance == null || metrics.Advance.Length != metrics.Letters.Length
-            || metrics.Advance.Any(value => !float.IsFinite(value) || value < EMPTY)
-            || (long)metrics.Cell * metrics.Columns > width
-            || metrics.Letters.Length > (long)(height / metrics.Cell) * metrics.Columns
-            || rgba.Length != (long)width * height * RGBA)
+        if (!_Sized(metrics) || !_Spaced(metrics) || !_Fits(metrics, width, height) || rgba.Length != (long)width * height * RGBA)
             throw new InvalidDataException("The HUD font metrics do not match its atlas.");
 
         _metrics = metrics;
         _replacement = Math.Max(EMPTY, metrics.Letters.IndexOf(REPLACEMENT));
         (Width, Height, Rgba) = (width, height, rgba);
     }
+
+    private static bool _Sized(HudFontMetrics metrics) =>
+        metrics.Em > EMPTY && metrics.Cell > OVERHANG && metrics.Columns > EMPTY && !string.IsNullOrEmpty(metrics.Letters);
+
+    private static bool _Spaced(HudFontMetrics metrics) => metrics.Advance != null && metrics.Advance.Length == metrics.Letters.Length
+        && metrics.Advance.All(value => float.IsFinite(value) && value >= EMPTY);
+
+    private static bool _Fits(HudFontMetrics metrics, int width, int height) => (long)metrics.Cell * metrics.Columns <= width
+        && metrics.Letters.Length <= (long)(height / metrics.Cell) * metrics.Columns;
 
     public static HudFont Read(byte[] metrics, byte[] png)
     {
