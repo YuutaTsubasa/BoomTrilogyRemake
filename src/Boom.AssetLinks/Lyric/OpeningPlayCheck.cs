@@ -58,8 +58,11 @@ internal static class OpeningPlayCheck
             throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {run.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {run.Movie}, checkpoint {session.CheckpointNumber}.");
 
         run.FinishMovie();
-        if (run.Phase != OpeningPhase.Cleared || run.Music != MUSIC || run.Step(default, default) != null)
-            throw new InvalidDataException($"Unexpected {route.Name} ending: {run.Phase}, music {run.Music}.");
+        var cleared = run.Feet;
+        var roam = run.Step(default, new(FULL, REST, REST));
+        if (run.Phase != OpeningPhase.Cleared || run.Music != MUSIC || roam is not { Respawn: false, Events.Spawned.IsEmpty: true }
+            || fight.Tick != route.Ticks || run.Feet == cleared)
+            throw new InvalidDataException($"Unexpected {route.Name} ending: {run.Phase}, music {run.Music}, feet {cleared} -> {run.Feet}.");
 
         output.WriteLine($"{route.Name} cleared {spawned.Count} enemies in {fight.Tick} frames with {fight.Rings} rings at checkpoint {session.CheckpointNumber}, {END}, {run.Music}.");
     }

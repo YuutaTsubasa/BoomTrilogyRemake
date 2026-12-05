@@ -43,13 +43,14 @@ public sealed class ArenaSession
 
     public ArenaFightFrame Step(ArenaInput input, IArenaPlayerTerrain terrain)
     {
-        if (Fight.Movie != null || Fight.Music != null)
+        if (Fight.Movie != null)
             return new(new([]), false);
 
         if (Riding is {} riding)
             return _Ride(riding, terrain);
 
-        if (!InputEnabled)
+        var cleared = Fight.Music != null;
+        if (!InputEnabled && !cleared)
             input = default;
 
         var moved = Player.Move(input, terrain);
@@ -62,6 +63,12 @@ public sealed class ArenaSession
             _Collect(next.Feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
             _Board(next);
         }
+        if (cleared)
+        {
+            Player = next;
+            return new(new([]), fell);
+        }
+
         var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
         Player = frame.Respawn ? new(Checkpoint, CheckpointHeading) { Hero = next.Hero } : next;
         return fell ? frame with { Respawn = true } : frame;
@@ -78,7 +85,9 @@ public sealed class ArenaSession
         Player = new(feet, approaching ? Player.Heading : tube.Heading(distance)) { Hero = Player.Hero };
         Riding = !approaching && distance >= tube.Length ? null : riding with { Distance = distance };
         _Collect(feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
-        return Fight.Step(feet, false, false, terrain);
+        return Fight.Music != null
+            ? new(new([]), false)
+            : Fight.Step(feet, false, false, terrain);
     }
 
     private void _Board(ArenaPlayer player)

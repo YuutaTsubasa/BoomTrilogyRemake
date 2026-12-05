@@ -59,6 +59,31 @@ public sealed class TubeRideChecks
         Assert.AreEqual(LyricHero.Tails, session.Player.Hero);
     }
 
+    [TestMethod]
+    public void AfterTheFightIsClearedRidingATubeLeavesTheFightStopped()
+    {
+        const int BATTLE = 600;
+        var fighter = new ArenaSpawn(new(ONE, ONE, NONE), KIND, Vector3.Zero, GROUND, NONE, ONE, NONE);
+        var plan = new ArenaBattlePlan(new([fighter]), new([fighter with { Id = new(TWO, ONE, NONE), ActivationTick = NONE }]), ONE, WIN, MUSIC);
+        var session = new ArenaSession(new(HERO, Vector3.Zero, GROUND, ONE), NONE, plan, tubes: [_Tube(false)]);
+        var floor = new Floor();
+        var strike = new ArenaInput(GROUND, GROUND, GROUND, Attack: true);
+        Assert.IsTrue(Enumerable.Range(ONE, BATTLE).Any(_ =>
+        {
+            session.Step(strike, floor);
+            return session.Fight.Movie != null;
+        }));
+        session.Fight.FinishMovie(WIN);
+        var tick = session.Fight.Tick;
+
+        _Run(session, floor, () => session.Riding != null);
+        _Run(session, floor, () => session.Riding == null);
+
+        Assert.AreEqual(MUSIC, session.Fight.Music);
+        Assert.AreEqual(tick, session.Fight.Tick);
+        Assert.AreEqual(_Tube(false).Path[^ONE], session.Player.Feet);
+    }
+
     private static TubeRide _Tube(bool jump) => new(NAME, [new(Vector3.Zero, GROUND, BOX)],
         [Vector3.UnitY * ENTRY, new(GROUND, ENTRY, UP), new(GROUND, END, UP)], TubeRide.DEFAULT_SPEED, jump);
 
