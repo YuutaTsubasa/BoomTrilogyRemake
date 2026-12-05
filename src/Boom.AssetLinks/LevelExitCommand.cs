@@ -56,7 +56,7 @@ internal static class LevelExitCommand
             return walking;
         });
         Console.WriteLine(string.Join(SPACE, (object[])[roam.Stage.Level, roam.Respawn.Name, roam.Respawn.Spawn, roam.Player.Feet, roam.Player.Grounded,
-            roam.Stage.Terrain.Faces.Length, roam.Stage.Exits.Length, roam.Stage.Arrivals.Length]));
+            roam.Stage.Terrain.Faces.Length, roam.Stage.Exits.Length, roam.Stage.Arrivals.Length, roam.Stage.Rings.Items.Length, roam.Rings]));
     }
 
     public static void World(string directory)
