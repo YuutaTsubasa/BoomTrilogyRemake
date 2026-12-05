@@ -11,11 +11,46 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class LocalBundleStoreChecks
 {
+    private sealed class FailingStream(byte[] prefix) : MemoryStream(prefix)
+    {
+        private bool _failed;
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = base.Read(buffer, offset, count);
+            if (read != NO_BYTES)
+                return read;
+
+            if (!_failed)
+            {
+                _failed = true;
+                throw new IOException("Simulated stream read failure.");
+            }
+
+            return NO_BYTES;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            var read = base.Read(buffer);
+            if (read != NO_BYTES)
+                return read;
+
+            if (!_failed)
+            {
+                _failed = true;
+                throw new IOException("Simulated stream read failure.");
+            }
+
+            return NO_BYTES;
+        }
+    }
+
     private const string RECIPES = "recipes", RECIPE = "sc.campaign.map.asset.json", ID = "sc.campaign.map";
     private const string FORMAT = "json", LOCAL = "local", INDEX = "catalog.json", DATA = "data/", DOT = ".";
     private const string FIRST_CONTENT = "{\"version\":1}", SECOND_CONTENT = "{\"version\":2}", NOT_A_ZIP = "not a zip";
     private const string SUBDIR = "store", TMP_PATTERN = "*.tmp", BLANK = "   ";
-    private const int VERSION = 1, LAST_BYTE = 1, SINGLE = 1;
+    private const int VERSION = 1, LAST_BYTE = 1, SINGLE = 1, NO_BYTES = 0, HALF = 2;
     private const byte FLIP = 0xFF;
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
@@ -63,6 +98,21 @@ public sealed class LocalBundleStoreChecks
     }
 
     [TestMethod]
+    public void MidStreamIoFailurePreservesExistingBundleAndDeletesStaging()
+    {
+        var destination = Path.Combine(_directory.FullName, SUBDIR, LocalBundleReader.DEFAULT_FILE);
+        using (var first = new MemoryStream(_BuildBundle(FIRST_CONTENT, tamper: false)))
+            LocalBundleStore.Import(first, destination);
+        var original = File.ReadAllBytes(destination);
+
+        var partial = _BuildBundle(SECOND_CONTENT, tamper: false);
+        using var failing = new FailingStream(partial[..(partial.Length / HALF)]);
+        Assert.ThrowsExactly<IOException>(() => LocalBundleStore.Import(failing, destination));
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(destination));
+        Assert.IsEmpty(Directory.GetFiles(Path.Combine(_directory.FullName, SUBDIR), TMP_PATTERN));
+    }
+
+    [TestMethod]
     public void InvalidArgumentsAreRejected()
     {
         var destination = Path.Combine(_directory.FullName, LocalBundleReader.DEFAULT_FILE);
@@ -83,7 +133,7 @@ public sealed class LocalBundleStoreChecks
         {
             using (var entry = zip.CreateEntry(DATA + ID + DOT + FORMAT).Open())
                 entry.Write(content);
-            using var index = zip.CreateEntry(INDEX).Open();
+            using (var index = zip.CreateEntry(INDEX).Open())
             JsonSerializer.Serialize(index, new
             {
                 version = VERSION,

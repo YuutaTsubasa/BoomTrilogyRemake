@@ -6,7 +6,7 @@ using Android.Widget;
 using Boom.Remake.Assets;
 using Org.Libsdl.App;
 using AndroidUri = Android.Net.Uri;
-using JavaSecurityException = Java.Lang.SecurityException;
+using JavaException = Java.Lang.Exception;
 
 namespace Boom.Remake.Android;
 
@@ -92,7 +92,7 @@ public sealed class MainActivity : SDLActivity
             _ShowToast(AndroidSession.READY_MESSAGE);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or JsonException
-            or UnauthorizedAccessException or JavaSecurityException)
+            or UnauthorizedAccessException or JavaException)
         {
             _ShowToast(IMPORT_FAILED_PREFIX + error.Message);
         }
