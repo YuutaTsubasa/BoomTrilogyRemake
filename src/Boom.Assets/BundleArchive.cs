@@ -102,13 +102,7 @@ internal sealed class BundleArchive : IDisposable
         if (!catalog.Recipes.Any() && !catalog.Items.Any())
             throw new InvalidDataException("The catalog must contain at least one recipe or original asset.");
 
-        var recipes = new Dictionary<string, AssetFormat>(StringComparer.Ordinal);
-        Array.ForEach(catalog.Recipes, recipe =>
-        {
-            recipe.Validate();
-            if (!recipes.TryAdd(recipe.Id, recipe.Format))
-                throw new InvalidDataException($"Duplicate recipe ID {recipe.Id}.");
-        });
+        var recipes = _Recipes(catalog);
         var expected = new HashSet<string>(StringComparer.Ordinal) { ShareCatalog.INDEX };
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var total = index.Length;
@@ -123,17 +117,8 @@ internal sealed class BundleArchive : IDisposable
 
             expected.Add(BundleItem.PathFor(item.Id, item.Format));
         });
-        if (mode == CatalogMode.Local && catalog.Recipes.Any(link => link.Kind == AssetKind.SoundEvent))
-        {
-            var waves = catalog.Recipes.Where(link => link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav)
-                .Select(link => link.Id).ToHashSet(StringComparer.Ordinal);
-            Array.ForEach(catalog.Recipes, link =>
-            {
-                if (link.Kind == AssetKind.SoundEvent && !waves.Contains(link.Parameters.WaveId!))
-                    throw new InvalidDataException($"Missing WAV recipe {link.Parameters.WaveId} for {link.Id}.");
-            });
-        }
-
+        if (mode == CatalogMode.Local)
+            _CheckWaves(catalog);
         if (mode == CatalogMode.Local && recipes.Any())
             throw new InvalidDataException($"Missing converted asset {recipes.Keys.First()}.");
 
@@ -147,6 +132,32 @@ internal sealed class BundleArchive : IDisposable
                 throw new InvalidDataException($"Length mismatch for {entry.FullName}.");
         });
         return catalog;
+    }
+
+    private static Dictionary<string, AssetFormat> _Recipes(ShareCatalog catalog)
+    {
+        var recipes = new Dictionary<string, AssetFormat>(StringComparer.Ordinal);
+        Array.ForEach(catalog.Recipes, recipe =>
+        {
+            recipe.Validate();
+            if (!recipes.TryAdd(recipe.Id, recipe.Format))
+                throw new InvalidDataException($"Duplicate recipe ID {recipe.Id}.");
+        });
+        return recipes;
+    }
+
+    private static void _CheckWaves(ShareCatalog catalog)
+    {
+        if (!catalog.Recipes.Any(link => link.Kind == AssetKind.SoundEvent))
+            return;
+
+        var waves = catalog.Recipes.Where(link => link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav)
+            .Select(link => link.Id).ToHashSet(StringComparer.Ordinal);
+        Array.ForEach(catalog.Recipes, link =>
+        {
+            if (link.Kind == AssetKind.SoundEvent && !waves.Contains(link.Parameters.WaveId!))
+                throw new InvalidDataException($"Missing WAV recipe {link.Parameters.WaveId} for {link.Id}.");
+        });
     }
 
     private static byte[] _ReadBytes(ZipArchiveEntry entry)
