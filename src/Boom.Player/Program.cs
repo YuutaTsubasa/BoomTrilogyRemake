@@ -10,7 +10,7 @@ const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1, ONE_HERO = 1;
 const string CAPTURE_LEVEL = "capture-lyric-level", PLAY_LEVEL = "play-lyric-level";
 const string SOUND_EVENT = "sound-event";
 const string CAPTURE_LYRIC = "capture-lyric", PLAY_LYRIC = "play-lyric", LYRIC_TITLE = "Sonic Boom: Rise of Lyric", NO_MUSIC = "none";
-args = MenuCommands.WithDefaultBundle(args);
+args = BundledAssets.DefaultMenuArgs(args, PlayerFiles.Directory);
 if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var heroText] && heroText.Length <= ONE_HERO)
 {
     var hero = LyricHero.Sonic;
