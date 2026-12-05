@@ -41,7 +41,8 @@ internal sealed unsafe class MenuText : IDisposable
 
         if (_font == null)
         {
-            var clipped = string.Concat(text.EnumerateRunes().Take((int)(width / DEBUG_CELL)));
+            using var runes = text.EnumerateRunes();
+            var clipped = string.Concat(runes.Take((int)(width / DEBUG_CELL)));
             SDL_RenderDebugText(_renderer, center - clipped.Length * DEBUG_CELL * HALF, y, clipped);
             return;
         }

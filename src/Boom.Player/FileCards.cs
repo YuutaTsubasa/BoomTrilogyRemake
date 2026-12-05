@@ -67,6 +67,7 @@ internal static unsafe class FileCards
                 Color(ACCENT);
                 SDL_RenderFillRect(renderer, &box);
             }
+
             Label(title, left + CARD_WIDTH * HALF, NAME_Y, CARD_SIZE, CARD_WIDTH - GAP);
             Label(detail, left + CARD_WIDTH * HALF, DETAIL_Y, SMALL, CARD_WIDTH - GAP);
         }
