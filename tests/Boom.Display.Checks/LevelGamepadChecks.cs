@@ -14,6 +14,7 @@ public sealed unsafe class LevelGamepadChecks
     internal sealed class VirtualPad : IDisposable
     {
         private readonly SDL_JoystickID _id;
+        public SDL_JoystickID Id => _id;
         private SDL_Joystick* _joystick;
 
         public VirtualPad()
