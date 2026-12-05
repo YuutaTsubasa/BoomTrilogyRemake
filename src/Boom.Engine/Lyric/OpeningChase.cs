@@ -46,6 +46,8 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
         null => throw new ArgumentException("Missing opening chase segment.", nameof(state))
     };
 
+    public Vector3? RoadForwardAt(ChaseSegment state) => state is ChaseSegment.Riding riding ? _Runner(riding.Ride).ForwardAt(riding.Ride) : null;
+
     public override ChaseSegment Advance(ChaseSegment state, ChaseInput input) => state switch
     {
         ChaseSegment.Flying flying => flying.Frame == _Flight(flying).Frames ? _landing : flying with { Frame = flying.Frame + NEXT },

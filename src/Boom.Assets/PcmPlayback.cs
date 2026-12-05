@@ -9,6 +9,8 @@ public sealed class PcmPlayback
     private readonly int? _restart;
     private int _position;
 
+    public bool IsComplete => _position == _end;
+
     private PcmPlayback(PcmWave wave, PlaybackMode mode)
     {
         ArgumentNullException.ThrowIfNull(wave.Samples);

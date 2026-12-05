@@ -8,7 +8,7 @@ internal sealed class CryClimbableSlots(Func<string, ReadOnlyMemory<byte>?> read
     private const string MTL = ".mtl", SUBS = "SubMaterials", MATERIAL = "Material", SURFACE = "SurfaceType";
     private const char BACKSLASH = '\\',SLASH = '/';
     private const int UNSET = 0;
-    private readonly Dictionary<string, bool[]> _materials = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool[]?> _files = new(StringComparer.OrdinalIgnoreCase);
 
     public bool Climbable(string model, CryCollisionShape shape, int face)
     {
@@ -20,16 +20,23 @@ internal sealed class CryClimbableSlots(Func<string, ReadOnlyMemory<byte>?> read
     private bool[] _Flags(string model, string material)
     {
         var name = material.Replace(BACKSLASH, SLASH);
-        if (_materials.TryGetValue(name, out var flags))
-            return flags;
+        if (name.Length == UNSET)
+            return [];
 
         var path = name.EndsWith(MTL, StringComparison.OrdinalIgnoreCase) ? name : name + MTL;
         var directory = Path.GetDirectoryName(model)?.Replace(BACKSLASH, SLASH);
-        var bytes = name.Length == UNSET ? null : read(path) ?? (directory == null ? null : read(directory + SLASH + path));
-        var root = bytes is {} data ? CryMissionDocument.Read(new MemoryStream(data.ToArray(), false)).Root : null;
-        flags = root == null ? [] : [.. (root.Element(SUBS)?.Elements(MATERIAL) ?? [root])
+        return _File(path) ?? (directory == null ? null : _File(directory + SLASH + path)) ?? [];
+    }
+
+    private bool[]? _File(string path)
+    {
+        if (_files.TryGetValue(path, out var cached))
+            return cached;
+
+        var root = read(path) is {} data ? CryMissionDocument.Read(new MemoryStream(data.ToArray(), false)).Root : null;
+        bool[]? flags = root == null ? null : [.. (root.Element(SUBS)?.Elements(MATERIAL) ?? [root])
             .Select(entry => string.Equals((string?)entry.Attribute(SURFACE), CLIMBABLE, StringComparison.OrdinalIgnoreCase))];
-        _materials.Add(name, flags);
+        _files.Add(path, flags);
         return flags;
     }
 }
