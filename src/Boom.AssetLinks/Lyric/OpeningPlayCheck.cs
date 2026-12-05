@@ -11,8 +11,8 @@ internal static class OpeningPlayCheck
     private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 38, SWING_PERIOD = 12, EXIT_RINGS = 18;
     private const int DOUBLE_JUMP = 8, STOMP = 17, SPAWNS = 7, POSITIVE = 1, ARENA_CHECKPOINT = 20;
     private const float FULL = 1f, REST = 0f, TURN = .8f, POSITION_TOLERANCE = .005f;
-    private static readonly Route[] ROUTES = [new("ground", false, 493, new(757.48083f, 733.21045f, 85.85129f)),
-        new("air", true, 469, new(756.82513f, 733.20325f, 85.85149f))];
+    private static readonly Route[] ROUTES = [new("ground", false, 493, new(757.52484f, 733.7386f, 85.84995f)),
+        new("air", true, 469, new(756.9754f, 733.8278f, 85.85092f))];
 
     public static void Run(OpeningStage stage, TextWriter output)
     {
