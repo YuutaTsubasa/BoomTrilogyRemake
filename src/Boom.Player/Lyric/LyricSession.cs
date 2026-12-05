@@ -15,7 +15,6 @@ public sealed class LyricSession
     private const int FIRST = 0;
     private readonly OpeningStage _stage;
     private int _clipStart;
-    private ChaseCamera? _chaseCamera;
     public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
     public int Ticks { get; private set; }
@@ -30,7 +29,7 @@ public sealed class LyricSession
 
     public (Vector3 Eye, Vector3 Target, float FieldOfView) Camera => Run.Arena != null
         ? LyricCamera.Arena(Run.Feet, Heading)
-        : _chaseCamera is {} chase
+        : Run.Chase.State.Camera is {} chase
             ? LyricCamera.Follow(chase.View(Run.Feet))
             : LyricCamera.Chase(Run.Feet, Forward);
 
@@ -42,7 +41,6 @@ public sealed class LyricSession
     {
         _stage = stage;
         Run = new OpeningRun(stage, saved);
-        _chaseCamera = stage.Camera is {} plan ? ChaseCamera.Start(plan, Run.Chase.RoadForward ?? Vector3.UnitY) : null;
     }
 
     public void Step(ChaseInput chase, ArenaInput arena)
@@ -56,8 +54,6 @@ public sealed class LyricSession
         Moving = moved.LengthSquared() > STILL;
         if (chasing && Run.Phase == OpeningPhase.Chase && Moving)
             Forward = Vector3.Normalize(moved);
-        if (chasing && Run.Phase == OpeningPhase.Chase)
-            _chaseCamera = _chaseCamera?.Step(before, Run.Feet, Run.Chase.RoadForward);
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
