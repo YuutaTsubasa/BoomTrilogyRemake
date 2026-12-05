@@ -90,13 +90,15 @@ internal static unsafe class SceneUploads
         return texture;
     }
 
-    public static SDL_GPUTexture* White(VulkanDevice gpu)
+    public static SDL_GPUTexture* White(VulkanDevice gpu) => Rgba(gpu, WHITE_SIZE, WHITE_SIZE, WHITE);
+
+    public static SDL_GPUTexture* Rgba(VulkanDevice gpu, uint width, uint height, ReadOnlySpan<byte> pixels)
     {
-        var texture = _Create(gpu, SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, WHITE_SIZE, WHITE_SIZE, ONE);
-        _Submit(gpu, WHITE, (copy, transfer) =>
+        var texture = _Create(gpu, SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, width, height, ONE);
+        _Submit(gpu, pixels, (copy, transfer) =>
         {
             var source = new SDL_GPUTextureTransferInfo { transfer_buffer = transfer };
-            var region = new SDL_GPUTextureRegion { texture = texture, w = WHITE_SIZE, h = WHITE_SIZE, d = ONE };
+            var region = new SDL_GPUTextureRegion { texture = texture, w = width, h = height, d = ONE };
             SDL_UploadToGPUTexture(copy, &source, &region, false);
         });
         return texture;
