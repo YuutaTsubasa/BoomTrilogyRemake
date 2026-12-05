@@ -1,6 +1,7 @@
 using System.Numerics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Player.Lyric;
 
@@ -8,13 +9,13 @@ public sealed class LyricVisuals
 {
     public const string SCENE_ID = "rol.scene.lyrics-tomb";
     public const int SWORDSMEN = 8;
-    private const string LEVEL = "level01_lyricstomb", SONIC = "Sonic", SWORDSMAN = "BrbCommando|Swordsman", RING = "objects/gameplay_assets/ring.cgf";
+    private const string LEVEL = "level01_lyricstomb", SWORDSMAN = "BrbCommando|Swordsman", RING = "objects/gameplay_assets/ring.cgf";
     private const int FIRST = 0, ONE = 1;
     private const float RING_SPIN = MathF.PI;
     public SceneGeometry Geometry { get; } = new();
     public SceneInstance[] Scenery { get; }
     public SceneLight Light { get; }
-    public LyricActor Sonic { get; }
+    public IReadOnlyDictionary<LyricHero, LyricActor> Heroes { get; }
     public LyricActor Swordsman { get; }
     public int? Ring { get; }
 
@@ -26,15 +27,16 @@ public sealed class LyricVisuals
         Scenery = (scene.Brushes ?? []).Where(brush => models.ContainsKey(brush.Path))
             .Select(brush => new SceneInstance(models[brush.Path], brush.Transform)).ToArray();
         var cast = new LyricOpeningCast(read);
-        Sonic = new LyricActor(cast.Find(SONIC), Geometry, ONE);
+        Heroes = Enum.GetValues<LyricHero>().ToDictionary(hero => hero, hero => new LyricActor(cast.Find(hero.ToString()), Geometry, ONE));
         Swordsman = new LyricActor(cast.Find(SWORDSMAN), Geometry, SWORDSMEN);
         Ring = models.TryGetValue(RING, out var ring) ? ring : null;
     }
 
     public SceneInstance[] Frame(SceneRenderer renderer, LyricSession session)
     {
-        var hero = Sonic.Models[FIRST];
-        renderer.Pose(hero, Sonic.Vertices(session.Clip, session.Seconds));
+        var actor = Heroes[session.Hero];
+        var hero = actor.Models[FIRST];
+        renderer.Pose(hero, actor.Vertices(session.Clip, session.ClipSeconds));
         var drawn = session.Swordsmen.Take(Swordsman.Models.Length).ToArray();
         var poses = drawn.Select(enemy => enemy.Clip).Distinct().ToDictionary(clip => clip, clip => Swordsman.Vertices(clip, session.Seconds));
         var enemies = drawn.Select((enemy, slot) =>

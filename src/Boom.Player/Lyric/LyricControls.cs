@@ -22,7 +22,11 @@ public sealed class LyricControls(LevelGamepad pad, LevelKeyboard keys)
         Math.Clamp(pad.Axis(SDL_GAMEPAD_AXIS_RIGHTX) + _Keys(SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT), -FULL, FULL),
         _Jump,
         keys.Pressed(SDL_SCANCODE_C) || pad.Pressed(SDL_GAMEPAD_BUTTON_EAST),
-        keys.Pressed(SDL_SCANCODE_X) || pad.Pressed(SDL_GAMEPAD_BUTTON_WEST));
+        keys.Pressed(SDL_SCANCODE_X) || pad.Pressed(SDL_GAMEPAD_BUTTON_WEST))
+    {
+        HoldJump = keys.Held(SDL_SCANCODE_SPACE) || pad.Held(SDL_GAMEPAD_BUTTON_SOUTH),
+        NextHero = keys.Pressed(SDL_SCANCODE_TAB) || pad.Pressed(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)
+    };
 
     public void FinishStep()
     {
