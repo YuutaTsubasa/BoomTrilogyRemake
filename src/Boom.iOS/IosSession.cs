@@ -68,8 +68,10 @@ internal sealed unsafe class IosSession
             return;
 
         var moltenVkPath = Path.Combine(frameworks, MOLTENVK_FRAMEWORK, MOLTENVK_BINARY);
-        if (File.Exists(moltenVkPath))
-            SDL_SetHintWithPriority(SDL_HINT_VULKAN_LIBRARY, moltenVkPath, SDL_HintPriority.SDL_HINT_OVERRIDE);
+        if (!File.Exists(moltenVkPath))
+            return;
+
+        SDL_SetHintWithPriority(SDL_HINT_VULKAN_LIBRARY, moltenVkPath, SDL_HintPriority.SDL_HINT_OVERRIDE);
     }
 
     private void _TryLoadExisting()
