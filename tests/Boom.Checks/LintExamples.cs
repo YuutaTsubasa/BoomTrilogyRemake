@@ -278,6 +278,76 @@ internal static class LintExamples
                 return x;
             }
             """, null),
+        ("GroupedChain", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && (a && b))
+                    x++;
+
+                return x;
+            }
+            """, null),
+        ("GroupedMix", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && (a || b))
+                    x++;
+
+                return x;
+            }
+            """, "YTS0022"),
+        ("GroupedPattern", """
+            const int ONE = 1, TWO = 2, THREE = 3;
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (x is ONE or (TWO or THREE))
+                    x++;
+
+                return x;
+            }
+            """, null),
+        ("GroupedPatternMix", """
+            const int ONE = 1, TWO = 2, THREE = 3;
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (x is ONE or (> TWO and < THREE))
+                    x++;
+
+                return x;
+            }
+            """, "YTS0022"),
         ("NullShorthand", """
             public string Run(string? a, string? b, string? c, string? d)
             {

@@ -111,16 +111,16 @@ internal sealed class CognitiveWalker(SemanticModel model, IMethodSymbol? self, 
 
     public override void VisitBinaryExpression(BinaryExpressionSyntax node)
     {
-        if (_Logical(node.Kind()) && _StartsSequence(node.Left, node.Kind()))
-            Score += STEP;
+        if (_Logical(node.Kind()) && !_Chained(_Outer(node)))
+            Score += _Sequences([.. _Operators(node)]);
 
         base.VisitBinaryExpression(node);
     }
 
     public override void VisitBinaryPattern(BinaryPatternSyntax node)
     {
-        if (!_Same(node.Left, node.Kind()))
-            Score += STEP;
+        if (!_Chained(_Outer(node)))
+            Score += _Sequences([.. _Operators(node)]);
 
         base.VisitBinaryPattern(node);
     }
@@ -156,9 +156,18 @@ internal sealed class CognitiveWalker(SemanticModel model, IMethodSymbol? self, 
 
     private static bool _Logical(SyntaxKind kind) => kind is SyntaxKind.LogicalAndExpression or SyntaxKind.LogicalOrExpression;
 
-    private static bool _StartsSequence(ExpressionSyntax left, SyntaxKind kind) => !_Same(left, kind);
+    private static bool _Chained(SyntaxNode? node) => node is BinaryPatternSyntax || node is BinaryExpressionSyntax binary && _Logical(binary.Kind());
 
-    private static bool _Same(SyntaxNode left, SyntaxKind kind) => _Bare(left).IsKind(kind);
+    private static SyntaxNode? _Outer(SyntaxNode node) => node.Parent is ParenthesizedExpressionSyntax or ParenthesizedPatternSyntax ? _Outer(node.Parent) : node.Parent;
+
+    private static int _Sequences(SyntaxKind[] operators) => operators.Length == 0 ? 0 : STEP + operators.Zip(operators.Skip(STEP)).Count(pair => pair.First != pair.Second);
+
+    private static IEnumerable<SyntaxKind> _Operators(SyntaxNode node) => _Bare(node) switch
+    {
+        BinaryExpressionSyntax binary when _Logical(binary.Kind()) => [.. _Operators(binary.Left), binary.Kind(), .. _Operators(binary.Right)],
+        BinaryPatternSyntax pattern => [.. _Operators(pattern.Left), pattern.Kind(), .. _Operators(pattern.Right)],
+        _ => []
+    };
 
     private static SyntaxNode _Bare(SyntaxNode node) => node switch
     {

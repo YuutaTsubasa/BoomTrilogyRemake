@@ -146,7 +146,7 @@ YTS0019 要求區塊陳述式（`if`／`else`、`switch`、`try`、`using`、`lo
 
 YTS0020 限制控制流程最多巢狀三層，對應 Sonar 的 S134。計入 `if`、`switch`、`try`、`using` 區塊、`lock`、`checked`／`unchecked` 和迴圈；`else if` 與緊接的第二個 `using` 不另加一層，lambda 和區域函式從零重算。第四層的陳述式報錯，改法是把內層移到自己的方法。
 
-YTS0022 限制每個方法、建構式與屬性存取子的認知複雜度最多 15，計分照 Sonar 的〈Cognitive Complexity〉白皮書（S3776）：`if`、`switch` 陳述式與運算式、迴圈、`catch`、條件運算式各加 1，再加上目前的巢狀深度；`else`、`else if`、`goto`、對自己的遞迴呼叫，以及每一段由 `&&`、`||` 或模式 `and`、`or` 組成、換了運算子的序列各加 1。`else if` 不加深巢狀；lambda 和區域函式的分數算進外層方法，裡面的結構多一層巢狀。`??`、`?.` 是簡寫，不計分。超過時把一段邏輯移到名稱有意義的私有方法。
+YTS0022 限制每個方法、建構式與屬性存取子的認知複雜度最多 15，計分照 Sonar 的〈Cognitive Complexity〉白皮書（S3776）：`if`、`switch` 陳述式與運算式、迴圈、`catch`、條件運算式各加 1，再加上目前的巢狀深度；`else`、`else if`、`goto`、對自己的遞迴呼叫，以及每一段由 `&&`、`||` 或模式 `and`、`or` 組成、換了運算子的序列各加 1；括號不影響計分，`a && (b && c)` 和 `a && b && c` 一樣只算 1。`else if` 不加深巢狀；lambda 和區域函式的分數算進外層方法，裡面的結構多一層巢狀。`??`、`?.` 是簡寫，不計分。超過時把一段邏輯移到名稱有意義的私有方法。
 
 除了 YTS 規則，所有專案也載入 [IDisposableAnalyzers](https://github.com/DotNetAnalyzers/IDisposableAnalyzers)（MIT，版本固定在 `Directory.Build.props` 的 `IDisposableAnalyzersVersion`），檢查沒有釋放或重複釋放的 `IDisposable`。誤報用 `[SuppressMessage(…, Justification = "…")]` 寫明原因，不整條關掉。`JsonElement.EnumerateArray()` 接 LINQ 時改用 `Items()`，它會釋放列舉器並回傳陣列。
 
