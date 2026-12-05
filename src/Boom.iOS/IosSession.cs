@@ -3,6 +3,7 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Foundation;
+using ObjCRuntime;
 using SDL;
 using static SDL.SDL3;
 
@@ -15,18 +16,10 @@ internal sealed unsafe class IosSession
     private const string MOLTENVK_FRAMEWORK = "MoltenVK.framework", MOLTENVK_BINARY = "MoltenVK";
     private const int DEFAULT_WIDTH = 1280, DEFAULT_HEIGHT = 720, FRAME_MS = 16;
     private const int FIRST_TICK = 0, NEXT_TICK = 1, NONE = 0, PENDING = 1;
-    private const float WAITING_RED = 0f, WAITING_GREEN = 0.22f, WAITING_BLUE = 0.56f;
-    private const float READY_RED = 0f, READY_GREEN = 0.42f, READY_BLUE = 0.36f, FULL_ALPHA = 1f;
-    private const byte WAITING_BYTE_RED = 0, WAITING_BYTE_GREEN = 56, WAITING_BYTE_BLUE = 143;
-    private const byte READY_BYTE_RED = 0, READY_BYTE_GREEN = 107, READY_BYTE_BLUE = 92, CLEAR_ALPHA = byte.MaxValue;
-    private static readonly SDL_FColor WAITING_COLOR = new()
-    {
-        r = WAITING_RED, g = WAITING_GREEN, b = WAITING_BLUE, a = FULL_ALPHA
-    };
-    private static readonly SDL_FColor READY_COLOR = new()
-    {
-        r = READY_RED, g = READY_GREEN, b = READY_BLUE, a = FULL_ALPHA
-    };
+    private const byte WAITING_RED = 0, WAITING_GREEN = 56, WAITING_BLUE = 143;
+    private const byte READY_RED = 0, READY_GREEN = 107, READY_BLUE = 92, CLEAR_ALPHA = byte.MaxValue;
+    private static readonly SDL_FColor WAITING_COLOR = _Color(WAITING_RED, WAITING_GREEN, WAITING_BLUE);
+    private static readonly SDL_FColor READY_COLOR = _Color(READY_RED, READY_GREEN, READY_BLUE);
     private readonly string _bundlePath;
     private readonly IosDocumentPicker _picker;
     private LocalBundleReader? _bundle;
@@ -90,16 +83,27 @@ internal sealed unsafe class IosSession
 
     private static VulkanDevice? _TryCreateVulkan(PlayWindow window)
     {
+        if (Runtime.Arch != Arch.SIMULATOR)
+            return new VulkanDevice(window.Handle);
+
         try
         {
             return new VulkanDevice(window.Handle);
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or InvalidOperationException)
         {
-            Console.Error.WriteLine($"VulkanDevice unavailable ({error.Message}); falling back to SDL Metal renderer.");
+            Console.Error.WriteLine($"VulkanDevice unavailable on iOS Simulator ({error.Message}); falling back to SDL Metal renderer.");
             return null;
         }
     }
+
+    private static SDL_FColor _Color(byte red, byte green, byte blue) => new()
+    {
+        r = red / (float)byte.MaxValue,
+        g = green / (float)byte.MaxValue,
+        b = blue / (float)byte.MaxValue,
+        a = CLEAR_ALPHA / (float)byte.MaxValue
+    };
 
     private void _TryLoadExisting()
     {
@@ -178,9 +182,9 @@ internal sealed unsafe class IosSession
 
     private static void _DrawMetal(SDL_Renderer* renderer, bool ready)
     {
-        var red = ready ? READY_BYTE_RED : WAITING_BYTE_RED;
-        var green = ready ? READY_BYTE_GREEN : WAITING_BYTE_GREEN;
-        var blue = ready ? READY_BYTE_BLUE : WAITING_BYTE_BLUE;
+        var red = ready ? READY_RED : WAITING_RED;
+        var green = ready ? READY_GREEN : WAITING_GREEN;
+        var blue = ready ? READY_BLUE : WAITING_BLUE;
         if (!SDL_SetRenderDrawColor(renderer, red, green, blue, CLEAR_ALPHA)
             || !SDL_RenderClear(renderer) || !SDL_RenderPresent(renderer))
             throw new IOException(SDL_GetError());
