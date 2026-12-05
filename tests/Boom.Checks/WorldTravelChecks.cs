@@ -7,7 +7,7 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class WorldTravelChecks
 {
-    private const string TOMB = "level01_lyricstomb", HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit", START = "start", RETURN = "return", RING = "ring#1";
+    private const string TOMB = "level01_lyricstomb", HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit", START = "start", RETURN = "return", RING = "ring#1", CROWN = "L01_S06_Crown_01";
     private const int HUB_RETURN = 20, NONE = 0, LIMIT = 600, ONE = 1, BANKED = 3, TWO_LEVELS = 2;
     private const float GROUND = 0f, WIDE = 10f, LIFT = 2f, AHEAD = 8f, FULL = 1f, HUB_Y = 100f;
     private const string STUCK = "The hero never left the level.";
@@ -47,6 +47,23 @@ public sealed class WorldTravelChecks
         _Leave(travel);
 
         Assert.AreEqual(BANKED + TWO_LEVELS, travel.Rings);
+        Assert.AreEqual(ROAD, travel.Roam.Stage.Level);
+    }
+
+    [TestMethod]
+    public void TheHeroAndTheCrownsCarryIntoEachNextLevel()
+    {
+        var travel = new WorldTravel(_Stage, TOMB, LevelStage.LEVEL_START);
+        travel.Step(RUN with { NextHero = true });
+
+        _Leave(travel);
+        CollectionAssert.AreEqual(new[] { CROWN }, travel.Crowns.ToArray());
+        Assert.AreEqual(LyricHero.Tails, travel.Roam.Player.Hero);
+        travel.FinishMovie(MOVIE);
+        _Leave(travel);
+
+        CollectionAssert.AreEqual(new[] { CROWN }, travel.Crowns.ToArray());
+        Assert.AreEqual(LyricHero.Tails, travel.Roam.Player.Hero);
         Assert.AreEqual(ROAD, travel.Roam.Stage.Level);
     }
 
@@ -94,6 +111,7 @@ public sealed class WorldTravelChecks
         ], []),
         [new(EXIT, [new(new(GROUND, y + AHEAD, GROUND), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, -Vector3.One with { Z = GROUND }, Vector3.One * LIFT)], movie, next, savepoint)],
         [new(START, LevelStage.LEVEL_START, new(GROUND, y, LIFT), GROUND), new(RETURN, HUB_RETURN, new(GROUND, y, LIFT), GROUND)],
-        new([new ChaseRing(RING, new(GROUND, y + AHEAD / LIFT, FULL))]));
+        new([new ChaseRing(RING, new(GROUND, y + AHEAD / LIFT, FULL))]),
+        level == TOMB ? [new(CROWN, new(GROUND, y + AHEAD / LIFT, FULL))] : []);
     }
 }
