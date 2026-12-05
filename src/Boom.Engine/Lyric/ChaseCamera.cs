@@ -5,7 +5,7 @@ namespace Boom.Remake.Engine.Lyric;
 public readonly record struct ChaseCameraView(Vector3 Eye, Vector3 Forward, float FieldOfView);
 
 public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim Aim, CameraFollow Angle, CameraFollow Pitch, CameraFollow Tether,
-    float TetherGoal, float RoadYaw)
+    float TetherGoal, float RoadYaw, FixedCameraFollow? Fixed = null)
 {
     public const float ADDED_PITCH_DEGREES = 20f, TARGET_LIFT = .25f, FIELD_OF_VIEW_DEGREES = 70f;
     private const float PITCH_PUSH = 135f, PITCH_DRAG = 1.57f, PITCH_TOP = 23.62f, PITCH_GAIN = 16.83f;
@@ -26,16 +26,19 @@ public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim Ai
     public ChaseCamera Step(Vector3 before, Vector3 after, Vector3? roadForward)
     {
         var road = roadForward is {} forward ? _Heading(forward, RoadYaw) : RoadYaw;
-        var cued = Plan.Cues.Where(cue => cue.Entered(before, after)).Aggregate(this with { RoadYaw = road }, (camera, cue) => camera._Apply(cue));
+        var cued = Plan.Cues.Where(cue => cue.Entered(before, after)).Aggregate(this with { RoadYaw = road }, (camera, cue) => camera._Apply(cue, after));
         return cued with
         {
+            Fixed = cued.Fixed?.Step(after),
             Angle = ANGLE_EASE.Toward(cued.Angle, cued.Angle.Value + _Wrap(cued.Aim.AngleDegrees - cued.Angle.Value), STEP),
             Pitch = PITCH_EASE.Toward(cued.Pitch, cued.Aim.PitchDegrees, STEP),
             Tether = TETHER_EASE.Toward(cued.Tether, cued.TetherGoal, STEP),
         };
     }
 
-    public ChaseCameraView View(Vector3 feet)
+    public ChaseCameraView View(Vector3 feet) => Fixed?.View() ?? _Road(feet);
+
+    private ChaseCameraView _Road(Vector3 feet)
     {
         var yaw = Yaw * MathF.PI / HALF_TURN;
         var look = Pitch.Value * MathF.PI / HALF_TURN;
@@ -46,7 +49,14 @@ public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim Ai
         return new(eye, ahead * MathF.Cos(look) - Vector3.UnitZ * MathF.Sin(look), FIELD_OF_VIEW_DEGREES * MathF.PI / HALF_TURN);
     }
 
-    private ChaseCamera _Apply(ChaseCameraCue cue)
+    private ChaseCamera _Apply(ChaseCameraCue cue, Vector3 feet)
+    {
+        var released = cue.Release != null ? this with { Fixed = null } : this;
+        var shot = cue.Fixed is {} fixedShot ? released with { Fixed = FixedCameraFollow.Cut(fixedShot, feet) } : released;
+        return shot._Aimed(cue);
+    }
+
+    private ChaseCamera _Aimed(ChaseCameraCue cue)
     {
         var aimed = cue.Aim is {} aim
             ? this with { Aim = aim, Angle = aim.WorldAngle == Aim.WorldAngle ? Angle : Angle with { Value = aim.WorldAngle ? Yaw : _Wrap(Yaw - RoadYaw) } }
