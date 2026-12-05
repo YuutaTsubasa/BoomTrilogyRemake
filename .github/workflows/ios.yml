@@ -1,0 +1,44 @@
+name: iOS Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build-ios-unsigned:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Select newest installed Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          echo "Selecting $newest"
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+      - name: Install .NET iOS workload
+        run: dotnet workload install ios
+      - name: Build unsigned iOS simulator app
+        run: dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64 -p:EnableCodeSigning=false
+      - name: Verify iOS app bundle contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=$(find src/Boom.iOS/bin/Release/net11.0-ios/iossimulator-arm64 -maxdepth 2 -type d -name '*.app' | head -n 1)
+          if [ -z "$app" ]; then
+            echo "No iOS .app bundle found." >&2
+            find src/Boom.iOS/bin/Release/net11.0-ios -maxdepth 4 -ls >&2
+            exit 1
+          fi
+          echo "Inspecting $app"
+          test -f "$app/Info.plist"
+          plutil -lint "$app/Info.plist"
+          test -f "$app/Frameworks/SDL3.framework/SDL3"
+          if find "$app" -type f | grep -Ei '\.(boomassets|boomshare|wux|wud|cci|3ds|disckey|key|mobileprovision|p12)$'; then
+            echo "Unexpected game asset, key, or signing file inside iOS app bundle." >&2
+            exit 1
+          fi
