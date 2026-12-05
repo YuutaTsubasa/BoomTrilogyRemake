@@ -15,18 +15,19 @@ Run on macOS from any working directory:
 ./tools/publish-macos.sh --bundle /path/to/boom.boomassets
 ```
 
-To verify the input bundle against a known SHA-256 and/or point to a specific `libMoltenVK.dylib`:
+To verify the input bundle against a known SHA-256 and/or point to a specific `libMoltenVK.dylib` and Apache-2.0 `LICENSE` file:
 
 ```sh
 ./tools/publish-macos.sh \
   --bundle /path/to/boom.boomassets \
   --bundle-sha256 <64-hex-sha256> \
-  --moltenvk /opt/homebrew/lib/libMoltenVK.dylib
+  --moltenvk /opt/homebrew/lib/libMoltenVK.dylib \
+  --moltenvk-license /opt/homebrew/opt/molten-vk/LICENSE
 ```
 
-When `--moltenvk` is omitted, the script checks `BOOM_MOLTENVK`, `/opt/homebrew/lib/libMoltenVK.dylib`, `/usr/local/lib/libMoltenVK.dylib`, and `$VULKAN_SDK/lib/libMoltenVK.dylib` in order.
+When `--moltenvk` is omitted, the script checks `BOOM_MOLTENVK`, `/opt/homebrew/lib/libMoltenVK.dylib`, `/usr/local/lib/libMoltenVK.dylib`, and `$VULKAN_SDK/lib/libMoltenVK.dylib` in order. The MoltenVK Apache-2.0 license is located automatically next to the resolved library (or via `--moltenvk-license` / `BOOM_MOLTENVK_LICENSE`) and bundled at `Contents/Resources/Licenses/MoltenVK-LICENSE.txt`.
 
-The script copies the input bundle to a staging snapshot, verifies the optional whole-bundle SHA-256 and per-item `verify-local` checks, publishes `Boom.Player` as self-contained `osx-arm64`, embeds `libMoltenVK.dylib` into `Contents/Frameworks/` (verifying `arm64` architecture, system-only dynamic dependencies, and `@rpath` search paths on `Boom.Player` and `libSDL3.dylib`), ad-hoc signs and verifies the bundle, and moves the finished release into `artifacts/publish/osx-arm64/<build-id>/BoomTrilogy.app`. Failed runs clean up their staging directory without modifying previous releases.
+The script logs the MoltenVK version/path, copies the input bundle to a staging snapshot, verifies the optional whole-bundle SHA-256 and per-item `verify-local` checks, publishes `Boom.Player` as self-contained `osx-arm64`, embeds `libMoltenVK.dylib` into `Contents/Frameworks/` (verifying `arm64` architecture, system-only dynamic dependencies, and `@rpath` search paths on `Boom.Player` and `libSDL3.dylib`), copies the MoltenVK license into `Contents/Resources/Licenses/MoltenVK-LICENSE.txt`, ad-hoc signs and verifies the bundle, and moves the finished release into `artifacts/publish/osx-arm64/<build-id>/BoomTrilogy.app`. Failed runs clean up their staging directory without modifying previous releases.
 
 ## Running the published bundle
 
