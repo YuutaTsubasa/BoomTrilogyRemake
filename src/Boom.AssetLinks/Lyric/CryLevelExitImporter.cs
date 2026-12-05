@@ -10,8 +10,8 @@ public static class CryLevelExitImporter
 {
     private const string LAUNCH = "BRB:Save:LaunchLevel", FILM = "Animations:PlayBinkFMV", TRIGGER = "entity:AreaTrigger", UPDATE = "Update";
     private const string ENTER = "Enter", INPUTS = "Inputs", LEVEL = "LevelName", SAVEPOINT = "SavepointNumber", VIDEO = "video";
-    private const string GUID = "EntityGUID_64", NAME = "Name", ID = "EntityId", AREA = "Area", TARGETS = "Entities", ENTITY = "Entity", TARGET_ID = "Id";
-    private const string MIN = "BoxMin", MAX = "BoxMax", CLASS = "EntityClass", CHECKPOINT = "brbCheckpoint", PROPERTIES = "Properties";
+    private const string GUID = "EntityGUID_64", NAME = "Name", ID = "EntityId";
+    private const string CLASS = "EntityClass", CHECKPOINT = "brbCheckpoint", PROPERTIES = "Properties";
     private const int LEVEL_START = 0, SINGLE = 1, CHAIN = 8, NEXT = 1;
     private const string PROXIMITY = "entity:ProximityTrigger";
     private static readonly HashSet<string> PASS_THROUGH = [FILM, "Time:Delay", "Time:FrameDelay", "Logic:Once", "Logic:Any", "Image:ScreenFader", "Animations:PlaySequence"];
@@ -60,8 +60,7 @@ public static class CryLevelExitImporter
 
         var inputs = launch.To.Element(INPUTS);
         var areas = CryFlowGraph.Kind(enter.From) == PROXIMITY ? [.. scene.Gate(trigger) is {} gate ? [gate] : Array.Empty<ChaseTrigger>()]
-            : scene.Entities.Where(node => node.Element(AREA)?.Element(TARGETS)?.Elements(ENTITY).Any(target => (string?)target.Attribute(TARGET_ID) == id) == true)
-                .Select(node => _Box(node, scene)).OfType<ChaseTrigger>().ToImmutableArray();
+            : scene.Areas(id).ToImmutableArray();
         return areas.IsEmpty || (string?)inputs?.Attribute(LEVEL) is not string level ? null
             : new((string?)trigger.Attribute(NAME) ?? id, areas, movie, level, _Savepoint(inputs.Attribute(SAVEPOINT), level));
     }
@@ -78,17 +77,6 @@ public static class CryLevelExitImporter
         var film = movie ?? (kind == FILM ? (string?)edge.From.Element(INPUTS)?.Attribute(VIDEO) : null);
         return edges.Where(source => source.To == edge.From && !CONTROLS.Contains(source.In))
             .Select(source => _Trace(edges, source, film, depth - NEXT)).FirstOrDefault(found => found.HasValue);
-    }
-
-    private static ChaseTrigger? _Box(XElement node, CryMissionScene scene)
-    {
-        var area = node.Element(AREA)!;
-        if ((string?)area.Attribute(MIN) is not string min || (string?)area.Attribute(MAX) is not string max)
-            return null;
-
-        var world = scene.World(node);
-        return new(world.Translation, Vector3.TransformNormal(Vector3.UnitX, world), Vector3.TransformNormal(Vector3.UnitY, world),
-            Vector3.TransformNormal(Vector3.UnitZ, world), CryCoordinates.Vector(min), CryCoordinates.Vector(max));
     }
 
     private static int _Savepoint(XAttribute? attribute, string level)

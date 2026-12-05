@@ -25,6 +25,7 @@ public static unsafe class LyricWindow
         using var gpu = new VulkanDevice(window.Handle);
         using var renderer = new SceneRenderer(gpu, visuals.Geometry);
         using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
+        var tips = LyricTips.Read(id => bundle.TryRead(id, out var bytes) ? bytes : null);
         using var music = new LevelMusic(id => bundle.TryRead(id, out var wave) ? wave : null, LyricMusic.Tracks);
         using var pad = new LevelGamepad(window.Handle);
         var keys = new LevelKeyboard(window.Handle);
@@ -59,7 +60,7 @@ public static unsafe class LyricWindow
                 var instances = visuals.Frame(renderer, session);
                 var view = LyricCamera.Look(session.Camera, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
-                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, width, height));
+                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, tips, session.Tip, pad.Connected, width, height));
             });
             return false;
         }

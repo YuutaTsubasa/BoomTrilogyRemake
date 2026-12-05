@@ -26,6 +26,12 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
 
     public ChaseCamera? Camera { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tip { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<int> TipHides { get; init; }
+
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
     public static ChaseStoryState Read(Stream input) => JsonSerializer.Deserialize<ChaseStoryState?>(input, RoadDefinition.JSON)

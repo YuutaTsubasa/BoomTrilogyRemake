@@ -56,12 +56,13 @@ public static unsafe class LyricCapture
             var visuals = new LyricVisuals(bundle.Read);
             using var renderer = new SceneRenderer(gpu, visuals.Geometry);
             using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
+            var tips = LyricTips.Read(id => bundle.TryRead(id, out var bytes) ? bytes : null);
             var view = LyricCamera.Look(session.Camera, WIDTH / (float)HEIGHT, visuals.Light);
             var instances = visuals.Frame(renderer, session);
             var pixels = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, texture, width, height) =>
             {
                 renderer.Render(commands, texture, width, height, view, instances);
-                hud?.Render(commands, texture, width, height, LyricHud.Quads(hud.Font, session.RingCount, width, height));
+                hud?.Render(commands, texture, width, height, LyricHud.Quads(hud.Font, session.RingCount, tips, session.Tip, false, width, height));
             });
             SceneCapture.SavePng(pixels, (int)WIDTH, (int)HEIGHT, output);
             Console.WriteLine($"Tick {session.Ticks}, {run.Phase}, {session.Hero} ({session.Clip}): feet {run.Feet}, {instances.Length} instances, {session.RingCount} rings, {visuals.Geometry.Vertices.Count} vertices, {visuals.Geometry.Textures.Count} textures.");

@@ -103,6 +103,7 @@ public sealed unsafe class LevelGamepad : IDisposable
             _pressed.Add((SDL_GamepadButton)evt.gbutton.button);
     }
 
+    public bool Connected => _pad != null;
     public bool Held(SDL_GamepadButton button) => _pad != null && _focused && SDL_GetGamepadButton(_pad, button);
     public bool Pressed(SDL_GamepadButton button) => _pressed.Contains(button);
     public void FinishStep() => _pressed.Clear();
