@@ -20,4 +20,4 @@ Boom.Player boom.boomassets fi.title.sonic-logo fi.music.title
 
 `Boom.Player menu <bundle> [存檔目錄]` 開啟三款共用的選檔畫面。方向鍵、十字鍵或左搖桿可移動，Enter 或手把確認鍵可選取，Esc 或返回鍵可回上一頁。每款各有三槽。選取空槽並確認會交出新遊戲的槽位，既有檔顯示儲存的關卡與可用的完成百分比。按 Y 或手把刪除鍵、連續確認兩次可封存檔案。
 
-省略存檔目錄時會讀取本機應用程式資料下的 `BoomTriedRemake/saves`。選檔後命令會印出遊戲與從 1 起算的檔案編號。需要接進關流程時，在持有同一個 `PlayWindow` 的呼叫端使用 `CheckpointMenu.Run(window, bundle, directory)`，其結果帶有 `SaveKey` 與從 0 起算的 `SlotIndex`，離開選單則傳回 null。
+省略存檔目錄時會使用本機應用程式資料下的 `BoomTrilogyRemake/saves`。首次開啟且該目錄為空時，會從旁邊的 `BoomTriedRemake/saves` 複製三款遊戲仍在使用的存檔槽。之後的存檔與封存都在 Trilogy 目錄內進行。指定存檔目錄時會直接使用該路徑。選檔後命令會印出遊戲與從 1 起算的檔案編號。需要接進關流程時，在持有同一個 `PlayWindow` 的呼叫端使用 `CheckpointMenu.Run(window, bundle, directory)`，其結果帶有 `SaveKey` 與從 0 起算的 `SlotIndex`，離開選單則傳回 null。

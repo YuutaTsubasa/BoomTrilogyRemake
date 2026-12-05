@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Player;
 using Boom.Remake.Player.Lyric;
@@ -97,12 +98,12 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
-    const string MENU = "menu", APP_DIRECTORY = "BoomTriedRemake", SAVES = "saves";
+    const string MENU = "menu";
     if (args is [MENU, var menuPath, .. var options] && options is [] or [_])
     {
         using var library = new LocalBundleReader(menuPath);
         using var picker = new PlayWindow(CheckpointMenu.TITLE, WIDTH, HEIGHT);
-        var directory = options.FirstOrDefault() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), APP_DIRECTORY, SAVES);
+        var directory = options.FirstOrDefault() ?? TrilogySaveDirectory.Open(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         if (CheckpointMenu.Run(picker, library, directory) is {} selection)
             Console.WriteLine($"Selected {selection.Game}, file {selection.FileNumber}.");
         return SUCCESS;

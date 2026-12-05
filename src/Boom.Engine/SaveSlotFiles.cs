@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Security.Cryptography;
 using Boom.Remake.IO;
 
@@ -8,6 +9,7 @@ public sealed class SaveSlotFiles
     private const string LYRIC = "lyric", CRYSTAL = "crystal", FIRE_ICE = "fire-ice", EXTENSION = ".json";
     private const string SEPARATOR = "-", ARCHIVE_PREFIX = "removed-", COMPACT_GUID = "N";
     private const int FIRST = 0, LAST = 2, NUMBER_OFFSET = 1;
+    public static ImmutableList<string> GameKeys { get; } = [LYRIC, CRYSTAL, FIRE_ICE];
     public string Path { get; }
     public string GameKey { get; }
 

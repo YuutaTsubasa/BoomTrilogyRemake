@@ -17,12 +17,11 @@ public static unsafe class CheckpointMenu
     private const int FIRST = 0, NEXT = 1, POLL_MS = 40;
     public const string TITLE = "Sonic Boom";
     private static readonly string[] NAMES = ["Rise of Lyric", "Shattered Crystal", "Fire & Ice"];
-    private static readonly string[] KEYS = ["lyric", "crystal", "fire-ice"];
 
     public static MenuSelection? Run(PlayWindow window, LocalBundleReader bundle, string saves) =>
         window.Render<MenuSelection?>(TITLE, (_, renderer) =>
         {
-            var slots = new MenuSaveSlots(saves, KEYS);
+            var slots = new MenuSaveSlots(saves, SaveSlotFiles.GameKeys);
             using var pads = new MenuGamepads(window.Handle);
             using var text = new MenuText(renderer, bundle);
             var menu = new TrilogyMenu();
@@ -31,7 +30,7 @@ public static unsafe class CheckpointMenu
 
             Draw();
             Enumerable.InfiniteSequence(FIRST, NEXT).First(_ => Tick());
-            return menu.Page == MenuPage.Play ? new(NAMES[menu.Game], KEYS[menu.Game], menu.Slot) : null;
+            return menu.Page == MenuPage.Play ? new(NAMES[menu.Game], SaveSlotFiles.GameKeys[menu.Game], menu.Slot) : null;
 
             void Draw() => FileCards.Draw(renderer, text, menu, slots, NAMES, pads.Controls);
 
