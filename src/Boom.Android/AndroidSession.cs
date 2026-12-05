@@ -1,41 +1,100 @@
+using System.Text.Json;
+using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using SDL;
 using static SDL.SDL3;
 
 namespace Boom.Remake.Android;
 
-internal sealed unsafe class AndroidSession
+internal sealed unsafe class AndroidSession(string bundlePath, Action requestImport, Action<string> notify)
 {
-    internal const string TITLE = "Boom Trilogy";
+    internal const string TITLE = "Boom Trilogy", READY_MESSAGE = "Local asset bundle ready.";
     private const int DEFAULT_WIDTH = 1280, DEFAULT_HEIGHT = 720, FRAME_MS = 16;
-    private const int FIRST_TICK = 0, NEXT_TICK = 1;
-    private const float CLEAR_RED = 0f, CLEAR_GREEN = 0.22f, CLEAR_BLUE = 0.56f, CLEAR_ALPHA = 1f;
-    private static readonly SDL_FColor CLEAR_COLOR = new()
+    private const int FIRST_TICK = 0, NEXT_TICK = 1, NONE = 0, PENDING = 1;
+    private const string PROMPT_MESSAGE = "Tap screen or press A to import a .boomassets bundle.";
+    private const float WAITING_RED = 0f, WAITING_GREEN = 0.22f, WAITING_BLUE = 0.56f;
+    private const float READY_RED = 0f, READY_GREEN = 0.42f, READY_BLUE = 0.36f, FULL_ALPHA = 1f;
+    private static readonly SDL_FColor WAITING_COLOR = new()
     {
-        r = CLEAR_RED, g = CLEAR_GREEN, b = CLEAR_BLUE, a = CLEAR_ALPHA
+        r = WAITING_RED, g = WAITING_GREEN, b = WAITING_BLUE, a = FULL_ALPHA
     };
-    private bool _suspended;
-
-    public static void Run() => new AndroidSession()._Run();
-
-    private void _Run()
+    private static readonly SDL_FColor READY_COLOR = new()
     {
-        using var window = new PlayWindow(TITLE, DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
-        using var gpu = new VulkanDevice(window.Handle);
-        using var gamepad = new LevelGamepad(window.Handle);
-        Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _Step(window, gpu, gamepad));
+        r = READY_RED, g = READY_GREEN, b = READY_BLUE, a = FULL_ALPHA
+    };
+    private readonly string _bundlePath = bundlePath;
+    private readonly Action _requestImport = requestImport;
+    private readonly Action<string> _notify = notify;
+    private LocalBundleReader? _bundle;
+    private bool _suspended;
+    private int _reloadPending;
+
+    public void NotifyImported() => Volatile.Write(ref _reloadPending, PENDING);
+
+    public void Run()
+    {
+        try
+        {
+            _TryLoadExisting();
+            using var window = new PlayWindow(TITLE, DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
+            using var gpu = new VulkanDevice(window.Handle);
+            using var gamepad = new LevelGamepad(window.Handle);
+            Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _Step(window, gpu, gamepad));
+        }
+        finally
+        {
+            _bundle?.Dispose();
+            _bundle = null;
+        }
+    }
+
+    private void _TryLoadExisting()
+    {
+        if (!File.Exists(_bundlePath))
+        {
+            _notify(PROMPT_MESSAGE);
+            return;
+        }
+
+        if (_TryOpenBundle())
+            _notify(READY_MESSAGE);
+        else
+            _notify(PROMPT_MESSAGE);
+    }
+
+    private bool _TryOpenBundle()
+    {
+        try
+        {
+            var opened = new LocalBundleReader(_bundlePath);
+            _bundle?.Dispose();
+            _bundle = opened;
+            return true;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private bool _Step(PlayWindow window, VulkanDevice gpu, LevelGamepad gamepad)
     {
+        if (Interlocked.Exchange(ref _reloadPending, NONE) == PENDING)
+            _TryOpenBundle();
         if (_Drain(window, gamepad))
             return true;
 
+        var requestedImport = _bundle == null && gamepad.Pressed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH)
+            || gamepad.Pressed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK);
+        if (requestedImport)
+            _requestImport();
+
+        var color = _bundle != null ? READY_COLOR : WAITING_COLOR;
         var presented = false;
         if (!_suspended)
             gpu.Present((commands, target, width, height) =>
             {
-                gpu.RenderDepth(commands, target, width, height, CLEAR_COLOR, _ => { });
+                gpu.RenderDepth(commands, target, width, height, color, _ => { });
                 presented = true;
             });
         gamepad.FinishStep();
@@ -68,7 +127,9 @@ internal sealed unsafe class AndroidSession
         if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_TERMINATING)
             return true;
 
-        if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_BACKGROUND)
+        if (type == SDL_EventType.SDL_EVENT_FINGER_DOWN && _bundle == null)
+            _requestImport();
+        else if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_BACKGROUND)
             _suspended = true;
         else if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_FOREGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND)
             _suspended = false;
