@@ -6,7 +6,7 @@ namespace Boom.Remake.Android;
 
 internal sealed unsafe class AndroidSession
 {
-    private const string TITLE = "Boom Trilogy";
+    internal const string TITLE = "Boom Trilogy";
     private const int DEFAULT_WIDTH = 1280, DEFAULT_HEIGHT = 720, FRAME_MS = 16;
     private const int FIRST_TICK = 0, NEXT_TICK = 1;
     private const float CLEAR_RED = 0f, CLEAR_GREEN = 0.22f, CLEAR_BLUE = 0.56f, CLEAR_ALPHA = 1f;

@@ -6,7 +6,7 @@ namespace Boom.Remake.Android;
 
 [Activity(
     Name = "com.yuutatsubasa.boomtrilogy.MainActivity",
-    Label = "Boom Trilogy",
+    Label = AndroidSession.TITLE,
     MainLauncher = true,
     ScreenOrientation = ScreenOrientation.SensorLandscape,
     Theme = "@android:style/Theme.NoTitleBar.Fullscreen")]
