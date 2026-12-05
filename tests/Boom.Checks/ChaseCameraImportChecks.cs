@@ -36,10 +36,11 @@ public sealed class ChaseCameraImportChecks
               <Node Id="12" Class="BRBCamera:SetScreenCenter"><Inputs Center="-1"/></Node>
               <Node Id="13" Class="entity:ProximityTrigger" EntityGUID_64="a4"/>
               <Node Id="14" Class="Animations:PlaySequence"/>
+              <Node Id="15" Class="Animations:PlayBinkFMV"><Inputs video="later"/></Node>
             </Nodes><Edges>
               <Edge enabled="1" nodeOut="1" portOut="Done" nodeIn="2" portIn="update"/>
               <Edge enabled="1" nodeOut="2" portOut="Sonic" nodeIn="3" portIn="Set"/>
-              <Edge enabled="1" nodeOut="2" portOut="Sonic" nodeIn="4" portIn="ActorID"/>
+              <Edge enabled="1" nodeOut="2" portOut="Sonic" nodeIn="4" portIn="Enable"/>
               <Edge enabled="1" nodeOut="5" portOut="Enter" nodeIn="6" portIn="Set"/>
               <Edge enabled="1" nodeOut="5" portOut="Enter" nodeIn="7" portIn="Enable"/>
               <Edge enabled="1" nodeOut="8" portOut="Enter" nodeIn="9" portIn="Enable"/>
@@ -96,7 +97,9 @@ public sealed class ChaseCameraImportChecks
     }
 
     [TestMethod]
-    [DataRow("nodeIn=\"4\" portIn=\"ActorID\"", "nodeIn=\"14\" portIn=\"ActorID\"")]
+    [DataRow("nodeIn=\"4\" portIn=\"Enable\"", "nodeIn=\"4\" portIn=\"ActorID\"")]
+    [DataRow("nodeIn=\"3\" portIn=\"Set\"", "nodeIn=\"3\" portIn=\"Pitch\"")]
+    [DataRow("nodeOut=\"1\" portOut=\"Done\" nodeIn=\"2\" portIn=\"update\"/>", "nodeOut=\"1\" portOut=\"Done\" nodeIn=\"15\" portIn=\"Play\"/><Edge enabled=\"1\" nodeOut=\"15\" portOut=\"Done\" nodeIn=\"2\" portIn=\"update\"/>")]
     [DataRow("video=\"intro\"", "video=\"other\"")]
     [DataRow("nodeOut=\"8\" portOut=\"Enter\" nodeIn=\"9\" portIn=\"Enable\"", "nodeOut=\"5\" portOut=\"Enter\" nodeIn=\"4\" portIn=\"Enable\"")]
     [DataRow("Pitch=\"20\"", "Pitch=\"steep\"")]
