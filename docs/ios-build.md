@@ -7,11 +7,13 @@
 - Xcode with iOS SDK installed
 - .NET 11 SDK with the `ios` workload (`dotnet workload install ios`)
 
-## Unsigned build (CI / simulator verification)
+## Simulator build (CI / simulator verification, no Apple account required)
 
 ```sh
-dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64 -p:EnableCodeSigning=false
+dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64
 ```
+
+Apple Silicon iOS Simulators require ad-hoc code signatures on the app binary, embedded frameworks, and runtime `.dylib` libraries (`dotnet build` applies ad-hoc signing automatically for `iossimulator-arm64` with no developer certificate or provisioning profile). To compile without any signing (for example when checking compilation only), pass `-p:EnableCodeSigning=false`.
 
 ## Personal sideloading (local Mac only)
 

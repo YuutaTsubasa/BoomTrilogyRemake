@@ -22,8 +22,8 @@ jobs:
           xcodebuild -version
       - name: Install .NET iOS workload
         run: dotnet workload install ios
-      - name: Build unsigned iOS simulator app
-        run: dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64 -p:EnableCodeSigning=false
+      - name: Build ad-hoc signed iOS simulator app
+        run: dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64
       - name: Verify iOS app bundle contents
         shell: bash
         run: |
@@ -91,7 +91,6 @@ jobs:
             rm -f "$sim_out" "$sim_err"
           }
           trap cleanup EXIT
-          codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
