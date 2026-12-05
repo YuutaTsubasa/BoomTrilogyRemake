@@ -56,3 +56,5 @@ Boom.Player play-lyric opening.boomassets
 模擬固定 60 Hz，按鍵見 README 的「關卡操作」。追逐路上畫出還沒撿的金環，首戰畫出出場的劍士，各自依移動與否播跑步或待機動畫。首戰中可依序換成 Sonic、Tails、Knuckles、Amy，畫面換成那名角色自己的 Wii U 模型；空中播跳躍、二段跳或 Amy 的三段跳動畫。Esc 或手把 Start 離開，關掉視窗也會結束。畫面左上角顯示目前的金環數，字型是選單用的 Barlow，由上面打包指令最後的 `assets/share.json` 帶進執行包。沒帶字型的執行包仍可遊玩與截圖，只是不畫金環數。執行包裡有 `rol.music.lyrics-tomb.*` 的 WAV 時，會依追逐與首戰的音樂事件切換配樂並依原版循環點重複；沒有就保持安靜。目前影片直接跳過，也還沒有音效。
 
 換關：原版在任務的流程圖裡用 `BRB:Save:LaunchLevel` 換關，參數是目標關卡名與 `SavepointNumber`。`read-lyric-exits <mission.xml>` 列出由區域觸發的換關（`entity:AreaTrigger` 的 Enter 直接接到 LaunchLevel，或中間先播一段 `PlayBinkFMV`），連同觸發它的 AreaBox。由對話或任務流程觸發的換關不在其中。`read-lyric-arrival <mission.xml> <save point>` 印出抵達位置：目標關卡裡 `i__checkpoint_num` 等於該號碼的 `brbCheckpoint`，加上它的 `vector_CheckpointOffset`。
+
+關卡舞台：`cook-lyric-level <level archive> <recipe.json>` 把一整個關卡做成 `LevelStage`（整關的 `terrain.dat`／`indoor.dat` 筆刷碰撞、配方列出的任務幾何、換關出口、所有存檔點的抵達位置；存檔點 0 沒有對應檢查點時用關卡的 `SpawnPoint`）。配方只有 `level` 與 `staticEntities`。`check-lyric-level <stage.json> <save point> <frames>` 從該存檔點站上去、不操作跑指定格數，印出落地位置。

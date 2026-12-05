@@ -110,3 +110,5 @@ Boom.Replay run-arena arrived-story.json ending.json battle.json terrain.json in
 操作檔是 JSON 陣列，例如 `[{"ticks":12,"forward":1,"side":0,"turn":0,"attack":true}]`。每段必填持續格數與三個方向軸，`jump`、`slam`、`attack` 預設為假。每一格都會套用該段完整輸入，所以一次按下跳躍鍵要寫成 `ticks: 1` 的單格 `jump: true`，接著在鬆開時使用 `jump: false`。再次按下才能觸發二段跳。命令輸出角色位置、持環、存活敵數與過場狀態。打完時會模擬影片完播，輸出片名與下一首配樂。
 
 Knuckles 會攀牆：地形三角形的 `Climbable` 標記來自原版材質的 SurfaceType `mat_brb_climbable`。Knuckles 朝牆推（偏離牆的法線不超過 60°），從腳上 0.75 m 往前 0.6 m 的射線打到可攀爬牆面就抓住，`player.Climbing` 記著抓的點與牆面法線。攀爬時前後推是上下（2.59 m/s）、左右推是橫移（3.0 m/s），速度取自原版攀爬動畫的根位移；往上爬到牆頂會翻上去，往下爬碰到地面就放開，跳躍則離開牆面。
+
+`LevelRoam(stage, savepoint)` 讓角色在任一關卡的 `LevelStage` 裡自由移動：從該存檔點出發，掉坑回到抵達點，走進出口範圍時 `Step` 回傳那個 `LevelExit`（目標關卡、存檔點號碼、過場影片），之後不再移動，由呼叫端載入下一關。
