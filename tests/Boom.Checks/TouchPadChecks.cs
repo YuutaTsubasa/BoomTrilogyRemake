@@ -6,9 +6,10 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class TouchPadChecks
 {
-    private const long STICK_FINGER = 1, JUMP_FINGER = 2, ATTACK_FINGER = 3, EXTRA_FINGER = 4;
-    private const float ZERO = 0f, FULL = 1f, TOLERANCE = 0.001f;
+    private const long STICK_FINGER = 1, JUMP_FINGER = 2, ATTACK_FINGER = 3, EXTRA_FINGER = 4, LOOK_FINGER = 5;
+    private const float ZERO = 0f, FULL = 1f, HALF = 0.5f, TOLERANCE = 0.001f;
     private const float STICK_X = 0.20f, STICK_Y = 0.65f, DRIFT_X = 0.21f, HALF_RIGHT_X = 0.28f, FAR_RIGHT_X = 0.50f, UP_Y = 0.45f;
+    private const float LOOK_X = 0.60f, LOOK_Y = 0.40f, LOOK_HALF_STEP = 0.01f, LOOK_LARGE_STEP = 0.08f, LOOK_PIXEL_DRAG = 10.8f;
     private const float SOUTH_X = 0.84f, SOUTH_Y = 0.80f, WEST_X = 0.76f, WEST_Y = 0.67f, EAST_X = 0.92f, EAST_Y = 0.67f;
     private const float LEFT_SHOULDER_X = 0.10f, RIGHT_SHOULDER_X = 0.90f, SHOULDER_Y = 0.12f, PAUSE_X = 0.50f, PAUSE_Y = 0.10f;
     private const float BAD_RADIUS = 0f, VALID_RADIUS = 0.1f, BAD_DEAD_ZONE = 0.1f, NEGATIVE_DEAD_ZONE = -0.01f;
@@ -128,12 +129,61 @@ public sealed class TouchPadChecks
     }
 
     [TestMethod]
+    public void RightHalfDragControlsArenaTurnIsotropicallyAlongSideStickAndButtons()
+    {
+        var pad = new TouchPad(TouchPadLayout.Landscape, ASPECT_16_9);
+        pad.Down(STICK_FINGER, new(STICK_X, STICK_Y));
+        pad.Move(STICK_FINGER, new(FAR_RIGHT_X, STICK_Y));
+        pad.Down(JUMP_FINGER, new(SOUTH_X, SOUTH_Y));
+        Assert.IsFalse(pad.LookActive);
+
+        pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
+        Assert.IsTrue(pad.LookActive);
+        Assert.AreEqual(ZERO, pad.Turn);
+
+        var dragX = LOOK_PIXEL_DRAG / SCREEN_WIDTH;
+        pad.Move(LOOK_FINGER, new(LOOK_X + dragX, LOOK_Y));
+        Assert.AreEqual(HALF, pad.Turn, TOLERANCE);
+        Assert.AreEqual(HALF, pad.Arena().Turn, TOLERANCE);
+        Assert.AreEqual(FULL, pad.Arena().Side, TOLERANCE);
+        Assert.IsTrue(pad.Arena().HoldJump);
+
+        pad.FinishStep();
+        Assert.AreEqual(ZERO, pad.Turn);
+        Assert.IsTrue(pad.LookActive);
+
+        pad.Move(LOOK_FINGER, new(LOOK_X - LOOK_LARGE_STEP, LOOK_Y));
+        Assert.AreEqual(-FULL, pad.Turn, TOLERANCE);
+
+        pad.Down(EXTRA_FINGER, new(LOOK_X, LOOK_Y));
+        pad.Move(EXTRA_FINGER, new(LOOK_X + LOOK_LARGE_STEP, LOOK_Y));
+        Assert.AreEqual(-FULL, pad.Turn, TOLERANCE);
+
+        pad.Up(LOOK_FINGER);
+        Assert.IsFalse(pad.LookActive);
+        Assert.AreEqual(-FULL, pad.Turn, TOLERANCE);
+        pad.FinishStep();
+        Assert.AreEqual(ZERO, pad.Turn);
+
+        pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
+        pad.Move(LOOK_FINGER, new(LOOK_X + LOOK_HALF_STEP, LOOK_Y));
+        Assert.IsGreaterThan(ZERO, pad.Turn);
+        pad.Cancel(LOOK_FINGER);
+        Assert.IsFalse(pad.LookActive);
+        Assert.AreEqual(ZERO, pad.Turn);
+    }
+
+    [TestMethod]
     public void InvalidStickLayoutAndAspectRatiosAreRejected()
     {
-        var area = TouchPadLayout.Landscape.Stick.CaptureArea;
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(area, BAD_RADIUS, ZERO), [])));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(area, VALID_RADIUS, BAD_DEAD_ZONE), [])));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(area, VALID_RADIUS, NEGATIVE_DEAD_ZONE), [])));
+        var stickArea = TouchPadLayout.Landscape.Stick.CaptureArea;
+        var look = TouchPadLayout.Landscape.Look;
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(stickArea, BAD_RADIUS, ZERO), look, [])));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(stickArea, VALID_RADIUS, BAD_DEAD_ZONE), look, [])));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(stickArea, VALID_RADIUS, NEGATIVE_DEAD_ZONE), look, [])));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(TouchPadLayout.Landscape.Stick, new(look.CaptureArea, ZERO), [])));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(TouchPadLayout.Landscape.Stick, new(look.CaptureArea, NEGATIVE_ASPECT), [])));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(TouchPadLayout.Landscape.Stick, new(look.CaptureArea, float.NaN), [])));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, ZERO));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, NEGATIVE_ASPECT));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, float.NaN));
