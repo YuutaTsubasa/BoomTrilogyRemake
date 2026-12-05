@@ -45,7 +45,7 @@ public sealed class ArenaTerrain : IArenaPlayerTerrain
             feet.X >= min.X && feet.X <= max.X && feet.Y >= min.Y && feet.Y <= max.Y && min.Z <= ceiling && max.Z >= floor;
     }
 
-    private const float ENEMY_HEIGHT = 1.45f;
+    private const float ENEMY_HEIGHT = 1.45f, ZERO = 0f;
     private readonly Bounds _bounds;
     private readonly ImmutableDictionary<int, ArenaLeash> _zones;
     public ImmutableArray<ArenaTriangle> Faces { get; }
@@ -74,6 +74,12 @@ public sealed class ArenaTerrain : IArenaPlayerTerrain
 
     public float? Ceiling(Vector3 feet, float minimum, float maximum) =>
         _bounds.Near(feet, minimum, maximum).Select(face => face.Shape.Elevation(feet, minimum, maximum, true)).Min();
+
+    public ClimbHold? ClimbableWall(Vector3 origin, Vector3 ray) => _bounds.Near(origin).Concat(_bounds.Near(origin + ray))
+        .Where(face => face.Shape.Climbable && face.Shape.Wall).DistinctBy(face => face.Index)
+        .Select(face => (face.Shape, distance: face.Shape.Hit(origin, ray))).Where(hit => hit.distance.HasValue).OrderBy(hit => hit.distance)
+        .Select(hit => (ClimbHold?)new ClimbHold(origin + ray * hit.distance!.Value, Vector3.Dot(hit.Shape.Normal, ray) > ZERO ? -hit.Shape.Normal : hit.Shape.Normal))
+        .FirstOrDefault();
 
     public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => _zones.TryGetValue(enemy.Point, out var leash) ? leash.Clamp(player) : player;
 
