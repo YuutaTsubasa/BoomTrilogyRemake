@@ -62,10 +62,13 @@ public sealed class ExpressionComplexityAnalyzer : DiagnosticAnalyzer
 
     private static bool _InEquals(SyntaxNodeAnalysisContext context)
     {
-        if (context.ContainingSymbol is not IMethodSymbol { Name: EQUALS, Parameters.Length: ONE } method)
+        if (context.ContainingSymbol is not IMethodSymbol { Parameters.Length: ONE } method || !_NamedEquals(method))
             return false;
 
         var parameter = method.Parameters[NONE].Type;
         return parameter.SpecialType == SpecialType.System_Object || SymbolEqualityComparer.Default.Equals(parameter, method.ContainingType);
     }
+
+    private static bool _NamedEquals(IMethodSymbol method) =>
+        method.Name == EQUALS || method.ExplicitInterfaceImplementations.Any(implemented => implemented.Name == EQUALS);
 }

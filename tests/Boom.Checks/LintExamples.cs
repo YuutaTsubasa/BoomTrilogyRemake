@@ -266,6 +266,18 @@ internal static class LintExamples
                 other is EqualsMethod item && item.A == A && item.B == B && item.C == C && item.D == D && item.GetType() == GetType();
             public override int GetHashCode() => A;
             """, null),
+        ("ExplicitEquals", """
+            public sealed class Item : System.IEquatable<Item>
+            {
+                public bool A { get; init; }
+                public bool B { get; init; }
+                public bool C { get; init; }
+                public bool D { get; init; }
+                public bool E { get; init; }
+                public bool F { get; init; }
+                bool System.IEquatable<Item>.Equals(Item? other) => A && B && C && D && E && F;
+            }
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)
