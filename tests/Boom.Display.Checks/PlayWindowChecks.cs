@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Boom.Remake.Display;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDL;
@@ -13,6 +14,8 @@ public sealed unsafe class PlayWindowChecks
     private const string DUMMY = "dummy", LIBRARY = "Library", OPENING = "Opening", STAGE = "Stage";
 
     [TestMethod]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP017", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
     public void CloseRequestMatchesOnlyItsLiveWindow()
     {
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
@@ -34,6 +37,8 @@ public sealed unsafe class PlayWindowChecks
     }
 
     [TestMethod]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP017", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
     public void ScreensReuseTheResizedWindowAndReleaseTheirRenderer()
     {
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));

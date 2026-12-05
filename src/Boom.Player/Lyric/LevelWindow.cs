@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Hud;
@@ -22,6 +23,8 @@ public static unsafe class LevelWindow
         return LevelStage.Read(data);
     }
 
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "A level change builds the next renderer first and then disposes the replaced one, so the finally only ever disposes the current renderer.")]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP017", Justification = "The renderer is swapped on a level change, so its lifetime cannot be one using block.")]
     public static LevelPlayback Play(PlayWindow window, LocalBundleReader bundle, string level, int savepoint)
     {
         LevelSession.Check(bundle.Contains, level);
@@ -45,6 +48,7 @@ public static unsafe class LevelWindow
         {
             renderer.Dispose();
         }
+
         return new(session.Ticks, session.Level, session.Travel.Rings, session.Travel.Trail.Length, end);
 
         bool Frame()
@@ -67,10 +71,12 @@ public static unsafe class LevelWindow
             lag %= STEP_NS;
             if (!string.Equals(shown, session.Level, StringComparison.OrdinalIgnoreCase))
             {
-                renderer.Dispose();
+                var next = LevelSession.Visuals(bundle.Read, session.Level);
+                var replaced = renderer;
+                renderer = new SceneRenderer(gpu, next.Geometry);
+                replaced.Dispose();
                 shown = session.Level;
-                visuals = LevelSession.Visuals(bundle.Read, shown);
-                renderer = new SceneRenderer(gpu, visuals.Geometry);
+                visuals = next;
                 clock = SDL_GetTicksNS();
                 lag = NO_LAG;
             }

@@ -68,6 +68,7 @@ public sealed class ArenaFight
             Rings -= Math.Min(RINGS_PER_HIT, Rings);
             Grace = HIT_GRACE;
         }
+
         return new(events, respawn);
     }
 

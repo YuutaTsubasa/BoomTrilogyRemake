@@ -22,7 +22,7 @@ public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[
     public static LyricHeroAsset? Read(string name, ReadOnlyMemory<byte> bytes) => GlbData.Open<LyricHeroAsset?>(name, bytes, data =>
     {
         var nodes = data.Root.GetProperty(NODES);
-        var body = nodes.EnumerateArray().Single(node => node.TryGetProperty(SKIN, out _) && node.GetProperty(NAME).GetString() == name);
+        var body = nodes.Items().Single(node => node.TryGetProperty(SKIN, out _) && node.GetProperty(NAME).GetString() == name);
         if (!body.TryGetProperty(EXTRAS, out var extras) || !extras.TryGetProperty(MARKER, out var marker))
             return null;
 
@@ -37,7 +37,7 @@ public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[
 
         var parts = LyricSceneGeometry.Meshes(name, data)[name];
         var count = parts.Select(p => p.Vertices).Distinct().Single().Length;
-        var attributes = mesh.GetProperty(PRIMITIVES).EnumerateArray().Select(p => p.GetProperty(ATTRIBUTES));
+        var attributes = mesh.GetProperty(PRIMITIVES).Items().Select(p => p.GetProperty(ATTRIBUTES));
         var streams = attributes.Select(VertexSkin.Indices).Distinct().ToArray();
         if (streams.Length == EMPTY)
             throw new InvalidDataException("Missing Wii U hero skin.");
@@ -54,7 +54,7 @@ public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[
 
     internal static Bone[] ReadJoints(GlbData data, JsonElement nodes, JsonElement skin)
     {
-        var joints = skin.GetProperty(JOINTS).EnumerateArray().Select(j => j.GetInt32()).ToArray();
+        var joints = skin.GetProperty(JOINTS).Items().Select(j => j.GetInt32()).ToArray();
         var inverse = data.Read<Matrix4x4>(skin.GetProperty(INVERSE), MAT4, GlbData.FLOAT, joints.Length);
         var parents = Enumerable.Repeat(NO_PARENT, joints.Length).ToArray();
         var slots = joints.Select((node, i) => (node, i)).ToDictionary(j => j.node, j => j.i);
@@ -62,7 +62,7 @@ public sealed class LyricHeroAsset(Bone[] bones, VertexSkin[] vertices, CryPart[
         {
             var joint = nodes[node];
             if (joint.TryGetProperty(CHILDREN, out var children))
-                Array.ForEach(children.EnumerateArray().ToArray(), child =>
+                Array.ForEach(children.Items(), child =>
                 {
                     var slot = slots[child.GetInt32()];
                     if (slot <= i || parents[slot] != NO_PARENT)

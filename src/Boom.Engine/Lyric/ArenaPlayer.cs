@@ -68,6 +68,7 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
             next.Z = ceiling - HEAD;
             vertical = ZERO;
         }
+
         var floor = vertical <= ZERO ? terrain.Height(next, next.Z - (Grounded ? STEP_DOWN : ZERO), Feet.Z + STEP_UP) : null;
         if (floor is float z)
             next.Z = z;

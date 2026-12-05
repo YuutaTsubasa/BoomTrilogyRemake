@@ -53,6 +53,7 @@ internal sealed unsafe class MenuGamepads : IDisposable
             if (_active == evt.gdevice.which)
                 _Keyboard();
         }
+
         if (!_focused)
             return null;
 
@@ -97,6 +98,7 @@ internal sealed unsafe class MenuGamepads : IDisposable
             pad.Stick.Suspend();
             _Activate(evt.gbutton.which, pad);
         }
+
         return action;
     }
 

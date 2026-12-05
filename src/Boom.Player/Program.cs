@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Player;
 using Boom.Remake.Player.Lyric;
@@ -97,6 +98,17 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
+    const string MENU = "menu";
+    if (args is [MENU, var menuPath, .. var options] && options is [] or [_])
+    {
+        using var library = new LocalBundleReader(menuPath);
+        using var picker = new PlayWindow(CheckpointMenu.TITLE, WIDTH, HEIGHT);
+        var directory = options.FirstOrDefault() ?? TrilogySaveDirectory.Open(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        if (CheckpointMenu.Run(picker, library, directory) is {} selection)
+            Console.WriteLine($"Selected {selection.Game}, file {selection.FileNumber}.");
+        return SUCCESS;
+    }
+
     if (args is [SOUND_EVENT, var eventPath, var eventPicture, var eventId])
     {
         using var assets = new LocalBundleReader(eventPath);
@@ -108,7 +120,7 @@ try
 
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine("Usage: Boom.Player <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
+        Console.Error.WriteLine("Usage: Boom.Player menu <local.boomassets> [save directory] | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
         return FAILURE;
     }
 

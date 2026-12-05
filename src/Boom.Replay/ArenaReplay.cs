@@ -38,6 +38,7 @@ public static class ArenaReplay
                     played = movie;
                     fight.FinishMovie(movie);
                 }
+
                 return command;
             });
         });

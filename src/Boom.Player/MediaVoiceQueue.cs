@@ -38,6 +38,7 @@ internal sealed unsafe class MediaVoiceQueue
                 if (!SDL_PutAudioStreamData(stream, (nint)samples, checked(next.Length * SAMPLE_BYTES)))
                     throw new IOException(SDL_GetError());
             }
+
             QueuedFrames += next.Length / _channels;
         }
 
