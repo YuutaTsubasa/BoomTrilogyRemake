@@ -244,6 +244,49 @@ internal static class LintExamples
             [System.Diagnostics.CodeAnalysis.SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP004", Justification = "The process exits next.")]
             public static long Run(string path) => System.IO.File.OpenRead(path).Length;
             """, null),
+        ("TangledMethod", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && a || b)
+                    x++;
+
+                return x;
+            }
+            """, "YTS0022"),
+        ("FifteenPoints", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && a)
+                    x++;
+
+                return x;
+            }
+            """, null),
+        ("NullShorthand", """
+            public string Run(string? a, string? b, string? c, string? d)
+            {
+                var first = a ?? b ?? c ?? d ?? a?.Trim() ?? b?.Trim() ?? c?.Trim() ?? d?.Trim();
+                var second = d ?? c ?? b ?? a ?? d?.Trim() ?? c?.Trim() ?? b?.Trim() ?? a?.Trim();
+                var third = first ?? second ?? a?.ToUpperInvariant() ?? b?.ToUpperInvariant() ?? string.Empty;
+                return third;
+            }
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)
