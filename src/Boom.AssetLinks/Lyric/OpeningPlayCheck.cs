@@ -8,7 +8,7 @@ internal static class OpeningPlayCheck
     private readonly record struct Route(string Name, bool Airborne, int Ticks, Vector3 Feet);
     private const string END = "L01-10";
     private const string MUSIC = "Sounds:music_level_01:L01_05_GP_DiscoveredPath";
-    private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 38, SWING_PERIOD = 12, EXIT_RINGS = 18;
+    private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 58, SWING_PERIOD = 12, EXIT_RINGS = 18;
     private const int DOUBLE_JUMP = 8, STOMP = 17, SPAWNS = 7, POSITIVE = 1, ARENA_CHECKPOINT = 20;
     private const float FULL = 1f, REST = 0f, TURN = .8f, POSITION_TOLERANCE = .005f;
     private static readonly Route[] ROUTES = [new("ground", false, 493, new(757.52484f, 733.7386f, 85.84995f)),
@@ -17,7 +17,7 @@ internal static class OpeningPlayCheck
     public static void Run(OpeningStage stage, TextWriter output)
     {
         var first = _Chase(stage);
-        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.Rings.Count} rings.");
+        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.RingCount} rings.");
         Array.ForEach(ROUTES, route => _Fight(route == ROUTES[START] ? first : _Chase(stage), stage.Battle.InputLockTicks, route, output));
     }
 
@@ -31,8 +31,8 @@ internal static class OpeningPlayCheck
             return run.Phase == OpeningPhase.Arena;
         });
         var story = run.Chase;
-        if (!arrived || story.State.Tick != CHASE_TICKS || story.State.Rings.Count != ENTRY_RINGS)
-            throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.Rings.Count} rings and arrival={arrived}.");
+        if (!arrived || story.State.Tick != CHASE_TICKS || story.State.RingCount != ENTRY_RINGS)
+            throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.RingCount} rings and arrival={arrived}.");
 
         return run;
     }

@@ -21,8 +21,13 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
             JsonSerializer.Serialize(writer, value.WithComparer(StringComparer.Ordinal).ToArray(), options);
     }
 
+    public const int STARTING_RINGS = 20;
+
     [JsonConverter(typeof(RingNames))]
     public ImmutableSortedSet<string> Rings { get; init; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
+
+    [JsonIgnore]
+    public int RingCount => STARTING_RINGS + Rings.Count;
 
     public ChaseCamera? Camera { get; init; }
 

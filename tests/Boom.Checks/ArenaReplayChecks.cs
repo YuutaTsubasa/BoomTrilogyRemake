@@ -26,7 +26,7 @@ public sealed class ArenaReplayChecks
         using var document = JsonDocument.Parse(result);
         var state = document.RootElement;
         Assert.AreEqual(VICTORY_FRAME, state.GetProperty(TICK).GetInt32());
-        Assert.AreEqual(FIRST, state.GetProperty(RINGS).GetInt32());
+        Assert.AreEqual(ChaseStoryState.STARTING_RINGS + FIRST, state.GetProperty(RINGS).GetInt32());
         Assert.AreEqual(ZERO, state.GetProperty(ENEMIES).GetInt32());
         Assert.AreEqual(WIN, state.GetProperty(MOVIE).GetString());
         Assert.AreEqual(MUSIC, state.GetProperty(CUE).GetString());

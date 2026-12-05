@@ -25,7 +25,7 @@ public static class ArenaReplay
             || !float.IsFinite(run.Side) || !float.IsFinite(run.Turn)))
             throw new InvalidDataException("Expected positive arena input durations and finite movement axes.");
 
-        var session = new ArenaSession(arrival, story.Rings.Count, plan);
+        var session = new ArenaSession(arrival, story.RingCount, plan);
         var fight = session.Fight;
         string? played = null;
         Array.ForEach(inputs, run =>

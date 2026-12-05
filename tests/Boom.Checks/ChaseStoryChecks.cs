@@ -17,6 +17,8 @@ public sealed class ChaseStoryChecks
     public void PlaybackCompletionResumesMovementAndLoadsTheLeadCharacterInTheArena()
     {
         var story = _Story();
+        const int ORIGINAL_START = 20;
+        Assert.AreEqual(ORIGINAL_START, story.State.RingCount);
         var waiting = story.State;
         story.Step(default);
         Assert.AreEqual(waiting, story.State);
@@ -26,11 +28,15 @@ public sealed class ChaseStoryChecks
         Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
         Assert.AreEqual(MIDDLE, story.State.Movie);
         Assert.IsTrue(story.State.Rings.Contains(FIRST));
+        Assert.AreEqual(ORIGINAL_START + story.State.Rings.Count, story.State.RingCount);
         Assert.IsFalse(story.FinishMovie(INTRO));
         using var slot = new MemoryStream();
         story.State.Write(slot);
         slot.Position = ZERO;
+        Assert.IsFalse(JsonNode.Parse(slot.ToArray())!.AsObject().ContainsKey(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseStoryState.RingCount))));
+        slot.Position = ZERO;
         var loaded = _Story(ChaseStoryState.Read(slot));
+        Assert.AreEqual(story.State.RingCount, loaded.State.RingCount);
         Assert.IsTrue(loaded.State.Rings.SetEquals(story.State.Rings));
         Assert.AreEqual(story.Feet, loaded.Feet);
         Assert.IsTrue(loaded.FinishMovie(MIDDLE));
