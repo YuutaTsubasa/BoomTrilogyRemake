@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.menu.files-motion",
+  "game": "fi",
+  "kind": "title-motion",
+  "source": "/Levels/WorldMap/Frontend/All_Combined.asan.cooked",
+  "format": "mp4",
+  "parameters": {
+    "selector": "STATIC_Start"
+  }
+}

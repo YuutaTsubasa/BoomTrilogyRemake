@@ -33,6 +33,8 @@ public sealed class LocalBundleReader(string path) : IDisposable
         return true;
     }
 
+    public bool TryCopyMovieTo(string id, Stream destination) => _archive.TryCopyMovieTo(id, destination);
+
     public void Verify()
     {
         _archive.VerifyAll();

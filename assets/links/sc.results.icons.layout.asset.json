@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.results.icons.layout",
+  "game": "sc",
+  "kind": "atlas-layout",
+  "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
+  "format": "json",
+  "parameters": {
+    "selector": "STATIC_ResultsAdvBttm",
+    "entry": "CounterIcons_C.tga"
+  }
+}

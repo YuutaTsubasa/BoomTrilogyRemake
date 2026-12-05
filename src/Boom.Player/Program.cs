@@ -10,7 +10,7 @@ const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1, ONE_HERO = 1;
 const string CAPTURE_LEVEL = "capture-lyric-level", PLAY_LEVEL = "play-lyric-level";
 const string SOUND_EVENT = "sound-event";
 const string CAPTURE_LYRIC = "capture-lyric", PLAY_LYRIC = "play-lyric", LYRIC_TITLE = "Sonic Boom: Rise of Lyric", NO_MUSIC = "none";
-args = BundledAssets.DefaultMenuArgs(args, AppContext.BaseDirectory);
+args = BundledAssets.DefaultMenuArgs(args, PlayerFiles.Directory);
 if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var heroText] && heroText.Length <= ONE_HERO)
 {
     var hero = LyricHero.Sonic;
@@ -99,15 +99,8 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
-    if (args is [BundledAssets.MENU, var menuPath, .. var options] && options is [] or [_])
-    {
-        using var library = new LocalBundleReader(menuPath);
-        using var picker = new PlayWindow(CheckpointMenu.TITLE, WIDTH, HEIGHT);
-        var directory = options.FirstOrDefault() ?? TrilogySaveDirectory.Open(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        if (CheckpointMenu.Run(picker, library, directory) is {} selection)
-            Console.WriteLine($"Selected {selection.Game}, file {selection.FileNumber}.");
+    if (MenuCommands.Run(args, WIDTH, HEIGHT))
         return SUCCESS;
-    }
 
     if (args is [SOUND_EVENT, var eventPath, var eventPicture, var eventId])
     {
@@ -120,7 +113,7 @@ try
 
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine("Usage: Boom.Player menu <local.boomassets> [save directory] | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
+        Console.Error.WriteLine($"Usage: Boom.Player {MenuCommands.USAGE} | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
         return FAILURE;
     }
 

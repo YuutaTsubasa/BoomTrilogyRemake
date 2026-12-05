@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 namespace Boom.Remake.Assets;
 
 internal enum Game { Rol, Sc, Fi }
-internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene, LevelIndex, CampaignMap, IgcActor, AdventurePerformance, ParticleTimeline, Character, OpeningStage, SoundEvent, LevelStage }
-internal enum AssetFormat { Png, Wav, Mp3, Json, Xml, Glb }
+internal enum AssetKind { Image, Sample, Texture, Camera, Particle, Hero, Scene, LevelIndex, CampaignMap, IgcActor, AdventurePerformance, ParticleTimeline, Character, OpeningStage, SoundEvent, LevelStage, AtlasLayout, TitleLayer, MovieCaptions, Movie, TitleMotion, TreasureIndex, LevelTargets, LocationNames, ObjectiveIndex }
+internal enum AssetFormat { Png, Wav, Mp3, Json, Xml, Glb, Mp4 }
 internal enum ImageFilter { Nearest, Bilinear, Bicubic, Lanczos }
 
 internal sealed class RecipeEnum<T> : JsonConverter<T> where T : struct, Enum

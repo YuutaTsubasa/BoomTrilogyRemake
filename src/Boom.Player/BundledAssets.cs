@@ -3,6 +3,7 @@ namespace Boom.Remake.Player;
 public static class BundledAssets
 {
     public const string BUNDLE_FILE = "boom.local.boomassets", MENU = "menu";
+    public const string PACKAGED_BUNDLE = "boom.boomassets", LEGACY_BUNDLE = "boom.assets.zip";
     private const string PARENT = "..", RESOURCES = "Resources", PSN_PREFIX = "-psn_";
 
     public static string? FindDefault(string baseDirectory)
@@ -13,7 +14,9 @@ public static class BundledAssets
         string[] candidates =
         [
             Path.Combine(baseDirectory, BUNDLE_FILE),
-            Path.GetFullPath(Path.Combine(baseDirectory, PARENT, RESOURCES, BUNDLE_FILE))
+            Path.GetFullPath(Path.Combine(baseDirectory, PARENT, RESOURCES, BUNDLE_FILE)),
+            Path.Combine(baseDirectory, PACKAGED_BUNDLE),
+            Path.Combine(baseDirectory, LEGACY_BUNDLE)
         ];
         return candidates.FirstOrDefault(File.Exists);
     }

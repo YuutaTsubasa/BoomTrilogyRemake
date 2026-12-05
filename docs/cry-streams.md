@@ -9,3 +9,10 @@ After copying a game file with `read-wux`, run `Boom.AssetLinks list-cry <local 
 `CryArchive.Read` keeps slices of the supplied archive in memory. `DefaultAssets` selects the first negative variant for each case-insensitive name and falls back to the first entry in archive order. Treat internal names as asset identifiers. Some of the game's localization names start with two dots and a slash.
 
 Use `Boom.AssetLinks read-cry <local .stream file> <asset name>` to write the default variant's expanded bytes to standard output. Redirect that output to a local file of your choice. The asset name is looked up inside the archive and is never used as a destination path.
+
+To import the Rise of Lyric logo and save-slot atlases, run the following command once per texture recipe. It reads the archive and its default DDS variant directly from your local image. SDL3 converts the top-level BGRA pixels to RGBA and encodes the PNG, preserving the alpha channel. The output filename is the asset ID followed by `.png`.
+
+```shell
+Boom.AssetLinks import-wux IMAGE DISC_KEY_FILE COMMON_KEY_FILE assets/links/rol.title.logo-atlas.asset.json imported
+Boom.AssetLinks import-wux IMAGE DISC_KEY_FILE COMMON_KEY_FILE assets/links/rol.title.save-slot-atlas.asset.json imported
+```

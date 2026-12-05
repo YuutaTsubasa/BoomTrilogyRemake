@@ -1,5 +1,6 @@
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using Boom.Remake.Player;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDL;
@@ -16,8 +17,8 @@ public sealed unsafe partial class BundleMediaChecks
     [DataRow(true)]
     public void MenuHandsOffAnEmptySecondFileWithTheKeyboardOrGamepad(bool controller)
     {
-        const int SECOND_SLOT = 1, SECOND_FILE = 2;
-        const string CRYSTAL = "crystal", TITLE = "Shattered Crystal";
+        const int CRYSTAL = 1, SECOND_SLOT = 1;
+        const string TITLE = "Shattered Crystal";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var bundle = new LocalBundleReader(_Bundle());
@@ -46,9 +47,10 @@ public sealed unsafe partial class BundleMediaChecks
             }
 
             Push(new() { type = (uint)SDL_EVENT_QUIT });
-            var result = CheckpointMenu.Run(window, bundle, _directory.FullName);
-            Assert.AreEqual(new MenuSelection(TITLE, CRYSTAL, SECOND_SLOT), result);
-            Assert.AreEqual(SECOND_FILE, result?.FileNumber);
+            var result = BundledTrilogyMenu.Run(window, bundle, _directory.FullName);
+            Assert.AreEqual(MenuPage.Play, result.Page);
+            Assert.AreEqual(CRYSTAL, result.Game);
+            Assert.AreEqual(SECOND_SLOT, result.Slot);
 
             void Button(SDL_GamepadButton button) => Push(new() { gbutton = new() { type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, which = pad.Id, button = (byte)button } });
         }

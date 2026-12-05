@@ -26,6 +26,8 @@ const string INSPECT_WUX = "inspect-wux";
 const string HELP = "--help";
 const string LIST_CRY = "list-cry";
 const string READ_CRY = "read-cry";
+if (ImportCommands.Run(args) is int importResult)
+    return importResult;
 
 return args switch
 {
@@ -358,6 +360,7 @@ static int WuxUsage()
 static int Help(bool requested = false)
 {
     var status = Usage();
+    ImportCommands.Usage();
     Console.Error.WriteLine("Wii U file table: list-fst <decrypted FST file>");
     Console.Error.WriteLine("Wii U CryEngine entries: list-cry <local .stream file>");
     Console.Error.WriteLine("Wii U CryEngine payload: read-cry <local .stream file> <asset name>");

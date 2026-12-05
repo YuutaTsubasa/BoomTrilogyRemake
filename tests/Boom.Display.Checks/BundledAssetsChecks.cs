@@ -52,6 +52,25 @@ public sealed class BundledAssetsChecks
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    [TestMethod]
+    public void PublishedBundleWinsAndOlderNamesStillOpenTheMenu()
+    {
+        var root = _TempDirectory();
+        try
+        {
+            var legacy = Path.Combine(root, BundledAssets.LEGACY_BUNDLE);
+            File.WriteAllBytes(legacy, []);
+            CollectionAssert.AreEqual(new[] { BundledAssets.MENU, legacy }, BundledAssets.DefaultMenuArgs([], root));
+            var packaged = Path.Combine(root, BundledAssets.PACKAGED_BUNDLE);
+            File.WriteAllBytes(packaged, []);
+            Assert.AreEqual(packaged, BundledAssets.FindDefault(root));
+            var published = Path.Combine(root, BundledAssets.BUNDLE_FILE);
+            File.WriteAllBytes(published, []);
+            Assert.AreEqual(published, BundledAssets.FindDefault(root));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     private static string _TempDirectory() =>
         Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), TEMP_PREFIX + Guid.NewGuid().ToString(HEX))).FullName;
 }
