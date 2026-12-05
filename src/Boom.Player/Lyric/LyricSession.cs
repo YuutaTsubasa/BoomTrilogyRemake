@@ -27,7 +27,11 @@ public sealed class LyricSession
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
 
-    public (Vector3 Eye, Vector3 Target) Camera => Run.Arena != null ? LyricCamera.Arena(Run.Feet, Heading) : LyricCamera.Chase(Run.Feet, Forward);
+    public (Vector3 Eye, Vector3 Target, float FieldOfView) Camera => Run.Arena != null
+        ? LyricCamera.Arena(Run.Feet, Heading)
+        : Run.Chase.State.Camera is {} chase
+            ? LyricCamera.Follow(chase.View(Run.Feet))
+            : LyricCamera.Chase(Run.Feet, Forward);
 
     public IEnumerable<Vector3> Rings => Run.Phase == OpeningPhase.Chase
         ? _stage.Rings.Items.Where(ring => !Run.Chase.State.Rings.Contains(ring.Name)).Select(ring => ring.Position)

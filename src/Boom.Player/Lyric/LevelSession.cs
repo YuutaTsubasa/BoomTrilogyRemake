@@ -15,7 +15,7 @@ public sealed class LevelSession
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public ArenaPlayer Player => Travel.Roam.Player;
     public string Level => Travel.Roam.Stage.Level;
-    public (Vector3 Eye, Vector3 Target) Camera => LyricCamera.Arena(Player.Feet, Player.Heading);
+    public (Vector3 Eye, Vector3 Target, float FieldOfView) Camera => LyricCamera.Arena(Player.Feet, Player.Heading);
 
     public IEnumerable<Vector3> Rings => Travel.Roam.Stage.Rings.Items.Where(ring => !Travel.Roam.Collected.Contains(ring.Name)).Select(ring => ring.Position);
 

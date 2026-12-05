@@ -56,8 +56,7 @@ public static unsafe class LyricCapture
             var visuals = new LyricVisuals(bundle.Read);
             using var renderer = new SceneRenderer(gpu, visuals.Geometry);
             using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
-            var (eye, target) = session.Camera;
-            var view = LyricCamera.Look(eye, target, WIDTH / (float)HEIGHT, visuals.Light);
+            var view = LyricCamera.Look(session.Camera, WIDTH / (float)HEIGHT, visuals.Light);
             var instances = visuals.Frame(renderer, session);
             var pixels = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, texture, width, height) =>
             {

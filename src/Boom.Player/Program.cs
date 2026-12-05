@@ -7,6 +7,7 @@ using Boom.Remake.Player.Lyric;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1, ONE_HERO = 1;
 const string CAPTURE_LEVEL = "capture-lyric-level", PLAY_LEVEL = "play-lyric-level";
+const string SOUND_EVENT = "sound-event";
 const string CAPTURE_LYRIC = "capture-lyric", PLAY_LYRIC = "play-lyric", LYRIC_TITLE = "Sonic Boom: Rise of Lyric", NO_MUSIC = "none";
 if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var heroText] && heroText.Length <= ONE_HERO)
 {
@@ -94,14 +95,23 @@ if (args is [PLAY_LYRIC, var lyricPath])
     }
 }
 
-if (args is not [var path, var pictureId, var soundId])
-{
-    Console.Error.WriteLine("Usage: Boom.Player <local.boomassets> <PNG asset ID> <WAV asset ID>");
-    return FAILURE;
-}
-
 try
 {
+    if (args is [SOUND_EVENT, var eventPath, var eventPicture, var eventId])
+    {
+        using var assets = new LocalBundleReader(eventPath);
+        using var playerWindow = new PlayWindow(eventPicture, WIDTH, HEIGHT);
+        var played = BundleMediaScreen.PlayEvent(playerWindow, assets, eventPicture, eventId);
+        Console.WriteLine($"{eventId}: {played.QueuedFrames} PCM frames submitted. {played.End}.");
+        return SUCCESS;
+    }
+
+    if (args is not [var path, var pictureId, var soundId])
+    {
+        Console.Error.WriteLine("Usage: Boom.Player <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
+        return FAILURE;
+    }
+
     using var bundle = new LocalBundleReader(path);
     using var window = new PlayWindow(pictureId, WIDTH, HEIGHT);
     var result = BundleMediaScreen.Play(window, bundle, pictureId, soundId);

@@ -77,8 +77,7 @@ public static unsafe class LevelWindow
             gpu.Present((commands, target, width, height) =>
             {
                 var instances = visuals.Frame(renderer, session);
-                var (eye, look) = session.Camera;
-                var view = LyricCamera.Look(eye, look, width / (float)height, visuals.Light);
+                var view = LyricCamera.Look(session.Camera, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
                 hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.Travel.Rings, width, height));
             });

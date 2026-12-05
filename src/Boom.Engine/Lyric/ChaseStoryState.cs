@@ -24,6 +24,8 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     [JsonConverter(typeof(RingNames))]
     public ImmutableSortedSet<string> Rings { get; init; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
 
+    public ChaseCamera? Camera { get; init; }
+
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
     public static ChaseStoryState Read(Stream input) => JsonSerializer.Deserialize<ChaseStoryState?>(input, RoadDefinition.JSON)

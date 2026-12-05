@@ -9,8 +9,8 @@ namespace Boom.Checks;
 public sealed class LevelStageCookChecks
 {
     private const string RECIPE = """{"level":"test","staticEntities":[]}""";
-    private const string SPAWNED = """<Mission><Entity EntityId="1" EntityClass="SpawnPoint" Name="SpawnPoint" Pos="1,2,3"/></Mission>""";
-    private const string NOWHERE = "<Mission/>", LEVEL = "test", DISC = "/content/Sonic_Crytek/Levels/test.wiiu.stream";
+    private const string SPAWNED = """<Mission><Entity EntityId="1" EntityClass="SpawnPoint" Name="SpawnPoint" Pos="1,2,3"/><Entity EntityId="2" EntityClass="BRBCrown" Name="Crown" Pos="4,5,6"><Properties b_collectible="1" s_stat="L01_S06_Crown_01"/></Entity></Mission>""";
+    private const string NOWHERE = "<Mission/>", LEVEL = "test", CROWN = "L01_S06_Crown_01", DISC = "/content/Sonic_Crytek/Levels/test.wiiu.stream";
     private const string LINK = """{"version":1,"id":"{0}","game":"rol","kind":"{1}","source":"/content/Sonic_Crytek/Levels/test.wiiu.stream","format":"json","parameters":{}}""";
     private const string NAMED = "rol.level.test", MISNAMED = "rol.level.other", STAGE_KIND = "level-stage", SCENE_KIND = "scene", ID_SLOT = "{0}", KIND_SLOT = "{1}";
     private const long START = 0;
@@ -29,6 +29,7 @@ public sealed class LevelStageCookChecks
             var read = LevelStage.Read(cooked);
             Assert.AreEqual(LEVEL, read.Level);
             Assert.AreEqual(LevelStage.LEVEL_START, read.Arrivals.Single().Savepoint);
+            Assert.AreEqual(CROWN, read.Crowns.Single().Stat);
 
             var error = Assert.Throws<InvalidDataException>(() => _Cook(root, NOWHERE));
             StringAssert.Contains(error.Message, LEVEL);
@@ -51,6 +52,7 @@ public sealed class LevelStageCookChecks
 
             Assert.AreEqual(LEVEL, stage.Level);
             Assert.AreEqual(LevelStage.LEVEL_START, stage.Arrivals.Single().Savepoint);
+            Assert.AreEqual(CROWN, stage.Crowns.Single().Stat);
             Assert.Throws<InvalidDataException>(() => LevelStageCook.Read(_Link(MISNAMED, STAGE_KIND), _ => archive));
             Assert.Throws<InvalidDataException>(() => LevelStageCook.Read(_Link(NAMED, SCENE_KIND), _ => archive));
         }
