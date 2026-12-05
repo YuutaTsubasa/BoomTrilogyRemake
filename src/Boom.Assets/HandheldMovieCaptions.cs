@@ -44,7 +44,8 @@ public static class HandheldMovieCaptions
     }
 
     public static MovieCaption? At(IReadOnlyList<MovieCaption> cues, TimeSpan elapsed) =>
-        cues.LastOrDefault(cue => cue.StartMilliseconds <= elapsed.TotalMilliseconds && elapsed.TotalMilliseconds < cue.EndMilliseconds);
+        cues.Where(cue => cue.StartMilliseconds <= elapsed.TotalMilliseconds && elapsed.TotalMilliseconds < cue.EndMilliseconds)
+            .Select(cue => (MovieCaption?)cue).LastOrDefault();
 
     private static int _Milliseconds(double seconds)
     {

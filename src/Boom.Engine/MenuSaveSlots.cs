@@ -30,6 +30,7 @@ public sealed class MenuSaveSlots
         var occupied = Occupied[current.Game][current.Slot];
         try
         {
+            _FingerprintTheShownSaveBeforeRefresh(current, input, slot, occupied);
             var stale = _Stale(current, input);
             occupied = Occupied[current.Game][current.Slot];
             if (stale)
@@ -39,7 +40,7 @@ public sealed class MenuSaveSlots
             }
 
             var next = current.Apply(input, available, occupied);
-            _Follow(current, next, slot);
+            _Follow(current, next);
             return next.Page == MenuPage.RemoveFile ? _Remove(current, next, slot) : next;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -61,13 +62,17 @@ public sealed class MenuSaveSlots
         return changed && (current.Question == FileQuestion.None || input == MenuInput.Confirm && current.Yes);
     }
 
-    private void _Follow(TrilogyMenu current, TrilogyMenu next, SaveSlotFiles slot)
+    private void _Follow(TrilogyMenu current, TrilogyMenu next)
     {
         if (current.Page == MenuPage.Title && next.Page == MenuPage.Slots)
             Array.ForEach(SLOT_INDICES, index => _Refresh(next.Game, index));
         else if (next.Page == MenuPage.Slots && current.Slot != next.Slot)
             _Refresh(next.Game, next.Slot);
-        if (current.Question != FileQuestion.None || next.Question != FileQuestion.Delete)
+    }
+
+    private void _FingerprintTheShownSaveBeforeRefresh(TrilogyMenu current, MenuInput input, SaveSlotFiles slot, bool occupied)
+    {
+        if (current.Page != MenuPage.Slots || input != MenuInput.Delete || current.Question != FileQuestion.None || !occupied)
             return;
 
         _fingerprint = slot.Fingerprint();

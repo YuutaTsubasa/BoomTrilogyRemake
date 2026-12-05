@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace Boom.Remake.Engine;
 
 public readonly record struct SaveCardProgress(string? Level, int? Percent)
@@ -13,8 +16,8 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent)
         public Dictionary<string, string[]>? Treasures { get; init; }
         public Dictionary<string, Stage>? Stages { get; init; }
         public Dictionary<string, Tokens>? AdventureRecords { get; init; }
-        public CrystalCompletion? CrystalCounts { get; init; }
-        public FireIceCompletion? FireIceCounts { get; init; }
+        public JsonObject? CrystalCounts { get; init; }
+        public JsonObject? FireIceCounts { get; init; }
         public string[]? TradingCards { get; init; }
         public Dictionary<string, FireIceStageResult?>? FireIceRecords { get; init; }
         public string[]? FireIceMechs { get; init; }
@@ -23,7 +26,8 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent)
 
     private const string CRYSTAL = "crystal", FIRE_ICE = "fire-ice", BLUEPRINT = "INST_BlueprintBox", SHARD = "INST_CrystalShardBox";
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
-    private const int FIRST = 0, INITIAL_HAMMERS = 10;
+    private const int FIRST = 0, INITIAL_HAMMERS = 10, COMPLETE = 100;
+    private const string STORED_PERCENT = "Percent";
     private const string BLUEPRINT_PREFAB = "BlueprintBoxA", SHARD_PREFAB = "CrystalShardBoxA", HAMMER = "HammerItemPod", JUNK = "JunkItemPod", PAINTING = "PaintingItemPod";
     private const string PERCENT = "%", RANGE = "–", DETAIL_GAP = "  ";
     public int? MaximumPercent { get; private init; }
@@ -66,10 +70,10 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent)
     private static SaveCardProgress _Progress(string game, Journal journal, Func<string, string, string?>? lookup, Func<string, FireIceLevelGoals?>? goals)
     {
         if (game == CRYSTAL && journal.CrystalCounts is {} crystal)
-            return new(journal.Current, crystal.Percent);
+            return new(journal.Current, _StoredOrCountedPercent(crystal, (CrystalCompletion counts) => counts.Percent));
 
         if (game == FIRE_ICE && journal.FireIceCounts is {} fire)
-            return new(journal.Current, fire.Percent);
+            return new(journal.Current, _StoredOrCountedPercent(fire, (FireIceCompletion counts) => counts.Percent));
 
         if (journal.Cleared is null || game is not (CRYSTAL or FIRE_ICE))
             return new(journal.Current, null);
@@ -79,6 +83,21 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent)
         return game == FIRE_ICE
             ? _FireIce(journal, items, cleared, lookup != null, goals)
             : _Crystal(journal, items, cleared, lookup != null);
+    }
+
+    private static int? _StoredOrCountedPercent<T>(JsonObject counts, Func<T, int> percent) where T : struct
+    {
+        if (counts[STORED_PERCENT] is JsonValue stored)
+            return stored.TryGetValue<int>(out var value) && value is >= FIRST and <= COMPLETE ? value : null;
+
+        try
+        {
+            return percent(counts.Deserialize<T>());
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("Invalid save completion counts.", error);
+        }
     }
 
     private static Item[] _Items(Journal journal, Func<string, string, string?>? lookup)
