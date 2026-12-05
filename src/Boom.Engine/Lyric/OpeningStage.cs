@@ -29,7 +29,7 @@ public readonly record struct OpeningStage(int Version, ChaseOpening Opening, Ro
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, JSON);
 
     public ChaseStory Begin(ChaseStoryState? saved = null) => new(Opening,
-        new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider), Films, saved, Rings);
+        new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider), Films, saved, Rings, Camera);
 
     public ArenaSession EnterArena(ChaseStory story) => ArenaSession.FromChase(story, Battle, Checkpoints, Crowns, TubeRides);
 }
