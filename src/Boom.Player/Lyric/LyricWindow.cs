@@ -8,7 +8,7 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Player.Lyric;
 
-public enum LyricEnd { Left, Closed, Cleared }
+public enum LyricEnd { Left, Closed }
 public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End, string? Music, string? AudioError = null);
 
 public static unsafe class LyricWindow
@@ -54,12 +54,6 @@ public static unsafe class LyricWindow
             });
             lag %= STEP_NS;
             music.Update(session.Run.Music);
-            if (session.Run.Phase == OpeningPhase.Cleared)
-            {
-                end = LyricEnd.Cleared;
-                return true;
-            }
-
             gpu.Present((commands, target, width, height) =>
             {
                 var instances = visuals.Frame(renderer, session);

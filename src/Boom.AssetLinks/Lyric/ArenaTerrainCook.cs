@@ -49,6 +49,7 @@ public static class ArenaTerrainCook
                 return new Placement(path, scene.World(node));
             }));
         var models = new Dictionary<string, ImmutableArray<CryCollisionShape>>(StringComparer.OrdinalIgnoreCase);
+        var climbs = new CryClimbableSlots(source.Read);
         var faces = placed.Where(item => !item.Path.Contains(CAMERA, StringComparison.OrdinalIgnoreCase) && !item.Path.Contains(SHADOW, StringComparison.OrdinalIgnoreCase))
             .SelectMany(item =>
             {
@@ -59,12 +60,12 @@ public static class ArenaTerrainCook
                 if (!models.TryGetValue(path, out var shapes))
                     models[path] = shapes = CryCollisionModel.Read(source.Required(path));
 
-                return shapes.SelectMany(shape => _Faces(shape, item.Transform, min, max));
+                return shapes.SelectMany(shape => _Faces(shape, item.Transform, min, max, face => climbs.Climbable(path, shape, face)));
             }).DistinctBy(face => (face.A, face.B, face.C)).ToImmutableArray();
         return new(faces, leashes);
     }
 
-    private static IEnumerable<ArenaTriangle> _Faces(CryCollisionShape shape, Matrix4x4 world, Vector3 min, Vector3 max)
+    private static IEnumerable<ArenaTriangle> _Faces(CryCollisionShape shape, Matrix4x4 world, Vector3 min, Vector3 max, Func<int, bool> climbable)
     {
         var v = shape.Vertices.Select(vertex => Vector3.Transform(vertex, world)).ToArray();
         return Enumerable.Range(FIRST, shape.Indices.Length / CORNERS).Select(i =>
@@ -74,7 +75,7 @@ public static class ArenaTerrainCook
             var b = v[shape.Indices[start + SECOND]];
             var c = v[shape.Indices[start + THIRD]];
             return _Intersects(Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)), min, max)
-                && Vector3.Cross(b - a, c - a).LengthSquared() >= MIN_AREA_SQUARED ? new ArenaTriangle(a, b, c) : null;
+                && Vector3.Cross(b - a, c - a).LengthSquared() >= MIN_AREA_SQUARED ? new ArenaTriangle(a, b, c) { Climbable = climbable(i) } : null;
         }).OfType<ArenaTriangle>();
     }
 
