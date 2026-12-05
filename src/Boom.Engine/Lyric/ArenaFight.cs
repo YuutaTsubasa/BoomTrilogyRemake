@@ -42,12 +42,7 @@ public sealed class ArenaFight
         var hit = false;
         Array.ForEach(active, enemy =>
         {
-            var damage = stompLanded && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach
-                ? STOMP_DAMAGE
-                : attack && enemy == target
-                    ? HIT_DAMAGE
-                    : NO_DAMAGE;
-            var (next, contact) = enemy.Advance(feet, damage, terrain);
+            var (next, contact) = enemy.Advance(feet, _Damage(enemy, feet, reach, attack && enemy == target, stompLanded), terrain);
             hit = hit || contact;
             if (next == null)
             {
@@ -62,13 +57,26 @@ public sealed class ArenaFight
         Array.ForEach(events.Spawned.ToArray(), spawn => updated.Add(spawn.Id, ArenaSwordsman.Create(spawn)));
         Enemies = updated.ToImmutable();
         Grace = Math.Max(READY, Grace - ONE_TICK);
+        return new(events, _Hurt(hit));
+    }
+
+    private static int _Damage(ArenaSwordsman enemy, Vector3 feet, float reach, bool struck, bool stompLanded) =>
+        stompLanded && Vector3.DistanceSquared(feet, enemy.Position) < reach * reach
+            ? STOMP_DAMAGE
+            : struck
+                ? HIT_DAMAGE
+                : NO_DAMAGE;
+
+    private bool _Hurt(bool hit)
+    {
         var respawn = hit && Grace == READY && Rings == EMPTY;
         if (hit && Grace == READY)
         {
             Rings -= Math.Min(RINGS_PER_HIT, Rings);
             Grace = HIT_GRACE;
         }
-        return new(events, respawn);
+
+        return respawn;
     }
 
     public void FinishMovie(string movie) => _battle.FinishMovie(movie);

@@ -142,6 +142,7 @@ public sealed class LocalBundleStoreChecks
                 items = new[] { new { id = ID, format = FORMAT, length = content.Length, sha256 = expectedHash } }
             });
         }
+
         return buffer.ToArray();
     }
 }

@@ -10,6 +10,7 @@ public sealed class WorldTravel
     public ImmutableArray<LevelExit> Trail { get; private set; } = [];
 
     public int Rings => Roam.Rings;
+    public ImmutableSortedSet<string> Crowns => Roam.Crowns;
 
     public WorldTravel(Func<string, LevelStage> load, string level, int savepoint, int rings = LevelRoam.NO_RINGS)
     {
@@ -22,7 +23,7 @@ public sealed class WorldTravel
         if (Movie != null || Roam.Step(input) is not {} exit)
             return null;
 
-        var next = new LevelRoam(_Load(exit.Level), exit.Savepoint, Roam.Rings);
+        var next = new LevelRoam(_Load(exit.Level), exit.Savepoint, Roam.Rings, Roam.Crowns, Roam.Player.Hero);
         (Roam, Movie, Trail) = (next, exit.Movie, Trail.Add(exit));
         return exit;
     }

@@ -69,6 +69,7 @@ internal sealed class CryTerrainOctree(string[] models, string[] plants, Immutab
             var layer = type == BRUSH ? BinaryPrimitives.ReadUInt16LittleEndian(bytes.Span[(start + LAYER)..]) : Brush.BASE_LAYER;
             brushes.Add(new(names[index], Vector(BOX_MIN), Vector(BOX_MAX), transform, layer));
         }
+
         return start + stride;
 
         float Float(int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes.Span[(start + offset)..]);

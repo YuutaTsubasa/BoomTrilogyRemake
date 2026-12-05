@@ -47,6 +47,7 @@ public sealed class BundledSoundEventChecks
             var path = _Path(THEME + DATA);
             File.WriteAllBytes(path, [.. System.Text.Encoding.UTF8.Preamble, .. File.ReadAllBytes(path)]);
         }
+
         _Pack().ExpectExit(OK);
         using var bundle = new LocalBundleReader(_Path(BUNDLE));
         bundle.Verify();

@@ -27,7 +27,11 @@ public sealed class LyricSession
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
 
-    public (Vector3 Eye, Vector3 Target) Camera => Run.Arena != null ? LyricCamera.Arena(Run.Feet, Heading) : LyricCamera.Chase(Run.Feet, Forward);
+    public (Vector3 Eye, Vector3 Target, float FieldOfView) Camera => Run.Arena != null
+        ? LyricCamera.Arena(Run.Feet, Heading)
+        : Run.Chase.State.Camera is {} chase
+            ? LyricCamera.Follow(chase.View(Run.Feet))
+            : LyricCamera.Chase(Run.Feet, Forward);
 
     public IEnumerable<Vector3> Rings => Run.Phase == OpeningPhase.Chase
         ? _stage.Rings.Items.Where(ring => !Run.Chase.State.Rings.Contains(ring.Name)).Select(ring => ring.Position)
@@ -53,7 +57,7 @@ public sealed class LyricSession
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
-        var clip = _Clip(Run.Arena?.Player);
+        var clip = HeroClip(Run.Arena?.Player, Moving);
         if (clip != Clip)
             _clipStart = Ticks;
         Clip = clip;
@@ -69,14 +73,14 @@ public sealed class LyricSession
         });
     }
 
-    private string _Clip(ArenaPlayer? player) => player switch
+    internal static string HeroClip(ArenaPlayer? player, bool moving) => player switch
     {
         null => CHASE_CLIP,
         { Grounded: false, Hero: LyricHero.Amy, TripleJumpUsed: true } => TRIPLE_JUMP_CLIP,
         { Grounded: false, Gliding: true } => AIR_CLIP,
         { Grounded: false, AirJumpUsed: true } => DOUBLE_JUMP_CLIP,
         { Grounded: false } => AIR_CLIP,
-        _ when Moving => ARENA_RUN_CLIP,
+        _ when moving => ARENA_RUN_CLIP,
         _ => ARENA_IDLE_CLIP
     };
 

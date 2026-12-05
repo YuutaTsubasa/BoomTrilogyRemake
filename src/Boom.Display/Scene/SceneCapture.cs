@@ -28,48 +28,51 @@ public static unsafe class SceneCapture
             if (transfer == null)
                 throw new IOException(SDL_GetError());
 
-            try
-            {
-                var commands = SDL_AcquireGPUCommandBuffer(gpu.Handle);
-                if (commands == null)
-                    throw new IOException(SDL_GetError());
-
-                try
-                {
-                    draw(commands, target, width, height);
-                    var copy = SDL_BeginGPUCopyPass(commands);
-                    var source = new SDL_GPUTextureRegion { texture = target, w = width, h = height, d = ONE };
-                    var destination = new SDL_GPUTextureTransferInfo { transfer_buffer = transfer };
-                    SDL_DownloadFromGPUTexture(copy, &source, &destination);
-                    SDL_EndGPUCopyPass(copy);
-                }
-                catch
-                {
-                    SDL_CancelGPUCommandBuffer(commands);
-                    throw;
-                }
-
-                var fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
-                if (fence == null)
-                    throw new IOException(SDL_GetError());
-
-                try
-                {
-                    if (!SDL_WaitForGPUFences(gpu.Handle, true, &fence, ONE))
-                        throw new IOException(SDL_GetError());
-                }
-                finally { SDL_ReleaseGPUFence(gpu.Handle, fence); }
-
-                var data = SDL_MapGPUTransferBuffer(gpu.Handle, transfer, false);
-                if (data == NO_DATA)
-                    throw new IOException(SDL_GetError());
-
-                try { return new ReadOnlySpan<byte>((void*)data, checked((int)transferInfo.size)).ToArray(); }
-                finally { SDL_UnmapGPUTransferBuffer(gpu.Handle, transfer); }
-            }
+            try { return _Download(gpu, draw, target, transfer, width, height, transferInfo.size); }
             finally { SDL_ReleaseGPUTransferBuffer(gpu.Handle, transfer); }
         }
         finally { SDL_ReleaseGPUTexture(gpu.Handle, target); }
+    }
+
+    private static byte[] _Download(VulkanDevice gpu, Draw draw, SDL_GPUTexture* target, SDL_GPUTransferBuffer* transfer,
+        uint width, uint height, uint size)
+    {
+        var commands = SDL_AcquireGPUCommandBuffer(gpu.Handle);
+        if (commands == null)
+            throw new IOException(SDL_GetError());
+
+        try
+        {
+            draw(commands, target, width, height);
+            var copy = SDL_BeginGPUCopyPass(commands);
+            var source = new SDL_GPUTextureRegion { texture = target, w = width, h = height, d = ONE };
+            var destination = new SDL_GPUTextureTransferInfo { transfer_buffer = transfer };
+            SDL_DownloadFromGPUTexture(copy, &source, &destination);
+            SDL_EndGPUCopyPass(copy);
+        }
+        catch
+        {
+            SDL_CancelGPUCommandBuffer(commands);
+            throw;
+        }
+
+        var fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+        if (fence == null)
+            throw new IOException(SDL_GetError());
+
+        try
+        {
+            if (!SDL_WaitForGPUFences(gpu.Handle, true, &fence, ONE))
+                throw new IOException(SDL_GetError());
+        }
+        finally { SDL_ReleaseGPUFence(gpu.Handle, fence); }
+
+        var data = SDL_MapGPUTransferBuffer(gpu.Handle, transfer, false);
+        if (data == NO_DATA)
+            throw new IOException(SDL_GetError());
+
+        try { return new ReadOnlySpan<byte>((void*)data, checked((int)size)).ToArray(); }
+        finally { SDL_UnmapGPUTransferBuffer(gpu.Handle, transfer); }
     }
 
     public static void SavePng(byte[] rgba, int width, int height, string path)

@@ -60,9 +60,10 @@ public sealed class ArenaSession
         if (!fell)
         {
             _Reach(next.Feet);
-            _Collect(next.Feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
+            _Collect(LevelCrown.Pelvis(next.Feet, next.Hero));
             _Board(next);
         }
+
         if (cleared)
         {
             Player = next;
@@ -86,7 +87,7 @@ public sealed class ArenaSession
         var feet = approaching ? Player.Feet + gap * (step / gap.Length()) : tube.At(distance);
         Player = new(feet, approaching ? Player.Heading : tube.Heading(distance)) { Hero = Player.Hero };
         Riding = !approaching && distance >= tube.Length ? null : riding with { Distance = distance };
-        _Collect(feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
+        _Collect(LevelCrown.Pelvis(feet, Player.Hero));
         var frame = Fight.Step(feet, false, false, terrain);
         if (frame.Respawn)
             _Respawn();

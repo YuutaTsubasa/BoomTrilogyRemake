@@ -56,46 +56,53 @@ internal static class GlbMotionLibrary
         if (marker.GetInt32() != VERSION)
             throw new InvalidDataException("Unknown Wii U animation library version.");
 
-        var jointIds = skin.GetProperty(JOINTS).EnumerateArray().Select((node, index) => (Node: node.GetInt32(), bones[index].Id))
+        var jointIds = skin.GetProperty(JOINTS).Items().Select((node, index) => (Node: node.GetInt32(), bones[index].Id))
             .ToDictionary(j => j.Node, j => j.Id);
-        return data.Root.GetProperty(ANIMATIONS).EnumerateArray().Select(animation =>
-        {
-            var clip = animation.GetProperty(EXTRAS).GetProperty(CLIP);
-            var path = clip.GetProperty(PATH).GetString() ?? throw new InvalidDataException("Missing clip path.");
-            var rate = clip.GetProperty(RATE).GetSingle();
-            var start = clip.GetProperty(START).GetInt32();
-            var end = clip.GetProperty(END).GetInt32();
-            var duration = checked(end - start);
-            if (!float.IsFinite(rate) || rate <= VECTOR_W || duration < FIRST || System.IO.Path.GetFileNameWithoutExtension(path) != animation.GetProperty(NAME).GetString())
-                throw new InvalidDataException("Invalid Wii U clip metadata.");
+        return data.Root.GetProperty(ANIMATIONS).Items().Select(animation => _Clip(data, animation, jointIds)).ToArray();
+    }
 
-            var samplers = animation.GetProperty(SAMPLERS).EnumerateArray().ToArray();
-            var channels = animation.GetProperty(CHANNELS).EnumerateArray().Select(c =>
-            {
-                var target = c.GetProperty(TARGET);
-                var property = target.GetProperty(PATH).GetString();
-                var sampler = samplers[c.GetProperty(SAMPLER).GetInt32()];
-                if (property is not (TRANSLATION or ROTATION or SCALE) || sampler.GetProperty(INTERPOLATION).GetString() != LINEAR)
-                    throw new InvalidDataException("Unsupported Wii U animation channel.");
+    private static CryClip _Clip(GlbData data, JsonElement animation, Dictionary<int, uint> jointIds)
+    {
+        var clip = animation.GetProperty(EXTRAS).GetProperty(CLIP);
+        var path = clip.GetProperty(PATH).GetString() ?? throw new InvalidDataException("Missing clip path.");
+        var rate = clip.GetProperty(RATE).GetSingle();
+        var start = clip.GetProperty(START).GetInt32();
+        var end = clip.GetProperty(END).GetInt32();
+        var duration = checked(end - start);
+        if (!float.IsFinite(rate) || rate <= VECTOR_W || duration < FIRST || System.IO.Path.GetFileNameWithoutExtension(path) != animation.GetProperty(NAME).GetString())
+            throw new InvalidDataException("Invalid Wii U clip metadata.");
 
-                var input = sampler.GetProperty(INPUT);
-                var output = sampler.GetProperty(OUTPUT).GetInt32();
-                var count = data.Count(input);
-                var keys = sampler.TryGetProperty(EXTRAS, out var extra) && extra.TryGetProperty(KEYS, out var keyCount) ? keyCount.GetInt32() : count;
-                if (keys < ONE || keys > count || count - keys > ONE)
-                    throw new InvalidDataException("Invalid Wii U animation key count.");
+        var samplers = animation.GetProperty(SAMPLERS).Items();
+        var channels = animation.GetProperty(CHANNELS).Items().Select(c => _Channel(data, samplers, c, jointIds)).ToArray();
+        return new CryClip(path, rate, start, end, new(() => new(FIRST, duration, channels.GroupBy(c => c.Joint)
+            .ToDictionary(g => g.Key, g => _Tracks(g, rate, duration)))));
+    }
 
-                var times = data.PackedBytes<float>(input.GetInt32(), SCALAR, GlbData.FLOAT, count);
-                var values = property == ROTATION ? data.PackedBytes<Vector4>(output, VEC4, GlbData.FLOAT, count)
-                    : data.PackedBytes<Vector3>(output, VEC3, GlbData.FLOAT, count);
-                return new Channel(jointIds[target.GetProperty(NODE).GetInt32()], property, keys, times, values);
-            }).ToArray();
-            return new CryClip(path, rate, start, end, new(() => new(FIRST, duration, channels.GroupBy(c => c.Joint).ToDictionary(g => g.Key, g =>
-            {
-                var tracks = g.ToDictionary(c => c.Path, c => c.Decode(rate, duration));
-                KeyTrack? Track(string property) => tracks.TryGetValue(property, out var track) ? track : null;
-                return new JointTracks(Track(TRANSLATION), Track(ROTATION), Track(SCALE));
-            }))));
-        }).ToArray();
+    private static Channel _Channel(GlbData data, JsonElement[] samplers, JsonElement c, Dictionary<int, uint> jointIds)
+    {
+        var target = c.GetProperty(TARGET);
+        var property = target.GetProperty(PATH).GetString();
+        var sampler = samplers[c.GetProperty(SAMPLER).GetInt32()];
+        if (property is not (TRANSLATION or ROTATION or SCALE) || sampler.GetProperty(INTERPOLATION).GetString() != LINEAR)
+            throw new InvalidDataException("Unsupported Wii U animation channel.");
+
+        var input = sampler.GetProperty(INPUT);
+        var output = sampler.GetProperty(OUTPUT).GetInt32();
+        var count = data.Count(input);
+        var keys = sampler.TryGetProperty(EXTRAS, out var extra) && extra.TryGetProperty(KEYS, out var keyCount) ? keyCount.GetInt32() : count;
+        if (keys < ONE || keys > count || count - keys > ONE)
+            throw new InvalidDataException("Invalid Wii U animation key count.");
+
+        var times = data.PackedBytes<float>(input.GetInt32(), SCALAR, GlbData.FLOAT, count);
+        var values = property == ROTATION ? data.PackedBytes<Vector4>(output, VEC4, GlbData.FLOAT, count)
+            : data.PackedBytes<Vector3>(output, VEC3, GlbData.FLOAT, count);
+        return new Channel(jointIds[target.GetProperty(NODE).GetInt32()], property, keys, times, values);
+    }
+
+    private static JointTracks _Tracks(IEnumerable<Channel> channels, float rate, int duration)
+    {
+        var tracks = channels.ToDictionary(c => c.Path, c => c.Decode(rate, duration));
+        KeyTrack? Track(string property) => tracks.TryGetValue(property, out var track) ? track : null;
+        return new JointTracks(Track(TRANSLATION), Track(ROTATION), Track(SCALE));
     }
 }

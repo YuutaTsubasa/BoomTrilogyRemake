@@ -107,6 +107,7 @@ public sealed class WuxStream : Stream
             _file.ReadExactly(_indexPage.AsSpan(FIRST_BYTE, entries * INDEX_BYTES));
             _pageStart = first;
         }
+
         return BinaryPrimitives.ReadUInt32LittleEndian(_indexPage.AsSpan((int)(sector - first) * INDEX_BYTES));
     }
 

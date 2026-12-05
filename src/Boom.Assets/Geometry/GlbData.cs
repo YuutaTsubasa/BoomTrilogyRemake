@@ -13,8 +13,8 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
     private const string NORMALIZED = "normalized";
     public const int FLOAT = 5126, UNSIGNED_SHORT = 5123;
     private const int START = 0, UNSIGNED_BYTE = 5121, UINT = 5125, WORD = sizeof(int);
-    private readonly JsonElement[] _accessors = root.GetProperty(ACCESSORS).EnumerateArray().ToArray();
-    private readonly JsonElement[] _views = root.GetProperty(BUFFER_VIEWS).EnumerateArray().ToArray();
+    private readonly JsonElement[] _accessors = root.GetProperty(ACCESSORS).Items();
+    private readonly JsonElement[] _views = root.GetProperty(BUFFER_VIEWS).Items();
     public ReadOnlyMemory<byte> Binary { get; } = binary;
     public JsonElement Root { get; } = root;
 
@@ -65,7 +65,7 @@ internal sealed class GlbData(JsonElement root, ReadOnlyMemory<byte> binary)
 
     public static T Packed<T>(JsonElement value) where T : unmanaged
     {
-        var values = value.EnumerateArray().Select(item => item.GetSingle()).ToArray();
+        var values = value.Items().Select(item => item.GetSingle()).ToArray();
         if (values.Length != Unsafe.SizeOf<T>() / WORD || !values.All(float.IsFinite))
             throw new InvalidDataException("Invalid packed float field.");
 

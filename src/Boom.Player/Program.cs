@@ -1,11 +1,14 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Player;
 using Boom.Remake.Player.Lyric;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1, ONE_HERO = 1;
+const string CAPTURE_LEVEL = "capture-lyric-level", PLAY_LEVEL = "play-lyric-level";
+const string SOUND_EVENT = "sound-event";
 const string CAPTURE_LYRIC = "capture-lyric", PLAY_LYRIC = "play-lyric", LYRIC_TITLE = "Sonic Boom: Rise of Lyric", NO_MUSIC = "none";
 if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var heroText] && heroText.Length <= ONE_HERO)
 {
@@ -20,6 +23,51 @@ if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var he
     {
         using var lyric = new LocalBundleReader(bundlePath);
         LyricCapture.Run(lyric, ticks, picture, hero);
+        return SUCCESS;
+    }
+    catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine(error.Message);
+        return FAILURE;
+    }
+}
+
+if (args is [CAPTURE_LEVEL, var levelBundle, var levelName, var pointText, var levelTicks, var levelPicture, .. var mode] && mode is [] or [LevelCapture.RUN])
+{
+    if (!LyricCapture.TryTicks(pointText, out var point) || !LyricCapture.TryTicks(levelTicks, out var steps))
+    {
+        Console.Error.WriteLine("Usage: Boom.Player capture-lyric-level <local.boomassets> <level> <save point> <ticks> <out.png> [run]");
+        return FAILURE;
+    }
+
+    try
+    {
+        using var lyric = new LocalBundleReader(levelBundle);
+        LevelCapture.Run(lyric, levelName, point, steps, mode is [LevelCapture.RUN], levelPicture);
+        return SUCCESS;
+    }
+    catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine(error.Message);
+        return FAILURE;
+    }
+}
+
+if (args is [PLAY_LEVEL, var playBundle, var playLevel, .. var playPoint] && playPoint.Length <= ONE_HERO)
+{
+    var arrival = LevelStage.LEVEL_START;
+    if (playPoint is [var pointArgument] && !LyricCapture.TryTicks(pointArgument, out arrival))
+    {
+        Console.Error.WriteLine("Usage: Boom.Player play-lyric-level <local.boomassets> <level> [save point]");
+        return FAILURE;
+    }
+
+    try
+    {
+        using var lyric = new LocalBundleReader(playBundle);
+        using var window = new PlayWindow(LYRIC_TITLE, WIDTH, HEIGHT);
+        var result = LevelWindow.Play(window, lyric, playLevel, arrival);
+        Console.WriteLine($"Tick {result.Ticks}, {result.Level} after {result.LevelChanges} level changes, {result.Rings} rings: {result.End}.");
         return SUCCESS;
     }
     catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
@@ -48,14 +96,34 @@ if (args is [PLAY_LYRIC, var lyricPath])
     }
 }
 
-if (args is not [var path, var pictureId, var soundId])
-{
-    Console.Error.WriteLine("Usage: Boom.Player <local.boomassets> <PNG asset ID> <WAV asset ID>");
-    return FAILURE;
-}
-
 try
 {
+    const string MENU = "menu";
+    if (args is [MENU, var menuPath, .. var options] && options is [] or [_])
+    {
+        using var library = new LocalBundleReader(menuPath);
+        using var picker = new PlayWindow(CheckpointMenu.TITLE, WIDTH, HEIGHT);
+        var directory = options.FirstOrDefault() ?? TrilogySaveDirectory.Open(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        if (CheckpointMenu.Run(picker, library, directory) is {} selection)
+            Console.WriteLine($"Selected {selection.Game}, file {selection.FileNumber}.");
+        return SUCCESS;
+    }
+
+    if (args is [SOUND_EVENT, var eventPath, var eventPicture, var eventId])
+    {
+        using var assets = new LocalBundleReader(eventPath);
+        using var playerWindow = new PlayWindow(eventPicture, WIDTH, HEIGHT);
+        var played = BundleMediaScreen.PlayEvent(playerWindow, assets, eventPicture, eventId);
+        Console.WriteLine($"{eventId}: {played.QueuedFrames} PCM frames submitted. {played.End}.");
+        return SUCCESS;
+    }
+
+    if (args is not [var path, var pictureId, var soundId])
+    {
+        Console.Error.WriteLine("Usage: Boom.Player menu <local.boomassets> [save directory] | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
+        return FAILURE;
+    }
+
     using var bundle = new LocalBundleReader(path);
     using var window = new PlayWindow(pictureId, WIDTH, HEIGHT);
     var result = BundleMediaScreen.Play(window, bundle, pictureId, soundId);

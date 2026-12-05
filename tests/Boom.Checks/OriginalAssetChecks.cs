@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -75,6 +76,8 @@ public sealed class OriginalAssetChecks
     }
 
     [TestMethod]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP017", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
     public void OptionalReadsDistinguishMissingAssetsFromInvalidIds()
     {
         const string UNKNOWN = "ui.missing", RECIPE = "rol.icon", INVALID = "../ui";
@@ -154,6 +157,7 @@ public sealed class OriginalAssetChecks
             Assert.AreEqual(JSON, item[FORMAT]!.GetValue<string>());
             Assert.AreEqual(new FileInfo(Source).Length, item[LENGTH]!.GetValue<long>());
         }
+
         _Pack().ExpectExit(SUCCESS);
         CollectionAssert.AreEqual(previous, File.ReadAllBytes(Output));
     }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Boom.Remake.Assets.WiiU;
@@ -48,6 +49,8 @@ public sealed partial class WudFileReaderChecks
     }
 
     [TestMethod]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP017", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
     public void EmptyFilesAreReadableAndMissingFilesDoNotCreateOutput()
     {
         using var image = Image([], FIRST, FIRST, FIRST);

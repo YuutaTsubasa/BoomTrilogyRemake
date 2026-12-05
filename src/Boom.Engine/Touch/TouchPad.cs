@@ -121,6 +121,7 @@ public sealed class TouchPad
             StickX = CENTER;
             StickY = CENTER;
         }
+
         _buttonFingers.Remove(fingerId);
     }
 

@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets;
 
 internal static class LevelExitCommand
 {
-    public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival", COOK = "cook-lyric-level", ROAM = "check-lyric-level", WORLD = "check-lyric-world";
+    public const string EXITS = "read-lyric-exits", ARRIVAL = "read-lyric-arrival", COOK = "cook-lyric-level", LINKED = "cook-lyric-level-link", ROAM = "check-lyric-level", WORLD = "check-lyric-world";
     private const int FIRST_FRAME = 0;
     private const string SPACE = " ", NONE = "-", MISSING = "No checkpoint with that save point number.";
 
@@ -15,6 +15,7 @@ internal static class LevelExitCommand
         const int FAILURE = 1;
         Console.Error.WriteLine("Level changes: read-lyric-exits <mission.xml> | read-lyric-arrival <mission.xml> <save point>");
         Console.Error.WriteLine("Level stages: cook-lyric-level <level archive> <recipe.json> | check-lyric-level <stage.json> <save point> <frames> | check-lyric-world <stage directory>");
+        Console.Error.WriteLine("Linked level stage: cook-lyric-level-link <rol.level.*.asset.json> <disc root | image.wux disc.key common.key>");
         return FAILURE;
     }
 
@@ -37,6 +38,14 @@ internal static class LevelExitCommand
     {
         using var input = File.OpenRead(recipe);
         var stage = LevelStageCook.Read(archive, input);
+        using var output = Console.OpenStandardOutput();
+        stage.Write(output);
+    }
+
+    public static void CookLinked(string link, Func<string, ReadOnlyMemory<byte>> read)
+    {
+        using var input = File.OpenRead(link);
+        var stage = LevelStageCook.Read(input, read);
         using var output = Console.OpenStandardOutput();
         stage.Write(output);
     }

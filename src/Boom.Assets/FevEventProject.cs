@@ -9,6 +9,7 @@ public readonly record struct FevSoundEvent(string Bank, string Sample, PcmEvent
 public sealed class FevEventProject
 {
     private readonly record struct Instance(int Definition, ushort Mode, int LoopCount);
+    private readonly record struct GroupReader(FevSection Legacy, string[] Keys, HashSet<string> Categories, bool MusicOnly);
     private const int FIRST = 0, EMPTY = 0, SINGLE_BANK = 1, SINGLE_WAVE = 1, NO_GROUP_PROPERTIES = 0;
     private const byte TERMINATOR = 0;
     private const int WORD = sizeof(int), RIFF_PREFIX = 8, CHUNK_TAG = 4, VERSION = 0x00450000;
@@ -29,16 +30,7 @@ public sealed class FevEventProject
 
     internal FevEventProject(ReadOnlyMemory<byte> file, bool musicOnly)
     {
-        var riff = new FevSection(file);
-        if (!riff.Take(CHUNK_TAG).Span.SequenceEqual(RIFF) || riff.Word() != file.Length - RIFF_PREFIX || !riff.Take(CHUNK_TAG).Span.SequenceEqual(TYPE))
-            throw new InvalidDataException("Expected an FMOD RIFF FEV project.");
-
-        var top = riff.Chunks();
-        var list = _Section(top, LIST);
-        if (_Section(top, FMT).Word() != VERSION || !list.Take(CHUNK_TAG).Span.SequenceEqual(PROJECT))
-            throw new InvalidDataException("Unsupported FMOD project format.");
-
-        var chunks = list.Chunks();
+        var chunks = _Project(file).Chunks();
         var keys = _Strings(_Section(chunks, STRR));
         var legacy = _Section(chunks, LGCY);
         legacy.Take(PROJECT_SIZES);
@@ -51,6 +43,32 @@ public sealed class FevEventProject
         if (!RecipePath.IsFileName(Bank))
             throw new InvalidDataException("Invalid FEV wave bank name.");
 
+        var reader = new GroupReader(legacy, keys, _Categories(legacy), musicOnly);
+        var roots = legacy.Count(GROUP_HEADER);
+        Array.ForEach(Enumerable.Range(FIRST, roots).ToArray(), _ => _ReadGroup(reader, root: true));
+        var mixers = legacy.Count(MIXER_BYTES);
+        legacy.Take(mixers * MIXER_BYTES);
+        _definitions = Enumerable.Range(FIRST, legacy.Count(DEFINITION_HEADER)).Select(_ => _ReadDefinition(legacy)).ToArray();
+        if (_events.Values.Any(item => item is {} instance && instance.Definition >= _definitions.Length))
+            throw new InvalidDataException("FEV event references an unknown sound definition.");
+    }
+
+    private static FevSection _Project(ReadOnlyMemory<byte> file)
+    {
+        var riff = new FevSection(file);
+        if (!riff.Take(CHUNK_TAG).Span.SequenceEqual(RIFF) || riff.Word() != file.Length - RIFF_PREFIX || !riff.Take(CHUNK_TAG).Span.SequenceEqual(TYPE))
+            throw new InvalidDataException("Expected an FMOD RIFF FEV project.");
+
+        var top = riff.Chunks();
+        var list = _Section(top, LIST);
+        if (_Section(top, FMT).Word() != VERSION || !list.Take(CHUNK_TAG).Span.SequenceEqual(PROJECT))
+            throw new InvalidDataException("Unsupported FMOD project format.");
+
+        return list;
+    }
+
+    private static HashSet<string> _Categories(FevSection legacy)
+    {
         var knownCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { legacy.Name() };
         legacy.Take(CATEGORY_SETTINGS);
         var categories = legacy.Count(WORD + CATEGORY_SETTINGS + WORD);
@@ -61,66 +79,66 @@ public sealed class FevEventProject
             if (legacy.Word() != EMPTY)
                 throw new InvalidDataException("Unsupported nested FEV category.");
         });
-        var roots = legacy.Count(GROUP_HEADER);
-        Array.ForEach(Enumerable.Range(FIRST, roots).ToArray(), _ => ReadGroup(root: true));
-        var mixers = legacy.Count(MIXER_BYTES);
-        legacy.Take(mixers * MIXER_BYTES);
-        _definitions = Enumerable.Range(FIRST, legacy.Count(DEFINITION_HEADER)).Select(_ => ReadDefinition()).ToArray();
-        if (_events.Values.Any(item => item is {} instance && instance.Definition >= _definitions.Length))
-            throw new InvalidDataException("FEV event references an unknown sound definition.");
+        return knownCategories;
+    }
 
-        void ReadGroup(bool root)
+    private void _ReadGroup(GroupReader reader, bool root)
+    {
+        var legacy = reader.Legacy;
+        _Key(reader.Keys, legacy.Word());
+        var properties = legacy.Word();
+        var children = legacy.Count(GROUP_HEADER);
+        var events = legacy.Count(COMMON_HEADER + WORD);
+        if (properties != NO_GROUP_PROPERTIES || children != EMPTY && (!root || events != EMPTY))
+            throw new InvalidDataException("Unsupported FEV group layout.");
+
+        Array.ForEach(Enumerable.Range(FIRST, children).ToArray(), _ => _ReadGroup(reader, root: false));
+        Array.ForEach(Enumerable.Range(FIRST, events).ToArray(), _ => _ReadEvent(reader));
+    }
+
+    private void _ReadEvent(GroupReader reader)
+    {
+        var legacy = reader.Legacy;
+        var header = legacy.Take(COMMON_HEADER).Span;
+        var name = _Key(reader.Keys, BinaryPrimitives.ReadInt32LittleEndian(header[NAME_INDEX..]));
+        var type = BinaryPrimitives.ReadInt32LittleEndian(header);
+        var instance = type switch
         {
-            Key(legacy.Word());
-            var properties = legacy.Word();
-            var children = legacy.Count(GROUP_HEADER);
-            var events = legacy.Count(COMMON_HEADER + WORD);
-            if (properties != NO_GROUP_PROPERTIES || children != EMPTY && (!root || events != EMPTY))
-                throw new InvalidDataException("Unsupported FEV group layout.");
+            SIMPLE => _Simple(legacy), LAYERED when !reader.MusicOnly => _SkipLayered(legacy),
+            _ => throw new InvalidDataException($"Unsupported FEV event type for {name}.")
+        };
+        var category = legacy.Name();
+        if (!reader.Categories.Contains(category) || reader.MusicOnly && !category.Equals(CATEGORY, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Unsupported FEV category {category} for {name}.");
 
-            Array.ForEach(Enumerable.Range(FIRST, children).ToArray(), _ => ReadGroup(root: false));
-            Array.ForEach(Enumerable.Range(FIRST, events).ToArray(), _ =>
-            {
-                var header = legacy.Take(COMMON_HEADER).Span;
-                var name = Key(BinaryPrimitives.ReadInt32LittleEndian(header[NAME_INDEX..]));
-                var type = BinaryPrimitives.ReadInt32LittleEndian(header);
-                var instance = type switch
-                {
-                    SIMPLE => _Simple(legacy), LAYERED when !musicOnly => _SkipLayered(legacy),
-                    _ => throw new InvalidDataException($"Unsupported FEV event type for {name}.")
-                };
-                var category = legacy.Name();
-                if (!knownCategories.Contains(category) || musicOnly && !category.Equals(CATEGORY, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Unsupported FEV category {category} for {name}.");
+        if (!_events.TryAdd(name, instance))
+            throw new InvalidDataException($"Duplicate FEV event {name}.");
+    }
 
-                if (!_events.TryAdd(name, instance))
-                    throw new InvalidDataException($"Duplicate FEV event {name}.");
-            });
-        }
-        string Key(int index) => index >= FIRST && index < keys.Length ? keys[index] : throw new InvalidDataException("Invalid FEV name reference.");
+    private static string _Key(string[] keys, int index) =>
+        index >= FIRST && index < keys.Length ? keys[index] : throw new InvalidDataException("Invalid FEV name reference.");
 
-        string? ReadDefinition()
-        {
-            legacy.Take(DEFINITION_SETTINGS);
-            var count = legacy.Word();
-            if (count == EMPTY)
-                return null;
+    private static string? _ReadDefinition(FevSection legacy)
+    {
+        legacy.Take(DEFINITION_SETTINGS);
+        var count = legacy.Word();
+        if (count == EMPTY)
+            return null;
 
-            if (count != SINGLE_WAVE)
-                throw new InvalidDataException("Unsupported multi-wave FEV definition.");
+        if (count != SINGLE_WAVE)
+            throw new InvalidDataException("Unsupported multi-wave FEV definition.");
 
-            var type = legacy.Word();
-            legacy.Take(WAVE_SETTINGS);
-            if (type == SILENCE)
-                return null;
+        var type = legacy.Word();
+        legacy.Take(WAVE_SETTINGS);
+        if (type == SILENCE)
+            return null;
 
-            if (type != WAVE)
-                throw new InvalidDataException("Unsupported FEV wave source.");
+        if (type != WAVE)
+            throw new InvalidDataException("Unsupported FEV wave source.");
 
-            var path = legacy.Name();
-            legacy.Take(WAVE_TRAILER);
-            return Path.GetFileNameWithoutExtension(path.Replace(BACKSLASH, SLASH));
-        }
+        var path = legacy.Name();
+        legacy.Take(WAVE_TRAILER);
+        return Path.GetFileNameWithoutExtension(path.Replace(BACKSLASH, SLASH));
     }
 
     internal string Sample(string name) => _events.TryGetValue(name, out var item) && item is {} sound && _definitions[sound.Definition] is { Length: > EMPTY } sample

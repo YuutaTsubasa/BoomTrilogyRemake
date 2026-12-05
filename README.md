@@ -142,6 +142,14 @@ YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法�
 
 YTS0017 檢查巢狀條件運算式。每一層的 `?` 和 `:` 各自放在行首並對齊，內層增加四個空格或一個 tab。單層條件運算式可寫在同一行。
 
+YTS0019 要求區塊陳述式（`if`／`else`、`switch`、`try`、`using`、`lock`、`checked`、獨立的 `{ }`）的右大括號和同一層的下一個陳述式之間空一行。後面接 `else`、`catch`、`finally`、do-while 的 `while`、`)`、`,`、`;` 或另一個 `}` 時不必空行，所以區塊主體的 lambda 寫成 `};` 或 `});` 就好。
+
+YTS0020 限制控制流程最多巢狀三層，對應 Sonar 的 S134。計入 `if`、`switch`、`try`、`using` 區塊、`lock`、`checked`／`unchecked` 和迴圈；`else if` 與緊接的第二個 `using` 不另加一層，lambda 和區域函式從零重算。第四層的陳述式報錯，改法是把內層移到自己的方法。
+
+YTS0022 限制每個方法、建構式與屬性存取子的認知複雜度最多 15，計分照 Sonar 的〈Cognitive Complexity〉白皮書（S3776）：`if`、`switch` 陳述式與運算式、迴圈、`catch`、條件運算式各加 1，再加上目前的巢狀深度；`else`、`else if`、`goto`、對自己的遞迴呼叫，以及每一段由 `&&`、`||` 或模式 `and`、`or` 組成、換了運算子的序列各加 1；括號不影響計分，`a && (b && c)` 和 `a && b && c` 一樣只算 1。`else if` 不加深巢狀；lambda 和區域函式的分數算進外層方法，裡面的結構多一層巢狀。`??`、`?.` 是簡寫，不計分。超過時把一段邏輯移到名稱有意義的私有方法。
+
+除了 YTS 規則，所有專案也載入 [IDisposableAnalyzers](https://github.com/DotNetAnalyzers/IDisposableAnalyzers)（MIT，版本固定在 `Directory.Build.props` 的 `IDisposableAnalyzersVersion`），檢查沒有釋放或重複釋放的 `IDisposable`。誤報用 `[SuppressMessage(…, Justification = "…")]` 寫明原因，不整條關掉。`JsonElement.EnumerateArray()` 接 LINQ 時改用 `Items()`，它會釋放列舉器並回傳陣列。
+
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
@@ -156,6 +164,9 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0011–YTS0012 | FRR011–FRR012 | 位元運算、提前返回 |
 | YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
 | YTS0017 | | 巢狀條件運算式的換行與縮排 |
+| YTS0019 | | 區塊結束後空一行 |
+| YTS0020 | | 控制流程巢狀最多三層 |
+| YTS0022 | | 方法認知複雜度最多 15 |
 
 ### 烘焙 Wii U 角色
 

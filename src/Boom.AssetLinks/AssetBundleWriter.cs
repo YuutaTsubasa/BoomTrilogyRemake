@@ -50,6 +50,7 @@ internal static class AssetBundleWriter
                         items.Add(_Add(zip, recipe.Id, format, path, null, mode, total));
                     });
                 }
+
                 Array.ForEach(originals, original =>
                 {
                     var item = _Add(zip, original.Id, original.Format, original.SourcePath, original.Hash, mode, total);
@@ -70,6 +71,7 @@ internal static class AssetBundleWriter
                 using var stream = _Entry(zip, ShareCatalog.INDEX);
                 stream.Write(index);
             }
+
             if (mode == CatalogMode.Share)
                 ShareLimits.Check(output, new FileInfo(temporary).Length, ShareLimits.ARCHIVE);
             else if (recipes.Any(link => link.Format == AssetFormat.Xml))
@@ -77,11 +79,13 @@ internal static class AssetBundleWriter
                 using var archive = ZipFile.OpenRead(temporary);
                 ConvertedXml.Validate(archive, recipes);
             }
+
             if (mode == CatalogMode.Local && recipes.Any(link => link.Kind == AssetKind.SoundEvent))
             {
                 using var local = new LocalBundleReader(temporary);
                 local.VerifyEventLinks();
             }
+
             File.Move(temporary, destination, overwrite: true);
         }
         catch

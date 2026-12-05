@@ -28,10 +28,11 @@ public sealed class LevelMusicChecks
 
         music.Update(CHASE);
         Assert.AreEqual(CHASE_ID, music.Playing);
-        Assert.IsLessThanOrEqualTo(FRAMES, music.QueuedFrames);
+        var firstQueue = music.QueuedFrames;
+        Assert.IsGreaterThan(FRAMES, firstQueue);
         music.Update(CHASE);
         Assert.AreEqual(CHASE_ID, music.Playing);
-        Assert.IsGreaterThan(FRAMES, music.QueuedFrames);
+        Assert.IsGreaterThanOrEqualTo(firstQueue, music.QueuedFrames);
         Assert.HasCount(CHANNELS, reads);
 
         music.Update(FIGHT);

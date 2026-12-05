@@ -12,10 +12,10 @@ public sealed class LevelMusic : IDisposable
     private string? _event;
     public string? Playing { get; private set; }
     public string? DeviceError { get; private set; }
-    public int QueuedFrames => _voice?.QueuedFrames ?? SILENT;
+    public int QueuedFrames => (int)Math.Min(int.MaxValue, _voice?.QueuedFrames ?? SILENT);
 
     public LevelMusic(Func<string, byte[]?> read, IReadOnlyDictionary<string, string> tracks)
-        : this(read, tracks, wave => new MediaVoice(wave, repeat: true))
+        : this(read, tracks, wave => new MediaVoice(wave, PcmEventMode.Repeat))
     {
     }
 

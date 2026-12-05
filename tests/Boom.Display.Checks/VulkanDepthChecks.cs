@@ -134,6 +134,7 @@ public sealed unsafe class VulkanDepthChecks
                     SDL_EndGPUCopyPass(copy);
                 }
                 catch { SDL_CancelGPUCommandBuffer(commands); throw; }
+
                 var fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
                 if (fence == null)
                     throw new IOException(SDL_GetError());

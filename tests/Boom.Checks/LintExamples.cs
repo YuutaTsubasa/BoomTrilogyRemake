@@ -78,6 +78,285 @@ internal static class LintExamples
         ("ReferenceRecord", "public sealed record class Item(int Count);", "YTS0018"),
         ("ReferenceRecordBody", "public abstract record class Item<T> {}", "YTS0018"),
         ("OrdinaryClass", "public sealed class Item {}", null),
+        ("CrowdedBlock", """
+            public int Run(bool a, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                return x;
+            }
+            """, "YTS0019"),
+        ("CrowdedSwitch", """
+            public int Run(bool a, int x)
+            {
+                switch (a)
+                {
+                    case true:
+                        x++;
+                        break;
+                }
+                return x;
+            }
+            """, "YTS0019"),
+        ("CrowdedWhile", """
+            public int Run(bool a, bool b, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                while (b)
+                {
+                    x--;
+                }
+
+                return x;
+            }
+            """, "YTS0009 YTS0019"),
+        ("DoWhile", """
+            public int Run(bool b, int x)
+            {
+                do
+                {
+                    x--;
+                }
+                while (b);
+
+                return x;
+            }
+            """, "YTS0009"),
+        ("RoomyBlock", """
+            public int Run(int x)
+            {
+                using (var stream = new System.IO.MemoryStream())
+                {
+                    x++;
+                }
+
+                return x;
+            }
+            """, null),
+        ("JoinedBlocks", """
+            public int Run(bool a, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                else
+                {
+                    try
+                    {
+                        x--;
+                    }
+                    catch (System.Exception)
+                    {
+                        x--;
+                    }
+                    finally
+                    {
+                        x++;
+                    }
+                }
+
+                System.Func<int> read = () =>
+                {
+                    return x;
+                };
+                return read();
+            }
+            """, null),
+        ("DeepNesting", """
+            public int Run(bool a, int x)
+            {
+                if (a)
+                {
+                    lock (this)
+                    {
+                        using (var stream = new System.IO.MemoryStream())
+                        {
+                            if (a)
+                                x++;
+                        }
+                    }
+                }
+
+                return x;
+            }
+            """, "YTS0020"),
+        ("ThreeLevels", """
+            public int Run(bool a, bool b, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                else if (b)
+                {
+                    try
+                    {
+                        if (a)
+                            x--;
+                    }
+                    finally
+                    {
+                        x++;
+                    }
+                }
+
+                return x;
+            }
+            """, null),
+        ("LambdaRestarts", """
+            public System.Func<int> Run(bool a, int x)
+            {
+                if (a)
+                {
+                    lock (this)
+                    {
+                        if (a)
+                        {
+                            return () =>
+                            {
+                                if (a)
+                                    return x;
+
+                                return x;
+                            };
+                        }
+                    }
+                }
+
+                return () => x;
+            }
+            """, null),
+        ("LeakedFile", "public static long Run(string path) => System.IO.File.OpenRead(path).Length;", "IDISP004"),
+        ("DisposedFile", """
+            public static long Run(string path)
+            {
+                using var file = System.IO.File.OpenRead(path);
+                return file.Length;
+            }
+            """, null),
+        ("ExplainedFile", """
+            [System.Diagnostics.CodeAnalysis.SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP004", Justification = "The process exits next.")]
+            public static long Run(string path) => System.IO.File.OpenRead(path).Length;
+            """, null),
+        ("TangledMethod", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && a || b)
+                    x++;
+
+                return x;
+            }
+            """, "YTS0022"),
+        ("FifteenPoints", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && a)
+                    x++;
+
+                return x;
+            }
+            """, null),
+        ("GroupedChain", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && (a && b))
+                    x++;
+
+                return x;
+            }
+            """, null),
+        ("GroupedMix", """
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (c && (a || b))
+                    x++;
+
+                return x;
+            }
+            """, "YTS0022"),
+        ("GroupedPattern", """
+            const int ONE = 1, TWO = 2, THREE = 3;
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (x is ONE or (TWO or THREE))
+                    x++;
+
+                return x;
+            }
+            """, null),
+        ("GroupedPatternMix", """
+            const int ONE = 1, TWO = 2, THREE = 3;
+            public int Run(bool a, bool b, bool c, int x)
+            {
+                if (a && b || c)
+                    x++;
+                if (a || b && c)
+                    x++;
+                if (a && b || c && a)
+                    x++;
+                if (b && c || a)
+                    x++;
+                if (x is ONE or (> TWO and < THREE))
+                    x++;
+
+                return x;
+            }
+            """, "YTS0022"),
+        ("NullShorthand", """
+            public string Run(string? a, string? b, string? c, string? d)
+            {
+                var first = a ?? b ?? c ?? d ?? a?.Trim() ?? b?.Trim() ?? c?.Trim() ?? d?.Trim();
+                var second = d ?? c ?? b ?? a ?? d?.Trim() ?? c?.Trim() ?? b?.Trim() ?? a?.Trim();
+                var third = first ?? second ?? a?.ToUpperInvariant() ?? b?.ToUpperInvariant() ?? string.Empty;
+                return third;
+            }
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)

@@ -53,6 +53,7 @@ internal static class CryCollisionPrimitives
                 rings.Add((height, radius));
             rings.AddRange(Enumerable.Range(NEXT, LATITUDES).Select(i => Arc(i, height)));
         }
+
         var vertices = rings.SelectMany(ring => Enumerable.Range(FIRST, SIDES).Select(index =>
         {
             var angle = index * MathF.Tau / SIDES;
