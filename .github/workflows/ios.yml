@@ -23,6 +23,16 @@ jobs:
           xcodebuild -version
       - name: Install .NET iOS workload
         run: dotnet workload install ios
+      - name: Cache MoltenVK iOS xcframework
+        uses: actions/cache@v4
+        with:
+          path: artifacts/moltenvk-ios
+          key: moltenvk-ios-v1.4.2-562a15a29bc358446a56a4091c5f7e08f604184187c1d34f712148b61ef17276
+      - name: Fetch and verify MoltenVK iOS xcframework
+        shell: bash
+        run: |
+          bash -n tools/fetch-moltenvk-ios.sh
+          bash tools/fetch-moltenvk-ios.sh
       - name: Build ad-hoc signed iOS simulator app
         run: dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64
       - name: Verify iOS app bundle contents
@@ -39,6 +49,8 @@ jobs:
           test -f "$app/Info.plist"
           plutil -lint "$app/Info.plist"
           test -f "$app/Frameworks/SDL3.framework/SDL3"
+          test -f "$app/Frameworks/MoltenVK.framework/MoltenVK"
+          test -s "$app/Licenses/MoltenVK-LICENSE.txt"
           if find "$app" -type f | grep -Ei '\.(boomassets|boomshare|wux|wud|cci|3ds|disckey|key|mobileprovision|p12)$'; then
             echo "Unexpected game asset, key, or signing file inside iOS app bundle." >&2
             exit 1
