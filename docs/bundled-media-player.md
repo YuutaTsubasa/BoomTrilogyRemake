@@ -15,3 +15,9 @@ Boom.Player boom.boomassets fi.title.sonic-logo fi.music.title
 腳本會逐項驗證素材，成功後印出本次的發佈目錄。將整個目錄複製到播放端，在該目錄執行 `.\Boom.Player.exe boom.local.boomassets fi.title.sonic-logo fi.music.title`。Linux 使用 `./Boom.Player`，兩個素材 ID 可替換為包內其他 PNG 和 WAV。
 
 共用遊戲視窗的呼叫端可使用 `BundleMediaScreen.Play(window, bundle, pictureId, soundId)`。回傳值分別標示播完、按 Esc 略過及關閉視窗；顯示圖像時僅建立暫用的 SDL renderer，返回後同一扇視窗可繼續切換畫面。
+
+## 三部曲選檔入口
+
+`Boom.Player menu <bundle> [存檔目錄]` 開啟三款共用的選檔畫面。方向鍵、十字鍵或左搖桿可移動，Enter 或手把確認鍵可選取，Esc 或返回鍵可回上一頁。每款各有三槽。選取空槽並確認會交出新遊戲的槽位，既有檔顯示儲存的關卡與可用的完成百分比。按 Y 或手把刪除鍵、連續確認兩次可封存檔案。
+
+省略存檔目錄時會讀取本機應用程式資料下的 `BoomTriedRemake/saves`。選檔後命令會印出遊戲與從 1 起算的檔案編號。需要接進關流程時，在持有同一個 `PlayWindow` 的呼叫端使用 `CheckpointMenu.Run(window, bundle, directory)`，其結果帶有 `SaveKey` 與從 0 起算的 `SlotIndex`，離開選單則傳回 null。
