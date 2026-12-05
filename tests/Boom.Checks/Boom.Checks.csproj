@@ -3,6 +3,7 @@
     <TestingExtensionsProfile>None</TestingExtensionsProfile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Boom.SaveWorker/Boom.SaveWorker.csproj" />
     <ProjectReference Include="../../src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
     <ProjectReference Include="../../src/Boom.Engine/Boom.Engine.csproj" />
     <ProjectReference Include="../../src/Boom.Replay/Boom.Replay.csproj" />
