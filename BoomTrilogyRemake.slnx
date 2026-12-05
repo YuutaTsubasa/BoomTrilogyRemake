@@ -9,6 +9,7 @@
     <Project Path="src/Boom.Display/Boom.Display.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Boom.Assets.AotChecks/Boom.Assets.AotChecks.csproj" />
     <Project Path="tests/Boom.Checks/Boom.Checks.csproj" />
     <Project Path="tests/Boom.Display.Checks/Boom.Display.Checks.csproj" />
   </Folder>
