@@ -8,6 +8,9 @@ internal static class ConversionRules
     private const string CHARACTERS = "objects/characters/", CHARACTER_EXTENSION = ".chr";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
+    private const string ENGLISH_TEXT = "/content/Sonic_Crytek/english_xml.wiiu.stream";
+    private const string GLOBAL_ARCHIVE = "/content/Sonic_Crytek/global.wiiu.stream";
+    private const string LEVEL_RECORDS = "/Scripts/LevelRecords.xmb";
     private const string IGC = "/Levels/IGCCharacters/", SCRIPT_ROOT = "/Scripts/", DIRECTOR = "/Director.xmb";
     private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", STICKS = "Sticks";
     private const char SLASH = '/', UNDERSCORE = '_';
@@ -16,6 +19,9 @@ internal static class ConversionRules
     {
         [(AssetKind.LevelIndex, Game.Sc)] = LEVEL_INDEX,
         [(AssetKind.LevelIndex, Game.Fi)] = LEVEL_INDEX,
+        [(AssetKind.TreasureIndex, Game.Sc)] = LEVEL_INDEX,
+        [(AssetKind.TreasureIndex, Game.Fi)] = LEVEL_INDEX,
+        [(AssetKind.LevelTargets, Game.Fi)] = LEVEL_RECORDS,
         [(AssetKind.CampaignMap, Game.Sc)] = SC_MAP,
         [(AssetKind.CampaignMap, Game.Fi)] = FI_MAP
     };
@@ -32,14 +38,17 @@ internal static class ConversionRules
         if (link.Kind != AssetKind.SoundEvent && options.WaveId != null)
             throw new InvalidDataException("waveId is only supported by sound-event.");
 
+        if (link.Kind != AssetKind.TitleLayer && options.Milliseconds.HasValue)
+            throw new InvalidDataException("milliseconds is only supported by title-layer.");
+
         if (link.Kind != AssetKind.Image && (options.Scale != null || options.Filter != null))
             throw new InvalidDataException("scale and filter are only supported for image.");
 
         if (link.Kind != AssetKind.Sample && options.Kbps != null)
             throw new InvalidDataException("kbps is only supported for MP3 samples.");
 
-        if (link.Kind != AssetKind.Particle && options.Entry != null)
-            throw new InvalidDataException("entry is only supported for particle.");
+        if (link.Kind is not (AssetKind.Particle or AssetKind.AtlasLayout) && options.Entry != null)
+            throw new InvalidDataException("entry is only supported for particle and atlas-layout.");
 
         switch (link.Kind)
         {
@@ -47,6 +56,13 @@ internal static class ConversionRules
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
             case AssetKind.Texture: _Texture(link); break;
+            case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
+            case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
+            case AssetKind.Movie: _Movie(link); break;
+            case AssetKind.LocationNames:
+            case AssetKind.ObjectiveIndex: _CampaignText(link); break;
+            case AssetKind.TitleMotion: TitleLayer.ValidateMotion(link); break;
+            case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.OpeningStage: _OpeningStage(link); break;
@@ -55,12 +71,48 @@ internal static class ConversionRules
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
             case AssetKind.LevelIndex:
+            case AssetKind.TreasureIndex:
+            case AssetKind.LevelTargets:
             case AssetKind.CampaignMap: _Campaign(link); break;
             case AssetKind.IgcActor: _IgcActor(link); break;
             case AssetKind.ParticleTimeline: _ParticleTimeline(link); break;
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _CampaignText(AssetLink link)
+    {
+        var source = link.Kind == AssetKind.LocationNames ? ENGLISH_TEXT : GLOBAL_ARCHIVE;
+        if (link.Game != Game.Rol || link.Format != AssetFormat.Json || link.Source != source || link.Parameters != new ImportOptions())
+            throw new InvalidDataException("Expected the original Wii U campaign metadata archive without parameters.");
+    }
+
+    private static void _Movie(AssetLink link)
+    {
+        const string SC = "/Movies/MOV_Intro.moflex", FI = "/Movies/MOV01_FireIceIntro.moflex";
+        if ((link.Game, link.Source) is not ((Game.Sc, SC) or (Game.Fi, FI)))
+            throw new InvalidDataException("A movie recipe must point to the opening movie for the selected handheld game.");
+
+        _Format(link, AssetFormat.Mp4);
+        _Selector(link, required: false);
+    }
+
+    private static void _AtlasLayout(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("atlas-layout requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        var selector = link.Parameters.Selector;
+        if (string.IsNullOrEmpty(selector) || !selector.All(c => char.IsAsciiLetterOrDigit(c) || c == UNDERSCORE))
+            throw new InvalidDataException("atlas-layout selector must name a scene root.");
+
+        if (!link.Source.StartsWith(HANDHELD_LEVELS, StringComparison.Ordinal) || !link.Source.EndsWith(LEVEL_PACKAGE, StringComparison.Ordinal))
+            throw new InvalidDataException("source must point to a handheld level archive.");
+
+        if (link.Parameters.Entry is not string texture || !RecipePath.IsFileName(texture) || !texture.EndsWith(TGA, EXTENSION_CASE))
+            throw new InvalidDataException("atlas-layout entry must be the atlas texture filename.");
     }
 
     private static void _IgcActor(AssetLink link)

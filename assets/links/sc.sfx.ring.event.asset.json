@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "sc.sfx.ring.event",
+  "game": "sc",
+  "kind": "sound-event",
+  "source": "/Audio/Global.fev",
+  "format": "json",
+  "parameters": {
+    "selector": "RingCollect",
+    "waveId": "sc.sfx.ring"
+  }
+}

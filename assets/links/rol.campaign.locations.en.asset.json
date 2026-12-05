@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.campaign.locations.en",
+  "game": "rol",
+  "kind": "location-names",
+  "source": "/content/Sonic_Crytek/english_xml.wiiu.stream",
+  "format": "json",
+  "parameters": {}
+}

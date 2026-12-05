@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fi.movie.intro",
+  "game": "fi",
+  "kind": "movie",
+  "source": "/Movies/MOV01_FireIceIntro.moflex",
+  "format": "mp4",
+  "parameters": {}
+}

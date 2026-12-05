@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "sc.movie.intro",
+  "game": "sc",
+  "kind": "movie",
+  "source": "/Movies/MOV_Intro.moflex",
+  "format": "mp4",
+  "parameters": {}
+}

@@ -201,6 +201,27 @@ internal sealed class BundleArchive : IDisposable
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
     }
 
+    public bool TryCopyMovieTo(string id, Stream destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentNullException.ThrowIfNull(id);
+            if (AssetLink.IdError(id) is string error)
+                throw new InvalidDataException($"Asset '{id}': {error}");
+
+            if (!_items.TryGetValue(id, out var item))
+                return false;
+
+            if (!ShareLimits.IsMovieEntry(BundleItem.PathFor(id, item.Format)))
+                throw new InvalidDataException($"Expected a bundled MP4 for {id}.");
+
+            _CopyVerified(_archive, item, new byte[BUFFER_SIZE], destination);
+            return true;
+        }
+    }
+
     internal void CopyOriginal(string id, Stream destination)
     {
         lock (_gate)

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.menu.files-motion",
+  "game": "sc",
+  "kind": "title-motion",
+  "source": "/Levels/Frontend/Map/All_Combined.asan.cooked",
+  "format": "mp4",
+  "parameters": {
+    "selector": "STATIC_Start"
+  }
+}

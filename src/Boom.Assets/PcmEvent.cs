@@ -31,6 +31,8 @@ public readonly record struct PcmEvent(string WaveId, string Bank, string Sample
 
         return item;
     }
+
+    internal void Write(Stream output) => JsonSerializer.Serialize(output, this, AssetLink.JSON);
 }
 
 public readonly record struct BundledSoundEvent(PcmEvent Event, PcmWave Wave)

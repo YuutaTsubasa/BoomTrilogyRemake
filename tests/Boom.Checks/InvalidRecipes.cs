@@ -11,6 +11,26 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("sc.movie.intro", """{"parameters":{"selector":"track"}}""", "selector"),
+        ("sc.movie.intro", """{"source":"/Movies/MOV01_FireIceIntro.moflex"}""", "opening movie"),
+        ("fi.movie.intro", """{"format":"wav"}""", "format"),
+        ("sc.movie.intro.captions.en", """{"parameters":{"selector":"../English"}}""", "language"),
+        ("sc.movie.intro.captions.en", """{"source":"/Scripts/Movies/MOV01_FireIceIntro.xmb"}""", "opening movie"),
+        ("fi.movie.intro.captions.en", """{"format":"wav"}""", "JSON"),
+        ("sc.sfx.ring.event", """{"parameters":{"selector":"RingCollect","waveId":"fi.sfx.ring"}}""", "waveId"),
+        ("sc.sfx.ring.event", """{"parameters":{"selector":"RingCollect","waveId":"sc.sfx.ring.event"}}""", "waveId"),
+        ("fi.music.title.event", """{"source":"/Audio/Global.fsb"}""", "Global.fev"),
+        ("sc.music.title", """{"parameters":{"waveId":"sc.sfx.ring"}}""", "waveId"),
+        ("rol.icon", """{"parameters":{"milliseconds":1000}}""", "milliseconds"),
+        ("rol.menu.logo", """{"parameters":{"selector":"title-logo","milliseconds":10}}""", "milliseconds"),
+        ("sc.menu.files", """{"parameters":{"selector":"STATIC_Start","milliseconds":-1}}""", "milliseconds"),
+        ("fi.menu.logo", """{"parameters":{"selector":"STATIC_TitleHandleEN"}}""", "milliseconds"),
+        ("fi.menu.background", """{"source":"/Levels/Frontend/Map/All_Combined.asan.cooked"}""", "source"),
+        ("rol.menu.background", """{"format":"wav"}""", "format"),
+        ("rol.menu.motion", """{"parameters":{"selector":"title-background","milliseconds":2000}}""", "milliseconds"),
+        ("sc.menu.motion", """{"parameters":{"selector":"STATIC_TitleHandleEN"}}""", "selector"),
+        ("fi.menu.motion", """{"source":"/Levels/Frontend/Map/All_Combined.asan.cooked"}""", "source"),
+        ("fi.menu.motion", """{"format":"png"}""", "format"),
         ("rol.icon", """{"id":"sc.icon"}""", "id must start"),
         ("rol.icon", """{"id":"rol..icon"}""", "id"),
         ("rol.icon", $$"""{"id":"{{LONG_ID}}"}""", "exceeds"),
@@ -43,6 +63,11 @@ public static class InvalidRecipes
         ("sc.campaign.levels", """{"kind":"levelIndex"}""", "AssetKind"),
         ("rol.title.save-slot-atlas", """{"parameters":{"selector":"../texture.dds"}}""", "selector"),
         ("fi.title.sonic-logo", """{"parameters":{"selector":"dir/image.tga"}}""", "selector"),
-        ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry")
+        ("rol.fx.riptide-water-cannon", """{"parameters":{"selector":"fx","entry":"../x.xml"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"STATIC_RingCounter"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"bad/path","entry":"file.tga"}}""", "selector"),
+        ("sc.hud.rings.layout", """{"parameters":{"selector":"Root","entry":"../file.tga"}}""", "entry"),
+        ("sc.hud.rings.layout", """{"format":"glb"}""", "format"),
+        ("sc.hud.rings.layout", """{"game":"rol","id":"rol.test"}""", "3DS")
     ];
 }
