@@ -38,7 +38,7 @@ internal sealed unsafe class MenuScene : IDisposable
 
     public bool Available(int game) => _art[game] != null;
 
-    public TrilogyMenu Apply(TrilogyMenu menu, MenuInput input) => _saves.Apply(menu, input, Available(menu.Game));
+    public TrilogyMenu Apply(TrilogyMenu menu, MenuInput input) => _saves.Apply(menu, input, available: true);
 
     private IEnumerable<MenuAnimation> _Visible(TrilogyMenu menu, float[] widths)
     {

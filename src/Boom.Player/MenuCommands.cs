@@ -6,19 +6,8 @@ namespace Boom.Remake.Player;
 
 internal static class MenuCommands
 {
-    private const string MENU = "menu", PREVIEW = "menu-preview", TITLE = "Sonic Boom";
-    private const string PACKAGED_BUNDLE = "boom.boomassets", LEGACY_BUNDLE = "boom.assets.zip";
+    private const string MENU = BundledAssets.MENU, PREVIEW = "menu-preview", TITLE = "Sonic Boom";
     private const int FIRST_SLOT = 1, FIRST_GAME = 0;
-
-    public static string[] WithDefaultBundle(string[] args)
-    {
-        if (args is not [])
-            return args;
-
-        var packaged = Path.Combine(PlayerFiles.Directory, PACKAGED_BUNDLE);
-        var legacy = Path.Combine(PlayerFiles.Directory, LEGACY_BUNDLE);
-        return [MENU, !File.Exists(packaged) && File.Exists(legacy) ? legacy : packaged];
-    }
 
     public static bool Run(string[] args, int width, int height) => args switch
     {

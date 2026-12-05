@@ -25,14 +25,14 @@ public readonly record struct PcmEvent(string WaveId, string Bank, string Sample
 
     internal static PcmEvent Read(byte[] content, AssetLink link)
     {
-        var item = JsonSerializer.Deserialize<PcmEvent?>(ConvertedJson.Payload(content), AssetLink.JSON) ?? throw new InvalidDataException($"Missing sound event {link.Id}.");
+        var item = JsonSerializer.Deserialize(ConvertedJson.Payload(content), AssetsJsonContext.CONFIGURED.NullablePcmEvent) ?? throw new InvalidDataException($"Missing sound event {link.Id}.");
         if (item.WaveId != link.Parameters.WaveId || !RecipePath.IsFileName(item.Bank) || !RecipePath.IsFileName(item.Sample))
             throw new InvalidDataException($"Sound event differs from its recipe or references invalid source names: {link.Id}.");
 
         return item;
     }
 
-    internal void Write(Stream output) => JsonSerializer.Serialize(output, this, AssetLink.JSON);
+    internal void Write(Stream output) => JsonSerializer.Serialize(output, this, AssetsJsonContext.CONFIGURED.PcmEvent);
 }
 
 public readonly record struct BundledSoundEvent(PcmEvent Event, PcmWave Wave)

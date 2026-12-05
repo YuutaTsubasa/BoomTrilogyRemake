@@ -92,7 +92,7 @@ internal sealed class BundleArchive : IDisposable
     {
         var index = archive.GetEntry(ShareCatalog.INDEX) ?? throw new InvalidDataException($"Missing {ShareCatalog.INDEX}.");
         ShareLimits.Check(index.FullName, index.Length, ShareLimits.CATALOG);
-        var catalog = JsonSerializer.Deserialize<ShareCatalog?>(_ReadBytes(index), AssetLink.JSON) ?? throw new InvalidDataException("Missing share catalog.");
+        var catalog = JsonSerializer.Deserialize(_ReadBytes(index), AssetsJsonContext.CONFIGURED.NullableShareCatalog) ?? throw new InvalidDataException("Missing share catalog.");
         if (catalog.Version != ShareCatalog.VERSION)
             throw new InvalidDataException($"Unsupported catalog version {catalog.Version}. Expected {ShareCatalog.VERSION}.");
 

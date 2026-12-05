@@ -25,12 +25,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install the macOS movie decoder for playback tests
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: brew install ffmpeg && ffmpeg -version | head -n 1
       - run: dotnet test -c Release --output Detailed
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare
       - run: |
           dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
           cmp assets/original/ui/library.json artifacts/library.json
+      - name: Syntax-check macOS publish script
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash -n tools/publish-macos.sh
       - name: Check SDL Vulkan window handoffs on a virtual display
         if: runner.os == 'Linux'
         shell: bash
