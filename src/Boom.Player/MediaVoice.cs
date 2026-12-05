@@ -18,12 +18,12 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     public int QueuedFrames { get; private set; }
 
-    public MediaVoice(PcmWave wave)
+    public MediaVoice(PcmWave wave, bool repeat = false)
     {
         _channels = wave.Channels;
         _chunk = Math.Max(MIN_FRAMES, wave.SampleRate / QUARTERS_PER_SECOND);
         _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * SAMPLE_BYTES);
-        _playback = PcmPlayback.PlayOnce(wave);
+        _playback = repeat ? PcmPlayback.Repeat(wave) : PcmPlayback.PlayOnce(wave);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
             throw new IOException(SDL_GetError());
 
