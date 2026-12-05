@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "rol.music.lyrics-tomb.opening-chase",
+  "game": "rol",
+  "kind": "sample",
+  "source": "/content/Sonic_Crytek/Sounds/music_level_01.acb",
+  "format": "wav",
+  "parameters": {
+    "selector": "L01_01_GP_OpeningChase"
+  }
+}
