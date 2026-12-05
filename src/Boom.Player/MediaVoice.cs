@@ -7,23 +7,19 @@ namespace Boom.Remake.Player;
 
 internal sealed unsafe class MediaVoice : IDisposable
 {
-    private const int QUARTERS_PER_SECOND = 4, MIN_FRAMES = 1, EMPTY = 0, SAMPLE_BYTES = sizeof(short);
+    private const int EMPTY = 0;
     private const nint NO_USER_DATA = 0;
-    private readonly PcmPlayback _playback;
-    private readonly int _channels, _chunk, _threshold;
+    private readonly MediaVoiceQueue _queue;
     private readonly SDL_AudioStream* _stream;
     private readonly TimeSpan _devicePeriod;
     private Stopwatch? _draining;
-    private bool _flushed, _disposed;
+    private bool _disposed;
 
-    public int QueuedFrames { get; private set; }
+    public long QueuedFrames => _queue.QueuedFrames;
 
-    public MediaVoice(PcmWave wave, bool repeat = false)
+    public MediaVoice(PcmWave wave, PcmEventMode mode = PcmEventMode.Once)
     {
-        _channels = wave.Channels;
-        _chunk = Math.Max(MIN_FRAMES, wave.SampleRate / QUARTERS_PER_SECOND);
-        _threshold = (int)Math.Min(int.MaxValue, (long)_chunk * _channels * SAMPLE_BYTES);
-        _playback = repeat ? PcmPlayback.Repeat(wave) : PcmPlayback.PlayOnce(wave);
+        _queue = new(wave, mode);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
             throw new IOException(SDL_GetError());
 
@@ -41,7 +37,7 @@ internal sealed unsafe class MediaVoice : IDisposable
                 throw new IOException(SDL_GetError());
 
             _devicePeriod = TimeSpan.FromSeconds((double)frames / device.freq);
-            _Queue();
+            _queue.Submit(_stream);
             if (!SDL_ResumeAudioStreamDevice(_stream))
                 throw new IOException(SDL_GetError());
         }
@@ -59,9 +55,13 @@ internal sealed unsafe class MediaVoice : IDisposable
         if (queued < EMPTY)
             throw new IOException(SDL_GetError());
 
-        if (!_flushed && queued < _threshold)
-            _Queue();
-        if (!_flushed || queued != EMPTY)
+        if (!_queue.Flushed && queued < _queue.ThresholdBytes)
+        {
+            _queue.Submit(_stream);
+            return false;
+        }
+
+        if (!_queue.Flushed || queued != EMPTY)
             return false;
 
         var available = SDL_GetAudioStreamAvailable(_stream);
@@ -73,26 +73,6 @@ internal sealed unsafe class MediaVoice : IDisposable
 
         _draining ??= Stopwatch.StartNew();
         return _draining.Elapsed >= _devicePeriod;
-    }
-
-    private void _Queue()
-    {
-        var next = _playback.Next(_chunk);
-        if (next.IsEmpty)
-        {
-            if (!SDL_FlushAudioStream(_stream))
-                throw new IOException(SDL_GetError());
-
-            _flushed = true;
-            return;
-        }
-
-        fixed (short* samples = next.Span)
-        {
-            if (!SDL_PutAudioStreamData(_stream, (nint)samples, checked(next.Length * SAMPLE_BYTES)))
-                throw new IOException(SDL_GetError());
-        }
-        QueuedFrames += next.Length / _channels;
     }
 
     public void Dispose()
