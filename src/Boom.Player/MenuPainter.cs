@@ -30,8 +30,8 @@ internal static unsafe class MenuPainter
             if (panel.w >= GAP)
                 _Panel(renderer, menu, art[index], font, panel, index);
         });
-        if (menu.Page == MenuPage.Slots && art[menu.Game] is {} selected)
-            _Slots(renderer, selected.Files.Texture, font, menu.Slot, saves.Occupied[menu.Game], saves.Progress[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
+        if (menu.Page == MenuPage.Slots)
+            _Slots(renderer, art[menu.Game]?.Files.Texture, font, menu.Slot, saves.Occupied[menu.Game], saves.Progress[menu.Game], MenuGame.ALL[menu.Game].HasCardAtlas);
 
         _Box(renderer, new() { y = HEIGHT - FOOTER, w = WIDTH, h = FOOTER }, NAVY, FOOTER_ALPHA);
         var legend = controls.Legend(menu, saves.Occupied[menu.Game][menu.Slot]);
@@ -85,20 +85,21 @@ internal static unsafe class MenuPainter
 
     private static float _FullTop(MenuGame game) => game.HasCardAtlas ? LYRIC_TOP : FULL_TOP;
 
-    private static void _Slots(SDL_Renderer* renderer, PlayerTexture texture, MenuFont font, int active, bool[] saves, SaveCardProgress?[] progress, bool lyric)
+    private static void _Slots(SDL_Renderer* renderer, PlayerTexture? texture, MenuFont font, int active, bool[] saves, SaveCardProgress?[] progress, bool lyric)
     {
         const byte SHADE = 110;
         const string HEADING = "Select a file";
-        if (lyric)
+        if (lyric || texture == null)
             _Box(renderer, new() { w = WIDTH, h = HEIGHT }, NAVY, SHADE);
         else
             texture.Draw(renderer, new() { w = WIDTH, h = HEIGHT });
+        var cards = lyric ? texture : null;
         font.Draw(renderer, HEADING, WIDTH * HALF, SPACE, FILE_SIZE);
         Array.ForEach(Enumerable.Range(FIRST_FILE, TrilogyMenu.FILES).ToArray(), i =>
-            _Card(renderer, texture, font, i, i == active, saves[i], progress[i], lyric));
+            _Card(renderer, cards, font, i, i == active, saves[i], progress[i]));
     }
 
-    private static void _Card(SDL_Renderer* renderer, PlayerTexture texture, MenuFont font, int i, bool focused, bool saved, SaveCardProgress? progress, bool lyric)
+    private static void _Card(SDL_Renderer* renderer, PlayerTexture? cards, MenuFont font, int i, bool focused, bool saved, SaveCardProgress? progress)
     {
         const int CARD = 192, CARD_HEIGHT = 320, TOP = 85, FILE_Y = 386, TILE = 70;
         const int USED = 277, EMPTY = 12, ATLAS_W = 260, ATLAS_H = 460, DETAIL_SIZE = 17, OFFSET = 7, ONE = 1;
@@ -106,9 +107,9 @@ internal static unsafe class MenuPainter
         const string FILE_PREFIX = "File ";
         var x = WIDTH * HALF + (i - ONE) * (CARD + SPACE);
         var y = TOP + (focused ? ORIGIN : SPACE * HALF);
-        var label = lyric ? y + CARD_HEIGHT + OFFSET : FILE_Y + (focused ? -OFFSET : ORIGIN);
-        if (lyric)
-            texture.Draw(renderer, new() { x = x - CARD * HALF, y = y, w = CARD, h = CARD_HEIGHT },
+        var label = cards != null ? y + CARD_HEIGHT + OFFSET : FILE_Y + (focused ? -OFFSET : ORIGIN);
+        if (cards != null)
+            cards.Draw(renderer, new() { x = x - CARD * HALF, y = y, w = CARD, h = CARD_HEIGHT },
                 new() { x = saved ? USED : EMPTY, w = ATLAS_W, h = ATLAS_H });
         else
             _Tile(renderer, x - CARD * HALF, label, CARD, TILE, focused, FOCUS, DIM);

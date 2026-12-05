@@ -13,21 +13,26 @@ internal sealed unsafe class MenuFont : IDisposable
     private const int EMPTY = 0, MISSING = -1;
     private const char REPLACEMENT = '?';
     private const int OVERHANG = 3;
-    private const float ASCENT_PAD = .18f;
-    private readonly PlayerTexture _texture;
+    private const float ASCENT_PAD = .18f, DEBUG_CELL = 8f, DEBUG_EM = 16f;
+    private readonly PlayerTexture? _texture;
     private readonly Metrics _metrics;
     private readonly int _replacement;
 
     public MenuFont(SDL_Renderer* renderer, LocalBundleReader bundle)
     {
-        _metrics = JsonSerializer.Deserialize<Metrics?>(bundle.Read(METRICS)) ?? throw new InvalidDataException(METRICS);
+        var hasMetrics = bundle.TryRead(METRICS, out var metrics);
+        var hasAtlas = bundle.TryRead(ATLAS, out var atlas);
+        if (!hasMetrics && !hasAtlas)
+            return;
+
+        _metrics = JsonSerializer.Deserialize<Metrics?>(metrics ?? throw new InvalidDataException(METRICS)) ?? throw new InvalidDataException(METRICS);
         if (_metrics.Em <= EMPTY || _metrics.Cell <= OVERHANG || _metrics.Columns <= EMPTY
             || string.IsNullOrEmpty(_metrics.Letters) || _metrics.Advance == null || _metrics.Advance.Length != _metrics.Letters.Length
             || _metrics.Advance.Any(value => !float.IsFinite(value) || value < EMPTY))
             throw new InvalidDataException(METRICS);
 
         _replacement = Math.Max(EMPTY, _metrics.Letters.IndexOf(REPLACEMENT));
-        _texture = new(renderer, bundle.Read(ATLAS));
+        _texture = new(renderer, atlas ?? throw new InvalidDataException(ATLAS));
         if ((long)_metrics.Cell * _metrics.Columns > _texture.Width || _metrics.Letters.Length > (long)(_texture.Height / _metrics.Cell) * _metrics.Columns)
         {
             _texture.Dispose();
@@ -41,7 +46,14 @@ internal sealed unsafe class MenuFont : IDisposable
         Draw(renderer, text, center, top, size, gold ? GOLD : WHITE);
     }
 
-    public float Width(string text, float size) => _Glyphs(text).Sum(index => _metrics.Advance[index]) * size / _metrics.Em;
+    public float Width(string text, float size) => _texture == null ? _DebugWidth(text, size)
+        : _Glyphs(text).Sum(index => _metrics.Advance[index]) * size / _metrics.Em;
+
+    private static float _DebugWidth(string text, float size)
+    {
+        using var runes = text.EnumerateRunes();
+        return runes.Count() * DEBUG_CELL * size / DEBUG_EM;
+    }
 
     public string Fit(string text, float size, float available)
     {
@@ -57,6 +69,12 @@ internal sealed unsafe class MenuFont : IDisposable
 
     public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, uint rgb)
     {
+        if (_texture == null)
+        {
+            _DebugDraw(renderer, text, center - Width(text, size) * MenuPainter.HALF, top, size, rgb);
+            return;
+        }
+
         var scale = size / _metrics.Em;
         var glyphs = _Glyphs(text);
         var x = center - glyphs.Sum(index => _metrics.Advance[index]) * scale * MenuPainter.HALF;
@@ -75,6 +93,20 @@ internal sealed unsafe class MenuFont : IDisposable
         });
     }
 
+    private static void _DebugDraw(SDL_Renderer* renderer, string text, float left, float top, float size, uint rgb)
+    {
+        var color = System.Drawing.Color.FromArgb((int)rgb);
+        var scale = size / DEBUG_EM;
+        float x, y;
+        if (!SDL_GetRenderScale(renderer, &x, &y) || !SDL_SetRenderScale(renderer, x * scale, y * scale)
+            || !SDL_SetRenderDrawColor(renderer, color.R, color.G, color.B, byte.MaxValue))
+            throw new IOException(SDL_GetError());
+
+        var drawn = SDL_RenderDebugText(renderer, left / scale, top / scale, text);
+        if (!SDL_SetRenderScale(renderer, x, y) || !drawn)
+            throw new IOException(SDL_GetError());
+    }
+
     private int[] _Glyphs(string text)
     {
         using var runes = text.EnumerateRunes();
@@ -85,5 +117,5 @@ internal sealed unsafe class MenuFont : IDisposable
         }).ToArray();
     }
 
-    public void Dispose() => _texture.Dispose();
+    public void Dispose() => _texture?.Dispose();
 }
