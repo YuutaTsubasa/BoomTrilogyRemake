@@ -6,7 +6,7 @@ namespace Boom.Remake.Engine.Lyric;
 public sealed class ArenaTriangle
 {
     private const float EDGE_TOLERANCE = .0001f, WALKABLE = .52f, WALL_RADIUS = .34f;
-    private const float KNEES = .55f, CHEST = 1f, HEAD = 1.45f, LEVEL = 0f;
+    private const float RAY_END = 1f, KNEES = .55f, CHEST = 1f, HEAD = 1.45f, LEVEL = 0f;
     private static readonly float[] BODY = [KNEES, CHEST, HEAD];
     public Vector3 A { get; }
     public Vector3 B { get; }
@@ -14,6 +14,9 @@ public sealed class ArenaTriangle
     internal Vector3 Min { get; }
     internal Vector3 Max { get; }
     internal Vector3 Normal { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Climbable { get; init; }
+    internal bool Wall => MathF.Abs(Normal.Z) < WALKABLE;
 
     [JsonConstructor]
     public ArenaTriangle(Vector3 a, Vector3 b, Vector3 c)
@@ -56,6 +59,16 @@ public sealed class ArenaTriangle
             return before < -WALL_RADIUS || after >= WALL_RADIUS || after >= before || !_Contains(target - direction * after)
                 ? next : next + direction * (WALL_RADIUS - after);
         });
+    }
+
+    internal float? Hit(Vector3 origin, Vector3 ray)
+    {
+        var along = Vector3.Dot(ray, Normal);
+        if (MathF.Abs(along) < EDGE_TOLERANCE)
+            return null;
+
+        var distance = Vector3.Dot(A - origin, Normal) / along;
+        return distance >= LEVEL && distance <= RAY_END && _Contains(origin + ray * distance) ? distance : null;
     }
 
     private bool _Contains(Vector3 point) => _Side(A, B, point) && _Side(B, C, point) && _Side(C, A, point);

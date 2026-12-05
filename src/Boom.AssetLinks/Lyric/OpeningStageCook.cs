@@ -33,7 +33,8 @@ public static class OpeningStageCook
         var battle = Import(stream => CryBattleImporter.Read(stream, LAST));
         var checkpoints = Import(CryCheckpointImporter.Read);
         var crowns = Import(CryCrownImporter.Read);
-        return new(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints, crowns);
+        var tubes = Import(CryTubeRideImporter.Read);
+        return new(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints, crowns, tubes);
 
         T Import<T>(Func<Stream, T> read)
         {
