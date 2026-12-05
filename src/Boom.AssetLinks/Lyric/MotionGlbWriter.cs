@@ -84,6 +84,7 @@ internal sealed class MotionGlbWriter : IDisposable
                 writer.WriteEndArray();
             }
         }
+
         GlbContainer.Write(output, json, _bin);
     }
 }

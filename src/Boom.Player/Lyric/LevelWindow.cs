@@ -45,6 +45,7 @@ public static unsafe class LevelWindow
         {
             renderer.Dispose();
         }
+
         return new(session.Ticks, session.Level, session.Travel.Rings, session.Travel.Trail.Length, end);
 
         bool Frame()

@@ -11,6 +11,7 @@ internal static class AtomicFile
         {
             try { MUTEX.WaitOne(); }
             catch (AbandonedMutexException) { }
+
             return default;
         }
 
@@ -36,6 +37,7 @@ internal static class AtomicFile
             bytes = new byte[(int)length];
             file.ReadExactly(bytes);
         }
+
         using var snapshot = new MemoryStream(bytes, writable: false);
         return read(snapshot);
     }

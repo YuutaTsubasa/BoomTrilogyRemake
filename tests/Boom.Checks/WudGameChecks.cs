@@ -68,6 +68,7 @@ public sealed class WudGameChecks
             Encoding.ASCII.GetBytes(name, table.AsSpan(at));
             BinaryPrimitives.WriteInt32BigEndian(table.AsSpan(at + SECTOR_FIELD), sector);
         }
+
         static byte[] Encrypt(byte[] input, byte[] key, byte[] iv)
         {
             using var aes = Aes.Create();

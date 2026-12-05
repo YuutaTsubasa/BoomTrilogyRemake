@@ -23,6 +23,7 @@ public sealed class SimulationChecks
             Assert.AreEqual(next, counter.State);
             seen.Add(next);
         }
+
         counter.Changed += Observe;
         Assert.AreEqual(MOVED, counter.Advance(RESTORED, MOVEMENT));
         Assert.AreEqual(RESTORED, counter.State);

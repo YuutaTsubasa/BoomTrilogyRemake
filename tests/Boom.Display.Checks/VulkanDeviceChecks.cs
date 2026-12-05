@@ -52,6 +52,7 @@ public sealed unsafe class VulkanDeviceChecks
                 gpu.Dispose();
                 Assert.ThrowsExactly<ObjectDisposedException>(() => gpu.Present((_, _, _, _) => Assert.Fail()));
             }
+
             Assert.IsTrue(window.Render(TITLE, (handle, renderer) =>
                 SDL_GetWindowID(handle) == id && SDL_RenderClear(renderer) && SDL_RenderPresent(renderer)));
         }

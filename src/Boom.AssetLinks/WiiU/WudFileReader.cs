@@ -93,6 +93,7 @@ public sealed partial class WudFileReader : IDisposable
             _image.Position = start + aligned - BLOCK;
             _image.ReadExactly(iv);
         }
+
         var remaining = end - aligned;
         var bufferSize = (int)Math.Min(remaining, CHUNK);
         var encrypted = new byte[bufferSize];
