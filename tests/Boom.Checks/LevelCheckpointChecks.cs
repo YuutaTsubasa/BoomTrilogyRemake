@@ -38,7 +38,7 @@ public sealed class LevelCheckpointChecks
     {
         var later = _Checkpoint(FIRST_NAME, LATER, NEAR);
         var earlier = _Checkpoint(BACK_NAME, EARLIER, BACK);
-        var fighter = new ArenaSpawn(new(ONE, ONE, NO_RINGS), KIND, new(FAR, FAR, FLOOR), FLOOR, NO_RINGS, ONE, NO_RINGS);
+        var fighter = new ArenaSpawn(new(ONE, ONE, NO_RINGS), KIND, new(FAR, -FAR, FLOOR), FLOOR, NO_RINGS, ONE, NO_RINGS);
         var plan = new ArenaBattlePlan(new([fighter]), new([fighter with { Id = new(TWO, TWO, NO_RINGS), ActivationTick = NO_RINGS }]), ONE, WIN, MUSIC);
         var session = new ArenaSession(new(HERO, Vector3.Zero, FLOOR, ONE), NO_RINGS, plan, [later, earlier]);
         var terrain = new Ledge(EDGE);
@@ -53,6 +53,7 @@ public sealed class LevelCheckpointChecks
         var fall = _Run(session, terrain, () => session.Player.Feet == later.Spawn);
         Assert.IsTrue(fall.Respawn);
         Assert.AreEqual(TURNED, session.Player.Heading);
+        Assert.IsNull(session.Fight.Movie);
     }
 
     private static LevelCheckpoint _Checkpoint(string name, int number, float distance) =>
