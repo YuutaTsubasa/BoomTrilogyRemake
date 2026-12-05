@@ -14,7 +14,34 @@ public sealed class LocalBundleReader(string path) : IDisposable
 
     public bool TryRead(string id, [NotNullWhen(true)] out byte[]? bytes) => _archive.TryRead(id, out bytes);
 
-    public void Verify() => _archive.VerifyAll();
+    public bool TryReadSoundEvent(string id, out BundledSoundEvent sound)
+    {
+        if (!TryRead(id, out var content))
+        {
+            sound = default;
+            return false;
+        }
+
+        var recipe = _archive.Catalog.Recipes.SingleOrDefault(link => link.Id == id);
+        if (recipe.Kind != AssetKind.SoundEvent)
+            throw new InvalidDataException($"Expected a sound-event recipe for {id}.");
+
+        var item = PcmEvent.Read(content, recipe);
+        sound = new(item, PcmWaveReader.Read(Read(item.WaveId)));
+        return true;
+    }
+
+    public void Verify()
+    {
+        _archive.VerifyAll();
+        VerifyEventLinks();
+    }
+
+    internal void VerifyEventLinks() => Array.ForEach(_archive.Catalog.Recipes, link =>
+    {
+        if (link.Kind == AssetKind.SoundEvent)
+            PcmEvent.Read(Read(link.Id), link);
+    });
 
     public void Dispose() => _archive.Dispose();
 }
