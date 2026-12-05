@@ -79,7 +79,7 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 
 要遊玩這場戰鬥，用進場時的金環數和上述計畫建立 `ArenaFight`。每格先移動角色，再將腳底世界座標、普通攻擊輸入、重擊落地狀態與 `IArenaTerrain` 傳入 `Step`。場地提供滑動碰撞、地面高度，以及每個生成點允許追擊的範圍。引擎會處理劍士的追擊、擊退、受擊與金環損失，並將清場事件交給任務。繪圖使用 `Visible` 取得當前波次已完成個別生成延遲的敵人。零環受傷時，回傳的 `Respawn` 交由遊戲還原檢查點。
 
-從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan, checkpoints)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。`checkpoints` 是關卡的 `LevelCheckpoint` 清單。角色走進某個檢查點的球形或方形範圍，而且它的編號比目前的大時，`session.Checkpoint` 與 `CheckpointHeading` 就改成那個檢查點的重生位置與朝向。掉坑或零環受傷都回到這裡。戰鬥影片與接續音樂由 `session.Fight` 提供。
+從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan, checkpoints)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。`checkpoints` 是關卡的 `LevelCheckpoint` 清單。角色走進某個檢查點的球形或方形範圍，而且它的編號比目前的大時，`session.Checkpoint` 與 `CheckpointHeading` 就改成那個檢查點的重生位置與朝向。掉坑或零環受傷都回到這裡。`crowns` 是關卡的 `LevelCrown` 清單。原版把皇冠登記成 0.6 m 的磁吸球，角色以骨盆關節為中心有 0.9 m 的目標球，兩球重疊（骨盆距皇冠不到 1.5 m）就拿到；拿到的 `s_stat` 會放進 `session.Crowns`。戰鬥影片與接續音樂由 `session.Fight` 提供。
 
 播放器要從頭玩完開場時，用 `new OpeningRun(stage, saved)` 把兩段接在一起。每格呼叫 `Step(chaseInput, arenaInput)`：追逐階段只讀第一個，抵達後自動換成戰鬥場，只讀第二個。`Movie` 不是空值時模擬暫停，播完呼叫 `FinishMovie()`。`Phase` 依序是 `Chase`、`Arena`、`Cleared`；看完戰鬥結束的影片後進入 `Cleared`：戰鬥不再前進，但角色照樣讀第二個輸入在整個墓穴自由移動，掉進坑裡會回到檢查點。`Music` 和 `Feet` 會依目前階段取自追逐或戰鬥場。從已抵達戰鬥場的 `ChaseStoryState` 讀回時，一開始就在 `Arena` 階段，第一格就讀戰鬥輸入。`check-lyric-opening-bundle` 也透過它跑完整段開場。
 
