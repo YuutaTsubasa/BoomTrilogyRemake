@@ -9,7 +9,7 @@ internal static class OpeningPlayCheck
     private const string END = "L01-10";
     private const string MUSIC = "Sounds:music_level_01:L01_05_GP_DiscoveredPath";
     private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 38, SWING_PERIOD = 12, EXIT_RINGS = 18;
-    private const int DOUBLE_JUMP = 8, STOMP = 17, SPAWNS = 7, POSITIVE = 1;
+    private const int DOUBLE_JUMP = 8, STOMP = 17, SPAWNS = 7, POSITIVE = 1, ARENA_CHECKPOINT = 20;
     private const float FULL = 1f, REST = 0f, TURN = .8f, POSITION_TOLERANCE = .005f;
     private static readonly Route[] ROUTES = [new("ground", false, 493, new(757.52484f, 733.7386f, 85.84995f)),
         new("air", true, 469, new(756.9754f, 733.8278f, 85.85092f))];
@@ -54,8 +54,8 @@ internal static class OpeningPlayCheck
             return result.Events.Movie != null;
         });
         if (!completed || run.Movie != END || fight.Tick != route.Ticks || !fight.Enemies.IsEmpty || fight.Rings != EXIT_RINGS
-            || spawned.Count != SPAWNS || Vector3.Distance(run.Feet, route.Feet) > POSITION_TOLERANCE)
-            throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {run.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {run.Movie}.");
+            || spawned.Count != SPAWNS || Vector3.Distance(run.Feet, route.Feet) > POSITION_TOLERANCE || session.CheckpointNumber != ARENA_CHECKPOINT)
+            throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {run.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {run.Movie}, checkpoint {session.CheckpointNumber}.");
 
         run.FinishMovie();
         var cleared = run.Feet;
@@ -64,7 +64,7 @@ internal static class OpeningPlayCheck
             || fight.Tick != route.Ticks || run.Feet == cleared)
             throw new InvalidDataException($"Unexpected {route.Name} ending: {run.Phase}, music {run.Music}, feet {cleared} -> {run.Feet}.");
 
-        output.WriteLine($"{route.Name} cleared {spawned.Count} enemies in {fight.Tick} frames with {fight.Rings} rings, {END}, {run.Music}.");
+        output.WriteLine($"{route.Name} cleared {spawned.Count} enemies in {fight.Tick} frames with {fight.Rings} rings at checkpoint {session.CheckpointNumber}, {END}, {run.Music}.");
     }
 
     private static ArenaInput _Pursue(ArenaSession session, int tick)

@@ -31,7 +31,8 @@ public static class OpeningStageCook
         var films = new[] { MIDDLE, LAST }.Select(name => Import(stream => CryChaseFilmImporter.Read(stream, name))).ToImmutableArray();
         var rings = Import(stream => CryChaseRingImporter.Read(stream, [DESIGN, COLLECTIBLES]));
         var battle = Import(stream => CryBattleImporter.Read(stream, LAST));
-        return new(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe));
+        var checkpoints = Import(CryCheckpointImporter.Read);
+        return new(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints);
 
         T Import<T>(Func<Stream, T> read)
         {
