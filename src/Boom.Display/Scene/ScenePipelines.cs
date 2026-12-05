@@ -18,10 +18,10 @@ internal sealed unsafe class ScenePipelines : IDisposable
     public ScenePipelines(VulkanDevice gpu)
     {
         _gpu = gpu;
-        var vertex = _Shader(VERTEX, SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_VERTEX, NONE, ONE);
+        var vertex = Shader(gpu, VERTEX, SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_VERTEX, NONE, ONE);
         try
         {
-            var fragment = _Shader(FRAGMENT, SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_FRAGMENT, ONE, ONE);
+            var fragment = Shader(gpu, FRAGMENT, SDL_GPUShaderStage.SDL_GPU_SHADERSTAGE_FRAGMENT, ONE, ONE);
             try
             {
                 Opaque = _Create(vertex, fragment, VulkanDevice.OpaqueDepth, blend: false);
@@ -76,7 +76,7 @@ internal sealed unsafe class ScenePipelines : IDisposable
         return pipeline != null ? pipeline : throw new IOException(SDL_GetError());
     }
 
-    private SDL_GPUShader* _Shader(string name, SDL_GPUShaderStage stage, uint samplers, uint uniforms)
+    internal static SDL_GPUShader* Shader(VulkanDevice gpu, string name, SDL_GPUShaderStage stage, uint samplers, uint uniforms)
     {
         using var resource = typeof(ScenePipelines).Assembly.GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"Missing embedded shader {name}.");
@@ -86,7 +86,7 @@ internal sealed unsafe class ScenePipelines : IDisposable
         {
             var info = new SDL_GPUShaderCreateInfo { code = code, code_size = (nuint)bytes.Length, entrypoint = entry,
                 format = VulkanDevice.SHADER_FORMAT, stage = stage, num_samplers = samplers, num_uniform_buffers = uniforms };
-            var shader = SDL_CreateGPUShader(_gpu.Handle, &info);
+            var shader = SDL_CreateGPUShader(gpu.Handle, &info);
             return shader != null ? shader : throw new IOException(SDL_GetError());
         }
     }

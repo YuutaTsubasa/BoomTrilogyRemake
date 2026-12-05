@@ -24,7 +24,12 @@ public readonly partial record struct ArenaPlayer
     {
         var inward = _Inward(hold);
         if (input.Jump || input.NextHero)
-            return new ArenaPlayer(Feet, Heading, input.Jump ? JUMP_SPEED : ZERO) { Hero = Hero };
+            return new ArenaPlayer(Feet, Heading, input.Jump ? JUMP_SPEED : ZERO)
+            {
+                Hero = input.NextHero
+                    ? (LyricHero)(((int)Hero + NEXT) % HEROES)
+                    : Hero
+            };
 
         var right = new Vector3(inward.Y, -inward.X, ZERO);
         var climb = Math.Clamp(input.Forward, -FULL, FULL) * CLIMB_UP_SPEED * STEP;

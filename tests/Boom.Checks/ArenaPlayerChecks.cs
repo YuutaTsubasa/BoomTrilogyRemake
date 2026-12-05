@@ -9,17 +9,17 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class ArenaPlayerChecks
 {
-    private sealed class Room(float ceiling) : IArenaPlayerTerrain
+    private sealed class Room(float ceiling, bool floor = true) : IArenaPlayerTerrain
     {
         public Vector3 Slide(Vector3 start, Vector3 destination) => destination;
         public Vector3 Slide(Vector3 start, Vector3 destination, float bodyHeight) => destination;
-        public float? Height(Vector3 feet, float minimum, float maximum) => minimum <= FLOOR && maximum >= FLOOR ? FLOOR : null;
+        public float? Height(Vector3 feet, float minimum, float maximum) => floor && minimum <= FLOOR && maximum >= FLOOR ? FLOOR : null;
         public float? Ceiling(Vector3 feet, float minimum, float maximum) => minimum <= ceiling && maximum >= ceiling ? ceiling : null;
         public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => player;
     }
 
-    private const int FIRST = 1, NEXT = 2, NO_RINGS = 0, NONE = 0, LANDING = 240, GLIDE = 30;
-    private const float STEP = 1f / RoadChase.HERTZ, FLOOR = 0f, FULL = 1f, SPEED = 10f, LOW_CEILING = 1.55f, HEAD = 1.45f, TOLERANCE = .00001f;
+    private const int FIRST = 1, NEXT = 2, NO_RINGS = 0, NONE = 0, LANDING = 240, GLIDE = 40;
+    private const float STEP = 1f / RoadChase.HERTZ, FLOOR = 0f, FULL = 1f, SPEED = 10f, STEP_ERROR = .1f, LOW_CEILING = 1.55f, HEAD = 1.45f, TOLERANCE = .00001f;
     private const string MOVIE = "last film", SONIC = "Sonic", NODES = "</Nodes>", EDGES = "</Edges>";
     private const string CONTROL_NODE = """<Node Id="14" Class="BRB:CharacterSetInput"/></Nodes>""";
     private const string CONTROL_WIRING = """
@@ -51,7 +51,7 @@ public sealed class ArenaPlayerChecks
         Assert.IsLessThan(arrival.Position.Z, session.Player.Feet.Z);
         Assert.IsTrue(session.InputEnabled);
         session.Step(new(FULL, FULL, FULL), FIELD);
-        Assert.AreEqual(SPEED / RoadChase.HERTZ, new Vector2(session.Player.Feet.X, session.Player.Feet.Y).Length(), TOLERANCE);
+        Assert.AreEqual(ArenaPlayer.RUN_SPEED / RoadChase.HERTZ, new Vector2(session.Player.Feet.X, session.Player.Feet.Y).Length(), TOLERANCE);
         Assert.IsGreaterThan(FLOOR, session.Player.Heading);
     }
 
@@ -74,6 +74,56 @@ public sealed class ArenaPlayerChecks
         Assert.IsTrue(landed.Grounded);
         Assert.IsFalse(landed.Slamming);
         Assert.IsFalse(landed.AirJumpUsed);
+    }
+
+    [TestMethod]
+    public void JumpsReachTheOriginalHeightsUnderTheOriginalGravity()
+    {
+        var jump = new ArenaInput(FLOOR, FLOOR, FLOOR, true);
+        var idle = new ArenaInput(FLOOR, FLOOR, FLOOR);
+        var first = _Peak(new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true).Move(jump, FIELD), idle);
+        Assert.AreEqual(ArenaPlayer.JUMP_HEIGHT, first.Feet.Z, STEP_ERROR);
+        var second = _Peak(first.Move(jump, FIELD), idle);
+        Assert.AreEqual(ArenaPlayer.AIR_JUMP_HEIGHT, second.Feet.Z - first.Feet.Z, STEP_ERROR);
+        Assert.AreEqual(MathF.Sqrt(NEXT * ArenaPlayer.GRAVITY * ArenaPlayer.JUMP_HEIGHT), ArenaPlayer.JUMP_SPEED, TOLERANCE);
+    }
+
+    private static ArenaPlayer _Peak(ArenaPlayer player, ArenaInput idle)
+    {
+        var next = player.Move(idle, FIELD);
+        return next.Feet.Z <= player.Feet.Z ? player : _Peak(next, idle);
+    }
+
+    [TestMethod]
+    public void ClearedArenaLetsTheHeroRoamAndStillCatchesFalls()
+    {
+        const string SWORDSMAN = "BrbCommando|Swordsman", END_MOVIE = "cleared", EXPLORE = "explore";
+        const int BATTLE = 600, PIT = 120;
+        var opening = new ArenaSpawn(new(FIRST, FIRST, NONE), SWORDSMAN, Vector3.Zero, FLOOR, NONE, FIRST, NONE);
+        var reinforcement = new ArenaSpawn(new(NEXT, FIRST, NONE), SWORDSMAN, Vector3.Zero, FLOOR, NONE, NONE, NONE);
+        var plan = new ArenaBattlePlan(new([opening]), new([reinforcement]), FIRST, END_MOVIE, EXPLORE);
+        var session = new ArenaSession(new ChaseArrival(SONIC, Vector3.Zero, FLOOR, FIRST), NO_RINGS, plan);
+        var strike = new ArenaInput(FLOOR, FLOOR, FLOOR, Attack: true);
+        Assert.IsTrue(Enumerable.Range(FIRST, BATTLE).Any(_ =>
+        {
+            session.Step(strike, FIELD);
+            return session.Fight.Movie != null;
+        }));
+        session.Fight.FinishMovie(END_MOVIE);
+        Assert.AreEqual(EXPLORE, session.Fight.Music);
+
+        var tick = session.Fight.Tick;
+        var start = session.Player.Feet;
+        var frame = session.Step(new(FULL, FLOOR, FLOOR), FIELD);
+        Assert.IsFalse(frame.Respawn);
+        Assert.IsEmpty(frame.Events.Spawned);
+        Assert.AreEqual(ArenaPlayer.RUN_SPEED / RoadChase.HERTZ, Vector3.Distance(start, session.Player.Feet), TOLERANCE);
+        Assert.AreEqual(tick, session.Fight.Tick);
+
+        var pit = new Room(float.PositiveInfinity, floor: false);
+        var fell = Enumerable.Range(FIRST, PIT).Select(_ => session.Step(new(FLOOR, FLOOR, FLOOR), pit)).Any(step => step.Respawn);
+        Assert.IsTrue(fell);
+        Assert.AreEqual(session.Checkpoint, session.Player.Feet);
     }
 
     [TestMethod]

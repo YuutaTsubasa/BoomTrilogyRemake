@@ -62,6 +62,22 @@ public sealed class ArenaClimbChecks
         Assert.IsNull(landed.Climbing);
         Assert.IsNull(jumped.Climbing);
         Assert.IsGreaterThan(GROUND, jumped.FallSpeed);
+        Assert.AreEqual(LyricHero.Knuckles, jumped.Hero);
+    }
+
+    [TestMethod]
+    public void SwitchingHeroWhileClimbingLetsGoAsTheNextHero()
+    {
+        var terrain = _Terrain(true);
+        var holding = _Until(new ArenaPlayer(Vector3.Zero, GROUND, Grounded: true) { Hero = LyricHero.Knuckles }, PUSH, terrain, player => player.Climbing != null);
+
+        var switched = holding.Move(PUSH with { NextHero = true }, terrain);
+        var after = switched.Move(PUSH, terrain);
+
+        Assert.AreEqual(LyricHero.Amy, switched.Hero);
+        Assert.IsNull(switched.Climbing);
+        Assert.AreEqual(LyricHero.Amy, after.Hero);
+        Assert.IsNull(after.Climbing);
     }
 
     private static ArenaPlayer _Until(ArenaPlayer player, ArenaInput input, IArenaPlayerTerrain terrain, Func<ArenaPlayer, bool> done, int left = LIMIT)
