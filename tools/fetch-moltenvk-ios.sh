@@ -28,10 +28,13 @@ verify_slice_deps() {
     if [ "$(uname -s)" != "Darwin" ]; then
         return 0
     fi
-    if otool -L "$binary" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/System/Library/|/usr/lib/|@rpath/MoltenVK\.framework/MoltenVK$)' >&2; then
-        echo "MoltenVK binary $binary links against non-system libraries." >&2
-        exit 1
-    fi
+    local arch
+    for arch in $(lipo -archs "$binary"); do
+        if otool -arch "$arch" -L "$binary" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/System/Library/|/usr/lib/|@rpath/MoltenVK\.framework/MoltenVK$)' >&2; then
+            echo "MoltenVK binary $binary ($arch) links against non-system libraries." >&2
+            exit 1
+        fi
+    done
 }
 
 is_ready() {
