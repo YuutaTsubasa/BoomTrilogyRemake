@@ -1,11 +1,12 @@
 using System.Collections.Immutable;
+using System.Xml.Linq;
 using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Assets.Lyric;
 
 public static class CryChaseRingImporter
 {
-    private const string CLASS = "EntityClass", RING = "brbRing", LAYER = "Layer", NAME = "Name";
+    private const string CLASS = "EntityClass", RING = "brbRing", LAYER = "Layer", NAME = "Name", ID = "EntityId", SEPARATOR = "#";
     private const string HIDDEN = "HiddenInGame", PROPERTIES = "Properties", COLLECTIBLE = "b_collectible", ON = "1", OFF = "0";
     private const int EMPTY = 0;
 
@@ -20,10 +21,16 @@ public static class CryChaseRingImporter
         if (!requested.IsSubsetOf(available))
             throw new InvalidDataException("Unknown mission layer in chase ring selection.");
 
-        var rings = scene.Entities.Where(node => (string?)node.Attribute(CLASS) == RING && node.Attribute(LAYER) is {} layer
-            && requested.Contains(layer.Value) && (string?)node.Attribute(HIDDEN) != ON
-            && (string?)node.Element(PROPERTIES)?.Attribute(COLLECTIBLE) != OFF);
-        return new(rings.Select(node => new ChaseRing((string?)node.Attribute(NAME) ?? throw new InvalidDataException("Unnamed chase ring."),
-            scene.World(node).Translation)).ToImmutableArray());
+        return _Rings(scene, node => node.Attribute(LAYER) is {} layer && requested.Contains(layer.Value), _Name);
     }
+
+    public static ChaseRings Level(Stream mission) =>
+        _Rings(new CryMissionScene(CryMissionDocument.Read(mission)), _ => true, node => _Name(node) + SEPARATOR + (string)node.Attribute(ID)!);
+
+    private static ChaseRings _Rings(CryMissionScene scene, Func<XElement, bool> wanted, Func<XElement, string> name) =>
+        new(scene.Entities.Where(node => (string?)node.Attribute(CLASS) == RING && wanted(node) && (string?)node.Attribute(HIDDEN) != ON
+                && (string?)node.Element(PROPERTIES)?.Attribute(COLLECTIBLE) != OFF)
+            .Select(node => new ChaseRing(name(node), scene.World(node).Translation)).ToImmutableArray());
+
+    private static string _Name(XElement node) => (string?)node.Attribute(NAME) ?? throw new InvalidDataException("Unnamed chase ring.");
 }
