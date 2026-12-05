@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Foundation;
@@ -137,6 +138,8 @@ internal sealed class IosDocumentPicker(string bundlePath, Action onImported)
         }
     }
 
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP001", Justification = "UIKit owns presented alert controllers and their actions.")]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP004", Justification = "UIKit owns presented alert controllers and their actions.")]
     private static void _ShowAlert(string title, string message) =>
         NSRunLoop.Main.BeginInvokeOnMainThread(() =>
         {
@@ -144,9 +147,8 @@ internal sealed class IosDocumentPicker(string bundlePath, Action onImported)
             if (presenter == null)
                 return;
 
-            using var alert = UIAlertController.Create(title, message, UIAlertControllerStyle.Alert);
-            using var ok = UIAlertAction.Create(OK_LABEL, UIAlertActionStyle.Default, null);
-            alert.AddAction(ok);
+            var alert = UIAlertController.Create(title, message, UIAlertControllerStyle.Alert);
+            alert.AddAction(UIAlertAction.Create(OK_LABEL, UIAlertActionStyle.Default, null));
             presenter.PresentViewController(alert, true, null);
         });
 
