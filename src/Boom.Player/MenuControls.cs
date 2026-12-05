@@ -2,18 +2,22 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Player;
 
+internal readonly record struct MenuHint(string Key, string Action);
+
 internal readonly record struct MenuControls(string Move, string Confirm, string Back, string Delete)
 {
     public static readonly MenuControls KEYBOARD = new("Left / Right", "Enter", "Esc", "Y");
     public static readonly MenuControls GAMEPAD = new("D-pad", "A", "B", "Y");
     public static readonly MenuControls PLAY_STATION = new("D-pad", "Cross", "Circle", "Triangle");
-    private const string LIBRARY = "{0}   Choose game      {1}   Select      {2}   Exit", TITLE = "{1}   Start      {2}   Back";
-    private const string QUESTION = "{0}   Choose      {1}   Confirm      {2}   Cancel", EMPTY = "{0}   Choose file      {1}   Select      {2}   Back";
-    private const string USED = "{0}   Choose file      {1}   Continue      {3}   Delete      {2}   Back";
+    private const string CHOOSE = "Choose", CHOOSE_GAME = "Choose game", CHOOSE_FILE = "Choose file", SELECT = "Select", EXIT = "Exit";
+    private const string START = "Start", BACK = "Back", CONFIRM = "Confirm", CANCEL = "Cancel", PLAY = "Play", CONTINUE = "Continue", DELETE = "Delete";
 
-    public string Legend(TrilogyMenu menu, bool occupied) => string.Format(menu.Page switch
+    public MenuHint[] Legend(TrilogyMenu menu, bool occupied) => menu.Page switch
     {
-        MenuPage.Library => LIBRARY, MenuPage.Title => TITLE, _ when menu.Question != FileQuestion.None => QUESTION,
-        _ when occupied => USED, _ => EMPTY
-    }, Move, Confirm, Back, Delete);
+        MenuPage.Library => [new(Move, CHOOSE_GAME), new(Confirm, SELECT), new(Back, EXIT)],
+        MenuPage.Title => [new(Confirm, START), new(Back, BACK)],
+        _ when menu.Question != FileQuestion.None => [new(Move, CHOOSE), new(Confirm, CONFIRM), new(Back, CANCEL)],
+        _ when occupied => [new(Move, CHOOSE_FILE), new(Confirm, CONTINUE), new(Delete, DELETE), new(Back, BACK)],
+        _ => [new(Move, CHOOSE_FILE), new(Confirm, PLAY), new(Back, BACK)]
+    };
 }
