@@ -24,6 +24,7 @@ public static unsafe class LevelWindow
 
     public static LevelPlayback Play(PlayWindow window, LocalBundleReader bundle, string level, int savepoint)
     {
+        LevelSession.Check(bundle.Contains, level);
         var session = new LevelSession(name => Load(bundle, name), level, savepoint);
         using var gpu = new VulkanDevice(window.Handle);
         using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
@@ -31,7 +32,7 @@ public static unsafe class LevelWindow
         var keys = new LevelKeyboard(window.Handle);
         var controls = new LyricControls(pad, keys);
         var shown = session.Level;
-        var visuals = new LyricVisuals(bundle.Read, shown);
+        var visuals = LevelSession.Visuals(bundle.Read, shown);
         var renderer = new SceneRenderer(gpu, visuals.Geometry);
         var end = LyricEnd.Left;
         var clock = SDL_GetTicksNS();
@@ -68,7 +69,7 @@ public static unsafe class LevelWindow
             {
                 renderer.Dispose();
                 shown = session.Level;
-                visuals = new LyricVisuals(bundle.Read, shown);
+                visuals = LevelSession.Visuals(bundle.Read, shown);
                 renderer = new SceneRenderer(gpu, visuals.Geometry);
                 clock = SDL_GetTicksNS();
                 lag = NO_LAG;

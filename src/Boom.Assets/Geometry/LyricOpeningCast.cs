@@ -8,17 +8,11 @@ public sealed class LyricOpeningCast(Func<string, byte[]> read)
     private const string SWORDSMAN_ID = "rol.model.commando-swordsman";
     private readonly Dictionary<string, LyricHeroAsset> _actors = new(StringComparer.Ordinal);
 
+    public static string Id(string actor) => _Actor(actor).Id;
+
     public LyricHeroAsset Find(string actor)
     {
-        var (name, id) = actor switch
-        {
-            SONIC => (SONIC, SONIC_ID),
-            TAILS => (TAILS, TAILS_ID),
-            KNUCKLES => (KNUCKLES, KNUCKLES_ID),
-            AMY => (AMY, AMY_ID),
-            SWORDSMAN => (ENEMY_NAME, SWORDSMAN_ID),
-            _ => throw new InvalidDataException($"Unknown Wii U opening actor: {actor}.")
-        };
+        var (name, id) = _Actor(actor);
         if (_actors.TryGetValue(id, out var existing))
             return existing;
 
@@ -28,4 +22,14 @@ public sealed class LyricOpeningCast(Func<string, byte[]> read)
         _actors.Add(id, rig);
         return rig;
     }
+
+    private static (string Name, string Id) _Actor(string actor) => actor switch
+        {
+            SONIC => (SONIC, SONIC_ID),
+            TAILS => (TAILS, TAILS_ID),
+            KNUCKLES => (KNUCKLES, KNUCKLES_ID),
+            AMY => (AMY, AMY_ID),
+            SWORDSMAN => (ENEMY_NAME, SWORDSMAN_ID),
+            _ => throw new InvalidDataException($"Unknown Wii U opening actor: {actor}.")
+        };
 }

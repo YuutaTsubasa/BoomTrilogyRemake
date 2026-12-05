@@ -16,10 +16,10 @@ public sealed class LyricVisuals
     public SceneInstance[] Scenery { get; }
     public SceneLight Light { get; }
     public IReadOnlyDictionary<LyricHero, LyricActor> Heroes { get; }
-    public LyricActor Swordsman { get; }
+    public LyricActor? Swordsman { get; }
     public int? Ring { get; }
 
-    public LyricVisuals(Func<string, byte[]> read, string level = LEVEL)
+    public LyricVisuals(Func<string, byte[]> read, string level = LEVEL, bool swordsmen = true)
     {
         var scene = LyricSceneGeometry.ReadScene(level, read(SceneId(level)));
         Light = LyricCamera.Light(scene.Light ?? throw new InvalidDataException("The level scene has no original lighting."));
@@ -28,7 +28,7 @@ public sealed class LyricVisuals
             .Select(brush => new SceneInstance(models[brush.Path], brush.Transform)).ToArray();
         var cast = new LyricOpeningCast(read);
         Heroes = Enum.GetValues<LyricHero>().ToDictionary(hero => hero, hero => new LyricActor(cast.Find(hero.ToString()), Geometry, ONE));
-        Swordsman = new LyricActor(cast.Find(SWORDSMAN), Geometry, SWORDSMEN);
+        Swordsman = swordsmen ? new LyricActor(cast.Find(SWORDSMAN), Geometry, SWORDSMEN) : null;
         Ring = models.TryGetValue(RING, out var ring) ? ring : null;
     }
 
@@ -37,11 +37,12 @@ public sealed class LyricVisuals
         var actor = Heroes[session.Hero];
         var hero = actor.Models[FIRST];
         renderer.Pose(hero, actor.Vertices(session.Clip, session.ClipSeconds));
-        var drawn = session.Swordsmen.Take(Swordsman.Models.Length).ToArray();
-        var poses = drawn.Select(enemy => enemy.Clip).Distinct().ToDictionary(clip => clip, clip => Swordsman.Vertices(clip, session.Seconds));
+        var swordsman = Swordsman ?? throw new InvalidOperationException("The opening draws swordsmen; load them with the visuals.");
+        var drawn = session.Swordsmen.Take(swordsman.Models.Length).ToArray();
+        var poses = drawn.Select(enemy => enemy.Clip).Distinct().ToDictionary(clip => clip, clip => swordsman.Vertices(clip, session.Seconds));
         var enemies = drawn.Select((enemy, slot) =>
         {
-            var model = Swordsman.Models[slot];
+            var model = swordsman.Models[slot];
             renderer.Pose(model, poses[enemy.Clip]);
             return new SceneInstance(model, Placement(enemy.Position, enemy.Heading));
         });
@@ -59,6 +60,9 @@ public sealed class LyricVisuals
         var rings = Ring is int shape ? session.Rings.Select(position => new SceneInstance(shape, spin * Matrix4x4.CreateTranslation(position))) : [];
         return Scenery.Append(new SceneInstance(hero, Placement(session.Player.Feet, session.Player.Heading))).Concat(rings).ToArray();
     }
+
+    public static IEnumerable<string> Needs(string level, bool swordsmen) =>
+        [SceneId(level), .. Enum.GetValues<LyricHero>().Select(hero => LyricOpeningCast.Id(hero.ToString())), .. swordsmen ? [LyricOpeningCast.Id(SWORDSMAN)] : Array.Empty<string>()];
 
     public static string SceneId(string level) => string.Equals(level, LEVEL, StringComparison.OrdinalIgnoreCase)
         ? SCENE_ID

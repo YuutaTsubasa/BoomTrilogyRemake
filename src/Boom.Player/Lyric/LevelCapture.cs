@@ -28,6 +28,7 @@ public static unsafe class LevelCapture
 
     public static void Run(LocalBundleReader bundle, string level, int savepoint, int ticks, bool run, string output)
     {
+        LevelSession.Check(bundle.Contains, level);
         var session = Prepare(name => LevelWindow.Load(bundle, name), level, savepoint, ticks, run);
         if (!SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO))
             throw new IOException(SDL_GetError());
@@ -35,7 +36,7 @@ public static unsafe class LevelCapture
         try
         {
             using var gpu = new VulkanDevice(null);
-            var visuals = new LyricVisuals(bundle.Read, session.Level);
+            var visuals = LevelSession.Visuals(bundle.Read, session.Level);
             using var renderer = new SceneRenderer(gpu, visuals.Geometry);
             using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
             var view = LyricCamera.Look(session.Camera, WIDTH / (float)HEIGHT, visuals.Light);

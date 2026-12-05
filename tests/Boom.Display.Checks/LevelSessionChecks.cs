@@ -10,6 +10,8 @@ public sealed class LevelSessionChecks
 {
     private const string TOMB = "level01_lyricstomb", HUB = "Hub01_ExcavationSite", ROAD = "Road_H1-R2", MOVIE = "L01-11", EXIT = "exit";
     private const string START = "start", RETURN = "return", RING = "ring#1", TOMB_SCENE = "rol.scene.lyrics-tomb", HUB_SCENE = "rol.scene.hub01-excavationsite";
+    private const string TOMB_STAGE = "rol.level.level01-lyricstomb", HUB_STAGE = "rol.level.hub01-excavationsite", SONIC = "rol.model.sonic", TAILS = "rol.model.tails";
+    private const string KNUCKLES = "rol.model.knuckles", AMY = "rol.model.amy", SWORDSMAN = "rol.model.commando-swordsman";
     private const int HUB_RETURN = 20, ENOUGH = 600, SETTLE = 60, ONE = 1, LEVELS = 3;
     private const float GROUND = 0f, WIDE = 10f, LIFT = 2f, AHEAD = 8f, FULL = 1f, HUB_Y = 100f;
 
@@ -35,6 +37,19 @@ public sealed class LevelSessionChecks
         Assert.AreEqual(LyricSession.ARENA_IDLE_CLIP, session.Clip);
         Assert.AreEqual(SETTLE, session.Ticks);
         Assert.HasCount(ONE, session.Rings);
+    }
+
+    [TestMethod]
+    public void RoamingNeedsOnlyTheStagesScenesAndHeroesNotTheSwordsman()
+    {
+        string[] bundle = [TOMB_STAGE, HUB_STAGE, TOMB_SCENE, HUB_SCENE, SONIC, TAILS, KNUCKLES, AMY];
+
+        LevelSession.Check(bundle.Contains, HUB);
+        LevelSession.Check(bundle.Contains, TOMB);
+        CollectionAssert.DoesNotContain(LevelSession.Needs(HUB).ToArray(), SWORDSMAN);
+        CollectionAssert.Contains(LyricVisuals.Needs(TOMB, swordsmen: true).ToArray(), SWORDSMAN);
+        var error = Assert.Throws<InvalidDataException>(() => LevelSession.Check(bundle.Where(id => id != AMY).Contains, HUB));
+        StringAssert.Contains(error.Message, AMY);
     }
 
     [TestMethod]

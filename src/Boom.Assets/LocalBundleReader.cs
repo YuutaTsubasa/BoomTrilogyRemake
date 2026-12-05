@@ -12,6 +12,8 @@ public sealed class LocalBundleReader(string path) : IDisposable
     public byte[] Read(string id) => TryRead(id, out var bytes) ? bytes
         : throw new FileNotFoundException($"No asset with ID '{id}' in this local bundle.");
 
+    public bool Contains(string id) => _archive.Contains(id);
+
     public bool TryRead(string id, [NotNullWhen(true)] out byte[]? bytes) => _archive.TryRead(id, out bytes);
 
     public bool TryReadSoundEvent(string id, out BundledSoundEvent sound)
