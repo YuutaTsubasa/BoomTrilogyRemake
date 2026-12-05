@@ -67,4 +67,13 @@ Boom.AssetLinks cook-lyric-level-link opening-links/rol.level.hub01-excavationsi
 
 連結版不另外指定任務幾何，跟 `cook-lyric-level` 用空的 `staticEntities` 結果相同。
 
+要在視窗裡走整個關卡，執行包要有起點關卡和要去的關卡各自的 `rol.level.*`（關卡舞台）與 `rol.scene.*`（場景，用 `cook-lyric-scene` 烹製；墓穴沿用 `rol.scene.lyrics-tomb`，其他關卡是 `rol.scene.` 加上同一個關卡識別字，例如 `rol.scene.hub01-excavationsite`），以及四名角色的模型：
+
+```powershell
+Boom.Player play-lyric-level level.boomassets Hub01_ExcavationSite 20
+Boom.Player capture-lyric-level level.boomassets Hub01_ExcavationSite 20 60 hub.png
+```
+
+`play-lyric-level` 從指定的存檔點（省略時是 0）出發，操作與首戰相同。走進出口就載入下一關同號碼的存檔點並換掉場景；換關影片先跳過。金環數會帶進下一關。執行包缺下一關的素材時會報錯結束。`capture-lyric-level` 跑指定的 60 Hz 步數後離屏拍一張，最後加 `run` 會一路按住前進。
+
 換關的觸發鏈：從 LaunchLevel 往回追最多 8 個節點，只經過延遲、單次、任一、淡出、播放影片與播放 sequence 這些傳遞節點，追到 `entity:AreaTrigger` 或 `entity:ProximityTrigger` 的 Enter 為止；路上最靠近換關的影片就是換關前播的影片。由頭目、收集品或故事條件觸發的換關不在其中。`check-lyric-world <stage directory>` 讀一個資料夾裡做好的關卡舞台，逐一檢查每個出口：目標關卡在不在、目標存檔點有沒有抵達位置、出口範圍裡有沒有地面。
