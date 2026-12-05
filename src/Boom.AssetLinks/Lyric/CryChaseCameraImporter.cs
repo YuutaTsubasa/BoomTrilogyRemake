@@ -25,8 +25,8 @@ public static class CryChaseCameraImporter
 
         var film = CryFlowGraph.Plays(graph, openingMovie).First().To;
         var start = _After(graph, film, DONE).ToArray();
-        var aim = start.Where(node => CryFlowGraph.Kind(node) == ROAD_AIM).Select(_Aim).ToArray();
-        var tether = start.Where(node => CryFlowGraph.Kind(node) == TETHER).Select(node => _Number(node, TETHER_INPUT)).ToArray();
+        var aim = start.Where(edge => CryFlowGraph.Kind(edge.To) == ROAD_AIM && edge.In == SET).Select(edge => _Aim(edge.To)).ToArray();
+        var tether = _Numbers(start, TETHER, TETHER_INPUT);
         if (aim is not [var startAim] || tether is not [var startTether])
             throw new InvalidDataException($"Expected one road camera and one tether after {openingMovie}.");
 
@@ -36,10 +36,12 @@ public static class CryChaseCameraImporter
         return new(startAim, startTether, cues);
     }
 
-    private static IEnumerable<XElement> _After(CryFlowEdge[] graph, XElement film, string port)
+    private static CryFlowEdge[] _After(CryFlowEdge[] graph, XElement film, string port)
     {
-        var first = graph.Where(edge => edge.From == film && edge.Out == port).Select(edge => edge.To).ToHashSet();
-        return _Reach(graph, first, first);
+        var first = graph.Where(edge => edge.From == film && edge.Out == port && CryFlowGraph.Kind(edge.To) != FILM).ToArray();
+        var targets = first.Select(edge => edge.To).ToHashSet();
+        var reached = _Reach(graph, targets, targets);
+        return [.. first, .. graph.Where(edge => reached.Contains(edge.From) && CryFlowGraph.Kind(edge.To) != FILM)];
     }
 
     private static HashSet<XElement> _Reach(CryFlowEdge[] graph, HashSet<XElement> seen, HashSet<XElement> frontier)
