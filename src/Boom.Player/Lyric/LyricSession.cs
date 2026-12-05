@@ -53,7 +53,7 @@ public sealed class LyricSession
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
-        var clip = _Clip(Run.Arena?.Player);
+        var clip = HeroClip(Run.Arena?.Player, Moving);
         if (clip != Clip)
             _clipStart = Ticks;
         Clip = clip;
@@ -69,14 +69,14 @@ public sealed class LyricSession
         });
     }
 
-    private string _Clip(ArenaPlayer? player) => player switch
+    internal static string HeroClip(ArenaPlayer? player, bool moving) => player switch
     {
         null => CHASE_CLIP,
         { Grounded: false, Hero: LyricHero.Amy, TripleJumpUsed: true } => TRIPLE_JUMP_CLIP,
         { Grounded: false, Gliding: true } => AIR_CLIP,
         { Grounded: false, AirJumpUsed: true } => DOUBLE_JUMP_CLIP,
         { Grounded: false } => AIR_CLIP,
-        _ when Moving => ARENA_RUN_CLIP,
+        _ when moving => ARENA_RUN_CLIP,
         _ => ARENA_IDLE_CLIP
     };
 

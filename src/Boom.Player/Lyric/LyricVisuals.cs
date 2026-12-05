@@ -7,7 +7,7 @@ namespace Boom.Remake.Player.Lyric;
 
 public sealed class LyricVisuals
 {
-    public const string SCENE_ID = "rol.scene.lyrics-tomb";
+    public const string SCENE_ID = "rol.scene.lyrics-tomb", SCENE_PREFIX = "rol.scene.";
     public const int SWORDSMEN = 8;
     private const string LEVEL = "level01_lyricstomb", SWORDSMAN = "BrbCommando|Swordsman", RING = "objects/gameplay_assets/ring.cgf";
     private const int FIRST = 0, ONE = 1;
@@ -19,9 +19,9 @@ public sealed class LyricVisuals
     public LyricActor Swordsman { get; }
     public int? Ring { get; }
 
-    public LyricVisuals(Func<string, byte[]> read)
+    public LyricVisuals(Func<string, byte[]> read, string level = LEVEL)
     {
-        var scene = LyricSceneGeometry.ReadScene(LEVEL, read(SCENE_ID));
+        var scene = LyricSceneGeometry.ReadScene(level, read(SceneId(level)));
         Light = LyricCamera.Light(scene.Light ?? throw new InvalidDataException("The level scene has no original lighting."));
         var models = scene.Meshes.ToDictionary(pair => pair.Key, pair => Geometry.Add(pair.Value), StringComparer.OrdinalIgnoreCase);
         Scenery = (scene.Brushes ?? []).Where(brush => models.ContainsKey(brush.Path))
@@ -49,6 +49,20 @@ public sealed class LyricVisuals
         var rings = Ring is int shape ? session.Rings.Select(position => new SceneInstance(shape, spin * Matrix4x4.CreateTranslation(position))) : [];
         return Scenery.Append(new SceneInstance(hero, Placement(session.Run.Feet, session.Heading))).Concat(enemies).Concat(rings).ToArray();
     }
+
+    public SceneInstance[] Frame(SceneRenderer renderer, LevelSession session)
+    {
+        var actor = Heroes[session.Player.Hero];
+        var hero = actor.Models[FIRST];
+        renderer.Pose(hero, actor.Vertices(session.Clip, session.ClipSeconds));
+        var spin = Matrix4x4.CreateRotationZ(session.Seconds * RING_SPIN);
+        var rings = Ring is int shape ? session.Rings.Select(position => new SceneInstance(shape, spin * Matrix4x4.CreateTranslation(position))) : [];
+        return Scenery.Append(new SceneInstance(hero, Placement(session.Player.Feet, session.Player.Heading))).Concat(rings).ToArray();
+    }
+
+    public static string SceneId(string level) => string.Equals(level, LEVEL, StringComparison.OrdinalIgnoreCase)
+        ? SCENE_ID
+        : SCENE_PREFIX + LevelStage.AssetId(level)[LevelStage.ASSET_PREFIX.Length..];
 
     public static Matrix4x4 Placement(Vector3 feet, float heading) => Matrix4x4.CreateRotationZ(-heading) * Matrix4x4.CreateTranslation(feet);
 }
