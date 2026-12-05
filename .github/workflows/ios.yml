@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  build-ios-unsigned:
+  build-ios-simulator:
+    name: Build and smoke-test iOS simulator (ad-hoc signed)
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
