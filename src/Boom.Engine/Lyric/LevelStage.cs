@@ -9,6 +9,9 @@ public readonly record struct LevelStage(int Version, string Level, ArenaTerrain
 {
     public const int SCHEMA = 2, LEVEL_START = 0;
     public const string ASSET_PREFIX = "rol.level.";
+    private const char UNDERSCORE = '_', HYPHEN = '-';
+
+    public static string AssetId(string level) => ASSET_PREFIX + level.ToLowerInvariant().Replace(UNDERSCORE, HYPHEN);
 
     public static LevelStage Read(Stream input)
     {
