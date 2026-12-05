@@ -51,6 +51,29 @@ public sealed class WorldTravelChecks
     }
 
     [TestMethod]
+    public void AFailedLoadLeavesNoHalfMadeLevelChange()
+    {
+        var failures = ONE;
+        var travel = new WorldTravel(level =>
+        {
+            if (level == HUB && failures-- > NONE)
+                throw new IOException(HUB);
+
+            return _Stage(level);
+        }, TOMB, LevelStage.LEVEL_START);
+
+        Assert.Throws<IOException>(() => _Leave(travel));
+        Assert.IsEmpty(travel.Trail);
+        Assert.IsNull(travel.Movie);
+        Assert.AreEqual(TOMB, travel.Roam.Stage.Level);
+
+        Assert.AreEqual(HUB, travel.Step(RUN)?.Level);
+        Assert.HasCount(ONE, travel.Trail);
+        Assert.AreEqual(MOVIE, travel.Movie);
+        Assert.AreEqual(HUB, travel.Roam.Stage.Level);
+    }
+
+    [TestMethod]
     public void ALoaderThatReturnsTheWrongLevelIsRefused() =>
         Assert.Throws<InvalidDataException>(() => new WorldTravel(_ => _Stage(ROAD), TOMB, LevelStage.LEVEL_START));
 

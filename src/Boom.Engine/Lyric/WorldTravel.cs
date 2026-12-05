@@ -22,9 +22,8 @@ public sealed class WorldTravel
         if (Movie != null || Roam.Step(input) is not {} exit)
             return null;
 
-        Trail = Trail.Add(exit);
-        Movie = exit.Movie;
-        Roam = new(_Load(exit.Level), exit.Savepoint, Roam.Rings);
+        var next = new LevelRoam(_Load(exit.Level), exit.Savepoint, Roam.Rings);
+        (Roam, Movie, Trail) = (next, exit.Movie, Trail.Add(exit));
         return exit;
     }
 
