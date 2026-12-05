@@ -1,37 +1,57 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Player.Lyric;
 
-public sealed class LyricSession(OpeningRun run)
+public readonly record struct LyricEnemy(Vector3 Position, float Heading, string Clip);
+
+public sealed class LyricSession
 {
     public const string CHASE_CLIP = "run_fast", ARENA_RUN_CLIP = "run_16", ARENA_IDLE_CLIP = "combat_idle";
+    public const string ENEMY_RUN_CLIP = "nav_run_forward", ENEMY_IDLE_CLIP = "nav_idle";
     private const float STILL = 1e-6f;
     private const int FIRST = 0;
-    public OpeningRun Run => run;
+    private readonly OpeningStage _stage;
+    public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
     public int Ticks { get; private set; }
     public bool Moving { get; private set; }
+    public ImmutableArray<LyricEnemy> Swordsmen { get; private set; } = [];
+    public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
-    public float Heading => run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
-    public string Clip => run.Phase == OpeningPhase.Chase
+    public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
+    public string Clip => Run.Phase == OpeningPhase.Chase
         ? CHASE_CLIP
         : Moving
             ? ARENA_RUN_CLIP
             : ARENA_IDLE_CLIP;
 
-    public (Vector3 Eye, Vector3 Target) Camera => run.Arena != null ? LyricCamera.Arena(run.Feet, Heading) : LyricCamera.Chase(run.Feet, Forward);
+    public (Vector3 Eye, Vector3 Target) Camera => Run.Arena != null ? LyricCamera.Arena(Run.Feet, Heading) : LyricCamera.Chase(Run.Feet, Forward);
+
+    public IEnumerable<Vector3> Rings => Run.Phase == OpeningPhase.Chase
+        ? _stage.Rings.Items.Where(ring => !Run.Chase.State.Rings.Contains(ring.Name)).Select(ring => ring.Position)
+        : [];
+
+    public LyricSession(OpeningStage stage, ChaseStoryState? saved = null)
+    {
+        _stage = stage;
+        Run = new OpeningRun(stage, saved);
+    }
 
     public void Step(ChaseInput chase, ArenaInput arena)
     {
-        run.FinishMovie();
-        var before = run.Feet;
-        var chasing = run.Phase == OpeningPhase.Chase;
-        run.Step(chase, arena);
-        var moved = run.Feet - before;
+        Run.FinishMovie();
+        var before = Run.Feet;
+        var enemies = Run.Arena?.Fight.Enemies ?? ImmutableDictionary<ArenaEnemyId, ArenaSwordsman>.Empty;
+        var chasing = Run.Phase == OpeningPhase.Chase;
+        Run.Step(chase, arena);
+        var moved = Run.Feet - before;
         Moving = moved.LengthSquared() > STILL;
-        if (chasing && run.Phase == OpeningPhase.Chase && Moving)
+        if (chasing && Run.Phase == OpeningPhase.Chase && Moving)
             Forward = Vector3.Normalize(moved);
+        Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
+            .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
     }
 
@@ -43,5 +63,11 @@ public sealed class LyricSession(OpeningRun run)
             session.Step(default, default);
             return session;
         });
+    }
+
+    private static LyricEnemy _Enemy(ArenaSwordsman enemy, ImmutableDictionary<ArenaEnemyId, ArenaSwordsman> before)
+    {
+        var running = before.TryGetValue(enemy.Spawn.Id, out var last) && Vector3.DistanceSquared(last.Position, enemy.Position) > STILL;
+        return new(enemy.Position, enemy.Heading, running ? ENEMY_RUN_CLIP : ENEMY_IDLE_CLIP);
     }
 }
