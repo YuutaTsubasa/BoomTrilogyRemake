@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.level.level01-lyricstomb",
+  "game": "rol",
+  "kind": "level-stage",
+  "source": "/content/Sonic_Crytek/Levels/level01_lyricstomb.wiiu.stream",
+  "format": "json",
+  "parameters": {}
+}

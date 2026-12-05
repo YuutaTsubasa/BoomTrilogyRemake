@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.level.hub01-excavationsite",
+  "game": "rol",
+  "kind": "level-stage",
+  "source": "/content/Sonic_Crytek/Levels/hub01_excavationsite.wiiu.stream",
+  "format": "json",
+  "parameters": {}
+}

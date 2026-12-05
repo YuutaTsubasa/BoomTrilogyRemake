@@ -50,6 +50,7 @@ internal static class ConversionRules
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.OpeningStage: _OpeningStage(link); break;
+            case AssetKind.LevelStage: _LevelStage(link); break;
             case AssetKind.Character: _Character(link); break;
             case AssetKind.Hero: _Model(link, named: true); break;
             case AssetKind.Scene: _Model(link, named: false); break;
@@ -184,6 +185,16 @@ internal static class ConversionRules
         _Selector(link, required: false);
         if (link.Game != Game.Rol || link.Source != TOMB)
             throw new InvalidDataException("Expected the Wii U opening tomb archive.");
+    }
+
+    private static void _LevelStage(AssetLink link)
+    {
+        if (link.Game != Game.Rol)
+            throw new InvalidDataException("level-stage requires a Wii U level archive.");
+
+        _Format(link, AssetFormat.Json);
+        _Selector(link, required: false);
+        _Level(link);
     }
 
     private static void _Character(AssetLink link)

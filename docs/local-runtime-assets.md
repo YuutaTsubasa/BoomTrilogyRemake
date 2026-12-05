@@ -59,4 +59,12 @@ Boom.Player play-lyric opening.boomassets
 
 關卡舞台：`cook-lyric-level <level archive> <recipe.json>` 把一整個關卡做成 `LevelStage`（整關的 `terrain.dat`／`indoor.dat` 筆刷碰撞、配方列出的任務幾何、換關出口、所有存檔點的抵達位置；存檔點 0 沒有對應檢查點時用關卡的 `SpawnPoint`）。配方只有 `level` 與 `staticEntities`。`check-lyric-level <stage.json> <save point> <frames>` 從該存檔點站上去、不操作跑指定格數，印出落地位置。關卡舞台格式改成第 2 版（加上金環）後，舊的第 1 版檔案讀取時會被拒收，請用同一個配方重新執行 `cook-lyric-level`。
 
+要把關卡舞台放進執行包，用 `assets/links` 裡的 `rol.level.*.asset.json`（`kind` 是 `level-stage`，來源是該關的 `.wiiu.stream`）。識別字由關卡名轉成小寫、底線換成連字號，例如 `Hub01_ExcavationSite` 是 `rol.level.hub01-excavationsite`；換關出口寫的關卡名用 `LevelStage.AssetId` 就能找到對應的素材。
+
+```powershell
+Boom.AssetLinks cook-lyric-level-link opening-links/rol.level.hub01-excavationsite.asset.json $image $discKey $commonKey > opening-imported/rol.level.hub01-excavationsite.json
+```
+
+連結版不另外指定任務幾何，跟 `cook-lyric-level` 用空的 `staticEntities` 結果相同。
+
 換關的觸發鏈：從 LaunchLevel 往回追最多 8 個節點，只經過延遲、單次、任一、淡出、播放影片與播放 sequence 這些傳遞節點，追到 `entity:AreaTrigger` 或 `entity:ProximityTrigger` 的 Enter 為止；路上最靠近換關的影片就是換關前播的影片。由頭目、收集品或故事條件觸發的換關不在其中。`check-lyric-world <stage directory>` 讀一個資料夾裡做好的關卡舞台，逐一檢查每個出口：目標關卡在不在、目標存檔點有沒有抵達位置、出口範圍裡有沒有地面。
