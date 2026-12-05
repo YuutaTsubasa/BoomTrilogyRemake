@@ -43,7 +43,7 @@ public sealed class OpeningRun
 
     public ArenaFightFrame? Step(ChaseInput chase, ArenaInput arena)
     {
-        if (Movie != null || Phase == OpeningPhase.Cleared)
+        if (Movie != null)
             return null;
 
         if (Arena != null)
