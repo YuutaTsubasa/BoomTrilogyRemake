@@ -36,6 +36,8 @@ Shattered Crystal 的八個冒險關卡各自收錄下列三張圖集。同一�
 
 三款標題音樂都使用 `sample` 配方輸出 WAV。`rol.music.title` 的 selector 是 Wii U 音源庫 `music.acb` 的曲目名 `G00_01_GP_TitleTheme`。`sc.music.title` 和 `fi.music.title` 的 selector 是各自 `/Audio/Music.fev` 的事件名 `Music_Title`，由該事件選出音源庫裡的取樣。分享包只收錄這三份配方，音訊由本機匯入產生。
 
+《Rise of Lyric》Lyric's Tomb 的三首關卡配樂 `rol.music.lyrics-tomb.opening-chase`、`combat-intro`、`discovered-path` 同樣是 `sample` 配方，selector 是 `music_level_01.acb` 的曲目名 `L01_01_GP_OpeningChase`、`L01_03_GP_CombatIntro`、`L01_05_GP_DiscoveredPath`，對應開場關卡資料裡的三個 FMOD 音樂事件。
+
 匯入 `sample` 為 WAV 時，若來源含有循環點，就在 RIFF 的 `smpl` 區塊寫入一段向前無限循環（`type`、`fraction`、`playCount` 均為 0）。起點與終點都是從 0 起算的取樣格，每格包含同一時刻的所有聲道。WAV 的終點**包含**最後一格，因此來源區間 `[start, end)` 要寫成 `start` 與 `end - 1`。Rise of Lyric 標題曲寫入的起訖格為 0 與 3,972,413。
 
 來源沒有循環點時省略 `smpl`。兩款 3DS 的原版標題曲都是單聲道，Shattered Crystal 為 44.1 kHz，Fire & Ice 為 24 kHz。兩首都沒有取樣循環點，標題畫面播放至曲末時從頭重播。
@@ -121,12 +123,14 @@ C# 程式也可以用 `using var reader = new ShareBundleReader(path);` 開一�
 | 開場追逐：往畫面左右移動 | A／D | 左搖桿左右、十字鍵左右 |
 | 首戰：前後左右移動 | W／A／S／D | 左搖桿、十字鍵 |
 | 首戰：轉向 | ←／→ | 右搖桿左右 |
-| 跳躍（空中再按一次二段跳） | 空白鍵 | 下方 |
+| 跳躍（空中再按一次二段跳，Amy 可三段跳） | 空白鍵 | 下方 |
+| Tails 滑翔（下落時按住跳躍，以原版的每秒 2.85 公尺緩降） | 按住空白鍵 | 按住下方 |
+| 首戰：換下一名角色（Sonic → Tails → Knuckles → Amy） | Tab | 右肩鍵 |
 | 攻擊 | X | 左方 |
 | 空中踩踏 | C | 右方 |
 | 離開關卡 | Esc | Start／Options |
 
-開場追逐的鏡頭跟原版一樣在 Sonic 前方往回拍，所以左右以畫面為準。切換角色與 Enerbeam 等首戰之後才用到的操作，等對應的關卡加入時再補上。
+開場追逐的鏡頭跟原版一樣在 Sonic 前方往回拍，所以左右以畫面為準。Enerbeam、Knuckles 攀牆等首戰之後才用到的操作，等對應的關卡加入時再補上。
 
 ## C# 風格診斷編號
 

@@ -10,22 +10,22 @@ public sealed class LyricSession
 {
     public const string CHASE_CLIP = "run_fast", ARENA_RUN_CLIP = "run_16", ARENA_IDLE_CLIP = "combat_idle";
     public const string ENEMY_RUN_CLIP = "nav_run_forward", ENEMY_IDLE_CLIP = "nav_idle";
+    public const string AIR_CLIP = "jump_idle", DOUBLE_JUMP_CLIP = "doublejump_start", TRIPLE_JUMP_CLIP = "triplejump_start";
     private const float STILL = 1e-6f;
     private const int FIRST = 0;
     private readonly OpeningStage _stage;
+    private int _clipStart;
     public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
     public int Ticks { get; private set; }
     public bool Moving { get; private set; }
     public ImmutableArray<LyricEnemy> Swordsmen { get; private set; } = [];
+    public string Clip { get; private set; } = CHASE_CLIP;
+    public float ClipSeconds => (Ticks - _clipStart) / (float)RoadChase.HERTZ;
+    public LyricHero Hero => Run.Arena?.Player.Hero ?? LyricHero.Sonic;
     public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
-    public string Clip => Run.Phase == OpeningPhase.Chase
-        ? CHASE_CLIP
-        : Moving
-            ? ARENA_RUN_CLIP
-            : ARENA_IDLE_CLIP;
 
     public (Vector3 Eye, Vector3 Target) Camera => Run.Arena != null ? LyricCamera.Arena(Run.Feet, Heading) : LyricCamera.Chase(Run.Feet, Forward);
 
@@ -53,6 +53,10 @@ public sealed class LyricSession
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
+        var clip = _Clip(Run.Arena?.Player);
+        if (clip != Clip)
+            _clipStart = Ticks;
+        Clip = clip;
     }
 
     public void Advance(int ticks)
@@ -64,6 +68,17 @@ public sealed class LyricSession
             return session;
         });
     }
+
+    private string _Clip(ArenaPlayer? player) => player switch
+    {
+        null => CHASE_CLIP,
+        { Grounded: false, Hero: LyricHero.Amy, TripleJumpUsed: true } => TRIPLE_JUMP_CLIP,
+        { Grounded: false, Gliding: true } => AIR_CLIP,
+        { Grounded: false, AirJumpUsed: true } => DOUBLE_JUMP_CLIP,
+        { Grounded: false } => AIR_CLIP,
+        _ when Moving => ARENA_RUN_CLIP,
+        _ => ARENA_IDLE_CLIP
+    };
 
     private static LyricEnemy _Enemy(ArenaSwordsman enemy, ImmutableDictionary<ArenaEnemyId, ArenaSwordsman> before)
     {
