@@ -1,46 +1,111 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using SDL;
 using static SDL.SDL3;
 
 namespace Boom.Remake.iOS;
 
+[SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP006", Justification = "Run owns the bundle: its finally disposes it, and a session is used for one Run only.")]
 internal sealed unsafe class IosSession
 {
     private const string TITLE = "Boom Trilogy", METAL = "metal";
     private const int DEFAULT_WIDTH = 1280, DEFAULT_HEIGHT = 720, FRAME_MS = 16;
-    private const int FIRST_TICK = 0, NEXT_TICK = 1;
-    private const byte CLEAR_RED = 0, CLEAR_GREEN = 56, CLEAR_BLUE = 143, CLEAR_ALPHA = byte.MaxValue;
+    private const int FIRST_TICK = 0, NEXT_TICK = 1, NONE = 0, PENDING = 1;
+    private const byte WAITING_RED = 0, WAITING_GREEN = 56, WAITING_BLUE = 143;
+    private const byte READY_RED = 0, READY_GREEN = 107, READY_BLUE = 92, CLEAR_ALPHA = byte.MaxValue;
+    private readonly string _bundlePath;
+    private readonly IosDocumentPicker _picker;
+    private LocalBundleReader? _bundle;
     private bool _suspended;
+    private int _reloadPending;
 
-    public static void Run() => new IosSession()._Run();
+    private IosSession(string bundlePath)
+    {
+        _bundlePath = bundlePath;
+        _picker = new(_bundlePath, () => Volatile.Write(ref _reloadPending, PENDING));
+    }
+
+    public static void Run()
+    {
+        var dataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var bundlePath = Path.Combine(dataDirectory, LocalBundleReader.DEFAULT_FILE);
+        new IosSession(bundlePath)._Run();
+    }
 
     private void _Run()
     {
-        SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, METAL, SDL_HintPriority.SDL_HINT_OVERRIDE);
-        using var window = new PlayWindow(TITLE, DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
-        using var gamepad = new LevelGamepad(window.Handle);
-        window.Render(TITLE, (_, renderer) =>
+        try
         {
-            Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _Step(window, renderer, gamepad));
+            _TryLoadExisting();
+            SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, METAL, SDL_HintPriority.SDL_HINT_OVERRIDE);
+            using var window = new PlayWindow(TITLE, DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
+            using var gamepad = new LevelGamepad(window.Handle);
+            window.Render(TITLE, (_, renderer) =>
+            {
+                Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _Step(window, renderer, gamepad));
+                return true;
+            });
+        }
+        finally
+        {
+            _bundle?.Dispose();
+            _bundle = null;
+        }
+    }
+
+    private void _TryLoadExisting()
+    {
+        if (!File.Exists(_bundlePath))
+            return;
+
+        IosDocumentPicker.ExcludeFromBackup(_bundlePath);
+        _TryOpenBundle();
+    }
+
+    private bool _TryOpenBundle()
+    {
+        try
+        {
+            var opened = new LocalBundleReader(_bundlePath);
+            _bundle?.Dispose();
+            _bundle = opened;
             return true;
-        });
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private bool _Step(PlayWindow window, SDL_Renderer* renderer, LevelGamepad gamepad)
     {
+        if (Interlocked.Exchange(ref _reloadPending, NONE) == PENDING)
+            _TryOpenBundle();
+
         if (_Drain(window, gamepad))
             return true;
 
+        var requestedImport = _bundle == null && gamepad.Pressed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH)
+            || gamepad.Pressed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK);
+        if (requestedImport)
+            _picker.RequestImport();
+
         if (!_suspended)
-            _Draw(renderer);
+            _Draw(renderer, _bundle != null);
+
         gamepad.FinishStep();
         SDL_Event evt;
         return SDL_WaitEventTimeout(&evt, FRAME_MS) && _Handle(evt, window, gamepad);
     }
 
-    private static void _Draw(SDL_Renderer* renderer)
+    private static void _Draw(SDL_Renderer* renderer, bool ready)
     {
-        if (!SDL_SetRenderDrawColor(renderer, CLEAR_RED, CLEAR_GREEN, CLEAR_BLUE, CLEAR_ALPHA)
+        var red = ready ? READY_RED : WAITING_RED;
+        var green = ready ? READY_GREEN : WAITING_GREEN;
+        var blue = ready ? READY_BLUE : WAITING_BLUE;
+        if (!SDL_SetRenderDrawColor(renderer, red, green, blue, CLEAR_ALPHA)
             || !SDL_RenderClear(renderer) || !SDL_RenderPresent(renderer))
             throw new IOException(SDL_GetError());
     }
@@ -67,10 +132,13 @@ internal sealed unsafe class IosSession
         if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_TERMINATING)
             return true;
 
-        if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_BACKGROUND)
+        if (type == SDL_EventType.SDL_EVENT_FINGER_DOWN && _bundle == null)
+            _picker.RequestImport();
+        else if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_BACKGROUND)
             _suspended = true;
         else if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_FOREGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND)
             _suspended = false;
+
         return false;
     }
 }
