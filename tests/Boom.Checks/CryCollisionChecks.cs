@@ -37,6 +37,7 @@ public sealed class CryCollisionChecks
             _LittleFloat(physics, DATA + WORD * WORD * TWO, ONE);
             Array.ForEach(Enumerable.Range(ZERO, AXES).ToArray(), i => _LittleFloat(physics, EXTENT + i * WORD, ONE));
         }
+
         var shape = CryCollisionModel.Read(_Model(physics)).Single();
         Assert.HasCount(vertices, shape.Vertices);
         Assert.HasCount(indices, shape.Indices);

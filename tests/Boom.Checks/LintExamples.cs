@@ -78,6 +78,69 @@ internal static class LintExamples
         ("ReferenceRecord", "public sealed record class Item(int Count);", "YTS0018"),
         ("ReferenceRecordBody", "public abstract record class Item<T> {}", "YTS0018"),
         ("OrdinaryClass", "public sealed class Item {}", null),
+        ("CrowdedBlock", """
+            public int Run(bool a, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                return x;
+            }
+            """, "YTS0019"),
+        ("CrowdedSwitch", """
+            public int Run(bool a, int x)
+            {
+                switch (a)
+                {
+                    case true:
+                        x++;
+                        break;
+                }
+                return x;
+            }
+            """, "YTS0019"),
+        ("RoomyBlock", """
+            public int Run(int x)
+            {
+                using (var stream = new System.IO.MemoryStream())
+                {
+                    x++;
+                }
+
+                return x;
+            }
+            """, null),
+        ("JoinedBlocks", """
+            public int Run(bool a, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                else
+                {
+                    try
+                    {
+                        x--;
+                    }
+                    catch (System.Exception)
+                    {
+                        x--;
+                    }
+                    finally
+                    {
+                        x++;
+                    }
+                }
+
+                System.Func<int> read = () =>
+                {
+                    return x;
+                };
+                return read();
+            }
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)

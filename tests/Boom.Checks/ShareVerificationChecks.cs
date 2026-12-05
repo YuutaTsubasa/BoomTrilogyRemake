@@ -63,6 +63,7 @@ public sealed class ShareVerificationChecks
             case LENGTH: item[LENGTH] = long.MaxValue; break;
             case SHA: item[SHA] = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(OTHER_CONTENT))); break;
         }
+
         _Reject(catalog, diagnostic);
     }
 
@@ -160,6 +161,7 @@ public sealed class ShareVerificationChecks
                 stream.Write(content ?? CONTENT);
             });
         }
+
         return CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, path);
     }
 }

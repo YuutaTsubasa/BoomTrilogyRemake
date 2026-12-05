@@ -97,6 +97,7 @@ public sealed class FevEventProject
                     throw new InvalidDataException($"Duplicate FEV event {name}.");
             });
         }
+
         string Key(int index) => index >= FIRST && index < keys.Length ? keys[index] : throw new InvalidDataException("Invalid FEV name reference.");
 
         string? ReadDefinition()

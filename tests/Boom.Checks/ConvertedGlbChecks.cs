@@ -62,6 +62,7 @@ public sealed class ConvertedGlbChecks
             using var entry = zip.CreateEntry(ENTRY).Open();
             entry.Write(invalid);
         }
+
         using var corrupt = new LocalBundleReader(output);
         Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(corrupt.Verify).Message);
         Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(() => corrupt.Read(ID)).Message);

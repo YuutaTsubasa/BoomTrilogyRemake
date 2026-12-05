@@ -68,6 +68,7 @@ public sealed class HandheldTextureScrollChecks
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(at), value);
             Unchanged(bytes);
         }
+
         Array.ForEach(new[] { SPEED, STEPS, LIMIT }, at => UnsupportedNumber(at, float.NaN));
         Array.ForEach(new[] { DELAY_MIN, DELAY_MAX, PLAY_TIME }, at => UnsupportedNumber(at, SECOND));
         UnsupportedNumber(SPEED, START);

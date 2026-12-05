@@ -154,6 +154,7 @@ public sealed class OriginalAssetChecks
             Assert.AreEqual(JSON, item[FORMAT]!.GetValue<string>());
             Assert.AreEqual(new FileInfo(Source).Length, item[LENGTH]!.GetValue<long>());
         }
+
         _Pack().ExpectExit(SUCCESS);
         CollectionAssert.AreEqual(previous, File.ReadAllBytes(Output));
     }

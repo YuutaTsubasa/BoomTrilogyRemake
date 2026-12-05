@@ -142,6 +142,8 @@ YTS0011 將位元運算子集中在 `Boom.Remake.IO.BitHelper` 的具名方法�
 
 YTS0017 檢查巢狀條件運算式。每一層的 `?` 和 `:` 各自放在行首並對齊，內層增加四個空格或一個 tab。單層條件運算式可寫在同一行。
 
+YTS0019 要求區塊陳述式（`if`／`else`、`switch`、`try`、`using`、`lock`、`checked`、獨立的 `{ }`）的右大括號和同一層的下一個陳述式之間空一行。後面接 `else`、`catch`、`finally`、do-while 的 `while`、`)`、`,`、`;` 或另一個 `}` 時不必空行，所以區塊主體的 lambda 寫成 `};` 或 `});` 就好。
+
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
@@ -156,6 +158,7 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0011–YTS0012 | FRR011–FRR012 | 位元運算、提前返回 |
 | YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
 | YTS0017 | | 巢狀條件運算式的換行與縮排 |
+| YTS0019 | | 區塊結束後空一行 |
 
 ### 烘焙 Wii U 角色
 

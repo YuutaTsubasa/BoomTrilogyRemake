@@ -23,6 +23,7 @@ internal static class SimulationObservers<TState>
         {
             try { ((Action<TState>)listener)(batch.State); }
             catch (Exception error) { (batch.Failures ??= []).Add(error); }
+
             return batch;
         });
 
