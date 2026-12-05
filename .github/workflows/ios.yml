@@ -69,29 +69,7 @@ jobs:
           echo "Booting iOS simulator $udid for $bundle_id"
           sim_out=$(mktemp)
           sim_err=$(mktemp)
-          cleanup() {
-            xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
-            xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
-            rm -f "$sim_out" "$sim_err"
-          }
-          trap cleanup EXIT
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" "$app"
-          launch_out=$(xcrun simctl launch --stdout="$sim_out" --stderr="$sim_err" "$udid" "$bundle_id")
-          echo "$launch_out"
-          pid=$(printf '%s\n' "$launch_out" | awk -F': ' 'NF >= 2 {print $2}' | tr -d '[:space:]')
-          if [ -z "$pid" ]; then
-            echo "Could not parse launched simulator PID." >&2
-            exit 1
-          fi
-          sleep "$SMOKE_SECONDS"
-          alive=0
-          if kill -0 "$pid" 2>/dev/null && xcrun simctl spawn "$udid" launchctl list | grep -Fq "$bundle_id"; then
-            alive=1
-          fi
-          if [ "$alive" -ne 1 ]; then
-            echo "Boom.iOS simulator process $pid exited prematurely." >&2
+          dump_diagnostics() {
             echo "=== stdout ===" >&2
             cat "$sim_out" >&2 || true
             echo "=== stderr ===" >&2
@@ -106,6 +84,38 @@ jobs:
             done
             echo "=== Simulator unified log ===" >&2
             xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process CONTAINS "Boom" OR eventMessage CONTAINS "Boom"' | tail -n 80 >&2 || true
+          }
+          cleanup() {
+            xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+            xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+            rm -f "$sim_out" "$sim_err"
+          }
+          trap cleanup EXIT
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          if ! launch_out=$(xcrun simctl launch --stdout="$sim_out" --stderr="$sim_err" "$udid" "$bundle_id"); then
+            echo "xcrun simctl launch failed." >&2
+            dump_diagnostics
+            exit 1
+          fi
+          echo "$launch_out"
+          pid=$(printf '%s\n' "$launch_out" | awk -F': ' 'NF >= 2 {print $2}' | tr -d '[:space:]')
+          if [ -z "$pid" ]; then
+            echo "Could not parse launched simulator PID." >&2
+            dump_diagnostics
+            exit 1
+          fi
+          sleep "$SMOKE_SECONDS"
+          alive=0
+          if kill -0 "$pid" 2>/dev/null && xcrun simctl spawn "$udid" launchctl list | grep -Fq "$bundle_id"; then
+            alive=1
+          fi
+          if [ "$alive" -ne 1 ]; then
+            echo "Boom.iOS simulator process $pid exited prematurely." >&2
+            dump_diagnostics
             exit 1
           fi
           echo "Boom.iOS remained alive on iOS Simulator after ${SMOKE_SECONDS}s (PID $pid)."
