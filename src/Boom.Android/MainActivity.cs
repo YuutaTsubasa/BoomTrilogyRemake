@@ -99,5 +99,9 @@ public sealed class MainActivity : SDLActivity
         finally { Volatile.Write(ref _importing, IDLE); }
     }
 
-    private void _ShowToast(string message) => RunOnUiThread(() => Toast.MakeText(this, message, ToastLength.Short)?.Show());
+    private void _ShowToast(string message) => RunOnUiThread(() =>
+    {
+        using var toast = Toast.MakeText(this, message, ToastLength.Short);
+        toast?.Show();
+    });
 }

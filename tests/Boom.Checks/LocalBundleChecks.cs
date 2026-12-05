@@ -55,7 +55,7 @@ public sealed class LocalBundleChecks
         var read = CheckProcess.Dotnet(_directory.FullName, APP, READ, Output, ID);
         read.ExpectExit(OK);
         Assert.AreEqual(CONTENT, read.Output);
-        Assert.ThrowsExactly<InvalidDataException>(() => new ShareBundleReader(Output));
+        Assert.ThrowsExactly<InvalidDataException>(() => new ShareBundleReader(Output).Dispose());
     }
 
     [TestMethod]

@@ -33,9 +33,9 @@ internal static class LyricBrushLayout
         if (layout.GetInt32() != VERSION)
             throw new InvalidDataException("Unsupported Wii U brush layout.");
 
-        var names = root.GetProperty(MESHES).EnumerateArray().Select(mesh => mesh.GetProperty(NAME).GetString()).ToArray();
-        var entries = nodes.EnumerateArray().ToArray();
-        return level.GetProperty(CHILDREN).EnumerateArray().Select(child => entries[child.GetInt32()])
+        var names = root.GetProperty(MESHES).Items().Select(mesh => mesh.GetProperty(NAME).GetString()).ToArray();
+        var entries = nodes.Items();
+        return level.GetProperty(CHILDREN).Items().Select(child => entries[child.GetInt32()])
             .Select<JsonElement, Brush?>(node =>
             {
                 if (!node.TryGetProperty(EXTRAS, out var properties) || !properties.TryGetProperty(BOUNDS, out var brush))

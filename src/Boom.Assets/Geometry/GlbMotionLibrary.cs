@@ -56,9 +56,9 @@ internal static class GlbMotionLibrary
         if (marker.GetInt32() != VERSION)
             throw new InvalidDataException("Unknown Wii U animation library version.");
 
-        var jointIds = skin.GetProperty(JOINTS).EnumerateArray().Select((node, index) => (Node: node.GetInt32(), bones[index].Id))
+        var jointIds = skin.GetProperty(JOINTS).Items().Select((node, index) => (Node: node.GetInt32(), bones[index].Id))
             .ToDictionary(j => j.Node, j => j.Id);
-        return data.Root.GetProperty(ANIMATIONS).EnumerateArray().Select(animation =>
+        return data.Root.GetProperty(ANIMATIONS).Items().Select(animation =>
         {
             var clip = animation.GetProperty(EXTRAS).GetProperty(CLIP);
             var path = clip.GetProperty(PATH).GetString() ?? throw new InvalidDataException("Missing clip path.");
@@ -69,8 +69,8 @@ internal static class GlbMotionLibrary
             if (!float.IsFinite(rate) || rate <= VECTOR_W || duration < FIRST || System.IO.Path.GetFileNameWithoutExtension(path) != animation.GetProperty(NAME).GetString())
                 throw new InvalidDataException("Invalid Wii U clip metadata.");
 
-            var samplers = animation.GetProperty(SAMPLERS).EnumerateArray().ToArray();
-            var channels = animation.GetProperty(CHANNELS).EnumerateArray().Select(c =>
+            var samplers = animation.GetProperty(SAMPLERS).Items();
+            var channels = animation.GetProperty(CHANNELS).Items().Select(c =>
             {
                 var target = c.GetProperty(TARGET);
                 var property = target.GetProperty(PATH).GetString();

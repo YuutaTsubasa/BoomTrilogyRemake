@@ -146,6 +146,8 @@ YTS0019 要求區塊陳述式（`if`／`else`、`switch`、`try`、`using`、`lo
 
 YTS0020 限制控制流程最多巢狀三層，對應 Sonar 的 S134。計入 `if`、`switch`、`try`、`using` 區塊、`lock`、`checked`／`unchecked` 和迴圈；`else if` 與緊接的第二個 `using` 不另加一層，lambda 和區域函式從零重算。第四層的陳述式報錯，改法是把內層移到自己的方法。
 
+除了 YTS 規則，所有專案也載入 [IDisposableAnalyzers](https://github.com/DotNetAnalyzers/IDisposableAnalyzers)（MIT，版本固定在 `Directory.Build.props` 的 `IDisposableAnalyzersVersion`），檢查沒有釋放或重複釋放的 `IDisposable`。誤報用 `[SuppressMessage(…, Justification = "…")]` 寫明原因，不整條關掉。`JsonElement.EnumerateArray()` 接 LINQ 時改用 `Items()`，它會釋放列舉器並回傳陣列。
+
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。

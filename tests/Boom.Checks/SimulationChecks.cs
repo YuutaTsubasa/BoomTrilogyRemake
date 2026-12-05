@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Boom.Remake.Engine;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -36,6 +37,7 @@ public sealed class SimulationChecks
     }
 
     [TestMethod]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP001", Justification = "leaving only aliases departing so the observer can unsubscribe it during a step; the using on departing owns it.")]
     public void DisposingDuringPublicationSkipsOnlyThatRegistration()
     {
         var counter = new Counter(RESTORED);
