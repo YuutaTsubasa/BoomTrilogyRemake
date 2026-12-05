@@ -9,7 +9,7 @@ using static SDL.SDL3;
 namespace Boom.Remake.Player.Lyric;
 
 public enum LyricEnd { Left, Closed, Cleared }
-public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End);
+public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End, string? Music, string? AudioError = null);
 
 public static unsafe class LyricWindow
 {
@@ -25,6 +25,7 @@ public static unsafe class LyricWindow
         using var gpu = new VulkanDevice(window.Handle);
         using var renderer = new SceneRenderer(gpu, visuals.Geometry);
         using var hud = LyricHud.Font(id => bundle.TryRead(id, out var bytes) ? bytes : null) is {} font ? new HudRenderer(gpu, font) : null;
+        using var music = new LevelMusic(id => bundle.TryRead(id, out var wave) ? wave : null, LyricMusic.Tracks);
         using var pad = new LevelGamepad(window.Handle);
         var keys = new LevelKeyboard(window.Handle);
         var controls = new LyricControls(pad, keys);
@@ -32,7 +33,7 @@ public static unsafe class LyricWindow
         var clock = SDL_GetTicksNS();
         var lag = NO_LAG;
         Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).First(_ => Frame());
-        return new(session.Ticks, session.Run.Phase, end);
+        return new(session.Ticks, session.Run.Phase, end, music.Playing, music.DeviceError);
 
         bool Frame()
         {
@@ -52,6 +53,7 @@ public static unsafe class LyricWindow
                 controls.FinishStep();
             });
             lag %= STEP_NS;
+            music.Update(session.Run.Music);
             if (session.Run.Phase == OpeningPhase.Cleared)
             {
                 end = LyricEnd.Cleared;
