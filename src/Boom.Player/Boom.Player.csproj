@@ -7,6 +7,7 @@
     <ProjectReference Include="../Boom.Assets/Boom.Assets.csproj" />
     <ProjectReference Include="../Boom.Display/Boom.Display.csproj" />
     <ProjectReference Include="../Boom.Engine/Boom.Engine.csproj" />
+    <None Include="../../licenses/Barlow-OFL.txt" Link="licenses/Barlow-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

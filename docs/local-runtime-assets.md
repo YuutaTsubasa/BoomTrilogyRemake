@@ -31,7 +31,7 @@ Boom.AssetLinks cook-lyric-scene opening-links/rol.scene.lyrics-tomb.asset.json 
     Boom.AssetLinks cook-lyric-hero "opening-links/rol.model.$_.asset.json" $image $discKey $commonKey > "opening-imported/rol.model.$_.glb"
 }
 Boom.AssetLinks cook-lyric-character opening-links/rol.model.commando-swordsman.asset.json $image $discKey $commonKey > opening-imported/rol.model.commando-swordsman.glb
-Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets
+Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets assets/share.json
 Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 ```
 
@@ -53,4 +53,4 @@ Boom.Player capture-lyric opening.boomassets 1500 chase.png
 Boom.Player play-lyric opening.boomassets
 ```
 
-模擬固定 60 Hz，按鍵見 README 的「關卡操作」。追逐路上畫出還沒撿的金環，首戰畫出出場的劍士，各自依移動與否播跑步或待機動畫。首戰中可依序換成 Sonic、Tails、Knuckles、Amy，畫面換成那名角色自己的 Wii U 模型；空中播跳躍、二段跳或 Amy 的三段跳動畫。Esc 或手把 Start 離開，關掉視窗也會結束。目前影片直接跳過，也還沒有聲音。
+模擬固定 60 Hz，按鍵見 README 的「關卡操作」。追逐路上畫出還沒撿的金環，首戰畫出出場的劍士，各自依移動與否播跑步或待機動畫。首戰中可依序換成 Sonic、Tails、Knuckles、Amy，畫面換成那名角色自己的 Wii U 模型；空中播跳躍、二段跳或 Amy 的三段跳動畫。Esc 或手把 Start 離開，關掉視窗也會結束。畫面左上角顯示目前的金環數，字型是選單用的 Barlow，由上面打包指令最後的 `assets/share.json` 帶進執行包。沒帶字型的執行包仍可遊玩與截圖，只是不畫金環數。目前影片直接跳過，也還沒有聲音。
