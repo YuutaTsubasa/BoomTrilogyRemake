@@ -38,7 +38,8 @@ public sealed unsafe class HudFont
 
     public static HudFont Read(byte[] metrics, byte[] png)
     {
-        var parsed = JsonSerializer.Deserialize<HudFontMetrics?>(metrics) ?? throw new InvalidDataException("The HUD font metrics are empty.");
+        var parsed = JsonSerializer.Deserialize(metrics, HudFontJsonContext.Default.NullableHudFontMetrics)
+            ?? throw new InvalidDataException("The HUD font metrics are empty.");
         fixed (byte* source = png)
         {
             var input = SDL_IOFromConstMem((nint)source, (nuint)png.Length);
