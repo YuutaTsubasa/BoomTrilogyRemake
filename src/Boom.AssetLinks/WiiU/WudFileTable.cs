@@ -9,6 +9,8 @@ public readonly record struct WudFile(string Path, long Offset, uint Length, ush
 public sealed class WudFileTable
 {
     private readonly record struct Directory(int Index, int End, string Path);
+    private readonly record struct Listing(ReadOnlyMemory<byte> Entries, ReadOnlyMemory<byte> Names, uint Factor, int Sections, List<WudFile> Files,
+        Dictionary<int, Directory> Resume);
     [Flags] private enum EntryKind : byte { Directory = 1 }
     [Flags] private enum EntryFlags : ushort { ByteOffset = 4 }
     private const int START = 0, HEADER = 0x20, SECTION_BYTES = 0x20, ENTRY_BYTES = 0x10, SECTOR_BYTES = 0x8000;
@@ -47,34 +49,37 @@ public sealed class WudFileTable
         var files = new List<WudFile>();
         var resume = new Dictionary<int, Directory>();
         var root = new Directory(START, count, string.Empty);
-        Enumerable.Range(FIRST_CHILD, count - FIRST_CHILD).Aggregate(root, (parent, index) =>
-        {
-            if (resume.Remove(index, out var prior))
-                parent = prior;
-
-            var entry = entries.Span.Slice(index * ENTRY_BYTES, ENTRY_BYTES);
-            var path = parent.Path + SEPARATOR + _Name(names.Span, entry);
-            var offset = BinaryPrimitives.ReadUInt32BigEndian(entry[OFFSET..]);
-            var length = BinaryPrimitives.ReadUInt32BigEndian(entry[LENGTH..]);
-            if (_IsDirectory(entry))
-            {
-                if (offset != parent.Index || length <= index || length > parent.End)
-                    throw new InvalidDataException($"Invalid FST directory range at {path}.");
-
-                resume.TryAdd((int)length, parent);
-                return new Directory(index, (int)length, path);
-            }
-
-            var section = BinaryPrimitives.ReadUInt16BigEndian(entry[SECTION..]);
-            var flags = BinaryPrimitives.ReadUInt16BigEndian(entry[FLAGS..]);
-            var address = ((EntryFlags)flags).HasFlag(EntryFlags.ByteOffset) ? offset : (ulong)offset * factor;
-            if (section >= sections.Length || address > long.MaxValue)
-                throw new InvalidDataException($"Invalid FST location for {path}.");
-
-            files.Add(new(path, (long)address, length, section, flags));
-            return parent;
-        });
+        var listing = new Listing(entries, names, factor, sections.Length, files, resume);
+        Enumerable.Range(FIRST_CHILD, count - FIRST_CHILD).Aggregate(root, (parent, index) => _Entry(listing, parent, index));
         return new(sections, files);
+    }
+
+    private static Directory _Entry(Listing listing, Directory parent, int index)
+    {
+        if (listing.Resume.Remove(index, out var prior))
+            parent = prior;
+
+        var entry = listing.Entries.Span.Slice(index * ENTRY_BYTES, ENTRY_BYTES);
+        var path = parent.Path + SEPARATOR + _Name(listing.Names.Span, entry);
+        var offset = BinaryPrimitives.ReadUInt32BigEndian(entry[OFFSET..]);
+        var length = BinaryPrimitives.ReadUInt32BigEndian(entry[LENGTH..]);
+        if (_IsDirectory(entry))
+        {
+            if (offset != parent.Index || length <= index || length > parent.End)
+                throw new InvalidDataException($"Invalid FST directory range at {path}.");
+
+            listing.Resume.TryAdd((int)length, parent);
+            return new Directory(index, (int)length, path);
+        }
+
+        var section = BinaryPrimitives.ReadUInt16BigEndian(entry[SECTION..]);
+        var flags = BinaryPrimitives.ReadUInt16BigEndian(entry[FLAGS..]);
+        var address = ((EntryFlags)flags).HasFlag(EntryFlags.ByteOffset) ? offset : (ulong)offset * listing.Factor;
+        if (section >= listing.Sections || address > long.MaxValue)
+            throw new InvalidDataException($"Invalid FST location for {path}.");
+
+        listing.Files.Add(new(path, (long)address, length, section, flags));
+        return parent;
     }
 
     private static WudSection _Section(ReadOnlySpan<byte> entry) => new(
