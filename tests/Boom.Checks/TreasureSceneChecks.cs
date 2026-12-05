@@ -19,7 +19,8 @@ public sealed class TreasureSceneChecks
     public void ReadsPlacedPrefabsWithUnrelatedInstanceNamesAndIgnoresTemplates()
     {
         var data = _Scene([.. _Instance(FIRST, HAMMER, true), .. _Instance(SECOND, JUNK, true), .. _Instance(UNUSED, HAMMER, false)]);
-        var found = AsanTreasureReader.Read(new MemoryStream(data), data.Length);
+        using var stream = new MemoryStream(data);
+        var found = AsanTreasureReader.Read(stream, data.Length);
         CollectionAssert.AreEquivalent(new[] { FIRST, SECOND }, found.Keys.ToArray());
         Assert.AreEqual(HAMMER, found[FIRST]);
         Assert.AreEqual(JUNK, found[SECOND]);
@@ -29,9 +30,11 @@ public sealed class TreasureSceneChecks
     public void RejectsConflictingPrefabsAndTruncatedAttributeValues()
     {
         var duplicate = _Scene([.. _Instance(FIRST, HAMMER, true), .. _Instance(FIRST, JUNK, true)]);
-        Assert.ThrowsExactly<InvalidDataException>(() => AsanTreasureReader.Read(new MemoryStream(duplicate), duplicate.Length));
+        using var first = new MemoryStream(duplicate);
+        Assert.ThrowsExactly<InvalidDataException>(() => AsanTreasureReader.Read(first, duplicate.Length));
         var damaged = _Scene(_Instance(FIRST, HAMMER, true, ushort.MaxValue));
-        Assert.ThrowsExactly<InvalidDataException>(() => AsanTreasureReader.Read(new MemoryStream(damaged), damaged.Length));
+        using var second = new MemoryStream(damaged);
+        Assert.ThrowsExactly<InvalidDataException>(() => AsanTreasureReader.Read(second, damaged.Length));
     }
 
     private static byte[] _Scene(byte[] instances) => _Chunk(WORLD, _Chunk(FORM, _Chunk(PROFILE, instances)));

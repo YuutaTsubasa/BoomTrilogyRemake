@@ -8,6 +8,8 @@ internal static class ConversionRules
     private const string CHARACTERS = "objects/characters/", CHARACTER_EXTENSION = ".chr";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
+    private const string ENGLISH_TEXT = "/content/Sonic_Crytek/english_xml.wiiu.stream";
+    private const string GLOBAL_ARCHIVE = "/content/Sonic_Crytek/global.wiiu.stream";
     private const string LEVEL_RECORDS = "/Scripts/LevelRecords.xmb";
     private const string IGC = "/Levels/IGCCharacters/", SCRIPT_ROOT = "/Scripts/", DIRECTOR = "/Director.xmb";
     private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", STICKS = "Sticks";
@@ -57,6 +59,8 @@ internal static class ConversionRules
             case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
             case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
             case AssetKind.Movie: _Movie(link); break;
+            case AssetKind.LocationNames:
+            case AssetKind.ObjectiveIndex: _CampaignText(link); break;
             case AssetKind.TitleMotion: TitleLayer.ValidateMotion(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
@@ -75,6 +79,13 @@ internal static class ConversionRules
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _CampaignText(AssetLink link)
+    {
+        var source = link.Kind == AssetKind.LocationNames ? ENGLISH_TEXT : GLOBAL_ARCHIVE;
+        if (link.Game != Game.Rol || link.Format != AssetFormat.Json || link.Source != source || link.Parameters != new ImportOptions())
+            throw new InvalidDataException("Expected the original Wii U campaign metadata archive without parameters.");
     }
 
     private static void _Movie(AssetLink link)

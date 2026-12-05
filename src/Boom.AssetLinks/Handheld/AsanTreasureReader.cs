@@ -29,7 +29,7 @@ public static class AsanTreasureReader
             Span<byte> fields = stackalloc byte[NAME + NAME_BYTES];
             source.Position = header.Offset;
             source.ReadExactly(fields);
-            if (BitHelper.ReadField(BinaryPrimitives.ReadUInt32LittleEndian(fields[FLAGS..]), PLACED_BIT, FLAG_WIDTH) == START)
+            if (BitHelper.Field(BinaryPrimitives.ReadUInt32LittleEndian(fields[FLAGS..]), PLACED_BIT, FLAG_WIDTH) == START)
                 return;
 
             var kind = chunks.Children(instance).Where(c => c.Tag == TAG).Select(c => _Kind(source, c)).FirstOrDefault(value => value != null);

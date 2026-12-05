@@ -64,6 +64,7 @@ internal sealed unsafe class PortableTitleMovie : TitleMovie
         _frames = new(_pipe.Output);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP007", Justification = "MenuAnimation hands over the LocalMovieFile it opened; after that this movie is its only owner.")]
     public void Dispose()
     {
         Texture?.Dispose();

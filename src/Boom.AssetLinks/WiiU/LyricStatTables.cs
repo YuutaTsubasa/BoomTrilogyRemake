@@ -16,11 +16,11 @@ internal static class LyricStatTables
         Dictionary<string, object>? global = null;
         var ended = chunk.Instructions.Any(word =>
         {
-            var op = (int)BitHelper.ReadField(word, START, OP_BITS);
-            var a = (int)BitHelper.ReadField(word, A, A_BITS);
-            var b = (int)BitHelper.ReadField(word, B, BC_BITS);
-            var c = (int)BitHelper.ReadField(word, C, BC_BITS);
-            var bx = (int)BitHelper.ReadField(word, C, BC_BITS + BC_BITS);
+            var op = (int)BitHelper.Field(word, START, OP_BITS);
+            var a = (int)BitHelper.Field(word, A, A_BITS);
+            var b = (int)BitHelper.Field(word, B, BC_BITS);
+            var c = (int)BitHelper.Field(word, C, BC_BITS);
+            var bx = (int)BitHelper.Field(word, C, BC_BITS + BC_BITS);
             if (a >= registers.Length)
                 throw new InvalidDataException("Wii U stat register out of range.");
 
@@ -49,6 +49,7 @@ internal static class LyricStatTables
                 case RETURN: return true;
                 default: throw new InvalidDataException("Unexpected instruction in the Wii U stat definition table.");
             }
+
             return false;
         });
         return ended ? _Table(global?.GetValueOrDefault(UNIQUE)) : throw new InvalidDataException("Incomplete Wii U stat table.");

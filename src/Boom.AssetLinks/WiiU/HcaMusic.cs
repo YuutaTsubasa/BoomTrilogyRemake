@@ -55,6 +55,7 @@ internal static class HcaMusic
         catch (Win32Exception error) { throw new IOException("FFmpeg is required to import HCA music.", error); }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP007", Justification = "Closing FFmpeg's standard input after the last byte is how it sees the end of the HCA stream; the Process still owns the stream and tolerates the early close.")]
     private static async Task _Feed(Stream input, ReadOnlyMemory<byte> data)
     {
         using (input)

@@ -26,8 +26,8 @@ public readonly record struct FireIceLevelTargets([property: JsonRequired] uint 
             if (row.Attribute(ID)?.Text is not {} name || !paths.TryGetValue(name, out var path))
                 throw new InvalidDataException("Fire & Ice level record has no matching stage path.");
 
-            var rings = row.Attributes.FirstOrDefault(a => a.Key == RING_TARGET)?.ReadInt32() ?? ZERO;
-            var seconds = row.Attributes.FirstOrDefault(a => a.Key == TIME_TARGET)?.ReadSingle() ?? ZERO;
+            var rings = row.Attributes.Where(a => a.Key == RING_TARGET).Select(a => a.ReadInt32()).DefaultIfEmpty(ZERO).First();
+            var seconds = row.Attributes.Where(a => a.Key == TIME_TARGET).Select(a => a.ReadSingle()).DefaultIfEmpty(ZERO).First();
             if (rings < ZERO || !float.IsFinite(seconds) || seconds < ZERO || !result.TryAdd(path, new((uint)rings, seconds)))
                 throw new InvalidDataException("Invalid or duplicate Fire & Ice level target.");
         });

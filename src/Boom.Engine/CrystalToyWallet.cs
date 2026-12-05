@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine;
 
-public sealed record CrystalToyWallet(int Tokens, int RegularToys, bool SpecialToy)
+public readonly record struct CrystalToyWallet(int Tokens, int RegularToys, bool SpecialToy)
 {
     public const int REGULAR_TOYS = 60;
     private const int EMPTY = 0, TOKEN = 1, CAPACITY = 60;

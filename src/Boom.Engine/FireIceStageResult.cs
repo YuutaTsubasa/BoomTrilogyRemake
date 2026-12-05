@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace Boom.Remake.Engine;
 
-public sealed record FireIceStageResult(int MostRings, long FastestTicks, ImmutableHashSet<string> PaintingPods)
+public readonly record struct FireIceStageResult(int MostRings, long FastestTicks, ImmutableHashSet<string> PaintingPods)
 {
     private const int ZERO = 0;
 

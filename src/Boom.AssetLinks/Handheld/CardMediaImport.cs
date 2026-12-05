@@ -58,6 +58,7 @@ internal static class CardMediaImport
             var directory = path[..(path.LastIndexOf(SLASH) + AFTER_SEPARATOR)];
             path = directory + project.Bank + FSB;
         }
+
         return card.Read(path, (source, length) => Fsb5DspBank.ReadSample(source, length, name));
     }
 }

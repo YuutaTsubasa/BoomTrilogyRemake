@@ -37,10 +37,10 @@ public sealed class HandheldScriptChecks
         Assert.AreEqual(ROOTS, roots.Length);
         Assert.AreEqual(HandheldNameHash.Compute(ROOT), roots[FIRST].Kind);
         Assert.AreEqual(HandheldNameHash.Compute(META), roots[SECOND].Kind);
-        var label = roots[FIRST].Attribute(LABEL)!;
+        var label = roots[FIRST].Attribute(LABEL)!.Value;
         Assert.AreEqual(TEXT, label.Text);
-        Assert.AreEqual(label.Bytes, roots[SECOND].Attribute(ALIAS)!.Bytes);
-        var count = roots[FIRST].Attribute(COUNT)!;
+        Assert.AreEqual(label.Bytes, roots[SECOND].Attribute(ALIAS)!.Value.Bytes);
+        var count = roots[FIRST].Attribute(COUNT)!.Value;
         Assert.IsNull(count.Text);
         Assert.AreEqual(NEGATIVE, count.ReadInt32());
         CollectionAssert.AreEqual(Convert.FromHexString(BINARY), count.Bytes.ToArray());
@@ -48,7 +48,7 @@ public sealed class HandheldScriptChecks
         var child = roots[FIRST].Descendants().Single();
         Assert.AreEqual(HandheldNameHash.Compute(PROP), child.Kind);
         Assert.IsEmpty(child.Children);
-        var vector = child.Attribute(OFFSET)!;
+        var vector = child.Attribute(OFFSET)!.Value;
         Assert.AreEqual(X_VALUE, vector.ReadSingle());
         Assert.AreEqual(Y_VALUE, vector.ReadSingle(Y));
         Assert.AreEqual(Z_VALUE, vector.ReadSingle(Z));
@@ -60,7 +60,7 @@ public sealed class HandheldScriptChecks
         Assert.AreEqual(NO_ROOTS, HandheldScriptReader.Read(Convert.FromHexString(EMPTY)).Length);
         var bytes = Convert.FromHexString(TREE).Concat(TAIL).ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan((int)Field.Size), PADDED_SIZE);
-        var vector = HandheldScriptReader.Read(bytes)[FIRST].Children.Single().Attribute(OFFSET)!;
+        var vector = HandheldScriptReader.Read(bytes)[FIRST].Children.Single().Attribute(OFFSET)!.Value;
         CollectionAssert.AreEqual(TAIL, vector.Bytes.AsSpan()[^TAIL.Length..].ToArray());
     }
 
@@ -69,7 +69,7 @@ public sealed class HandheldScriptChecks
     {
         var bytes = Convert.FromHexString(TREE);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan((int)Field.TextHash), FIRST);
-        var label = HandheldScriptReader.Read(bytes)[FIRST].Attribute(LABEL)!;
+        var label = HandheldScriptReader.Read(bytes)[FIRST].Attribute(LABEL)!.Value;
         Assert.IsNull(label.Text);
         Assert.IsFalse(label.Bytes.IsEmpty);
     }
@@ -78,7 +78,7 @@ public sealed class HandheldScriptChecks
     public void MissingNumericComponentIsReportedAsInvalidAssetData()
     {
         const int SHORT_TAIL = 1, NEGATIVE_OFFSET = -1;
-        var count = HandheldScriptReader.Read(Convert.FromHexString(TREE))[FIRST].Attribute(COUNT)!;
+        var count = HandheldScriptReader.Read(Convert.FromHexString(TREE))[FIRST].Attribute(COUNT)!.Value;
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => count.ReadInt32(NEGATIVE_OFFSET));
         Assert.ThrowsExactly<InvalidDataException>(() => count.ReadInt32(SHORT_TAIL));
         Assert.ThrowsExactly<InvalidDataException>(() => count.ReadSingle(int.MaxValue));

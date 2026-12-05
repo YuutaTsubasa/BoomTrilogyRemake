@@ -5,7 +5,7 @@ namespace Boom.Remake.Assets;
 
 internal sealed class CriTable
 {
-    private sealed record Field(int Kind, int Offset, bool PerRow);
+    private readonly record struct Field(int Kind, int Offset, bool PerRow);
     private const int BASE = 8, SIZE = 4, ROW_OFFSET = 10, STRINGS = 12, BLOBS = 16, COLUMN_COUNT = 24, STRIDE = 26, ROW_COUNT = 28, HEADER = 32;
     private const int START = 0, BYTE = 1, SHORT = 2, WORD = 4, LONG = 8, GUID = 16, FIELD = 5, KIND_COUNT = 16;
     private const int U8 = 0, I8 = 1, U16 = 2, I16 = 3, U32 = 4, I32 = 5, TEXT = 10, BLOB = 11;
@@ -35,34 +35,34 @@ internal sealed class CriTable
         if (Count < START || _rows < HEADER || _rows + (long)Count * _stride > _strings || _strings > _blobs)
             throw new InvalidDataException("Invalid CRI UTF sections.");
 
-        var cursor = HEADER;
-        var offset = START;
-        var columns = _Short(COLUMN_COUNT);
-        Enumerable.Range(START, columns).ToList().ForEach(_ =>
-        {
-            if (cursor > _rows - FIELD)
-                throw new InvalidDataException("Truncated CRI column descriptor.");
-
-            var flags = _data.Span[cursor];
-            var name = _String(_Word(cursor + BYTE));
-            var kind = flags % KIND_COUNT;
-            var mode = flags / KIND_COUNT;
-            cursor += FIELD;
-            if (kind >= WIDTHS.Length || mode is not (ZERO or CONSTANT or ROW))
-                throw new InvalidDataException("Unsupported CRI column type.");
-
-            var at = mode switch { ROW => offset, CONSTANT => cursor, _ => -BYTE };
-            if (!_fields.TryAdd(name, new(kind, at, mode == ROW)))
-                throw new InvalidDataException($"Duplicate CRI column {name}.");
-
-            if (mode == ROW)
-                offset += WIDTHS[kind];
-
-            if (mode == CONSTANT)
-                cursor += WIDTHS[kind];
-        });
+        var (cursor, offset) = Enumerable.Range(START, _Short(COLUMN_COUNT)).Aggregate((Cursor: HEADER, Offset: START), (layout, _) => _Column(layout.Cursor, layout.Offset));
         if (cursor > _rows || offset != _stride)
             throw new InvalidDataException("Invalid CRI row layout.");
+    }
+
+    private (int Cursor, int Offset) _Column(int cursor, int offset)
+    {
+        if (cursor > _rows - FIELD)
+            throw new InvalidDataException("Truncated CRI column descriptor.");
+
+        var flags = _data.Span[cursor];
+        var name = _String(_Word(cursor + BYTE));
+        var kind = flags % KIND_COUNT;
+        var mode = flags / KIND_COUNT;
+        cursor += FIELD;
+        if (kind >= WIDTHS.Length || mode is not (ZERO or CONSTANT or ROW))
+            throw new InvalidDataException("Unsupported CRI column type.");
+
+        var at = mode switch { ROW => offset, CONSTANT => cursor, _ => -BYTE };
+        if (!_fields.TryAdd(name, new(kind, at, mode == ROW)))
+            throw new InvalidDataException($"Duplicate CRI column {name}.");
+
+        if (mode == ROW)
+            offset += WIDTHS[kind];
+
+        if (mode == CONSTANT)
+            cursor += WIDTHS[kind];
+        return (cursor, offset);
     }
 
     public int Number(int row, string column)

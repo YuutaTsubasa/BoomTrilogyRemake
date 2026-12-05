@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
@@ -8,7 +7,7 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Player;
 
-public sealed record OpeningPlayback(int Frames, int Captions, long AudioFrames, PlaybackEnd End);
+public readonly record struct OpeningPlayback(int Frames, int Captions, long AudioFrames, PlaybackEnd End);
 
 public static unsafe class BundledOpeningMovie
 {
@@ -20,11 +19,14 @@ public static unsafe class BundledOpeningMovie
 
     public static OpeningPlayback? Play(PlayWindow window, LocalBundleReader bundle, string game)
     {
-        if (game is not (SC or FI) || !bundle.TryRead(game + MOVIE, out var bytes))
+        if (game is not (SC or FI))
+            return null;
+
+        using var movie = OpeningMovieFile.TryOpen(bundle, game + MOVIE);
+        if (movie == null)
             return null;
 
         var cues = _Captions(bundle, game);
-        using var movie = new OpeningMovieFile(bytes);
         using var reader = movie.Video();
         var frames = new YuvMovieFrames(reader.Output);
         var wave = movie.Audio();
@@ -34,52 +36,12 @@ public static unsafe class BundledOpeningMovie
             if (!frames.Next())
                 throw new InvalidDataException("The opening movie contains no frames.");
 
-            using var sound = new MediaVoice(wave);
+            using var sound = wave is {} audio ? MediaVoice.OpenOptional(audio) : null;
             using var pads = new MenuGamepads(window.Handle);
-            var clock = Stopwatch.StartNew();
-            var shown = FIRST;
-            var spoken = new HashSet<MovieCaption>();
-            var ended = PlaybackEnd.Completed;
-            var movieDone = false;
-            DrawFrame();
-            Enumerable.InfiniteSequence(FIRST, NEXT).First(_ => Finished());
-            return new OpeningPlayback(shown, spoken.Count, sound.QueuedFrames, ended);
-
-            bool Finished()
-            {
-                var audioDone = sound.Finished();
-                if (!movieDone && clock.Elapsed.TotalSeconds >= shown * frames.Seconds)
-                {
-                    movieDone = !frames.Next();
-                    if (movieDone)
-                        reader.Finish();
-                    else
-                        DrawFrame();
-                }
-                if (audioDone && movieDone)
-                    return true;
-
-                SDL_Event evt;
-                if (!SDL_WaitEventTimeout(&evt, WAIT_MS))
-                    return false;
-
-                var type = (SDL_EventType)evt.type;
-                if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle))
-                    ended = PlaybackEnd.Closed;
-                if (pads.Read(evt) is MenuInput.Confirm or MenuInput.Back || window.IsKeyPress(evt)
-                    && evt.key.scancode is SDL_Scancode.SDL_SCANCODE_ESCAPE or SDL_Scancode.SDL_SCANCODE_RETURN or SDL_Scancode.SDL_SCANCODE_SPACE)
-                    ended = PlaybackEnd.Skipped;
-                return ended != PlaybackEnd.Completed;
-            }
-
-            void DrawFrame()
-            {
-                var cue = HandheldMovieCaptions.At(cues, TimeSpan.FromSeconds(shown * frames.Seconds));
-                if (cue != null)
-                    spoken.Add(cue);
-                scene.Draw(frames, cue);
-                shown++;
-            }
+            var run = new OpeningMovieRun(window, pads, scene, reader, frames, cues, sound);
+            run.DrawFrame();
+            Enumerable.InfiniteSequence(FIRST, NEXT).First(_ => run.Finished());
+            return new OpeningPlayback(run.Shown, run.Spoken, sound?.QueuedFrames ?? FIRST, run.Ended);
         });
     }
 
@@ -90,7 +52,7 @@ public static unsafe class BundledOpeningMovie
             throw new InvalidDataException("Opening previews require sc or fi.");
 
         var cues = _Captions(bundle, game);
-        using var movie = new OpeningMovieFile(bundle.Read(game + MOVIE));
+        using var movie = OpeningMovieFile.TryOpen(bundle, game + MOVIE) ?? throw new FileNotFoundException($"Missing opening movie for {game}.");
         using var reader = movie.Video();
         var frames = new YuvMovieFrames(reader.Output);
         if (frame == int.MaxValue || !Enumerable.Range(FIRST, frame + NEXT).All(_ => frames.Next()))
@@ -110,7 +72,7 @@ public static unsafe class BundledOpeningMovie
             return [];
 
         var cues = JsonSerializer.Deserialize<MovieCaption[]>(bytes, JSON);
-        if (cues == null || cues.Length == FIRST || cues.Any(cue => cue == null || cue.StartMilliseconds < FIRST || cue.EndMilliseconds <= cue.StartMilliseconds
+        if (cues == null || cues.Length == FIRST || cues.Any(cue => cue.StartMilliseconds < FIRST || cue.EndMilliseconds <= cue.StartMilliseconds
             || cue.ColorRgb > MAX_RGB || string.IsNullOrWhiteSpace(cue.Text) || string.IsNullOrWhiteSpace(cue.Speaker)))
             throw new InvalidDataException("Invalid bundled opening movie captions.");
 

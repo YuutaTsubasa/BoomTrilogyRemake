@@ -12,13 +12,13 @@ public sealed class CrystalToyWalletChecks
     public void PurchasesRequireATokenAndStopAtTheLastRegularToy()
     {
         var empty = CrystalToyWallet.Empty;
-        Assert.AreSame(empty, empty.Buy());
+        Assert.AreEqual(empty, empty.Buy());
         var first = empty.Earn(TWO).Buy();
         Assert.AreEqual(new CrystalToyWallet(ONE, ONE, false), first);
         Assert.AreEqual(new CrystalToyWallet(EMPTY, TWO, false), first.Buy());
         Assert.AreEqual(REGULAR, first.Earn(int.MaxValue).Tokens);
         var full = first with { RegularToys = REGULAR };
-        Assert.AreSame(full, full.Buy());
+        Assert.AreEqual(full, full.Buy());
         Assert.AreEqual(ALL, (full with { SpecialToy = true }).CompletionCount);
     }
 }

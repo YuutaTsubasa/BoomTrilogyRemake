@@ -42,6 +42,7 @@ internal static class CardFilesFixture
             Put(child + FIRST_FILE, ROOT);
             Put(child + DIRECTORY_BYTES - WORD, Encoding.Unicode.GetBytes(folder, card.AsSpan(child + DIRECTORY_BYTES)));
         }
+
         var relative = ROOT;
         var offset = ROOT;
         Array.ForEach(Enumerable.Range(ROOT, files.Length).ToArray(), index =>

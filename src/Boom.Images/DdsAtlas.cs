@@ -41,6 +41,7 @@ public static unsafe class DdsAtlas
             if (!SDL_ConvertPixels((int)width, (int)height, bgra, (nint)source, (int)stride, rgba, (nint)destination, (int)row))
                 throw new IOException(SDL_GetError());
         }
+
         return new((int)width, (int)height, pixels);
     }
 

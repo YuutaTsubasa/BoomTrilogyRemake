@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Boom.Remake.Assets;
 
-public sealed record HcaTiming(int Rate, int Channels, int Delay, int Frames, int Padding, int EncodedBytes, SampleLoop? Loop)
+public readonly record struct HcaTiming(int Rate, int Channels, int Delay, int Frames, int Padding, int EncodedBytes, SampleLoop? Loop)
 {
     private const int START = 0, ONE = 1, FORMAT = 8, HEADER_SIZE = 6, CHANNELS = 12, RATE_HIGH = 13, RATE_LOW = 14, BLOCKS = 16;
     private const int DELAY = 20, PADDING = 22, COMPRESSION = 24, BLOCK_SIZE = 28, MIN_BLOCK = 8, SAMPLES = 1024, RADIX = 65536;
@@ -18,7 +18,7 @@ public sealed record HcaTiming(int Rate, int Channels, int Delay, int Frames, in
             throw new InvalidDataException("Expected a plain HCA music header.");
 
         var codec = data[COMPRESSION..];
-        var metadata = COMPRESSION + (codec.StartsWith(COMP) ? COMP_BYTES : codec.StartsWith(DEC) ? DEC_BYTES : throw new InvalidDataException("Unsupported HCA compression header."));
+        var metadata = COMPRESSION + _CompressionBytes(codec);
         var header = _Short(data, HEADER_SIZE);
         var size = _Short(data, BLOCK_SIZE);
         var blocks = _Word(data, BLOCKS);
@@ -50,10 +50,31 @@ public sealed record HcaTiming(int Rate, int Channels, int Delay, int Frames, in
             return start >= START && end <= frames && start < end ? new((int)start, (int)end) : throw new InvalidDataException("Invalid HCA loop range.");
         }
 
-        var length = bytes.StartsWith(CIPHER) || bytes.StartsWith(ATH) ? SHORT_CHUNK
-            : bytes.StartsWith(VBR) || bytes.StartsWith(VOLUME) ? TWO_WORDS : throw new InvalidDataException("Unknown HCA metadata chunk.");
+        var length = _ChunkBytes(bytes);
         return remaining > START && bytes.Length >= length ? _Loop(bytes[length..], delay, frames, remaining - ONE)
             : throw new InvalidDataException("Invalid HCA metadata sequence.");
+    }
+
+    private static int _CompressionBytes(ReadOnlySpan<byte> codec)
+    {
+        if (codec.StartsWith(COMP))
+            return COMP_BYTES;
+
+        if (!codec.StartsWith(DEC))
+            throw new InvalidDataException("Unsupported HCA compression header.");
+
+        return DEC_BYTES;
+    }
+
+    private static int _ChunkBytes(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.StartsWith(CIPHER) || bytes.StartsWith(ATH))
+            return SHORT_CHUNK;
+
+        if (!bytes.StartsWith(VBR) && !bytes.StartsWith(VOLUME))
+            throw new InvalidDataException("Unknown HCA metadata chunk.");
+
+        return TWO_WORDS;
     }
 
     private static int _Short(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);

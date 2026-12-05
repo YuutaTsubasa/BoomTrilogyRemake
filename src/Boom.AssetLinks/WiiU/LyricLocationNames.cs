@@ -22,6 +22,15 @@ public static class LyricLocationNames
         [LEVEL_09] = ["level09_cloudcity"], [LEVEL_10] = ["level10_lyricslair"]
     };
 
+    private static string _Name(ReadOnlyMemory<byte> table, int pool, uint start, uint end, uint units)
+    {
+        if (end > units || start >= end || BinaryPrimitives.ReadUInt16BigEndian(table.Span[(pool + (int)end * UNIT - UNIT)..]) != FIRST)
+            throw new InvalidDataException("Invalid Wii U location name span.");
+
+        try { return UTF16.GetString(table.Span.Slice(pool + (int)start * UNIT, (int)(end - start - NEXT) * UNIT)); }
+        catch (DecoderFallbackException error) { throw new InvalidDataException("Invalid UTF-16 in a Wii U location name.", error); }
+    }
+
     public static Dictionary<string, string> Read(ReadOnlyMemory<byte> table)
     {
         if (table.Length < HEADER || table.Length % UNIT != FIRST)
@@ -41,14 +50,8 @@ public static class LyricLocationNames
             if (!LEVELS.TryGetValue(id, out var levels))
                 return;
 
-            var start = Word(offsets + i * WORD);
             var end = i + NEXT < count ? Word(offsets + (i + NEXT) * WORD) : (uint)units;
-            if (end > units || start >= end || BinaryPrimitives.ReadUInt16BigEndian(table.Span[(pool + (int)end * UNIT - UNIT)..]) != FIRST)
-                throw new InvalidDataException("Invalid Wii U location name span.");
-
-            string text;
-            try { text = UTF16.GetString(table.Span.Slice(pool + (int)start * UNIT, (int)(end - start - NEXT) * UNIT)); }
-            catch (DecoderFallbackException error) { throw new InvalidDataException("Invalid UTF-16 in a Wii U location name.", error); }
+            var text = _Name(table, pool, Word(offsets + i * WORD), end, (uint)units);
             if (string.IsNullOrWhiteSpace(text) || text.Contains(char.MinValue) || levels.Any(level => !output.TryAdd(level, text)))
                 throw new InvalidDataException("Duplicate or empty Wii U location name.");
         });

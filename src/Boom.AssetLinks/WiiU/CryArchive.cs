@@ -27,7 +27,7 @@ public static class CryArchive
             .Select(group => group.FirstOrDefault(entry => entry.Variant < START, group.First()));
 
     public static CryArchiveEntry FindDefault(IEnumerable<CryArchiveEntry> entries, string name) =>
-        DefaultAssets(entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).FirstOrDefault()
+        DefaultAssets(entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).Select(entry => (CryArchiveEntry?)entry).FirstOrDefault()
         ?? throw new FileNotFoundException($"No CryEngine asset named {name}.", name);
 
     private static CryArchiveEntry _Next(ReadOnlyMemory<byte> data, ref int position)

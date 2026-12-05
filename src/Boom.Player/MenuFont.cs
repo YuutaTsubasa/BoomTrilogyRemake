@@ -20,7 +20,7 @@ internal sealed unsafe class MenuFont : IDisposable
 
     public MenuFont(SDL_Renderer* renderer, LocalBundleReader bundle)
     {
-        _metrics = JsonSerializer.Deserialize<Metrics>(bundle.Read(METRICS)) ?? throw new InvalidDataException(METRICS);
+        _metrics = JsonSerializer.Deserialize<Metrics?>(bundle.Read(METRICS)) ?? throw new InvalidDataException(METRICS);
         if (_metrics.Em <= EMPTY || _metrics.Cell <= OVERHANG || _metrics.Columns <= EMPTY
             || string.IsNullOrEmpty(_metrics.Letters) || _metrics.Advance == null || _metrics.Advance.Length != _metrics.Letters.Length
             || _metrics.Advance.Any(value => !float.IsFinite(value) || value < EMPTY))
@@ -50,7 +50,8 @@ internal sealed unsafe class MenuFont : IDisposable
             return text;
 
         var remaining = available - Width(ELLIPSIS, size);
-        var prefix = text.EnumerateRunes().TakeWhile(rune => (remaining -= Width(rune.ToString(), size)) >= EMPTY);
+        using var runes = text.EnumerateRunes();
+        var prefix = runes.TakeWhile(rune => (remaining -= Width(rune.ToString(), size)) >= EMPTY);
         return string.Concat(prefix) + ELLIPSIS;
     }
 
@@ -76,7 +77,8 @@ internal sealed unsafe class MenuFont : IDisposable
 
     private int[] _Glyphs(string text)
     {
-        return text.EnumerateRunes().Select(rune =>
+        using var runes = text.EnumerateRunes();
+        return runes.Select(rune =>
         {
             var index = rune.IsBmp ? _metrics.Letters.IndexOf((char)rune.Value) : MISSING;
             return index < EMPTY ? _replacement : index;

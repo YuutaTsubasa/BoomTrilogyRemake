@@ -43,7 +43,7 @@ public static class FireIcePerfectCredit
         var valid = finishes.All(pair =>
         {
             var result = pair.Value;
-            if (result?.PaintingPods == null || result.MostRings < NONE || result.FastestTicks <= NONE || goal(pair.Key) is not {} limits)
+            if (result.PaintingPods == null || result.MostRings < NONE || result.FastestTicks <= NONE || goal(pair.Key) is not {} limits)
                 return false;
 
             goals.Add(pair.Key, limits);

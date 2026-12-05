@@ -36,6 +36,7 @@ public sealed unsafe class FilteredTextureChecks
             }
             finally { SDL_DestroySurface(src); }
         }
+
         CollectionAssert.AreEqual(original, source);
         const int EDGE = (WIDTH - 1) * PIXEL, BLUE_COVERAGE = 191, WHITE_REMAINDER = 64, TOLERANCE = 2;
         var remaining = background == CLEAR ? CLEAR : WHITE_REMAINDER;

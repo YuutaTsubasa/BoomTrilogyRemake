@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Boom.Remake.Assets.WiiU;
 
-internal sealed record LuaConstantChunk(int Registers, uint[] Instructions, object[] Constants)
+internal readonly record struct LuaConstantChunk(int Registers, uint[] Instructions, object[] Constants)
 {
     private const int START = 0, ONE = 1, WORD = sizeof(uint), LINES = WORD * 2, CALL_INFO = 3;
     private const int STRING = 4, NUMBER = 3, MAX_WORDS = 65536, MAX_STRING = 4096;

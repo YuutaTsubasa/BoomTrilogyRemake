@@ -8,7 +8,7 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class AcbCueChecks
 {
-    private sealed record Column(string Name, byte Kind, object Value);
+    private readonly record struct Column(string Name, byte Kind, object Value);
     private const int ZERO = 0, ONE = 1, TWO = 2, BASE = 8, SIZE = 4, ROWS = 10, STRINGS = 12, BLOBS = 16, COLUMNS = 24, COUNT = 28, HEADER = 32;
     private const byte NUMBER = 4, TEXT = 10, BLOB = 11, CONSTANT = 0x30;
     private const string CUE = "OriginalTestCue", NAMES = "CueNameTable", CUES = "CueTable", WAVE = "WaveformTable", SYNTH = "SynthTable", BANK = "AwbFile";
@@ -86,6 +86,7 @@ public sealed class AcbCueChecks
             strings.WriteByte(ZERO);
             return offset;
         }
+
         void Word(int value)
         {
             Span<byte> bytes = stackalloc byte[WORD];

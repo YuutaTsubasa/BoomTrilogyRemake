@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using SDL;
 using static SDL.SDL3;
 
 namespace Boom.Remake.Player;
 
-internal sealed unsafe class OpeningRun(PlayWindow window, OpeningMovieScene scene, MoviePipe reader, YuvMovieFrames frames,
+internal sealed unsafe class OpeningMovieRun(PlayWindow window, MenuGamepads pads, OpeningMovieScene scene, MoviePipe reader, YuvMovieFrames frames,
     IReadOnlyList<MovieCaption> cues, MediaVoice? sound)
 {
     private const int WAIT_MS = 8;
@@ -55,7 +56,7 @@ internal sealed unsafe class OpeningRun(PlayWindow window, OpeningMovieScene sce
     private PlaybackEnd? _End(SDL_Event evt)
     {
         var closed = (SDL_EventType)evt.type == SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED && evt.window.windowID == SDL_GetWindowID(window.Handle);
-        var skipped = window.IsKeyPress(evt) && evt.key.scancode is SDL_Scancode.SDL_SCANCODE_ESCAPE
+        var skipped = pads.Read(evt) is MenuInput.Confirm or MenuInput.Back || window.IsKeyPress(evt) && evt.key.scancode is SDL_Scancode.SDL_SCANCODE_ESCAPE
             or SDL_Scancode.SDL_SCANCODE_RETURN or SDL_Scancode.SDL_SCANCODE_SPACE;
         if (skipped)
             return PlaybackEnd.Skipped;

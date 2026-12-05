@@ -1,8 +1,8 @@
 namespace Boom.Remake.Engine;
 
-public sealed record FireIceLevelRecord(bool Completed, uint Paintings, uint Hammers, uint Junk, uint BestRings, float BestSeconds);
+public readonly record struct FireIceLevelRecord(bool Completed, uint Paintings, uint Hammers, uint Junk, uint BestRings, float BestSeconds);
 
-public sealed record FireIceLevelGoals(uint Paintings, uint Hammers, uint Junk, uint Rings, float Seconds,
+public readonly record struct FireIceLevelGoals(uint Paintings, uint Hammers, uint Junk, uint Rings, float Seconds,
     bool CompletionOnly = false, string? PairedZone = null)
 {
     private const float ZERO = 0f, SECONDS_PER_MINUTE = 60f, MINUTES_PER_SECOND = 1f / SECONDS_PER_MINUTE;

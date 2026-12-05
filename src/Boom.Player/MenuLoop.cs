@@ -14,6 +14,7 @@ internal sealed unsafe class MenuLoop : IDisposable
     private const string MUSIC = ".music.title", EVENT = ".event";
     private readonly PlayWindow _window;
     private readonly MenuScene _scene;
+    private readonly MenuGamepads _pads;
     private readonly LocalBundleReader _bundle;
     private readonly float[] _widths;
     private readonly Stopwatch _movieClock = Stopwatch.StartNew(), _clock = Stopwatch.StartNew();
@@ -22,10 +23,11 @@ internal sealed unsafe class MenuLoop : IDisposable
 
     public TrilogyMenu Menu { get; private set; }
 
-    public MenuLoop(PlayWindow window, MenuScene scene, LocalBundleReader bundle, TrilogyMenu menu)
+    public MenuLoop(PlayWindow window, MenuScene scene, MenuGamepads pads, LocalBundleReader bundle, TrilogyMenu menu)
     {
         _window = window;
         _scene = scene;
+        _pads = pads;
         _bundle = bundle;
         Menu = menu;
         _widths = Enumerable.Range(FIRST, TrilogyMenu.GAMES).Select(_Target).ToArray();
@@ -43,25 +45,34 @@ internal sealed unsafe class MenuLoop : IDisposable
         }
 
         _music?.Finished();
-        SDL_Event evt;
-        if (!SDL_WaitEventTimeout(&evt, _scene.Wait(Menu, _widths, _movieClock.Elapsed, moving ? MOVING_MS : IDLE_MS)))
-            return false;
-
-        if ((SDL_EventType)evt.type is SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+        SDL_Event evt = default;
+        var received = SDL_WaitEventTimeout(&evt, _scene.Wait(Menu, _widths, _movieClock.Elapsed, moving ? MOVING_MS : IDLE_MS));
+        if (received && (SDL_EventType)evt.type is SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
             _redraw = true;
-        return BundledTrilogyMenu.Input(evt, _window) is {} input && _Apply(input);
+        var input = (received ? _pads.Read(evt) ?? BundledTrilogyMenu.Input(evt, _window) : null) ?? _pads.Repeat();
+        _SyncControls();
+        return input is {} value && _Apply(value);
     }
 
     public void Dispose() => _music?.Dispose();
 
+    private void _SyncControls()
+    {
+        if (_scene.Controls == _pads.Controls)
+            return;
+
+        _scene.Controls = _pads.Controls;
+        _redraw = true;
+    }
+
     private bool _Apply(MenuInput input)
     {
         var previous = Menu;
-        Menu = Menu.Apply(input, _scene.Available(Menu.Game));
+        Menu = _scene.Apply(Menu, input);
         if (Menu.Page is MenuPage.Closed or MenuPage.Play)
             return true;
 
-        _redraw = _redraw || Menu != previous;
+        _redraw = true;
         if (Menu.Game != previous.Game)
             _SetMusic();
         return false;

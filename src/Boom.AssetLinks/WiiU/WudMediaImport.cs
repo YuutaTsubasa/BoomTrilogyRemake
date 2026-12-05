@@ -44,7 +44,7 @@ internal static class WudMediaImport
         }
 
         var sheet = new AcbCueSheet(source);
-        var wave = sheet.Waves(selector).FirstOrDefault() ?? throw new InvalidDataException($"No audio for cue {selector}.");
+        var wave = sheet.Waves(selector).Select(item => (AcbWave?)item).FirstOrDefault() ?? throw new InvalidDataException($"No audio for cue {selector}.");
         var bank = wave.Streamed ? _Read(reader, Path.ChangeExtension(link.Source, AWB)) : sheet.EmbeddedBank;
         var clip = HcaMusic.Decode(_Track(bank, wave.Id));
         ImportedAsset.Write(directory, link, output => PcmWaveWriter.Write(output, clip.SampleRate, clip.Channels, clip.Samples, clip.Loop),
@@ -63,7 +63,7 @@ internal static class WudMediaImport
 
     private static ReadOnlyMemory<byte> _Read(WudFileReader reader, string path)
     {
-        var file = reader.Table.Files.FirstOrDefault(item => item.Path == path)
+        var file = reader.Table.Files.Where(item => item.Path == path).Select(item => (WudFile?)item).FirstOrDefault()
             ?? throw new FileNotFoundException($"Missing game archive {path}.", path);
         if (file.Length > Array.MaxLength)
             throw new InvalidDataException("Game archive exceeds the maximum .NET array length.");

@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 
 namespace Boom.Remake.Assets;
 
-public sealed record AcbWave(int Id, bool Streamed);
+public readonly record struct AcbWave(int Id, bool Streamed);
 
 public sealed class AcbCueSheet
 {
@@ -63,32 +63,43 @@ public sealed class AcbCueSheet
                     result.Add(new(wave.Number(index, ID), wave.Number(index, STREAMED) != START));
                     break;
                 case SYNTH:
-                    var refs = _Table(SYNTHS).Blob(index, ITEMS);
-                    if (refs.Length % REFERENCE != START)
-                        throw new InvalidDataException("Truncated CRI synth reference.");
-
-                    Enumerable.Range(START, refs.Length / REFERENCE).ToList().ForEach(i => Visit(_Short(refs, i * REFERENCE), _Short(refs, i * REFERENCE + WORD)));
+                    _Synth(index, Visit);
                     break;
                 case SEQUENCE:
-                    var sequence = _Table(SEQUENCES);
-                    var tracks = sequence.Blob(index, TRACK_INDEX);
-                    var count = sequence.Number(index, TRACK_COUNT);
-                    if (count < START || count > tracks.Length / WORD)
-                        throw new InvalidDataException("Truncated CRI track reference.");
-
-                    Enumerable.Range(START, count).ToList().ForEach(i =>
-                    {
-                        var evt = _Table(TRACKS).Number(_Short(tracks, i * WORD), EVENT);
-                        if (evt != ushort.MaxValue)
-                            _Commands(_Table(EVENTS).Blob(evt, COMMANDS), Visit);
-                    });
+                    _Sequence(index, Visit);
                     break;
                 default:
                     throw new InvalidDataException($"Unsupported CRI cue reference {type}.");
             }
+
             active.Remove((type, index));
             visited.Add((type, index));
         }
+    }
+
+    private void _Synth(int index, Action<int, int> visit)
+    {
+        var refs = _Table(SYNTHS).Blob(index, ITEMS);
+        if (refs.Length % REFERENCE != START)
+            throw new InvalidDataException("Truncated CRI synth reference.");
+
+        Enumerable.Range(START, refs.Length / REFERENCE).ToList().ForEach(i => visit(_Short(refs, i * REFERENCE), _Short(refs, i * REFERENCE + WORD)));
+    }
+
+    private void _Sequence(int index, Action<int, int> visit)
+    {
+        var sequence = _Table(SEQUENCES);
+        var tracks = sequence.Blob(index, TRACK_INDEX);
+        var count = sequence.Number(index, TRACK_COUNT);
+        if (count < START || count > tracks.Length / WORD)
+            throw new InvalidDataException("Truncated CRI track reference.");
+
+        Enumerable.Range(START, count).ToList().ForEach(i =>
+        {
+            var evt = _Table(TRACKS).Number(_Short(tracks, i * WORD), EVENT);
+            if (evt != ushort.MaxValue)
+                _Commands(_Table(EVENTS).Blob(evt, COMMANDS), visit);
+        });
     }
 
     private static void _Commands(ReadOnlyMemory<byte> bytes, Action<int, int> visit)
@@ -112,6 +123,7 @@ public sealed class AcbCueSheet
 
                 visit(_Short(bytes, offset), _Short(bytes, offset + WORD));
             }
+
             offset += size;
             return true;
         });

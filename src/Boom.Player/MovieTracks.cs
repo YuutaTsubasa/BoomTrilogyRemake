@@ -45,6 +45,28 @@ internal sealed class MovieTracks(Stream input)
     private Box _Child(Box parent, byte[] type) =>
         _Find(parent, type) ?? throw new InvalidDataException("Missing movie box.");
 
+    private (ulong Size, int Header) _Size(Box parent, long position, Span<byte> data)
+    {
+        ulong size = BinaryPrimitives.ReadUInt32BigEndian(data);
+        var header = HEADER;
+        if (size == SIZE_MARKER)
+        {
+            if (parent.End - position < EXTENDED)
+                throw new InvalidDataException("Truncated extended title movie box.");
+
+            input.ReadExactly(data);
+            size = BinaryPrimitives.ReadUInt64BigEndian(data);
+            header = EXTENDED;
+        }
+        else if (size == EMPTY)
+            size = (ulong)(parent.End - position);
+
+        if (size < (ulong)header || size > (ulong)(parent.End - position))
+            throw new InvalidDataException("Invalid title movie box size.");
+
+        return (size, header);
+    }
+
     private Box? _Find(Box parent, byte[] type, Func<Box, bool>? accept = null)
     {
         var position = parent.Start;
@@ -61,23 +83,7 @@ internal sealed class MovieTracks(Stream input)
             Span<byte> data = stackalloc byte[HEADER];
             input.ReadExactly(data);
             var matches = data[TYPE..].SequenceEqual(type);
-            ulong size = BinaryPrimitives.ReadUInt32BigEndian(data);
-            var header = HEADER;
-            if (size == SIZE_MARKER)
-            {
-                if (parent.End - position < EXTENDED)
-                    throw new InvalidDataException("Truncated extended title movie box.");
-
-                input.ReadExactly(data);
-                size = BinaryPrimitives.ReadUInt64BigEndian(data);
-                header = EXTENDED;
-            }
-            else if (size == EMPTY)
-                size = (ulong)(parent.End - position);
-
-            if (size < (ulong)header || size > (ulong)(parent.End - position))
-                throw new InvalidDataException("Invalid title movie box size.");
-
+            var (size, header) = _Size(parent, position, data);
             var child = new Box(position + header, position + (long)size);
             position = child.End;
             if (!matches || accept != null && !accept(child))
