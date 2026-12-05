@@ -112,3 +112,5 @@ Boom.Replay run-arena arrived-story.json ending.json battle.json terrain.json in
 Knuckles 會攀牆：地形三角形的 `Climbable` 標記來自原版材質的 SurfaceType `mat_brb_climbable`。Knuckles 朝牆推（偏離牆的法線不超過 60°），從腳上 0.75 m 往前 0.6 m 的射線打到可攀爬牆面就抓住，`player.Climbing` 記著抓的點與牆面法線。攀爬時前後推是上下（2.59 m/s）、左右推是橫移（3.0 m/s），速度取自原版攀爬動畫的根位移；往上爬到牆頂會翻上去，往下爬碰到地面就放開，跳躍則離開牆面。
 
 `LevelRoam(stage, savepoint)` 讓角色在任一關卡的 `LevelStage` 裡自由移動：從該存檔點出發，掉坑回到抵達點，走進出口範圍時 `Step` 回傳那個 `LevelExit`（目標關卡、存檔點號碼、過場影片），之後不再移動，由呼叫端載入下一關。
+
+`WorldTravel(load, level, savepoint)` 串起關卡：目前關卡的 `LevelRoam` 走到出口時，記下出口、要播的影片，並用 `load` 載入目標關卡、站在出口指定的存檔點。影片播完前（`FinishMovie`）不前進。
