@@ -67,9 +67,10 @@ public static class CryChaseCameraImporter
 
         return aims.Length + tethers.Length + centers.Length + shots.Length + releases.Length == NONE ? null
             : new((string?)entity.Attribute(NAME) ?? throw new InvalidDataException("Unnamed camera trigger."), trigger,
-                aims is [var aim] ? aim : null, tethers is [var tether] ? tether : null, centers is [var center] ? center : null,
-                shots is [var shot] ? shot : null, releases is [var release] ? release : null);
+                _Only(aims), _Only(tethers), _Only(centers), _Only(shots), releases is [var release] ? release : null);
     }
+
+    private static T? _Only<T>(T[] values) where T : struct => values is [var value] ? value : null;
 
     private static float[] _Numbers(CryFlowEdge[] edges, string kind, string input) =>
         edges.Where(edge => CryFlowGraph.Kind(edge.To) == kind && edge.In == ENABLE).Select(edge => _Number(edge.To, input)).ToArray();

@@ -26,6 +26,10 @@ jobs:
       - run: |
           dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
           cmp assets/original/ui/library.json artifacts/library.json
+      - name: Syntax-check macOS publish script
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash -n tools/publish-macos.sh
       - name: Check SDL Vulkan window handoffs on a virtual display
         if: runner.os == 'Linux'
         shell: bash
