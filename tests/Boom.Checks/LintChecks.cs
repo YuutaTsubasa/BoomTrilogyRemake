@@ -19,12 +19,13 @@ public sealed class LintChecks
     public void CompilerReportsExpectedRule(string name, string? rule)
     {
         const int REJECTED = 1;
+        const char RULES = ' ';
         var result = BUILD.Value;
         result.ExpectExit(REJECTED);
         var actual = Regex.Matches(result.Output, DIAGNOSTIC)
             .Where(match => match.Groups[FILE].Value == name)
             .Select(match => match.Groups[RULE].Value).Distinct().ToArray();
-        string[] expected = rule is null ? [] : [rule];
+        var expected = rule?.Split(RULES) ?? [];
         CollectionAssert.AreEquivalent(expected, actual, result.Output);
     }
 

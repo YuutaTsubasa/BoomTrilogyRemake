@@ -31,8 +31,10 @@ public sealed class BlockSpacingAnalyzer : DiagnosticAnalyzer
         };
         var next = close.GetNextToken();
         if (close.IsMissing || next.Kind() is SyntaxKind.None or SyntaxKind.ElseKeyword or SyntaxKind.CatchKeyword or SyntaxKind.FinallyKeyword
-                or SyntaxKind.WhileKeyword or SyntaxKind.CloseParenToken or SyntaxKind.CommaToken or SyntaxKind.SemicolonToken
-                or SyntaxKind.CloseBraceToken)
+                or SyntaxKind.CloseParenToken or SyntaxKind.CommaToken or SyntaxKind.SemicolonToken or SyntaxKind.CloseBraceToken)
+            return;
+
+        if (next.Parent is DoStatementSyntax loop && loop.WhileKeyword == next)
             return;
 
         if (next.Parent?.FirstAncestorOrSelf<StatementSyntax>() is not { } statement || statement.SpanStart != next.SpanStart
