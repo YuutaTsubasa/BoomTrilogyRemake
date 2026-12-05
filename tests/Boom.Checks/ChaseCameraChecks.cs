@@ -8,17 +8,16 @@ namespace Boom.Checks;
 public sealed class ChaseCameraChecks
 {
     private const string CUE = "cue";
-    private const float START_PITCH = 5f, START_TETHER = 4f, CUE_PITCH = 0f, CUE_TETHER = 11f, BLEND = .2f, WORLD_YAW = 160f;
-    private const float TOLERANCE = .001f, LOOSE = .05f, HALF_TURN = 180f, LEVEL = 0f, INSIDE = 10f, BOX = 2f;
-    private const int BLEND_TICKS = 12, MEASURED_TICKS = 40, FIRST = 1;
+    private const float START_PITCH = 5f, START_TETHER = 4f, CUE_PITCH = 0f, CUE_TETHER = 11f, BLEND = .2f, WORLD_YAW = 160f, FULL = 1f;
+    private const float TOLERANCE = .001f, HALF_TURN = 180f, LEVEL = 0f, INSIDE = 10f, BOX = 2f, QUARTER_TURN = 90f;
+    private const float SETTLED = .01f, SECONDS = 1.5f;
+    private const int FIRST = 1;
     private static readonly RoadCameraAim START = new(LEVEL, START_PITCH, FULL, false, false, true, BLEND);
-    private const float FULL = 1f;
 
     [TestMethod]
     public void TheCameraSitsTetherBehindAtPitchPlusTheAddedPitchAndLooksDownByPitch()
     {
-        var camera = ChaseCamera.Start(_Plan(), Vector3.UnitY);
-        var view = camera.View(Vector3.Zero);
+        var view = ChaseCamera.Start(_Plan(), Vector3.UnitY).View(Vector3.Zero);
         var raise = (START_PITCH + ChaseCamera.ADDED_PITCH_DEGREES) * MathF.PI / HALF_TURN;
 
         var anchor = Vector3.UnitZ * ChaseCamera.TARGET_LIFT;
@@ -31,39 +30,49 @@ public sealed class ChaseCameraChecks
     }
 
     [TestMethod]
-    public void ACueEasesThePitchOverItsTransitionAndPullsTheTetherAtTheTopSpeed()
+    public void ACueSpeedsThePitchAndTetherUpToTheirTopSpeedsThenSettles()
     {
-        var camera = ChaseCamera.Start(_Plan(), Vector3.UnitY);
-        var entered = camera.Step(Vector3.Zero, new(INSIDE, LEVEL, LEVEL), Vector3.UnitY);
-        var halfway = _Run(entered, BLEND_TICKS / (int)(FULL + FULL) - FIRST);
-        var blended = _Run(entered, BLEND_TICKS - FIRST);
-        var settled = _Run(entered, MEASURED_TICKS);
+        var step = FULL / RoadChase.HERTZ;
+        var entered = ChaseCamera.Start(_Plan(), Vector3.UnitY).Step(Vector3.Zero, new(INSIDE, LEVEL, LEVEL), Vector3.UnitY);
+        var path = Enumerable.Range(FIRST, (int)(SECONDS * RoadChase.HERTZ)).Select(ticks => _Run(entered, ticks)).ToArray();
 
-        Assert.AreEqual((START_PITCH + CUE_PITCH) / (FULL + FULL), halfway.Pitch, LOOSE);
-        Assert.AreEqual(CUE_PITCH, blended.Pitch, TOLERANCE);
-        Assert.AreEqual(CUE_TETHER, settled.Tether, LOOSE);
-        Assert.IsLessThanOrEqualTo(ChaseCamera.TETHER_TOP_SPEED + TOLERANCE, Enumerable.Range(FIRST, MEASURED_TICKS)
-            .Select(ticks => _Run(entered, ticks).TetherSpeed).Max());
+        Assert.AreEqual(-ChaseCamera.PITCH_EASE.Push * step, entered.Pitch.Speed, TOLERANCE);
+        Assert.AreEqual(ChaseCamera.TETHER_EASE.Push * step, entered.Tether.Speed, TOLERANCE);
+        Assert.IsLessThanOrEqualTo(ChaseCamera.PITCH_EASE.TopSpeed + TOLERANCE, path.Max(camera => MathF.Abs(camera.Pitch.Speed)));
+        Assert.AreEqual(ChaseCamera.TETHER_EASE.TopSpeed, path.Max(camera => camera.Tether.Speed), TOLERANCE);
+        Assert.AreEqual(CUE_PITCH, path[^FIRST].Pitch.Value, SETTLED);
+        Assert.AreEqual(CUE_TETHER, path[^FIRST].Tether.Value, SETTLED);
     }
 
     [TestMethod]
     public void ARoadAngleTurnsWithTheRoadButAWorldAngleDoesNot()
     {
-        var camera = ChaseCamera.Start(_Plan(), Vector3.UnitY);
-        var turned = camera.Step(Vector3.Zero, Vector3.Zero, Vector3.UnitX);
+        var turned = ChaseCamera.Start(_Plan(), Vector3.UnitY).Step(Vector3.Zero, Vector3.Zero, Vector3.UnitX);
         var world = ChaseCamera.Start(_Plan() with { StartAim = START with { WorldAngle = true, AngleDegrees = WORLD_YAW } }, Vector3.UnitY)
             .Step(Vector3.Zero, Vector3.Zero, Vector3.UnitX);
 
-        Assert.AreEqual(-HALF_TURN / (FULL + FULL), turned.Yaw, TOLERANCE);
+        Assert.AreEqual(-QUARTER_TURN, turned.Yaw, TOLERANCE);
         Assert.AreEqual(WORLD_YAW, world.Yaw, TOLERANCE);
     }
 
-    private static ChaseCamera _Run(ChaseCamera camera, int ticks) =>
-        Enumerable.Range(FIRST, ticks).Aggregate(camera, (current, _) => current.Step(Vector3.Zero, Vector3.Zero, Vector3.UnitY));
-
-    private static ChaseCameraPlan _Plan()
+    [TestMethod]
+    public void SwitchingToAWorldAngleKeepsTheViewAndTurnsTheShortWay()
     {
-        var box = new ChaseTrigger(new(INSIDE, LEVEL, LEVEL), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, new(-BOX), new(BOX));
-        return new(START, START_TETHER, [new(CUE, box, START with { PitchDegrees = CUE_PITCH }, CUE_TETHER)]);
+        var plan = _Plan() with { Cues = [new(CUE, _Box(), START with { WorldAngle = true, AngleDegrees = -WORLD_YAW })] };
+        var entered = ChaseCamera.Start(plan, Vector3.UnitY).Step(Vector3.Zero, new(INSIDE, LEVEL, LEVEL), -Vector3.UnitY);
+
+        Assert.AreEqual(HALF_TURN, MathF.Abs(entered.Yaw), FULL);
+        Assert.IsGreaterThan(LEVEL, entered.Angle.Speed);
+        var settled = _Run(entered, (int)(SECONDS * RoadChase.HERTZ)).Yaw * MathF.PI / HALF_TURN;
+        var goal = -WORLD_YAW * MathF.PI / HALF_TURN;
+        Assert.AreEqual(MathF.Cos(goal), MathF.Cos(settled), SETTLED);
+        Assert.AreEqual(MathF.Sin(goal), MathF.Sin(settled), SETTLED);
     }
+
+    private static ChaseCamera _Run(ChaseCamera camera, int ticks) =>
+        Enumerable.Range(FIRST, ticks).Aggregate(camera, (current, _) => current.Step(Vector3.Zero, Vector3.Zero, null));
+
+    private static ChaseTrigger _Box() => new(new(INSIDE, LEVEL, LEVEL), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, new(-BOX), new(BOX));
+
+    private static ChaseCameraPlan _Plan() => new(START, START_TETHER, [new(CUE, _Box(), START with { PitchDegrees = CUE_PITCH }, CUE_TETHER)]);
 }

@@ -4,72 +4,58 @@ namespace Boom.Remake.Engine.Lyric;
 
 public readonly record struct ChaseCameraView(Vector3 Eye, Vector3 Forward, float FieldOfView);
 
-public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim From, RoadCameraAim To, float Blend, float FromYaw,
-    float Tether, float TetherGoal, float TetherSpeed, float RoadYaw)
+public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim Aim, CameraFollow Angle, CameraFollow Pitch, CameraFollow Tether,
+    float TetherGoal, float RoadYaw)
 {
-    public const float ADDED_PITCH_DEGREES = 20f, TARGET_LIFT = .25f, TETHER_TOP_SPEED = 20f, TETHER_ACCELERATION = 68f, TETHER_GAIN = 20f;
-    public const float FIELD_OF_VIEW_DEGREES = 70f;
-    private const float STEP = 1f / RoadChase.HERTZ, DONE = 1f, HALF_TURN = 180f, FULL_TURN = 360f, SMOOTH_A = 3f, SMOOTH_B = 2f;
-    private const float STOPPED = 0f, LEVEL = 0f;
+    public const float ADDED_PITCH_DEGREES = 20f, TARGET_LIFT = .25f, FIELD_OF_VIEW_DEGREES = 70f;
+    private const float PITCH_PUSH = 135f, PITCH_DRAG = 1.57f, PITCH_TOP = 23.62f, PITCH_GAIN = 16.83f;
+    private const float ANGLE_PUSH = 720f, ANGLE_DRAG = .785f, ANGLE_TOP = 90f, ANGLE_GAIN = 31.3f;
+    private const float TETHER_PUSH = 20f, TETHER_DRAG = .796f, TETHER_TOP = 10.5f, TETHER_GAIN = 16.83f;
+    private const float STEP = 1f / RoadChase.HERTZ, HALF_TURN = 180f, FULL_TURN = 360f, STOPPED = 0f, LEVEL = 0f;
 
-    public RoadCameraAim Aim => To;
-    public float Yaw => _Turn(FromYaw, _Yaw(To, RoadYaw), _Smooth(Blend));
-    public float Pitch => float.Lerp(From.PitchDegrees, To.PitchDegrees, _Smooth(Blend));
+    public static readonly CameraEase PITCH_EASE = new(PITCH_PUSH, PITCH_DRAG, PITCH_TOP, PITCH_GAIN);
+    public static readonly CameraEase ANGLE_EASE = new(ANGLE_PUSH, ANGLE_DRAG, ANGLE_TOP, ANGLE_GAIN);
+    public static readonly CameraEase TETHER_EASE = new(TETHER_PUSH, TETHER_DRAG, TETHER_TOP, TETHER_GAIN);
 
-    public static ChaseCamera Start(ChaseCameraPlan plan, Vector3 roadForward)
-    {
-        var road = _Heading(roadForward, LEVEL);
-        return new(plan, plan.StartAim, plan.StartAim, DONE, _Yaw(plan.StartAim, road), plan.StartTether, plan.StartTether, STOPPED, road);
-    }
+    public float Yaw => Aim.WorldAngle ? Angle.Value : RoadYaw + Angle.Value;
+
+    public static ChaseCamera Start(ChaseCameraPlan plan, Vector3 roadForward) => new(plan, plan.StartAim,
+        new(plan.StartAim.AngleDegrees, STOPPED), new(plan.StartAim.PitchDegrees, STOPPED), new(plan.StartTether, STOPPED),
+        plan.StartTether, _Heading(roadForward, LEVEL));
 
     public ChaseCamera Step(Vector3 before, Vector3 after, Vector3? roadForward)
     {
         var road = roadForward is {} forward ? _Heading(forward, RoadYaw) : RoadYaw;
         var cued = Plan.Cues.Where(cue => cue.Entered(before, after)).Aggregate(this with { RoadYaw = road }, (camera, cue) => camera._Apply(cue));
-        var blend = cued.To.TransitionSeconds > STOPPED ? MathF.Min(DONE, cued.Blend + STEP / cued.To.TransitionSeconds) : DONE;
-        return cued._Pull() with { Blend = blend };
+        return cued with
+        {
+            Angle = ANGLE_EASE.Toward(cued.Angle, cued.Angle.Value + _Wrap(cued.Aim.AngleDegrees - cued.Angle.Value), STEP),
+            Pitch = PITCH_EASE.Toward(cued.Pitch, cued.Aim.PitchDegrees, STEP),
+            Tether = TETHER_EASE.Toward(cued.Tether, cued.TetherGoal, STEP),
+        };
     }
 
     public ChaseCameraView View(Vector3 feet)
     {
         var yaw = Yaw * MathF.PI / HALF_TURN;
-        var look = Pitch * MathF.PI / HALF_TURN;
-        var raise = (Pitch + ADDED_PITCH_DEGREES) * MathF.PI / HALF_TURN;
+        var look = Pitch.Value * MathF.PI / HALF_TURN;
+        var raise = (Pitch.Value + ADDED_PITCH_DEGREES) * MathF.PI / HALF_TURN;
         var ahead = new Vector3(-MathF.Sin(yaw), MathF.Cos(yaw), LEVEL);
         var anchor = feet + Vector3.UnitZ * TARGET_LIFT;
-        var eye = anchor + (Vector3.UnitZ * MathF.Sin(raise) - ahead * MathF.Cos(raise)) * Tether;
+        var eye = anchor + (Vector3.UnitZ * MathF.Sin(raise) - ahead * MathF.Cos(raise)) * Tether.Value;
         return new(eye, ahead * MathF.Cos(look) - Vector3.UnitZ * MathF.Sin(look), FIELD_OF_VIEW_DEGREES * MathF.PI / HALF_TURN);
     }
 
     private ChaseCamera _Apply(ChaseCameraCue cue)
     {
         var aimed = cue.Aim is {} aim
-            ? this with { From = _Current(), FromYaw = Yaw, To = aim, Blend = STOPPED }
+            ? this with { Aim = aim, Angle = aim.WorldAngle == Aim.WorldAngle ? Angle : Angle with { Value = aim.WorldAngle ? Yaw : _Wrap(Yaw - RoadYaw) } }
             : this;
         return cue.Tether is {} tether ? aimed with { TetherGoal = tether } : aimed;
     }
 
-    private RoadCameraAim _Current() => To with { PitchDegrees = Pitch };
-
-    private ChaseCamera _Pull()
-    {
-        var left = TetherGoal - Tether;
-        var wanted = MathF.Min(TETHER_TOP_SPEED, TETHER_GAIN * MathF.Abs(left));
-        var speed = wanted > TetherSpeed ? MathF.Min(wanted, TetherSpeed + TETHER_ACCELERATION * STEP) : wanted;
-        var moved = MathF.Min(MathF.Abs(left), speed * STEP);
-        return this with { Tether = Tether + MathF.CopySign(moved, left), TetherSpeed = speed };
-    }
-
-    private static float _Yaw(RoadCameraAim aim, float road) => aim.WorldAngle ? aim.AngleDegrees : road + aim.AngleDegrees;
-
     private static float _Heading(Vector3 forward, float fallback) =>
         forward.X == LEVEL && forward.Y == LEVEL ? fallback : MathF.Atan2(-forward.X, forward.Y) * HALF_TURN / MathF.PI;
 
-    private static float _Turn(float from, float to, float amount)
-    {
-        var delta = ((to - from) % FULL_TURN + FULL_TURN + HALF_TURN) % FULL_TURN - HALF_TURN;
-        return from + delta * amount;
-    }
-
-    private static float _Smooth(float amount) => amount * amount * (SMOOTH_A - SMOOTH_B * amount);
+    private static float _Wrap(float degrees) => ((degrees % FULL_TURN) + FULL_TURN + HALF_TURN) % FULL_TURN - HALF_TURN;
 }
