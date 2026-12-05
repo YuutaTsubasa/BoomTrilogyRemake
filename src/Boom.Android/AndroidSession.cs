@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
@@ -6,6 +7,7 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Android;
 
+[SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP006", Justification = "Run owns the bundle: its finally disposes it, and a session is used for one Run only.")]
 internal sealed unsafe class AndroidSession(string bundlePath, Action requestImport, Action<string> notify)
 {
     internal const string TITLE = "Boom Trilogy", READY_MESSAGE = "Local asset bundle ready.";

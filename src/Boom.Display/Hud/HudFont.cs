@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json;
 using SDL;
@@ -83,6 +84,7 @@ public sealed unsafe class HudFont
         }).Quads.ToArray();
     }
 
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP004", Justification = "StringRuneEnumerator holds no resource: its Dispose does nothing.")]
     private int[] _Glyphs(string text) => text.EnumerateRunes().Select(rune =>
     {
         var index = rune.IsBmp ? _metrics.Letters.IndexOf((char)rune.Value) : MISSING;

@@ -93,6 +93,7 @@ public sealed class FevMusicChecks
             records = [.. records, .. second, .. Name(MUSIC)];
             strings = [.. Int(TWO), .. Int(ZERO), .. Int(Text(EVENT).Length + ONE), .. Text(EVENT), END, .. Text(OTHER), END];
         }
+
         byte[] legacy = [
             .. new byte[PAIR], .. Name(EVENT), .. Int(ONE), .. Int(ONE), .. new byte[BANK_SETTINGS], .. Name(bank),
             .. Name(MASTER), .. new byte[CATEGORY_SETTINGS], .. Int(ONE), .. Name(MUSIC), .. new byte[CATEGORY_SETTINGS], .. Int(ZERO),

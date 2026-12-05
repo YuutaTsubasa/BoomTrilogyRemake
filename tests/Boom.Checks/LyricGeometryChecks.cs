@@ -137,6 +137,7 @@ public sealed partial class LyricGeometryChecks
             data.Write((ushort)SECOND);
             data.Write((ushort)THIRD);
         }
+
         populate?.Invoke(bytes);
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);

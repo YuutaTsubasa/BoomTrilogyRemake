@@ -55,6 +55,7 @@ public sealed class HandheldStringTable
                 value = _Decode(bytes.Span[text..], position);
                 decoded.Add(position, value);
             }
+
             return entries.TryAdd(hash, value);
         }
     }

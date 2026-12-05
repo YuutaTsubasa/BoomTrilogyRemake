@@ -42,6 +42,7 @@ public sealed class ArenaBattle(ArenaBattlePlan plan)
             else
                 _clearedAt = tick;
         }
+
         if (_clearedAt is int clear && tick - clear == plan.MovieDelay)
             Movie = plan.Movie;
         return new(spawned, Movie);

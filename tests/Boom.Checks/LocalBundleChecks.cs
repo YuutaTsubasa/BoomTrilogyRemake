@@ -55,7 +55,7 @@ public sealed class LocalBundleChecks
         var read = CheckProcess.Dotnet(_directory.FullName, APP, READ, Output, ID);
         read.ExpectExit(OK);
         Assert.AreEqual(CONTENT, read.Output);
-        Assert.ThrowsExactly<InvalidDataException>(() => new ShareBundleReader(Output));
+        Assert.ThrowsExactly<InvalidDataException>(() => new ShareBundleReader(Output).Dispose());
     }
 
     [TestMethod]
@@ -105,6 +105,7 @@ public sealed class LocalBundleChecks
             using var replacement = archive.CreateEntry(INDEX).Open();
             JsonSerializer.Serialize(replacement, catalog);
         }
+
         using var reader = new LocalBundleReader(Output);
         Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(reader.Verify).Message);
         Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(() => reader.Read(ID)).Message);
@@ -140,10 +141,12 @@ public sealed class LocalBundleChecks
                 case NULL_ITEM: items.Clear(); items.Add((JsonNode?)null); break;
                 case MISSING_LENGTH: item.AsObject().Remove(LENGTH); break;
             }
+
             index.Delete();
             using var replacement = archive.CreateEntry(INDEX).Open();
             JsonSerializer.Serialize(replacement, catalog);
         }
+
         var failed = CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output);
         failed.ExpectExit(FAILURE);
         Assert.Contains(diagnostic, failed.Error);
@@ -185,6 +188,7 @@ public sealed class LocalBundleChecks
             using var replacement = archive.CreateEntry(INDEX).Open();
             JsonSerializer.Serialize(replacement, catalog);
         }
+
         var corrupt = CheckProcess.Dotnet(_directory.FullName, APP, VERIFY, Output);
         corrupt.ExpectExit(FAILURE);
         Assert.Contains(ASSET_ID, corrupt.Error);

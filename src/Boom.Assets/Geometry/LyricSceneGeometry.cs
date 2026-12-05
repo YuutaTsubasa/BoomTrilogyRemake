@@ -34,12 +34,12 @@ public static class LyricSceneGeometry
         if (!string.Equals(scene.GetProperty(NAME).GetString(), level, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("GLB scene does not match " + level);
 
-        var materials = root.GetProperty(MATERIALS).EnumerateArray().ToArray();
+        var materials = root.GetProperty(MATERIALS).Items();
         var images = new LyricDiffuseImages(data);
         var vectors = new Dictionary<int, Vector3[]>();
         var coords = new Dictionary<int, Vector2[]>();
-        return root.GetProperty(MESHES).EnumerateArray().ToDictionary(Name, mesh =>
-            mesh.GetProperty(PRIMITIVES).EnumerateArray().Select(part => Part(Name(mesh), part)).ToArray(), StringComparer.OrdinalIgnoreCase);
+        return root.GetProperty(MESHES).Items().ToDictionary(Name, mesh =>
+            mesh.GetProperty(PRIMITIVES).Items().Select(part => Part(Name(mesh), part)).ToArray(), StringComparer.OrdinalIgnoreCase);
 
         static string Name(JsonElement mesh) => mesh.GetProperty(NAME).GetString() ?? throw new InvalidDataException("Unnamed level mesh.");
 

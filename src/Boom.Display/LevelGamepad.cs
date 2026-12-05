@@ -90,6 +90,7 @@ public sealed unsafe class LevelGamepad : IDisposable
                 _active = null;
                 _pressed.Clear();
             }
+
             SDL_CloseGamepad((SDL_Gamepad*)removed);
             _SelectAvailable();
         }

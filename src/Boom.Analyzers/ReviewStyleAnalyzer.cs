@@ -108,10 +108,7 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
         if (next.IsKind(SyntaxKind.None) || next.IsKind(SyntaxKind.CloseBraceToken) || next.IsKind(SyntaxKind.ElseKeyword))
             return;
 
-        var lines = context.Node.SyntaxTree.GetText(context.CancellationToken).Lines;
-        var start = lines.GetLineFromPosition(last.Span.End).LineNumber + ONE_LINE;
-        var end = lines.GetLineFromPosition(next.SpanStart).LineNumber;
-        if (!Enumerable.Range(start, Math.Max(NO_LINES, end - start)).Any(i => string.IsNullOrWhiteSpace(lines[i].ToString())))
+        if (!LineSpacing.HasBlankLine(last, next, context.CancellationToken))
             context.ReportDiagnostic(Diagnostic.Create(MORE_ROOM, last.GetLocation()));
     }
 }
