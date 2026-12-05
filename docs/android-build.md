@@ -22,3 +22,7 @@ The build produces a debug-signed APK under `src/Boom.Android/bin/Release/net11.
 - Never bundle game images, keys, or `.boomassets` files into the APK.
 - `android:allowBackup="false"` prevents Android Auto Backup from uploading imported local assets to cloud storage.
 - Release signing keystores stay on the local build machine and are never committed to Git or CI.
+
+## Importing a local bundle on Android
+
+On launch without a local bundle, tap the screen or press South (`A`) on a gamepad to open Android's Storage Access Framework document picker (`ACTION_OPEN_DOCUMENT`) and select a `.boomassets` bundle. Pressing Back (`Select`) lets you re-import a newer bundle at any time. The selected file is streamed into app-private storage, verified with `LocalBundleReader.Verify()`, and atomically moved into place only after all SHA-256 and catalog checks pass.
