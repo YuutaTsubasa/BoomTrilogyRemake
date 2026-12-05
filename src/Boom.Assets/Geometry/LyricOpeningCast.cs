@@ -3,8 +3,9 @@ namespace Boom.Remake.Assets;
 public sealed class LyricOpeningCast(Func<string, byte[]> read)
 {
     private const int EMPTY = 0;
-    private const string SONIC = "Sonic", SWORDSMAN = "BrbCommando|Swordsman", ENEMY_NAME = "commando_swordsman";
-    private const string SONIC_ID = "rol.model.sonic", SWORDSMAN_ID = "rol.model.commando-swordsman";
+    private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", AMY = "Amy", SWORDSMAN = "BrbCommando|Swordsman", ENEMY_NAME = "commando_swordsman";
+    private const string SONIC_ID = "rol.model.sonic", TAILS_ID = "rol.model.tails", KNUCKLES_ID = "rol.model.knuckles", AMY_ID = "rol.model.amy";
+    private const string SWORDSMAN_ID = "rol.model.commando-swordsman";
     private readonly Dictionary<string, LyricHeroAsset> _actors = new(StringComparer.Ordinal);
 
     public LyricHeroAsset Find(string actor)
@@ -12,6 +13,9 @@ public sealed class LyricOpeningCast(Func<string, byte[]> read)
         var (name, id) = actor switch
         {
             SONIC => (SONIC, SONIC_ID),
+            TAILS => (TAILS, TAILS_ID),
+            KNUCKLES => (KNUCKLES, KNUCKLES_ID),
+            AMY => (AMY, AMY_ID),
             SWORDSMAN => (ENEMY_NAME, SWORDSMAN_ID),
             _ => throw new InvalidDataException($"Unknown Wii U opening actor: {actor}.")
         };

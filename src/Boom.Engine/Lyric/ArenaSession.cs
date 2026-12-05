@@ -37,9 +37,9 @@ public sealed class ArenaSession
         var moved = Player.Move(input, terrain);
         var fell = !moved.Grounded && moved.Feet.Z < Checkpoint.Z - PIT_DEPTH && !terrain.Height(moved.Feet, float.MinValue, moved.Feet.Z).HasValue;
         var stomp = (Player.Slamming || input.Slam && !Player.Grounded) && moved.Grounded;
-        var next = fell ? new ArenaPlayer(Checkpoint, Player.Heading) : moved;
+        var next = fell ? new ArenaPlayer(Checkpoint, Player.Heading) { Hero = moved.Hero } : moved;
         var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
-        Player = frame.Respawn ? new(Checkpoint, next.Heading) : next;
+        Player = frame.Respawn ? new(Checkpoint, next.Heading) { Hero = next.Hero } : next;
         return fell ? frame with { Respawn = true } : frame;
     }
 }
