@@ -29,13 +29,29 @@ Boom.AssetLinks cook-lyric-opening opening-links/rol.opening.lyrics-tomb.asset.j
 Boom.AssetLinks cook-lyric-scene opening-links/rol.scene.lyrics-tomb.asset.json $image $discKey $commonKey > opening-imported/rol.scene.lyrics-tomb.glb
 Boom.AssetLinks cook-lyric-hero opening-links/rol.model.sonic.asset.json $image $discKey $commonKey > opening-imported/rol.model.sonic.glb
 Boom.AssetLinks cook-lyric-character opening-links/rol.model.commando-swordsman.asset.json $image $discKey $commonKey > opening-imported/rol.model.commando-swordsman.glb
-Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets
+Boom.AssetLinks pack-local opening-links opening-imported opening.boomassets assets/share.json
 Boom.AssetLinks check-lyric-opening-bundle opening.boomassets
 ```
 
 最後一條指令只讀本機 bundle。它依開場劇情與生成點裡的角色名稱載入 Sonic 和劍士，再用地面與空中兩套操作跑完首戰。關卡 JSON 包含電影和音樂的觸發時機與識別字；影音檔由各自的媒體素材配方供應。
 
 `cook-lyric-scene` 把關卡的地形筆刷、室內筆刷與任務檔裡帶 `.cgf` 模型的實體寫成一個 GLB。每個節點保留原版的世界矩陣、邊界與圖層；網格附 DDS 漫反射貼圖與原版材質的裁切、透明設定。根節點另外記錄任務檔 `Environment/Lighting` 的太陽方向，以及 TimeOfDay 的太陽、天空與地面顏色乘上各自倍率後的值。找不到的模型或材質會列在標準錯誤輸出。
+
+有了執行包後，可用 Vulkan 離屏繪出某一幀確認畫面，不會開視窗：
+
+```powershell
+Boom.Player capture-lyric opening.boomassets 1500 chase.png
+```
+
+數字是從追逐開頭起算的 60 Hz 模擬步數。抵達首戰後改用首戰的鏡頭。
+
+要即時遊玩，開一個 Vulkan 視窗：
+
+```powershell
+Boom.Player play-lyric opening.boomassets
+```
+
+模擬固定 60 Hz，按鍵見 README 的「關卡操作」。追逐路上畫出還沒撿的金環，首戰畫出出場的劍士，各自依移動與否播跑步或待機動畫。Esc 或手把 Start 離開，關掉視窗也會結束。畫面左上角顯示目前的金環數，字型是選單用的 Barlow，由上面打包指令最後的 `assets/share.json` 帶進執行包。沒帶字型的執行包仍可遊玩與截圖，只是不畫金環數。目前影片直接跳過，也還沒有聲音。
 
 換關：原版在任務的流程圖裡用 `BRB:Save:LaunchLevel` 換關，參數是目標關卡名與 `SavepointNumber`。`read-lyric-exits <mission.xml>` 列出由區域觸發的換關（`entity:AreaTrigger` 的 Enter 直接接到 LaunchLevel，或中間先播一段 `PlayBinkFMV`），連同觸發它的 AreaBox。由對話或任務流程觸發的換關不在其中。`read-lyric-arrival <mission.xml> <save point>` 印出抵達位置：目標關卡裡 `i__checkpoint_num` 等於該號碼的 `brbCheckpoint`，加上它的 `vector_CheckpointOffset`。
 
