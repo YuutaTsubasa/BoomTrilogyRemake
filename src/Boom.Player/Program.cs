@@ -99,8 +99,7 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
-    const string MENU = "menu";
-    if (args is [MENU, var menuPath, .. var options] && options is [] or [_])
+    if (args is [BundledAssets.MENU, var menuPath, .. var options] && options is [] or [_])
     {
         using var library = new LocalBundleReader(menuPath);
         using var picker = new PlayWindow(CheckpointMenu.TITLE, WIDTH, HEIGHT);

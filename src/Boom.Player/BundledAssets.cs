@@ -2,8 +2,8 @@ namespace Boom.Remake.Player;
 
 public static class BundledAssets
 {
-    public const string BUNDLE_FILE = "boom.local.boomassets";
-    private const string MENU = "menu", PARENT = "..", RESOURCES = "Resources", PSN_PREFIX = "-psn_";
+    public const string BUNDLE_FILE = "boom.local.boomassets", MENU = "menu";
+    private const string PARENT = "..", RESOURCES = "Resources", PSN_PREFIX = "-psn_";
 
     public static string? FindDefault(string baseDirectory)
     {
@@ -22,8 +22,8 @@ public static class BundledAssets
     {
         var effective = args.Where(arg => !arg.StartsWith(PSN_PREFIX, StringComparison.Ordinal)).ToArray();
         if (effective.Any())
-            return args;
+            return effective;
 
-        return FindDefault(baseDirectory) is { } bundle ? [MENU, bundle] : args;
+        return FindDefault(baseDirectory) is { } bundle ? [MENU, bundle] : effective;
     }
 }

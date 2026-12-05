@@ -8,7 +8,7 @@ public sealed class BundledAssetsChecks
 {
     private const string TEMP_PREFIX = "boom-bundled-assets-", HEX = "N";
     private const string CONTENTS = "Contents", MACOS = "MacOS", RESOURCES = "Resources";
-    private const string MENU = "menu", PSN_ARG = "-psn_0_12345", EXPLICIT_CMD = "play-lyric", EXPLICIT_BUNDLE = "other.boomassets";
+    private const string PSN_ARG = "-psn_0_12345", EXPLICIT_CMD = "play-lyric", EXPLICIT_BUNDLE = "other.boomassets";
 
     [TestMethod]
     public void FindsMacOsBundleResourcesAndResolvesNoArgAndFinderPsnLaunchToMenu()
@@ -20,15 +20,17 @@ public sealed class BundledAssetsChecks
             var resources = Directory.CreateDirectory(Path.Combine(root, CONTENTS, RESOURCES)).FullName;
             Assert.IsNull(BundledAssets.FindDefault(macOs));
             CollectionAssert.AreEqual(Array.Empty<string>(), BundledAssets.DefaultMenuArgs([], macOs));
+            CollectionAssert.AreEqual(Array.Empty<string>(), BundledAssets.DefaultMenuArgs([PSN_ARG], macOs));
 
             var bundle = Path.Combine(resources, BundledAssets.BUNDLE_FILE);
             File.WriteAllBytes(bundle, []);
             Assert.AreEqual(bundle, BundledAssets.FindDefault(macOs));
-            CollectionAssert.AreEqual(new[] { MENU, bundle }, BundledAssets.DefaultMenuArgs([], macOs));
-            CollectionAssert.AreEqual(new[] { MENU, bundle }, BundledAssets.DefaultMenuArgs([PSN_ARG], macOs));
+            CollectionAssert.AreEqual(new[] { BundledAssets.MENU, bundle }, BundledAssets.DefaultMenuArgs([], macOs));
+            CollectionAssert.AreEqual(new[] { BundledAssets.MENU, bundle }, BundledAssets.DefaultMenuArgs([PSN_ARG], macOs));
 
             string[] explicitArgs = [EXPLICIT_CMD, EXPLICIT_BUNDLE];
             CollectionAssert.AreEqual(explicitArgs, BundledAssets.DefaultMenuArgs(explicitArgs, macOs));
+            CollectionAssert.AreEqual(explicitArgs, BundledAssets.DefaultMenuArgs([PSN_ARG, EXPLICIT_CMD, EXPLICIT_BUNDLE], macOs));
         }
         finally { Directory.Delete(root, recursive: true); }
     }
