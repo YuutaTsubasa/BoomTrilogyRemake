@@ -19,3 +19,5 @@ Linux CI 另外在 Xvfb 虛擬顯示器用 Mesa 軟體 Vulkan 跑視窗交接測
 鍵盤用 `new LevelKeyboard(window.Handle)`，同樣把事件交給 `Handle`，以 `Held`、`Pressed` 讀取掃描碼，每步結束呼叫 `FinishStep()`。按住時的自動重複不算新按鍵。視窗失焦會清除按住與尚未消費的按鍵，失焦期間的按鍵不會補算。
 
 同時連接多支手把時，第一支按鍵或推動搖桿超過死區的手把取得控制權，拔除後其他手把可接手。視窗失焦會清除尚未消費的按鍵，失焦期間回傳中立輸入。
+
+`Hud/HudRenderer` 在場景之後於同一張目標貼圖上疊畫 2D 四邊形（alpha 混色、不用深度），座標以像素計、左上為原點。`HudFont` 讀 `ui.font.metrics` 與 `ui.font.barlow` 字圖，依字元間距排出一行字的四邊形。`Hud/Shaders` 的著色器修改後同樣用 `glslc -O` 重新編譯並提交 `.spv`。
