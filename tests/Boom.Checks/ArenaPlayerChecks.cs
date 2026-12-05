@@ -18,8 +18,8 @@ public sealed class ArenaPlayerChecks
         public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => player;
     }
 
-    private const int FIRST = 1, NEXT = 2, NO_RINGS = 0, NONE = 0;
-    private const float FLOOR = 0f, FULL = 1f, SPEED = 10f, LOW_CEILING = 1.55f, HEAD = 1.45f, TOLERANCE = .00001f;
+    private const int FIRST = 1, NEXT = 2, NO_RINGS = 0, NONE = 0, LANDING = 240, GLIDE = 30;
+    private const float STEP = 1f / RoadChase.HERTZ, FLOOR = 0f, FULL = 1f, SPEED = 10f, LOW_CEILING = 1.55f, HEAD = 1.45f, TOLERANCE = .00001f;
     private const string MOVIE = "last film", SONIC = "Sonic", NODES = "</Nodes>", EDGES = "</Edges>";
     private const string CONTROL_NODE = """<Node Id="14" Class="BRB:CharacterSetInput"/></Nodes>""";
     private const string CONTROL_WIRING = """
@@ -106,5 +106,59 @@ public sealed class ArenaPlayerChecks
         var fell = Enumerable.Range(FIRST, PIT).Select(_ => session.Step(new(FLOOR, FLOOR, FLOOR), pit)).Any(step => step.Respawn);
         Assert.IsTrue(fell);
         Assert.AreEqual(session.Checkpoint, session.Player.Feet);
+    }
+
+    [TestMethod]
+    public void NextHeroCyclesThePartyAndKeepsTheirOwnAirMoves()
+    {
+        var idle = new ArenaInput(FLOOR, FLOOR, FLOOR);
+        var cycle = Enumerable.Range(FIRST, Enum.GetValues<LyricHero>().Length).Aggregate(new[] { new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) },
+            (seen, _) => [..seen, seen[^FIRST].Move(idle with { NextHero = true }, FIELD)]);
+        CollectionAssert.AreEqual(new[] { LyricHero.Sonic, LyricHero.Tails, LyricHero.Knuckles, LyricHero.Amy, LyricHero.Sonic },
+            cycle.Select(player => player.Hero).ToArray());
+
+        Assert.AreEqual(NEXT, _Jumps(LyricHero.Sonic));
+        Assert.AreEqual(NEXT, _Jumps(LyricHero.Knuckles));
+        Assert.AreEqual(NEXT + FIRST, _Jumps(LyricHero.Amy));
+
+        var tails = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) { Hero = LyricHero.Tails }.Move(idle with { Jump = true }, FIELD);
+        var hold = idle with { HoldJump = true };
+        var gliding = Enumerable.Range(FIRST, GLIDE).Aggregate(tails, (player, _) => player.Move(hold, FIELD));
+        Assert.IsTrue(gliding.Gliding);
+        Assert.AreEqual(ArenaPlayer.GLIDE_DESCENT, gliding.FallSpeed);
+        var held = gliding.Move(hold, FIELD);
+        Assert.AreEqual(ArenaPlayer.GLIDE_DESCENT * STEP, held.Feet.Z - gliding.Feet.Z, TOLERANCE);
+        var released = held.Move(idle, FIELD);
+        Assert.IsFalse(released.Gliding);
+        Assert.IsLessThan(ArenaPlayer.GLIDE_DESCENT, released.FallSpeed);
+        var sonic = Enumerable.Range(FIRST, GLIDE).Aggregate(new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true).Move(idle with { Jump = true }, FIELD),
+            (player, _) => player.Move(hold, FIELD));
+        Assert.IsFalse(sonic.Gliding);
+        Assert.IsLessThan(ArenaPlayer.GLIDE_DESCENT, sonic.FallSpeed);
+
+        var spent = Enumerable.Range(FIRST, GLIDE).Aggregate(held, (player, _) => player.Move(hold, FIELD));
+        var landed = Enumerable.Range(FIRST, LANDING).Aggregate(spent, (player, _) => player.Move(idle, FIELD));
+        Assert.IsTrue(landed.Grounded);
+        Assert.IsFalse(landed.Gliding);
+        Assert.IsFalse(landed.TripleJumpUsed);
+        Assert.AreEqual(LyricHero.Tails, landed.Hero);
+    }
+
+    private static ArenaPlayer _Fall(ArenaPlayer player, ArenaInput idle) =>
+        player.FallSpeed < FLOOR ? player : _Fall(player.Move(idle, FIELD), idle);
+
+    private static int _Jumps(LyricHero hero)
+    {
+        var start = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) { Hero = hero };
+        return _Airtime(start.Move(new(FLOOR, FLOOR, FLOOR, true), FIELD), FIRST);
+    }
+
+    private static int _Airtime(ArenaPlayer player, int jumps)
+    {
+        if (player.Grounded)
+            return jumps;
+
+        var next = player.Move(new(FLOOR, FLOOR, FLOOR, player.FallSpeed < FLOOR), FIELD);
+        return _Airtime(next, jumps + (!next.Grounded && next.FallSpeed > player.FallSpeed ? FIRST : NONE));
     }
 }
