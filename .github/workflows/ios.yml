@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  build-ios-unsigned:
+  build-ios-simulator:
+    name: Build and smoke-test iOS simulator (ad-hoc signed)
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +23,8 @@ jobs:
           xcodebuild -version
       - name: Install .NET iOS workload
         run: dotnet workload install ios
-      - name: Build unsigned iOS simulator app
-        run: dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64 -p:EnableCodeSigning=false
+      - name: Build ad-hoc signed iOS simulator app
+        run: dotnet build src/Boom.iOS/Boom.iOS.csproj -c Release -f net11.0-ios -r iossimulator-arm64
       - name: Verify iOS app bundle contents
         shell: bash
         run: |
@@ -42,3 +43,79 @@ jobs:
             echo "Unexpected game asset, key, or signing file inside iOS app bundle." >&2
             exit 1
           fi
+      - name: Smoke-test launch on iOS Simulator
+        timeout-minutes: 15
+        shell: bash
+        env:
+          SMOKE_SECONDS: 3
+        run: |
+          set -euo pipefail
+          app=$(find src/Boom.iOS/bin/Release/net11.0-ios/iossimulator-arm64 -maxdepth 2 -type d -name '*.app' | head -n 1)
+          bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)
+          def version_key(runtime):
+              match = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+          for runtime, devices in sorted(data.get("devices", {}).items(), key=lambda kv: version_key(kv[0]), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and "iPhone" in device.get("name", ""):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Booting iOS simulator $udid for $bundle_id"
+          sim_out=$(mktemp)
+          sim_err=$(mktemp)
+          dump_diagnostics() {
+            echo "=== stdout ===" >&2
+            cat "$sim_out" >&2 || true
+            echo "=== stderr ===" >&2
+            cat "$sim_err" >&2 || true
+            echo "=== DiagnosticReports ===" >&2
+            ls -lt ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -n 20 >&2 || true
+            for report in $(ls -t ~/Library/Logs/DiagnosticReports/*Boom* 2>/dev/null | head -n 3); do
+              if [ -f "$report" ]; then
+                echo "--- $report ---" >&2
+                head -n 160 "$report" >&2 || true
+              fi
+            done
+            echo "=== Simulator unified log ===" >&2
+            xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process CONTAINS "Boom" OR eventMessage CONTAINS "Boom"' | tail -n 80 >&2 || true
+          }
+          cleanup() {
+            xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+            xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+            rm -f "$sim_out" "$sim_err"
+          }
+          trap cleanup EXIT
+          codesign --verify --deep --strict "$app"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          if ! launch_out=$(xcrun simctl launch --stdout="$sim_out" --stderr="$sim_err" "$udid" "$bundle_id"); then
+            echo "xcrun simctl launch failed." >&2
+            dump_diagnostics
+            exit 1
+          fi
+          echo "$launch_out"
+          pid=$(printf '%s\n' "$launch_out" | awk -F': ' 'NF >= 2 {print $2}' | tr -d '[:space:]')
+          if [ -z "$pid" ]; then
+            echo "Could not parse launched simulator PID." >&2
+            dump_diagnostics
+            exit 1
+          fi
+          sleep "$SMOKE_SECONDS"
+          alive=0
+          if kill -0 "$pid" 2>/dev/null && xcrun simctl spawn "$udid" launchctl list | grep -Fq "$bundle_id"; then
+            alive=1
+          fi
+          if [ "$alive" -ne 1 ]; then
+            echo "Boom.iOS simulator process $pid exited prematurely." >&2
+            dump_diagnostics
+            exit 1
+          fi
+          echo "Boom.iOS remained alive on iOS Simulator after ${SMOKE_SECONDS}s (PID $pid)."
