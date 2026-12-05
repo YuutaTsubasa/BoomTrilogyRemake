@@ -61,7 +61,7 @@ public static class CryLevelExitImporter
         var areas = scene.Entities.Where(node => node.Element(AREA)?.Element(TARGETS)?.Elements(ENTITY).Any(target => (string?)target.Attribute(TARGET_ID) == id) == true)
             .Select(node => _Box(node, scene)).OfType<ChaseTrigger>().ToImmutableArray();
         return areas.IsEmpty || (string?)inputs?.Attribute(LEVEL) is not string level ? null
-            : new((string?)trigger.Attribute(NAME) ?? id, areas, (string?)film?.Element(INPUTS)?.Attribute(VIDEO), level, _Number(inputs.Attribute(SAVEPOINT)) ?? LEVEL_START);
+            : new((string?)trigger.Attribute(NAME) ?? id, areas, (string?)film?.Element(INPUTS)?.Attribute(VIDEO), level, _Savepoint(inputs.Attribute(SAVEPOINT), level));
     }
 
     private static ChaseTrigger? _Box(XElement node, CryMissionScene scene)
@@ -73,6 +73,14 @@ public static class CryLevelExitImporter
         var world = scene.World(node);
         return new(world.Translation, Vector3.TransformNormal(Vector3.UnitX, world), Vector3.TransformNormal(Vector3.UnitY, world),
             Vector3.TransformNormal(Vector3.UnitZ, world), CryCoordinates.Vector(min), CryCoordinates.Vector(max));
+    }
+
+    private static int _Savepoint(XAttribute? attribute, string level)
+    {
+        if (attribute == null)
+            return LEVEL_START;
+
+        return _Number(attribute) ?? throw new InvalidDataException($"Invalid SavepointNumber '{attribute.Value}' for the launch of {level}.");
     }
 
     private static int? _Number(XAttribute? attribute) =>
