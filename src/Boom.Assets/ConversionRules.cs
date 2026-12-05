@@ -8,6 +8,7 @@ internal static class ConversionRules
     private const string CHARACTERS = "objects/characters/", CHARACTER_EXTENSION = ".chr";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
+    private const string LEVEL_RECORDS = "/Scripts/LevelRecords.xmb";
     private const string IGC = "/Levels/IGCCharacters/", SCRIPT_ROOT = "/Scripts/", DIRECTOR = "/Director.xmb";
     private const string SONIC = "Sonic", TAILS = "Tails", KNUCKLES = "Knuckles", STICKS = "Sticks";
     private const char SLASH = '/', UNDERSCORE = '_';
@@ -18,6 +19,7 @@ internal static class ConversionRules
         [(AssetKind.LevelIndex, Game.Fi)] = LEVEL_INDEX,
         [(AssetKind.TreasureIndex, Game.Sc)] = LEVEL_INDEX,
         [(AssetKind.TreasureIndex, Game.Fi)] = LEVEL_INDEX,
+        [(AssetKind.LevelTargets, Game.Fi)] = LEVEL_RECORDS,
         [(AssetKind.CampaignMap, Game.Sc)] = SC_MAP,
         [(AssetKind.CampaignMap, Game.Fi)] = FI_MAP
     };
@@ -66,6 +68,7 @@ internal static class ConversionRules
             case AssetKind.Scene: _Model(link, named: false); break;
             case AssetKind.LevelIndex:
             case AssetKind.TreasureIndex:
+            case AssetKind.LevelTargets:
             case AssetKind.CampaignMap: _Campaign(link); break;
             case AssetKind.IgcActor: _IgcActor(link); break;
             case AssetKind.ParticleTimeline: _ParticleTimeline(link); break;

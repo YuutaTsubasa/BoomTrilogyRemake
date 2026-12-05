@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fi.campaign.targets",
+  "game": "fi",
+  "kind": "level-targets",
+  "source": "/Scripts/LevelRecords.xmb",
+  "format": "json",
+  "parameters": {}
+}

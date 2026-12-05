@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets.Handheld;
 internal static class CardMediaImport
 {
     private const string FSB = ".fsb", FEV = ".fev", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
-    private const string TUNING = "/Scripts/Tuning.xmb";
+    private const string TUNING = "/Scripts/Tuning.xmb", LEVEL_LIST = "/Scripts/LevelList.xmb";
     private const char SLASH = '/', EXTENSION = '.';
     private const int REGION_LENGTH = 1, AFTER_SEPARATOR = 1;
 
@@ -16,7 +16,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind == AssetKind.TreasureIndex)
+        if (!waveOnly && link.Kind is AssetKind.TreasureIndex or AssetKind.LevelTargets)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -60,6 +60,14 @@ internal static class CardMediaImport
             var levels = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
             var index = CardTreasureIndex.Read(card, levels);
             return destination => JsonSerializer.Serialize(destination, index, AssetLink.JSON);
+        }
+
+        if (link.Kind == AssetKind.LevelTargets)
+        {
+            var records = HandheldScriptReader.Read(card.Read(link.Source, _Metadata));
+            var levels = HandheldScriptReader.Read(card.Read(LEVEL_LIST, _Metadata));
+            var targets = FireIceLevelTargets.Read(records, levels);
+            return destination => JsonSerializer.Serialize(destination, targets, AssetLink.JSON);
         }
 
         if (link.Kind == AssetKind.SoundEvent)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Boom.Remake.Engine;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -14,8 +15,20 @@ public sealed class HandheldCompletionChecks
     [DataRow(0, 0, 0, 0, 61, 9)]
     [DataRow(96, 0, 0, 0, 0, 15)]
     [DataRow(48, 40, 36, 34, 61, 100)]
-    public void CrystalUsesSeparateCollectionsTokensBadgesAndSequence(int blueprints, int crystals, int tokens, int badges, int steps, int expected) =>
-        Assert.AreEqual(expected, new CrystalCompletion(blueprints, crystals, tokens, badges, steps).Percent);
+    public void CrystalUsesSeparateCollectionsTokensBadgesAndToys(int blueprints, int crystals, int tokens, int badges, int toys, int expected) =>
+        Assert.AreEqual(expected, new CrystalCompletion(blueprints, crystals, tokens, badges, toys).Percent);
+
+    [TestMethod]
+    public void ReadsTheEarlierToyCountFieldAndWritesItsIdentifiedName()
+    {
+        const string LEGACY = """{"SequenceSteps":61}""", TOYS = "Toys", OLD = "SequenceSteps";
+        const int ALL = 61;
+        var counts = JsonSerializer.Deserialize<CrystalCompletion>(LEGACY);
+        Assert.AreEqual(ALL, counts.Toys);
+        var encoded = JsonSerializer.SerializeToElement(counts);
+        Assert.AreEqual(ALL, encoded.GetProperty(TOYS).GetInt32());
+        Assert.IsFalse(encoded.TryGetProperty(OLD, out _));
+    }
 
     [TestMethod]
     [DataRow(0, 0, 0, 0, 0, 0, 0)]
