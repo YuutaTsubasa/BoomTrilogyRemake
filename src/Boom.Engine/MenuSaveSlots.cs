@@ -30,39 +30,55 @@ public sealed class MenuSaveSlots
         var occupied = Occupied[current.Game][current.Slot];
         try
         {
-            if (current.Page == MenuPage.Slots && input is MenuInput.Confirm or MenuInput.Delete)
+            var stale = _Stale(current, input);
+            occupied = Occupied[current.Game][current.Slot];
+            if (stale)
             {
-                var changed = _Refresh(current.Game, current.Slot);
-                occupied = Occupied[current.Game][current.Slot];
-                if (changed && (current.Question == FileQuestion.None || input == MenuInput.Confirm && current.Yes))
-                {
-                    Message = CHANGED;
-                    return current.Question == FileQuestion.None ? current : current.Apply(MenuInput.Back, available, occupied);
-                }
+                Message = CHANGED;
+                return _Back(current, available, occupied);
             }
 
             var next = current.Apply(input, available, occupied);
-            if (current.Page == MenuPage.Title && next.Page == MenuPage.Slots)
-                Array.ForEach(SLOT_INDICES, index => _Refresh(next.Game, index));
-            else if (next.Page == MenuPage.Slots && current.Slot != next.Slot)
-                _Refresh(next.Game, next.Slot);
-            if (current.Question == FileQuestion.None && next.Question == FileQuestion.Delete)
-                _fingerprint = slot.Fingerprint();
-            if (next.Page == MenuPage.RemoveFile)
-            {
-                if (_fingerprint is null || slot.Archive(_fingerprint) is null)
-                    Message = CHANGED;
-                _Refresh(current.Game, current.Slot);
-                return next.AfterRemoval();
-            }
-
-            return next;
+            _Follow(current, next, slot);
+            return next.Page == MenuPage.RemoveFile ? _Remove(current, next, slot) : next;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Message = UNAVAILABLE;
-            return current.Question == FileQuestion.None ? current : current.Apply(MenuInput.Back, available, occupied);
+            return _Back(current, available, occupied);
         }
+    }
+
+    private static TrilogyMenu _Back(TrilogyMenu current, bool available, bool occupied) =>
+        current.Question == FileQuestion.None ? current : current.Apply(MenuInput.Back, available, occupied);
+
+    private bool _Stale(TrilogyMenu current, MenuInput input)
+    {
+        if (current.Page != MenuPage.Slots || input is not (MenuInput.Confirm or MenuInput.Delete))
+            return false;
+
+        var changed = _Refresh(current.Game, current.Slot);
+        return changed && (current.Question == FileQuestion.None || input == MenuInput.Confirm && current.Yes);
+    }
+
+    private void _Follow(TrilogyMenu current, TrilogyMenu next, SaveSlotFiles slot)
+    {
+        if (current.Page == MenuPage.Title && next.Page == MenuPage.Slots)
+            Array.ForEach(SLOT_INDICES, index => _Refresh(next.Game, index));
+        else if (next.Page == MenuPage.Slots && current.Slot != next.Slot)
+            _Refresh(next.Game, next.Slot);
+        if (current.Question != FileQuestion.None || next.Question != FileQuestion.Delete)
+            return;
+
+        _fingerprint = slot.Fingerprint();
+    }
+
+    private TrilogyMenu _Remove(TrilogyMenu current, TrilogyMenu next, SaveSlotFiles slot)
+    {
+        if (_fingerprint is null || slot.Archive(_fingerprint) is null)
+            Message = CHANGED;
+        _Refresh(current.Game, current.Slot);
+        return next.AfterRemoval();
     }
 
     private bool _Refresh(int game, int index)

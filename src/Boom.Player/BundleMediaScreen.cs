@@ -45,7 +45,7 @@ public static unsafe class BundleMediaScreen
             || !SDL_SetRenderLogicalPresentation(renderer, (int)width, (int)height, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX))
             throw new IOException(SDL_GetError());
 
-        Draw();
+        _Draw(renderer, texture);
         using var voice = new MediaVoice(wave, mode);
         var end = PlaybackEnd.Completed;
         Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => Finished());
@@ -60,30 +60,30 @@ public static unsafe class BundleMediaScreen
             if (!SDL_WaitEventTimeout(&evt, POLL_MS))
                 return false;
 
-            var type = (SDL_EventType)evt.type;
-            if (PlayWindow.Quit(evt, window))
-            {
-                end = PlaybackEnd.Closed;
-                return true;
-            }
-
-            if (window.IsKeyPress(evt) && evt.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE)
-            {
-                end = PlaybackEnd.Skipped;
-                return true;
-            }
-
-            if (type is SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_EXPOSED)
-                Draw();
-            return false;
+            var stop = _Stop(window, evt, renderer, texture);
+            end = stop ?? end;
+            return stop.HasValue;
         }
+    }
 
-        void Draw()
-        {
-            if (!SDL_SetRenderDrawColor(renderer, byte.MinValue, byte.MinValue, byte.MinValue, byte.MaxValue)
-                || !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, null, null) || !SDL_RenderPresent(renderer))
-                throw new IOException(SDL_GetError());
-        }
+    private static PlaybackEnd? _Stop(PlayWindow window, SDL_Event evt, SDL_Renderer* renderer, SDL_Texture* texture)
+    {
+        if (PlayWindow.Quit(evt, window))
+            return PlaybackEnd.Closed;
+
+        if (window.IsKeyPress(evt) && evt.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE)
+            return PlaybackEnd.Skipped;
+
+        if ((SDL_EventType)evt.type is SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_EXPOSED)
+            _Draw(renderer, texture);
+        return null;
+    }
+
+    private static void _Draw(SDL_Renderer* renderer, SDL_Texture* texture)
+    {
+        if (!SDL_SetRenderDrawColor(renderer, byte.MinValue, byte.MinValue, byte.MinValue, byte.MaxValue)
+            || !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, null, null) || !SDL_RenderPresent(renderer))
+            throw new IOException(SDL_GetError());
     }
 
     private static SDL_Texture* _Texture(SDL_Renderer* renderer, byte[] png)

@@ -17,6 +17,7 @@ public readonly record struct ArenaInput(float Forward, float Side, float Turn, 
 
 public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
 {
+    private readonly record struct Stride(float Heading, Vector2 Move, float Vertical, LyricHero Hero, bool AirJump, bool Slam, bool Gliding);
     internal const float REST = 0f;
     public const float GRAVITY = 23f, JUMP_HEIGHT = 2f, AIR_JUMP_HEIGHT = 1.5f, RUN_SPEED = 7.5f, GLIDE_DESCENT = -2.85f;
     private const int NEXT = 1;
@@ -38,19 +39,10 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
             return _Climb(hold, input, terrain);
 
         var heading = Heading + Math.Clamp(input.Turn, -FULL, FULL) * TURN_SPEED * STEP;
-        var forward = new Vector2(MathF.Sin(heading), MathF.Cos(heading));
-        var right = new Vector2(forward.Y, -forward.X);
-        var move = Math.Clamp(input.Forward, -FULL, FULL) * forward + Math.Clamp(input.Side, -FULL, FULL) * right;
-        move /= Math.Max(FULL, move.Length());
+        var move = _Steer(heading, input);
         var hero = input.NextHero ? (LyricHero)(((int)Hero + NEXT) % HEROES) : Hero;
-        var amy = hero == LyricHero.Amy;
-        var airJump = input.Jump && !Grounded && (!AirJumpUsed || amy && !TripleJumpUsed) && !Slamming;
-        var launch = input.Jump && Grounded
-            ? JUMP_SPEED
-            : airJump
-                ? AIR_JUMP_SPEED
-                : FallSpeed;
-        var vertical = launch - GRAVITY * STEP;
+        var airJump = _AirJump(input, hero);
+        var vertical = _Launch(input, airJump) - GRAVITY * STEP;
         var slam = Slamming || input.Slam && !Grounded;
         if (hero == LyricHero.Knuckles && !slam && !input.Jump && _Attach(move, terrain) is {} wall)
             return _Hold(Feet, wall) with { Hero = hero };
@@ -61,8 +53,34 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
         if (slam)
             vertical = -SLAM_SPEED;
 
+        return _Fall(input, terrain, new(heading, move, vertical, hero, airJump, slam, gliding));
+    }
+
+    private static Vector2 _Steer(float heading, ArenaInput input)
+    {
+        var forward = new Vector2(MathF.Sin(heading), MathF.Cos(heading));
+        var right = new Vector2(forward.Y, -forward.X);
+        var move = Math.Clamp(input.Forward, -FULL, FULL) * forward + Math.Clamp(input.Side, -FULL, FULL) * right;
+        return move / Math.Max(FULL, move.Length());
+    }
+
+    private bool _AirJump(ArenaInput input, LyricHero hero)
+    {
+        var amy = hero == LyricHero.Amy;
+        return input.Jump && !Grounded && (!AirJumpUsed || amy && !TripleJumpUsed) && !Slamming;
+    }
+
+    private float _Launch(ArenaInput input, bool airJump) => input.Jump && Grounded
+        ? JUMP_SPEED
+        : airJump
+            ? AIR_JUMP_SPEED
+            : FallSpeed;
+
+    private ArenaPlayer _Fall(ArenaInput input, IArenaPlayerTerrain terrain, Stride stride)
+    {
+        var vertical = stride.Vertical;
         var height = Grounded && !input.Jump ? SONIC_HEIGHT : HEAD;
-        var next = terrain.Slide(Feet, Feet + new Vector3(move * RUN_SPEED, vertical) * STEP, height);
+        var next = terrain.Slide(Feet, Feet + new Vector3(stride.Move * RUN_SPEED, vertical) * STEP, height);
         if (vertical > ZERO && terrain.Ceiling(next, Feet.Z + HEAD, next.Z + HEAD) is float ceiling)
         {
             next.Z = ceiling - HEAD;
@@ -73,11 +91,14 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
         if (floor is float z)
             next.Z = z;
 
-        return new(next, heading, floor.HasValue ? ZERO : vertical, floor.HasValue, !floor.HasValue && (airJump || AirJumpUsed), !floor.HasValue && slam)
-        {
-            Hero = hero,
-            TripleJumpUsed = !floor.HasValue && (TripleJumpUsed || airJump && AirJumpUsed),
-            Gliding = !floor.HasValue && gliding
-        };
+        return _Settle(next, vertical, floor.HasValue, stride);
     }
+
+    private ArenaPlayer _Settle(Vector3 next, float vertical, bool landed, Stride stride) =>
+        new(next, stride.Heading, landed ? ZERO : vertical, landed, !landed && (stride.AirJump || AirJumpUsed), !landed && stride.Slam)
+        {
+            Hero = stride.Hero,
+            TripleJumpUsed = !landed && (TripleJumpUsed || stride.AirJump && AirJumpUsed),
+            Gliding = !landed && stride.Gliding
+        };
 }

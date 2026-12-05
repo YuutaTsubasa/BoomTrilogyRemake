@@ -25,22 +25,7 @@ public sealed class RoadPath
         var samples = points.Zip(points.Skip(NEXT), _Curve).SelectMany(segment => segment)
             .Aggregate(new List<Sample>(), (result, sample) =>
             {
-                if (sample.Direction.LengthSquared() < MIN_DIRECTION_SQUARED)
-                    return result;
-
-                var previous = result.Count == FIRST ? default : result[^NEXT];
-                var gap = result.Count == FIRST ? FIRST : Vector3.Distance(previous.Position, sample.Position);
-                var distance = previous.Distance + gap;
-                if (result.Count != FIRST && (gap < MIN_DISTANCE || distance <= previous.Distance))
-                    return result;
-
-                var forward = Vector3.Normalize(sample.Direction);
-                var side = Vector3.Cross(forward, Vector3.UnitZ);
-                right = side.LengthSquared() > MIN_DIRECTION_SQUARED ? Vector3.Normalize(side)
-                    : Vector3.Normalize(right - Vector3.Dot(right, forward) * forward);
-                var up = Vector3.Transform(Vector3.Cross(right, forward), Quaternion.CreateFromAxisAngle(forward, sample.Bank));
-                var orientation = Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, -up, forward));
-                result.Add(new(distance, sample.Position, Quaternion.Normalize(orientation)));
+                right = _Append(result, sample, right);
                 return result;
             });
         if (samples.Count < MIN_STEPS)
@@ -48,6 +33,27 @@ public sealed class RoadPath
 
         _samples = samples.ToArray();
         _distances = Array.ConvertAll(_samples, s => s.Distance);
+    }
+
+    private static Vector3 _Append(List<Sample> result, CurvePoint sample, Vector3 right)
+    {
+        if (sample.Direction.LengthSquared() < MIN_DIRECTION_SQUARED)
+            return right;
+
+        var previous = result.Count == FIRST ? default : result[^NEXT];
+        var gap = result.Count == FIRST ? FIRST : Vector3.Distance(previous.Position, sample.Position);
+        var distance = previous.Distance + gap;
+        if (result.Count != FIRST && (gap < MIN_DISTANCE || distance <= previous.Distance))
+            return right;
+
+        var forward = Vector3.Normalize(sample.Direction);
+        var side = Vector3.Cross(forward, Vector3.UnitZ);
+        var turned = side.LengthSquared() > MIN_DIRECTION_SQUARED ? Vector3.Normalize(side)
+            : Vector3.Normalize(right - Vector3.Dot(right, forward) * forward);
+        var up = Vector3.Transform(Vector3.Cross(turned, forward), Quaternion.CreateFromAxisAngle(forward, sample.Bank));
+        var orientation = Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, -up, forward));
+        result.Add(new(distance, sample.Position, Quaternion.Normalize(orientation)));
+        return turned;
     }
 
     private static IEnumerable<CurvePoint> _Curve(RoadControlPoint a, RoadControlPoint b)
