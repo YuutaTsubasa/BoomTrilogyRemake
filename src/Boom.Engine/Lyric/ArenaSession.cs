@@ -70,7 +70,9 @@ public sealed class ArenaSession
         }
 
         var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
-        Player = frame.Respawn ? new(Checkpoint, CheckpointHeading) { Hero = next.Hero } : next;
+        Player = next;
+        if (frame.Respawn)
+            _Respawn();
         return fell ? frame with { Respawn = true } : frame;
     }
 
@@ -85,7 +87,16 @@ public sealed class ArenaSession
         Player = new(feet, approaching ? Player.Heading : tube.Heading(distance)) { Hero = Player.Hero };
         Riding = !approaching && distance >= tube.Length ? null : riding with { Distance = distance };
         _Collect(feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
-        return Fight.Step(feet, false, false, terrain);
+        var frame = Fight.Step(feet, false, false, terrain);
+        if (frame.Respawn)
+            _Respawn();
+        return frame;
+    }
+
+    private void _Respawn()
+    {
+        Player = new(Checkpoint, CheckpointHeading) { Hero = Player.Hero };
+        Riding = null;
     }
 
     private void _Board(ArenaPlayer player)

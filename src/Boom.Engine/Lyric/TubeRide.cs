@@ -35,13 +35,18 @@ public readonly record struct TubeRide(string Name, ImmutableArray<CheckpointVol
 
     public float Heading(float distance)
     {
-        var direction = _At(distance).segment.Direction;
+        if (_At(distance) is not var (segment, _))
+            return NONE;
+
+        var direction = segment.Direction;
         return MathF.Atan2(direction.X, direction.Y);
     }
 
-    private (Segment segment, float along) _At(float distance)
+    private (Segment segment, float along)? _At(float distance)
     {
-        var segment = _Segments().Last(segment => segment.Start <= Math.Max(distance, NONE));
+        if (_Segments().LastOrDefault(segment => segment.Start <= Math.Max(distance, NONE)) is not { Length: > NONE } segment)
+            return null;
+
         return (segment, distance - segment.Start);
     }
 
@@ -49,6 +54,7 @@ public readonly record struct TubeRide(string Name, ImmutableArray<CheckpointVol
     {
         var path = Path;
         var lengths = Enumerable.Range(FIRST, path.Length - NEXT).Select(i => Vector3.Distance(path[i], path[i + NEXT])).ToArray();
-        return [.. Enumerable.Range(FIRST, lengths.Length).Select(i => new Segment(path[i], path[i + NEXT], lengths.Take(i).Sum()))];
+        return [.. Enumerable.Range(FIRST, lengths.Length).Where(i => lengths[i] > NONE)
+            .Select(i => new Segment(path[i], path[i + NEXT], lengths.Take(i).Sum()))];
     }
 }
