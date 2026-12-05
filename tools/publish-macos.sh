@@ -2,11 +2,43 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 --bundle <path/to/local.boomassets> [--bundle-sha256 <64-hex>]" >&2
+    echo "Usage: $0 --bundle <path/to/local.boomassets> [--bundle-sha256 <64-hex>] [--moltenvk <path/to/libMoltenVK.dylib>]" >&2
+}
+
+resolve_moltenvk() {
+    local requested="$1"
+    if [ -n "$requested" ]; then
+        printf '%s\n' "$requested"
+        return 0
+    fi
+    if [ -n "${BOOM_MOLTENVK:-}" ]; then
+        printf '%s\n' "$BOOM_MOLTENVK"
+        return 0
+    fi
+    for candidate in \
+        /opt/homebrew/lib/libMoltenVK.dylib \
+        /usr/local/lib/libMoltenVK.dylib \
+        "${VULKAN_SDK:+${VULKAN_SDK}/lib/libMoltenVK.dylib}"; do
+        if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+ensure_rpath() {
+    local binary="$1"
+    local rpath="$2"
+    if ! otool -l "$binary" | grep -A2 'cmd LC_RPATH' | grep -Fq "path $rpath "; then
+        chmod u+w "$binary"
+        install_name_tool -add_rpath "$rpath" "$binary" >&2
+    fi
 }
 
 bundle=""
 bundle_sha256=""
+moltenvk=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -18,6 +50,11 @@ while [ "$#" -gt 0 ]; do
         --bundle-sha256)
             if [ "$#" -lt 2 ]; then usage; exit 2; fi
             bundle_sha256="$2"
+            shift 2
+            ;;
+        --moltenvk)
+            if [ "$#" -lt 2 ] || [ -z "$2" ]; then usage; exit 2; fi
+            moltenvk="$2"
             shift 2
             ;;
         -h|--help)
@@ -50,6 +87,16 @@ fi
 if [ -n "$bundle_sha256" ] && ! printf '%s' "$bundle_sha256" | grep -Eq '^[0-9a-fA-F]{64}$'; then
     echo "Expected --bundle-sha256 to be a 64-character hexadecimal SHA-256 digest." >&2
     exit 2
+fi
+
+if ! moltenvk_source="$(resolve_moltenvk "$moltenvk")"; then
+    echo "Could not find libMoltenVK.dylib. Install molten-vk (for example, 'brew install molten-vk') or pass --moltenvk <path> / BOOM_MOLTENVK." >&2
+    exit 1
+fi
+
+if [ ! -f "$moltenvk_source" ]; then
+    echo "Expected libMoltenVK.dylib at $moltenvk_source." >&2
+    exit 1
 fi
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -89,7 +136,7 @@ fi
 (
     cd "$project"
     dotnet run --project src/Boom.AssetLinks -c Release -- verify-local "$snapshot" >&2
-    mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Resources"
+    mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Frameworks" "$staged_app/Contents/Resources"
     dotnet publish src/Boom.Player -c Release -r osx-arm64 --self-contained true -o "$staged_app/Contents/MacOS" >&2
 )
 
@@ -97,6 +144,25 @@ if [ ! -f "$staged_app/Contents/MacOS/libSDL3.dylib" ]; then
     echo "Expected libSDL3.dylib in $staged_app/Contents/MacOS." >&2
     exit 1
 fi
+
+moltenvk_target="$staged_app/Contents/Frameworks/libMoltenVK.dylib"
+cp -L "$moltenvk_source" "$moltenvk_target"
+chmod u+w "$moltenvk_target"
+
+if ! lipo -archs "$moltenvk_target" | tr ' ' '\n' | grep -qx 'arm64'; then
+    echo "Expected an arm64 Mach-O binary at $moltenvk_source." >&2
+    exit 1
+fi
+
+install_name_tool -id @rpath/libMoltenVK.dylib "$moltenvk_target" >&2
+
+if otool -arch arm64 -L "$moltenvk_target" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/System/Library/|/usr/lib/|@rpath/libMoltenVK\.dylib$)' >&2; then
+    echo "Bundled libMoltenVK.dylib links against non-system libraries." >&2
+    exit 1
+fi
+
+ensure_rpath "$staged_app/Contents/MacOS/Boom.Player" "@executable_path/../Frameworks"
+ensure_rpath "$staged_app/Contents/MacOS/libSDL3.dylib" "@loader_path/../Frameworks"
 
 cat > "$staged_app/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -131,6 +197,8 @@ EOF
 
 plutil -lint "$staged_app/Contents/Info.plist" >&2
 mv "$snapshot" "$staged_app/Contents/Resources/boom.local.boomassets"
+codesign --force --sign - "$moltenvk_target" >&2
+codesign --force --sign - "$staged_app/Contents/MacOS/libSDL3.dylib" >&2
 codesign --force --deep --sign - "$staged_app" >&2
 codesign --verify --deep --strict "$staged_app" >&2
 

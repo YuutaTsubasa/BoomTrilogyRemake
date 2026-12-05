@@ -1,6 +1,11 @@
 # Publishing the macOS Apple Silicon `.app`
 
-`tools/publish-macos.sh` builds a self-contained `osx-arm64` `BoomTrilogy.app` bundle from an existing verified `.boomassets` local bundle, includes the `libSDL3.dylib` runtime from `ppy.SDL3-CS`, validates `Contents/Info.plist`, and applies an ad-hoc signature (`codesign --force --deep --sign -`) for local execution on Apple Silicon.
+`tools/publish-macos.sh` builds a self-contained `osx-arm64` `BoomTrilogy.app` bundle from an existing verified `.boomassets` local bundle, includes `libSDL3.dylib` from `ppy.SDL3-CS` and `libMoltenVK.dylib` in `Contents/Frameworks/` so Vulkan runs on Apple Silicon Metal without a system Vulkan loader or Homebrew environment, validates `Contents/Info.plist`, and applies an ad-hoc signature (`codesign --force --deep --sign -`) for local execution on Apple Silicon.
+
+## Prerequisites
+
+- macOS on Apple Silicon with .NET 11 SDK and Xcode Command Line Tools (`codesign`, `plutil`, `install_name_tool`, `lipo`, `otool`).
+- `arm64` `libMoltenVK.dylib` (for example via `brew install molten-vk`, the LunarG Vulkan SDK, or an explicit path via `--moltenvk` / `BOOM_MOLTENVK`).
 
 ## Usage
 
@@ -10,15 +15,22 @@ Run on macOS from any working directory:
 ./tools/publish-macos.sh --bundle /path/to/boom.boomassets
 ```
 
-To verify the input bundle against a known SHA-256 before verification and publishing:
+To verify the input bundle against a known SHA-256 and/or point to a specific `libMoltenVK.dylib`:
 
 ```sh
-./tools/publish-macos.sh --bundle /path/to/boom.boomassets --bundle-sha256 <64-hex-sha256>
+./tools/publish-macos.sh \
+  --bundle /path/to/boom.boomassets \
+  --bundle-sha256 <64-hex-sha256> \
+  --moltenvk /opt/homebrew/lib/libMoltenVK.dylib
 ```
 
-The script copies the input bundle to a staging snapshot, verifies the optional whole-bundle SHA-256 and per-item `verify-local` checks, publishes `Boom.Player` as self-contained `osx-arm64`, assembles `BoomTrilogy.app`, ad-hoc signs and verifies the bundle, and moves the finished release into `artifacts/publish/osx-arm64/<build-id>/BoomTrilogy.app`. Failed runs clean up their staging directory without modifying previous releases.
+When `--moltenvk` is omitted, the script checks `BOOM_MOLTENVK`, `/opt/homebrew/lib/libMoltenVK.dylib`, `/usr/local/lib/libMoltenVK.dylib`, and `$VULKAN_SDK/lib/libMoltenVK.dylib` in order.
+
+The script copies the input bundle to a staging snapshot, verifies the optional whole-bundle SHA-256 and per-item `verify-local` checks, publishes `Boom.Player` as self-contained `osx-arm64`, embeds `libMoltenVK.dylib` into `Contents/Frameworks/` (verifying `arm64` architecture, system-only dynamic dependencies, and `@rpath` search paths on `Boom.Player` and `libSDL3.dylib`), ad-hoc signs and verifies the bundle, and moves the finished release into `artifacts/publish/osx-arm64/<build-id>/BoomTrilogy.app`. Failed runs clean up their staging directory without modifying previous releases.
 
 ## Running the published bundle
+
+Play a bundled image and sound:
 
 ```sh
 "<published>/BoomTrilogy.app/Contents/MacOS/Boom.Player" \
@@ -26,6 +38,22 @@ The script copies the input bundle to a staging snapshot, verifies the optional 
   fi.title.sonic-logo fi.music.title
 ```
 
+Render an offscreen Vulkan (MoltenVK → Metal) frame from a Rise of Lyric opening bundle:
+
+```sh
+SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=offscreen \
+"<published>/BoomTrilogy.app/Contents/MacOS/Boom.Player" capture-lyric \
+  "<published>/BoomTrilogy.app/Contents/Resources/boom.local.boomassets" \
+  1500 chase.png
+```
+
+Play Rise of Lyric interactively in a window:
+
+```sh
+"<published>/BoomTrilogy.app/Contents/MacOS/Boom.Player" play-lyric \
+  "<published>/BoomTrilogy.app/Contents/Resources/boom.local.boomassets"
+```
+
 - Never commit `.boomassets` bundles, game images, or keys to Git or CI.
 - Ad-hoc signing is for local execution only; Developer ID signing and notarization are handled separately outside Git/CI.
-- Bundling `ffmpeg` and the Apple GPU backend choice (MoltenVK vs Metal) are tracked separately in #257.
+- Video decoding via AVFoundation (shared with iOS) and Finder double-click auto-discovery of `Contents/Resources/boom.local.boomassets` are tracked separately in #257.
