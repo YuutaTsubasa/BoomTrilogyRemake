@@ -44,9 +44,17 @@ internal static class LevelExitCommand
     public static void Roam(string stage, string savepoint, string frames)
     {
         using var input = File.OpenRead(stage);
-        var roam = new LevelRoam(LevelStage.Read(input), int.Parse(savepoint, NumberStyles.Integer, CultureInfo.InvariantCulture));
-        var steps = int.Parse(frames, NumberStyles.Integer, CultureInfo.InvariantCulture);
-        Enumerable.Range(FIRST_FRAME, steps).ToList().ForEach(_ => roam.Step(default));
+        if (!int.TryParse(savepoint, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            || !int.TryParse(frames, NumberStyles.None, CultureInfo.InvariantCulture, out var steps))
+            throw new InvalidDataException("The save point and frames must be whole numbers, 0 or more.");
+
+        var roam = new LevelRoam(LevelStage.Read(input), number);
+
+        Enumerable.Range(FIRST_FRAME, steps).Aggregate(roam, (walking, _) =>
+        {
+            walking.Step(default);
+            return walking;
+        });
         Console.WriteLine(string.Join(SPACE, (object[])[roam.Stage.Level, roam.Respawn.Name, roam.Respawn.Spawn, roam.Player.Feet, roam.Player.Grounded,
             roam.Stage.Terrain.Faces.Length, roam.Stage.Exits.Length, roam.Stage.Arrivals.Length]));
     }
