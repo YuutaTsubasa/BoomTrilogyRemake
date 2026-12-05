@@ -18,6 +18,12 @@ public sealed class RoadChase : Simulation<ChaseRide, ChaseInput>
         var frame = _road.Path.At(state.Distance);
         return frame.Position + frame.Right * state.Lane + frame.Up * state.Lift;
     }
+    public Vector3 ForwardAt(ChaseRide state)
+    {
+        _Validate(_road, state);
+        return _road.Path.At(state.Distance).Forward;
+    }
+
     public bool Finished => State.Distance == _road.Path.Length;
 
     public RoadChase(RoadDefinition road, ChaseRide? saved = null) : base(_Start(road, saved)) => _road = road;

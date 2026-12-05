@@ -13,6 +13,8 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
     public ChaseArrival? Arrival => State.Arrived ? _films[State.ExitMovie!].Arrival : null;
     public Vector3 Feet => Arrival?.Position ?? (State.Tick == START ? _opening.Destination : _course.FeetAt(State.Rider));
 
+    public Vector3? RoadForward => Arrival != null ? null : _course.RoadForwardAt(State.Rider);
+
     public ChaseStory(ChaseOpening opening, OpeningChase course, IEnumerable<ChaseFilmCue> films, ChaseStoryState? saved = null, ChaseRings? rings = null)
         : base(saved ?? new(course.State, START, opening.Movie, null, [], ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), null, START, false))
     {

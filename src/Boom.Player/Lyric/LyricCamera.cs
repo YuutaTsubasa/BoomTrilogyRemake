@@ -1,6 +1,7 @@
 using System.Numerics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine.Lyric;
 
 namespace Boom.Remake.Player.Lyric;
 
@@ -13,22 +14,24 @@ internal static class LyricCamera
     public static SceneLight Light(LyricSceneLight original) =>
         new((original.Sky + original.Ground) * HALF, original.SunDirection, original.Sun, original.Sky, FOG_START, FOG_END);
 
-    public static SceneView Look(Vector3 eye, Vector3 target, float aspect, SceneLight light)
+    public static SceneView Look((Vector3 Eye, Vector3 Target, float FieldOfView) shot, float aspect, SceneLight light)
     {
-        var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitZ);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FIELD_OF_VIEW, aspect, NEAR, FAR);
-        return new(view, projection, eye, light, new(light.FogColor, OPAQUE));
+        var view = Matrix4x4.CreateLookAt(shot.Eye, shot.Target, Vector3.UnitZ);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(shot.FieldOfView, aspect, NEAR, FAR);
+        return new(view, projection, shot.Eye, light, new(light.FogColor, OPAQUE));
     }
 
-    public static (Vector3 Eye, Vector3 Target) Chase(Vector3 feet, Vector3 forward)
+    public static (Vector3 Eye, Vector3 Target, float FieldOfView) Follow(ChaseCameraView view) => (view.Eye, view.Eye + view.Forward, view.FieldOfView);
+
+    public static (Vector3 Eye, Vector3 Target, float FieldOfView) Chase(Vector3 feet, Vector3 forward)
     {
         var flat = Vector3.Normalize(forward with { Z = LEVEL });
-        return (feet + flat * CHASE_BACK + Vector3.UnitZ * CHASE_UP, feet + Vector3.UnitZ * LOOK_UP);
+        return (feet + flat * CHASE_BACK + Vector3.UnitZ * CHASE_UP, feet + Vector3.UnitZ * LOOK_UP, FIELD_OF_VIEW);
     }
 
-    public static (Vector3 Eye, Vector3 Target) Arena(Vector3 feet, float heading)
+    public static (Vector3 Eye, Vector3 Target, float FieldOfView) Arena(Vector3 feet, float heading)
     {
         var forward = new Vector3(MathF.Sin(heading), MathF.Cos(heading), LEVEL);
-        return (feet - forward * ARENA_BACK + Vector3.UnitZ * ARENA_UP, feet + Vector3.UnitZ * LOOK_UP);
+        return (feet - forward * ARENA_BACK + Vector3.UnitZ * ARENA_UP, feet + Vector3.UnitZ * LOOK_UP, FIELD_OF_VIEW);
     }
 }
