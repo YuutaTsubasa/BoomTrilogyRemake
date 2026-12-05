@@ -257,9 +257,9 @@ EOF
 
 plutil -lint "$staged_app/Contents/Info.plist" >&2
 mv "$snapshot" "$staged_app/Contents/Resources/boom.local.boomassets"
-codesign --force --sign - "$moltenvk_target" >&2
-codesign --force --sign - "$staged_app/Contents/MacOS/libSDL3.dylib" >&2
-codesign --force --deep --sign - "$staged_app" >&2
+find "$staged_app/Contents/Frameworks" "$staged_app/Contents/MacOS" -type f -name '*.dylib' -print0 \
+    | xargs -0 -I{} codesign --force --sign - "{}" >&2
+codesign --force --sign - "$staged_app" >&2
 codesign --verify --deep --strict "$staged_app" >&2
 
 mv "$staging" "$destination"
