@@ -45,6 +45,8 @@ public sealed class TubeRideChecks
         var plan = new ArenaBattlePlan(new([fighter]), new([fighter with { Id = new(TWO, TWO, NONE), ActivationTick = NONE }]), ONE, WIN, MUSIC);
         var session = new ArenaSession(new(HERO, Vector3.Zero, GROUND, ONE), NONE, plan, tubes: [tube]);
         var floor = new Floor();
+        session.Step(RUN with { NextHero = true }, floor);
+        Assert.AreEqual(LyricHero.Tails, session.Player.Hero);
 
         _Run(session, floor, () => session.Riding != null);
         var boarded = session.Player.Feet;
@@ -54,6 +56,7 @@ public sealed class TubeRideChecks
         Assert.AreEqual(tube.Path[^ONE], session.Player.Feet);
         Assert.AreEqual(GROUND, session.Player.Heading, HALF);
         Assert.IsFalse(session.Player.Grounded);
+        Assert.AreEqual(LyricHero.Tails, session.Player.Hero);
     }
 
     private static TubeRide _Tube(bool jump) => new(NAME, [new(Vector3.Zero, GROUND, BOX)],

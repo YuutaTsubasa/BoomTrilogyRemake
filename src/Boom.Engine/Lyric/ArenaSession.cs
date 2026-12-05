@@ -75,7 +75,7 @@ public sealed class ArenaSession
         var approaching = gap.Length() > step;
         var distance = approaching ? riding.Distance : Math.Min(riding.Distance + step, tube.Length);
         var feet = approaching ? Player.Feet + gap * (step / gap.Length()) : tube.At(distance);
-        Player = new(feet, approaching ? Player.Heading : tube.Heading(distance));
+        Player = new(feet, approaching ? Player.Heading : tube.Heading(distance)) { Hero = Player.Hero };
         Riding = !approaching && distance >= tube.Length ? null : riding with { Distance = distance };
         _Collect(feet + Vector3.UnitZ * LevelCrown.SONIC_BIND_POSE_PELVIS_HEIGHT);
         return Fight.Step(feet, false, false, terrain);
