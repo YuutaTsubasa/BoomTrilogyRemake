@@ -144,6 +144,8 @@ YTS0017 檢查巢狀條件運算式。每一層的 `?` 和 `:` 各自放在行�
 
 YTS0019 要求區塊陳述式（`if`／`else`、`switch`、`try`、`using`、`lock`、`checked`、獨立的 `{ }`）的右大括號和同一層的下一個陳述式之間空一行。後面接 `else`、`catch`、`finally`、do-while 的 `while`、`)`、`,`、`;` 或另一個 `}` 時不必空行，所以區塊主體的 lambda 寫成 `};` 或 `});` 就好。
 
+YTS0020 限制控制流程最多巢狀三層，對應 Sonar 的 S134。計入 `if`、`switch`、`try`、`using` 區塊、`lock`、`checked`／`unchecked` 和迴圈；`else if` 與緊接的第二個 `using` 不另加一層，lambda 和區域函式從零重算。第四層的陳述式報錯，改法是把內層移到自己的方法。
+
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
@@ -159,6 +161,7 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0013–YTS0016 | BOOM001–BOOM004 | 單檔 400 行、throw 的條件、未命名常值、提前返回後留白 |
 | YTS0017 | | 巢狀條件運算式的換行與縮排 |
 | YTS0019 | | 區塊結束後空一行 |
+| YTS0020 | | 控制流程巢狀最多三層 |
 
 ### 烘焙 Wii U 角色
 
