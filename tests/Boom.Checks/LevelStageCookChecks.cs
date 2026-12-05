@@ -9,8 +9,8 @@ namespace Boom.Checks;
 public sealed class LevelStageCookChecks
 {
     private const string RECIPE = """{"level":"test","staticEntities":[]}""";
-    private const string SPAWNED = """<Mission><Entity EntityId="1" EntityClass="SpawnPoint" Name="SpawnPoint" Pos="1,2,3"/></Mission>""";
-    private const string NOWHERE = "<Mission/>", LEVEL = "test";
+    private const string SPAWNED = """<Mission><Entity EntityId="1" EntityClass="SpawnPoint" Name="SpawnPoint" Pos="1,2,3"/><Entity EntityId="2" EntityClass="BRBCrown" Name="Crown" Pos="4,5,6"><Properties b_collectible="1" s_stat="L01_S06_Crown_01"/></Entity></Mission>""";
+    private const string NOWHERE = "<Mission/>", LEVEL = "test", CROWN = "L01_S06_Crown_01";
     private const long START = 0;
     private const string PREFIX = "levels/test", LAND = "terrain", TERRAIN = "terrain.dat", MISSION = "mission_mission0.xml", MODEL = "a.cgf";
 
@@ -27,6 +27,7 @@ public sealed class LevelStageCookChecks
             var read = LevelStage.Read(cooked);
             Assert.AreEqual(LEVEL, read.Level);
             Assert.AreEqual(LevelStage.LEVEL_START, read.Arrivals.Single().Savepoint);
+            Assert.AreEqual(CROWN, read.Crowns.Single().Stat);
 
             var error = Assert.Throws<InvalidDataException>(() => _Cook(root, NOWHERE));
             StringAssert.Contains(error.Message, LEVEL);
