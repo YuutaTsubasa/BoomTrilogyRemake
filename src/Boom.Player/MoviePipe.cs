@@ -4,7 +4,13 @@ using System.Globalization;
 
 namespace Boom.Remake.Player;
 
-internal sealed class MoviePipe : IDisposable
+internal interface IMovieSource : IDisposable
+{
+    Stream Output { get; }
+    void Finish();
+}
+
+internal sealed class MoviePipe : IMovieSource
 {
     private const string FFMPEG = "ffmpeg";
     private const string WINDOWS_DECODER = "ffmpeg.exe";

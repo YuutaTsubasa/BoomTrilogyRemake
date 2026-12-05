@@ -7,7 +7,7 @@ using static SDL.SDL3;
 
 namespace Boom.Remake.Player;
 
-internal sealed unsafe class OpeningMovieRun(PlayWindow window, MenuGamepads pads, OpeningMovieScene scene, MoviePipe reader, YuvMovieFrames frames,
+internal sealed unsafe class OpeningMovieRun(PlayWindow window, MenuGamepads pads, OpeningMovieScene scene, IMovieSource reader, YuvMovieFrames frames,
     IReadOnlyList<MovieCaption> cues, MediaVoice? sound)
 {
     private const int WAIT_MS = 8;
