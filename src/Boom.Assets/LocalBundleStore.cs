@@ -23,6 +23,7 @@ public static class LocalBundleStore
                 source.CopyTo(output, COPY_BUFFER);
                 output.Flush(flushToDisk: true);
             }
+
             using (var verified = new LocalBundleReader(staging))
                 verified.Verify();
             File.Move(staging, fullPath, overwrite: true);

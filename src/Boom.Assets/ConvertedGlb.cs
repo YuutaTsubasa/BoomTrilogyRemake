@@ -89,7 +89,7 @@ internal static class ConvertedGlb
             throw new InvalidDataException("GLB buffer length does not match its binary chunk.");
 
         _ = root.GetProperty(ACCESSORS).GetArrayLength();
-        if (root.GetProperty(VIEWS).EnumerateArray().Any(view => !_TryRange(view, length, out _)))
+        if (root.GetProperty(VIEWS).Items().Any(view => !_TryRange(view, length, out _)))
             throw new InvalidDataException("GLB buffer view exceeds its embedded buffer.");
 
         return length;

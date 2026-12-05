@@ -7,6 +7,7 @@
     <ProjectReference Include="../../src/Boom.Engine/Boom.Engine.csproj" />
     <ProjectReference Include="../../src/Boom.Replay/Boom.Replay.csproj" />
     <ProjectReference Include="../../src/Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <AssemblyMetadata Include="IDisposableAnalyzersVersion" Value="$(IDisposableAnalyzersVersion)" />
     <None Include="../../assets/links/**/*.asset.json" Link="recipes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

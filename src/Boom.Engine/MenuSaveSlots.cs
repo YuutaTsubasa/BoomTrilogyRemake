@@ -40,6 +40,7 @@ public sealed class MenuSaveSlots
                     return current.Question == FileQuestion.None ? current : current.Apply(MenuInput.Back, available, occupied);
                 }
             }
+
             var next = current.Apply(input, available, occupied);
             if (current.Page == MenuPage.Title && next.Page == MenuPage.Slots)
                 Array.ForEach(SLOT_INDICES, index => _Refresh(next.Game, index));

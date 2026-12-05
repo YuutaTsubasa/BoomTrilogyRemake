@@ -73,6 +73,7 @@ public sealed unsafe partial class VulkanDevice : IDisposable
             SDL_SubmitGPUCommandBuffer(commands);
             throw;
         }
+
         if (!SDL_SubmitGPUCommandBuffer(commands))
             throw _Error();
     }

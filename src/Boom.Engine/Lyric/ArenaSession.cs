@@ -63,6 +63,7 @@ public sealed class ArenaSession
             _Collect(LevelCrown.Pelvis(next.Feet, next.Hero));
             _Board(next);
         }
+
         if (cleared)
         {
             Player = next;

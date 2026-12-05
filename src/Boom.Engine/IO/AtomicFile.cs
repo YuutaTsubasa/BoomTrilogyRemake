@@ -2,7 +2,7 @@ namespace Boom.Remake.IO;
 
 internal static class AtomicFile
 {
-    private readonly ref struct Publication
+    internal readonly ref struct Publication
     {
         private static readonly Mutex MUTEX = new(false, "BoomTrilogy.AtomicFile.Publish",
             new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
@@ -11,6 +11,7 @@ internal static class AtomicFile
         {
             try { MUTEX.WaitOne(); }
             catch (AbandonedMutexException) { }
+
             return default;
         }
 
@@ -36,6 +37,7 @@ internal static class AtomicFile
             bytes = new byte[(int)length];
             file.ReadExactly(bytes);
         }
+
         using var snapshot = new MemoryStream(bytes, writable: false);
         return read(snapshot);
     }

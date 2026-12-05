@@ -37,6 +37,7 @@ public static class LyricSceneCook
             var name = path.Replace(LEVEL, prefix, StringComparison.OrdinalIgnoreCase);
             return archives.Select(a => a.Value.TryGetValue(name, out var entry) ? (CryArchiveEntry?)entry : null).FirstOrDefault(e => e != null)?.Decode();
         }
+
         ReadOnlyMemory<byte> Required(string path) => Read(path) ?? throw new InvalidDataException($"Missing Wii U level asset {path}.");
 
         XElement? Material(string path)

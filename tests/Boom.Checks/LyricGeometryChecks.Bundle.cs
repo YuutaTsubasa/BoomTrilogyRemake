@@ -40,6 +40,7 @@ public sealed partial class LyricGeometryChecks
                 if (binaryLength > BUFFER_BYTES)
                     Assert.IsTrue(allocated < binaryLength, string.Format(ALLOCATION_MESSAGE, allocated, binaryLength));
             }
+
             var previous = File.ReadAllBytes(output);
             var invalid = _File(document.Replace(ORIGINAL, OFFSET + binaryLength, StringComparison.Ordinal), binaryLength);
             File.WriteAllBytes(source, invalid);
@@ -64,6 +65,7 @@ public sealed partial class LyricGeometryChecks
                 using var model = zip.CreateEntry(DATA + ID + EXT).Open();
                 model.Write(invalid);
             }
+
             using var damaged = new LocalBundleReader(output);
             Assert.Contains(ID, Assert.ThrowsExactly<InvalidDataException>(damaged.Verify).Message);
         }

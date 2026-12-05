@@ -16,6 +16,7 @@ internal sealed class BundleArchive : IDisposable
     private bool _disposed;
     internal ShareCatalog Catalog => _catalog;
 
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP001", Justification = "The ZipArchive takes the file without leaveOpen, so Dispose releases both; the catch closes the file when the archive cannot be read.")]
     public BundleArchive(string path, CatalogMode mode)
     {
         var file = File.OpenRead(path);
@@ -119,6 +120,7 @@ internal sealed class BundleArchive : IDisposable
                 total += item.Length;
                 ShareLimits.CheckTotal(total);
             }
+
             expected.Add(BundleItem.PathFor(item.Id, item.Format));
         });
         if (mode == CatalogMode.Local && catalog.Recipes.Any(link => link.Kind == AssetKind.SoundEvent))
@@ -131,6 +133,7 @@ internal sealed class BundleArchive : IDisposable
                     throw new InvalidDataException($"Missing WAV recipe {link.Parameters.WaveId} for {link.Id}.");
             });
         }
+
         if (mode == CatalogMode.Local && recipes.Any())
             throw new InvalidDataException($"Missing converted asset {recipes.Keys.First()}.");
 
@@ -181,6 +184,7 @@ internal sealed class BundleArchive : IDisposable
             if (item.Format != RecipeEnum<AssetFormat>.Name(format))
                 throw new InvalidDataException($"Converted asset format differs from recipe {item.Id}.");
         }
+
         ShareLimits.Check(item.Id, item.Length, ShareLimits.ASSET);
         if (item.Sha256.Length != SHA256_DIGITS || !item.Sha256.All(char.IsAsciiHexDigit))
             throw new InvalidDataException($"{item.Id}: SHA-256 must contain {SHA256_DIGITS} hexadecimal digits.");
@@ -235,6 +239,7 @@ internal sealed class BundleArchive : IDisposable
             using var stream = new MemoryStream(content, writable: false);
             ConvertedGlb.CopyMetadata(item.Id, stream, content.Length, Stream.Null);
         }
+
         return content;
     }
 

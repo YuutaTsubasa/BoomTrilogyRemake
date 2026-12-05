@@ -35,7 +35,7 @@ public sealed class WudGameChecks
     public void MismatchedTitleOrCommonKeyDoesNotOpenTheGame(string id, string key)
     {
         using var image = _Image(id);
-        Assert.ThrowsExactly<InvalidDataException>(() => WudGame.Open(image, Convert.FromHexString(DISC_KEY), Convert.FromHexString(key)));
+        Assert.ThrowsExactly<InvalidDataException>(() => WudGame.Open(image, Convert.FromHexString(DISC_KEY), Convert.FromHexString(key)).Dispose());
     }
 
     private static MemoryStream _Image(string title)
@@ -68,6 +68,7 @@ public sealed class WudGameChecks
             Encoding.ASCII.GetBytes(name, table.AsSpan(at));
             BinaryPrimitives.WriteInt32BigEndian(table.AsSpan(at + SECTOR_FIELD), sector);
         }
+
         static byte[] Encrypt(byte[] input, byte[] key, byte[] iv)
         {
             using var aes = Aes.Create();

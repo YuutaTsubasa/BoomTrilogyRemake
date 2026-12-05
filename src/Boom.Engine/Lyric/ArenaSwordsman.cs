@@ -61,6 +61,7 @@ public readonly record struct ArenaSwordsman(ArenaSpawn Spawn, Vector3 Position,
             next = height;
             fall = ZERO;
         }
+
         position.Z = next;
         if (fall < ZERO && next < Spawn.Position.Z - PIT_DEPTH && !terrain.Height(position, float.MinValue, next).HasValue)
             return (null, hit);
