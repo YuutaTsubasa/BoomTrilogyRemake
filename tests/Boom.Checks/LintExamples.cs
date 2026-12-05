@@ -141,6 +141,70 @@ internal static class LintExamples
                 return read();
             }
             """, null),
+        ("DeepNesting", """
+            public int Run(bool a, int x)
+            {
+                if (a)
+                {
+                    lock (this)
+                    {
+                        using (var stream = new System.IO.MemoryStream())
+                        {
+                            if (a)
+                                x++;
+                        }
+                    }
+                }
+
+                return x;
+            }
+            """, "YTS0020"),
+        ("ThreeLevels", """
+            public int Run(bool a, bool b, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                else if (b)
+                {
+                    try
+                    {
+                        if (a)
+                            x--;
+                    }
+                    finally
+                    {
+                        x++;
+                    }
+                }
+
+                return x;
+            }
+            """, null),
+        ("LambdaRestarts", """
+            public System.Func<int> Run(bool a, int x)
+            {
+                if (a)
+                {
+                    lock (this)
+                    {
+                        if (a)
+                        {
+                            return () =>
+                            {
+                                if (a)
+                                    return x;
+
+                                return x;
+                            };
+                        }
+                    }
+                }
+
+                return () => x;
+            }
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)
