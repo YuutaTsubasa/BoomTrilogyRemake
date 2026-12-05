@@ -205,6 +205,18 @@ internal static class LintExamples
                 return () => x;
             }
             """, null),
+        ("LeakedFile", "public static long Run(string path) => System.IO.File.OpenRead(path).Length;", "IDISP004"),
+        ("DisposedFile", """
+            public static long Run(string path)
+            {
+                using var file = System.IO.File.OpenRead(path);
+                return file.Length;
+            }
+            """, null),
+        ("ExplainedFile", """
+            [System.Diagnostics.CodeAnalysis.SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP004", Justification = "The process exits next.")]
+            public static long Run(string path) => System.IO.File.OpenRead(path).Length;
+            """, null),
         ("Good", """
             const char SEP = '.';
             public static string Read(string? text, bool flag)

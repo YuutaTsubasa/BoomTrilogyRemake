@@ -33,7 +33,7 @@ public static class LyricMotionCook
                 throw new InvalidDataException("Expected a bind rig without an animation library.");
 
             var skin = data.Root.GetProperty(SKINS)[body.GetProperty(SKIN).GetInt32()];
-            var joints = skin.GetProperty(JOINTS).EnumerateArray().Select(n => n.GetInt32())
+            var joints = skin.GetProperty(JOINTS).Items().Select(n => n.GetInt32())
                 .ToDictionary(index => nodes[index].GetProperty(EXTRAS).GetProperty(ID).GetUInt32(), index => index);
             root[NODES]![bodyIndex]![EXTRAS]![LIBRARY] = VERSION;
             using var writer = new MotionGlbWriter(root, data.Binary);

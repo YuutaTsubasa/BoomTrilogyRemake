@@ -35,7 +35,7 @@ public sealed class WudGameChecks
     public void MismatchedTitleOrCommonKeyDoesNotOpenTheGame(string id, string key)
     {
         using var image = _Image(id);
-        Assert.ThrowsExactly<InvalidDataException>(() => WudGame.Open(image, Convert.FromHexString(DISC_KEY), Convert.FromHexString(key)));
+        Assert.ThrowsExactly<InvalidDataException>(() => WudGame.Open(image, Convert.FromHexString(DISC_KEY), Convert.FromHexString(key)).Dispose());
     }
 
     private static MemoryStream _Image(string title)

@@ -16,6 +16,7 @@ internal sealed class BundleArchive : IDisposable
     private bool _disposed;
     internal ShareCatalog Catalog => _catalog;
 
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP001", Justification = "The ZipArchive takes the file without leaveOpen, so Dispose releases both; the catch closes the file when the archive cannot be read.")]
     public BundleArchive(string path, CatalogMode mode)
     {
         var file = File.OpenRead(path);

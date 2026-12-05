@@ -5,5 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <IDisposableAnalyzersVersion>4.0.8</IDisposableAnalyzersVersion>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Boom.Analyzers'">
+    <PackageReference Include="IDisposableAnalyzers" Version="[$(IDisposableAnalyzersVersion)]" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+  </ItemGroup>
 </Project>

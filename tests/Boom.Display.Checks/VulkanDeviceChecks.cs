@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Boom.Remake.Display;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDL;
@@ -9,6 +10,7 @@ namespace Boom.Display.Checks;
 public sealed unsafe class VulkanDeviceChecks
 {
     [TestMethod]
+    [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
     public void BorrowedWindowSurvivesAFrameFailureAndDeviceDisposal()
     {
         const string VIDEO = "BOOM_VULKAN_TEST_VIDEO", TITLE = "Vulkan handoff";
