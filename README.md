@@ -2,6 +2,10 @@
 
 本專案使用 C# 與 .NET 11 逐步重製 Sonic Boom 三部曲。第一個可以執行的工具是素材配方檢查器。
 
+## 從原始碼開啟選單
+
+將本機素材包放在專案根目錄，命名為 `boom.local.boomassets`。在 PowerShell 執行 `./play.ps1` 即可用 .NET 11 SDK 建置 Release 並開啟三款遊戲的選檔畫面。素材包放在其他位置時，使用 `./play.ps1 -Bundle '路徑/遊戲素材.boomassets'`。要使用獨立的測試存檔，可加上 `-SaveDirectory '路徑/測試存檔'`。
+
 ## 檢查 Asset Link
 
 匯入 Rise of Lyric 前，可用 `dotnet run --project src/Boom.AssetLinks -- inspect-wux <映像路徑>` 讀取自己 Wii U 映像開頭的產品代碼、邏輯容量與扇區大小。讀取器依 WUX 索引還原扇區順序，可直接跳讀，磁碟上無須產生整份 WUD。此命令只讀標頭與產品代碼，完整遊戲素材的匯入會在後續步驟使用此讀取器。
