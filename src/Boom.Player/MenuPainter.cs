@@ -35,7 +35,7 @@ internal static unsafe class MenuPainter
             {
                 _Background(renderer, layer.Background, panel);
                 if (menu.Page != MenuPage.Slots || !full)
-                    _Logo(renderer, layer.Logo, panel, full, game.HasCardAtlas);
+                    _Logo(renderer, layer.Logo, panel, full, game);
             }
             else if (panel.w >= MIN_LABEL_WIDTH)
             {
@@ -66,11 +66,13 @@ internal static unsafe class MenuPainter
         texture.Draw(renderer, panel, new() { x = (texture.Width - width) * HALF, y = (texture.Height - height) * HALF, w = width, h = height });
     }
 
-    private static void _Logo(SDL_Renderer* renderer, PlayerTexture texture, SDL_FRect panel, bool full, bool lyric)
+    private static void _Logo(SDL_Renderer* renderer, PlayerTexture texture, SDL_FRect panel, bool full, MenuGame game)
     {
         var width = Math.Min(panel.w * MARGIN, panel.h * (full ? FULL_LOGO : PANEL_LOGO));
-        var top = full ? (lyric ? LYRIC_TOP : FULL_TOP) : PANEL_TOP;
-        texture.Draw(renderer, new() { x = panel.x + (panel.w - width) * HALF, y = panel.h * top, w = width, h = width * texture.Height / texture.Width });
+        var top = full ? (game.HasCardAtlas ? LYRIC_TOP : FULL_TOP) : PANEL_TOP;
+        var frame = full && game.Id == MenuGame.CRYSTAL ? CrystalTitleFrame.Logo(panel, FOOTER, (float)texture.Width / texture.Height)
+            : new SDL_FRect { x = panel.x + (panel.w - width) * HALF, y = panel.h * top, w = width, h = width * texture.Height / texture.Width };
+        texture.Draw(renderer, frame);
     }
 
     private static void _Slots(SDL_Renderer* renderer, PlayerTexture texture, MenuFont font, int active, bool[] saves, SaveCardProgress?[] progress, bool lyric)
