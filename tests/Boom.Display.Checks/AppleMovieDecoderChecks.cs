@@ -26,7 +26,14 @@ public sealed class AppleMovieDecoderChecks
         {
             var frames = new YuvMovieFrames(video.Output);
             frameSeconds = frames.Seconds;
-            var count = Enumerable.InfiniteSequence(FIRST, NEXT).TakeWhile(_ => frames.Next()).Count();
+            Assert.IsTrue(frames.Next());
+            var luma = frames.Width * frames.Height;
+            var chroma = frames.ChromaWidth * frames.ChromaHeight;
+            var pixels = frames.Pixels.Span;
+            Assert.IsTrue(pixels[..luma].IndexOfAnyExcept((byte)FIRST) >= FIRST);
+            Assert.IsTrue(pixels.Slice(luma, chroma).IndexOfAnyExcept((byte)FIRST) >= FIRST);
+            Assert.IsTrue(pixels.Slice(luma + chroma, chroma).IndexOfAnyExcept((byte)FIRST) >= FIRST);
+            var count = NEXT + Enumerable.InfiniteSequence(FIRST, NEXT).TakeWhile(_ => frames.Next()).Count();
             video.Finish();
             Assert.AreEqual(EXPECTED_FRAMES, count);
             Assert.IsGreaterThan(FIRST, frames.Width);

@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Boom.Remake.Assets;
 
@@ -6,11 +6,46 @@ namespace Boom.Remake.Display.Media;
 
 public static unsafe class AppleMovieDecoder
 {
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void TrackLoadCallback(nint block, nint tracks, nint error);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BlockDescriptor
+    {
+        public nuint Reserved;
+        public nuint Size;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TrackLoadBlock
+    {
+        public nint Isa;
+        public int Flags;
+        public int Reserved;
+        public nint Invoke;
+        public nint Descriptor;
+        public nint State;
+    }
+
+    private sealed class TrackLoadState : IDisposable
+    {
+        public ManualResetEventSlim Ready { get; } = new(false);
+        public nint Tracks { get; set; }
+        public nint Error { get; set; }
+
+        public void Dispose()
+        {
+            AppleObjc.Release(Tracks);
+            AppleObjc.Release(Error);
+            Ready.Dispose();
+        }
+    }
+
     private const int ZERO = 0, ONE = 1, BIT_DEPTH = 16, SAMPLE_BYTES = sizeof(short), TIME_SCALE = 600, FAILED_STATUS = 3;
-    private const uint PIXEL_FORMAT_Y420 = 0x79343230u, AUDIO_FORMAT_LPCM = 0x6C70636Du;
+    private const uint PIXEL_FORMAT_NV12 = 0x34323076u, AUDIO_FORMAT_LPCM = 0x6C70636Du;
     private const string MEDIA_VIDEO = "vide", MEDIA_AUDIO = "soun", SPACE = " ";
     private const string CLS_URL = "NSURL", CLS_ASSET = "AVURLAsset", CLS_READER = "AVAssetReader", CLS_OUTPUT = "AVAssetReaderTrackOutput";
-    private const string SEL_FILE_URL = "fileURLWithPath:", SEL_ASSET = "assetWithURL:", SEL_TRACKS = "tracksWithMediaType:";
+    private const string SEL_FILE_URL = "fileURLWithPath:", SEL_ASSET = "assetWithURL:", SEL_LOAD_TRACKS = "loadTracksWithMediaType:completionHandler:";
     private const string SEL_COUNT = "count", SEL_AT = "objectAtIndex:", SEL_FPS = "nominalFrameRate";
     private const string SEL_READER = "assetReaderWithAsset:error:", SEL_OUTPUT = "assetReaderTrackOutputWithTrack:outputSettings:";
     private const string SEL_COPY_DATA = "setAlwaysCopiesSampleData:", SEL_ADD_OUTPUT = "addOutput:";
@@ -20,6 +55,8 @@ public static unsafe class AppleMovieDecoder
     private const string KEY_AUDIO_FORMAT = "AVFormatIDKey", KEY_SAMPLE_RATE = "AVSampleRateKey", KEY_CHANNELS = "AVNumberOfChannelsKey";
     private const string KEY_BIT_DEPTH = "AVLinearPCMBitDepthKey", KEY_IS_FLOAT = "AVLinearPCMIsFloatKey";
     private const string KEY_BIG_ENDIAN = "AVLinearPCMIsBigEndianKey", KEY_NON_INTERLEAVED = "AVLinearPCMIsNonInterleaved";
+    private static readonly TrackLoadCallback ON_TRACKS_LOADED = _OnTracksLoaded;
+    private static readonly Lazy<(nint Invoke, nint Descriptor)> TRACK_BLOCK = new(_PrepareTrackBlock);
 
     public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
 
@@ -36,12 +73,16 @@ public static unsafe class AppleMovieDecoder
             if (track == nint.Zero)
                 throw new InvalidDataException("The movie contains no video tracks.");
 
-            var settings = AppleObjc.NsDictionary(
-                [AppleObjc.CvSymbol(KEY_PIXEL_FORMAT)],
-                [AppleObjc.NsNumberUInt(PIXEL_FORMAT_Y420)]);
-            var (reader, output) = _StartReader(asset, track, settings, seek);
-            var fps = AppleObjc.SendFloat(track, AppleObjc.Sel(SEL_FPS));
-            return new(reader, output, fps);
+            try
+            {
+                var settings = AppleObjc.NsDictionary(
+                    [AppleObjc.CvSymbol(KEY_PIXEL_FORMAT)],
+                    [AppleObjc.NsNumberUInt(PIXEL_FORMAT_NV12)]);
+                var (reader, output) = _StartReader(asset, track, settings, seek);
+                var fps = AppleObjc.SendFloat(track, AppleObjc.Sel(SEL_FPS));
+                return new(reader, output, fps);
+            }
+            finally { AppleObjc.Release(track); }
         }
         finally { AppleObjc.PopPool(pool); }
     }
@@ -60,16 +101,20 @@ public static unsafe class AppleMovieDecoder
             if (track == nint.Zero)
                 return null;
 
-            var settings = _AudioSettings(sampleRate, channels);
-            var (reader, output) = _StartReader(asset, track, settings, TimeSpan.Zero);
             try
             {
-                using var pcm = new MemoryStream();
-                _DrainAudio(output, pcm, maxBytes);
-                _VerifyReader(reader);
-                return _BuildWave(pcm, sampleRate, channels, frameBytes);
+                var settings = _AudioSettings(sampleRate, channels);
+                var (reader, output) = _StartReader(asset, track, settings, TimeSpan.Zero);
+                try
+                {
+                    using var pcm = new MemoryStream();
+                    _DrainAudio(output, pcm, maxBytes);
+                    _VerifyReader(reader);
+                    return _BuildWave(pcm, sampleRate, channels, frameBytes);
+                }
+                finally { AppleObjc.SendVoid(reader, AppleObjc.Sel(SEL_CANCEL)); }
             }
-            finally { AppleObjc.SendVoid(reader, AppleObjc.Sel(SEL_CANCEL)); }
+            finally { AppleObjc.Release(track); }
         }
         finally { AppleObjc.PopPool(pool); }
     }
@@ -81,12 +126,47 @@ public static unsafe class AppleMovieDecoder
         if (asset == nint.Zero)
             throw new InvalidDataException("Could not open movie asset with AVFoundation.");
 
-        var tracks = AppleObjc.Send(asset, AppleObjc.Sel(SEL_TRACKS), AppleObjc.NsString(mediaType));
-        if (tracks == nint.Zero || AppleObjc.SendUInt(tracks, AppleObjc.Sel(SEL_COUNT)) == ZERO)
+        using var state = new TrackLoadState();
+        var handle = GCHandle.Alloc(state);
+        try
+        {
+            var (invoke, descriptor) = TRACK_BLOCK.Value;
+            var block = new TrackLoadBlock
+            {
+                Isa = AppleObjc.StackBlockIsa,
+                Invoke = invoke,
+                Descriptor = descriptor,
+                State = GCHandle.ToIntPtr(handle)
+            };
+            AppleObjc.SendVoid(asset, AppleObjc.Sel(SEL_LOAD_TRACKS), AppleObjc.NsString(mediaType), (nint)(&block));
+            state.Ready.Wait();
+        }
+        finally { handle.Free(); }
+
+        if (state.Error != nint.Zero)
+            throw new InvalidDataException(_DescribeError(state.Error, "Could not load AVFoundation tracks."));
+
+        if (state.Tracks == nint.Zero || AppleObjc.SendUInt(state.Tracks, AppleObjc.Sel(SEL_COUNT)) == ZERO)
             return (asset, nint.Zero);
 
-        var track = AppleObjc.SendIndex(tracks, AppleObjc.Sel(SEL_AT), ZERO);
+        var track = AppleObjc.Retain(AppleObjc.SendIndex(state.Tracks, AppleObjc.Sel(SEL_AT), ZERO));
         return (asset, track);
+    }
+
+    private static void _OnTracksLoaded(nint blockPtr, nint tracks, nint error)
+    {
+        var state = (TrackLoadState)GCHandle.FromIntPtr(((TrackLoadBlock*)blockPtr)->State).Target!;
+        state.Tracks = AppleObjc.Retain(tracks);
+        state.Error = AppleObjc.Retain(error);
+        state.Ready.Set();
+    }
+
+    private static (nint Invoke, nint Descriptor) _PrepareTrackBlock()
+    {
+        var descriptor = (BlockDescriptor*)NativeMemory.Alloc((nuint)Unsafe.SizeOf<BlockDescriptor>());
+        descriptor->Reserved = ZERO;
+        descriptor->Size = (nuint)Unsafe.SizeOf<TrackLoadBlock>();
+        return (Marshal.GetFunctionPointerForDelegate(ON_TRACKS_LOADED), (nint)descriptor);
     }
 
     private static (nint Reader, nint Output) _StartReader(nint asset, nint track, nint settings, TimeSpan seek)
@@ -186,9 +266,6 @@ public static unsafe class AppleMovieDecoder
             throw new InvalidDataException("Expected complete audio frames in the opening movie.");
 
         var samples = MemoryMarshal.Cast<byte, short>(pcm.GetBuffer().AsSpan(ZERO, (int)pcm.Length)).ToArray();
-        if (!BitConverter.IsLittleEndian)
-            Array.ConvertAll(samples, BinaryPrimitives.ReverseEndianness).CopyTo(samples, ZERO);
-
         return new(sampleRate, channels, samples, null);
     }
 

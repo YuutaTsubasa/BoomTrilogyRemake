@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -5,6 +6,7 @@ namespace Boom.Remake.Display.Media;
 
 public sealed unsafe class AppleMovieVideo : IDisposable
 {
+    [SuppressMessage("Style", "YTS0014", Justification = "Forward-only YUV4MPEG2 read stream; seek and write Stream overrides unconditionally throw NotSupportedException.")]
     private sealed class AppleY4mStream(AppleMovieVideo owner, byte[] initial) : Stream
     {
         private byte[]? _current = initial;
@@ -13,19 +15,11 @@ public sealed unsafe class AppleMovieVideo : IDisposable
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
-
-        public override long Length => CanSeek ? ZERO : throw new NotSupportedException();
-
+        public override long Length => throw new NotSupportedException();
         public override long Position
         {
-            get => CanSeek ? _position : throw new NotSupportedException();
-            set
-            {
-                if (!CanSeek)
-                    throw new NotSupportedException();
-
-                _position = checked((int)value);
-            }
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
         }
 
         public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
@@ -50,25 +44,13 @@ public sealed unsafe class AppleMovieVideo : IDisposable
         }
 
         public override void Flush() { }
-
-        public override long Seek(long offset, SeekOrigin origin) =>
-            CanSeek ? offset : throw new NotSupportedException();
-
-        public override void SetLength(long value)
-        {
-            if (!CanWrite)
-                throw new NotSupportedException();
-        }
-
-        public override void Write(byte[] buffer, int offset, int count)
-        {
-            if (!CanWrite)
-                throw new NotSupportedException();
-        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private const int ZERO = 0, ONE = 1, PAIR = 2, THREE_PLANES = 3, FAILED_STATUS = 3;
-    private const int Y_PLANE = 0, U_PLANE = 1, V_PLANE = 2;
+    private const int ZERO = 0, ONE = 1, PAIR = 2, TWO_PLANES = 2, FAILED_STATUS = 3;
+    private const int Y_PLANE = 0, UV_PLANE = 1;
     private const int FPS_SCALE = 1000, DEFAULT_FPS = 30;
     private const double MIN_FPS = 1d, MAX_FPS = 120d;
     private const ulong LOCK_READ_ONLY = 1UL;
@@ -86,6 +68,9 @@ public sealed unsafe class AppleMovieVideo : IDisposable
     private readonly int _chromaHeight;
     private readonly int _lumaBytes;
     private readonly int _chromaBytes;
+    private readonly int[] _lumaRows;
+    private readonly int[] _chromaRows;
+    private readonly int[] _chromaCols;
     private readonly AppleY4mStream _stream;
     private bool _disposed;
     public Stream Output => _stream;
@@ -112,6 +97,9 @@ public sealed unsafe class AppleMovieVideo : IDisposable
                 _chromaHeight = _height / PAIR + _height % PAIR;
                 _lumaBytes = checked(_width * _height);
                 _chromaBytes = checked(_chromaWidth * _chromaHeight);
+                _lumaRows = Enumerable.Range(ZERO, _height).ToArray();
+                _chromaRows = Enumerable.Range(ZERO, _chromaHeight).ToArray();
+                _chromaCols = Enumerable.Range(ZERO, _chromaWidth).ToArray();
                 var (fpsNum, fpsDen) = _FrameRate(AppleObjc.SampleDuration(firstSample), nominalFps);
                 var header = _FormatHeader(_width, _height, fpsNum, fpsDen);
                 var firstFrame = _PackFrame(image);
@@ -139,13 +127,6 @@ public sealed unsafe class AppleMovieVideo : IDisposable
                 throw new InvalidDataException($"AVFoundation movie decoder failed: {_FailureDetail()}");
         }
         finally { AppleObjc.PopPool(pool); }
-    }
-
-    private string _FailureDetail()
-    {
-        var error = AppleObjc.Send(_reader, AppleObjc.Sel(SEL_ERROR));
-        var description = error == nint.Zero ? null : AppleObjc.Utf8(AppleObjc.Send(error, AppleObjc.Sel(SEL_DESC)));
-        return string.IsNullOrWhiteSpace(description) ? UNKNOWN_ERROR : description;
     }
 
     public void Dispose()
@@ -187,6 +168,13 @@ public sealed unsafe class AppleMovieVideo : IDisposable
         finally { AppleObjc.CfRelease(sample); }
     }
 
+    private string _FailureDetail()
+    {
+        var error = AppleObjc.Send(_reader, AppleObjc.Sel(SEL_ERROR));
+        var description = error == nint.Zero ? null : AppleObjc.Utf8(AppleObjc.Send(error, AppleObjc.Sel(SEL_DESC)));
+        return string.IsNullOrWhiteSpace(description) ? UNKNOWN_ERROR : description;
+    }
+
     private nint _NextSample()
     {
         var pool = AppleObjc.PushPool();
@@ -203,30 +191,48 @@ public sealed unsafe class AppleMovieVideo : IDisposable
         {
             var width = checked((int)AppleObjc.BufferWidth(image));
             var height = checked((int)AppleObjc.BufferHeight(image));
-            if (width != _width || height != _height || (int)AppleObjc.BufferPlaneCount(image) < THREE_PLANES)
-                throw new InvalidDataException("Unexpected AVFoundation YUV420 pixel buffer layout.");
+            if (width != _width || height != _height || (int)AppleObjc.BufferPlaneCount(image) < TWO_PLANES)
+                throw new InvalidDataException("Unexpected AVFoundation NV12 pixel buffer layout.");
 
             var buffer = new byte[checked(FRAME_TAG.Length + _lumaBytes + PAIR * _chromaBytes)];
             FRAME_TAG.CopyTo(buffer, ZERO);
-            _CopyPlane(image, Y_PLANE, buffer, FRAME_TAG.Length, _width, _height);
-            _CopyPlane(image, U_PLANE, buffer, FRAME_TAG.Length + _lumaBytes, _chromaWidth, _chromaHeight);
-            _CopyPlane(image, V_PLANE, buffer, FRAME_TAG.Length + _lumaBytes + _chromaBytes, _chromaWidth, _chromaHeight);
+            _CopyLuma(image, buffer, FRAME_TAG.Length);
+            _DeinterleaveChroma(image, buffer, FRAME_TAG.Length + _lumaBytes, FRAME_TAG.Length + _lumaBytes + _chromaBytes);
             return buffer;
         }
         finally { _ = AppleObjc.UnlockBuffer(image, LOCK_READ_ONLY); }
     }
 
-    private static void _CopyPlane(nint image, int planeIndex, byte[] destination, int offset, int width, int height)
+    private void _CopyLuma(nint image, byte[] destination, int offset)
     {
-        var source = AppleObjc.PlaneBase(image, (nuint)planeIndex);
-        var stride = checked((int)AppleObjc.PlaneBytesPerRow(image, (nuint)planeIndex));
-        if (source == nint.Zero || stride < width)
-            throw new InvalidDataException("Invalid AVFoundation video plane stride.");
+        var source = AppleObjc.PlaneBase(image, Y_PLANE);
+        var stride = checked((int)AppleObjc.PlaneBytesPerRow(image, Y_PLANE));
+        if (source == nint.Zero || stride < _width)
+            throw new InvalidDataException("Invalid AVFoundation luma plane stride.");
 
-        Array.ForEach(Enumerable.Range(ZERO, height).ToArray(), row =>
-            new ReadOnlySpan<byte>((void*)(source + (nint)row * stride), width)
-                .CopyTo(destination.AsSpan(offset + row * width, width)));
+        Array.ForEach(_lumaRows, row =>
+            new ReadOnlySpan<byte>((void*)(source + (nint)row * stride), _width)
+                .CopyTo(destination.AsSpan(offset + row * _width, _width)));
     }
+
+    private void _DeinterleaveChroma(nint image, byte[] destination, int uOffset, int vOffset)
+    {
+        var source = AppleObjc.PlaneBase(image, UV_PLANE);
+        var stride = checked((int)AppleObjc.PlaneBytesPerRow(image, UV_PLANE));
+        if (source == nint.Zero || stride < _chromaWidth * PAIR)
+            throw new InvalidDataException("Invalid AVFoundation chroma plane stride.");
+
+        Array.ForEach(_chromaRows, row =>
+            _DeinterleaveRow(source + (nint)row * stride, destination, uOffset + row * _chromaWidth, vOffset + row * _chromaWidth));
+    }
+
+    private void _DeinterleaveRow(nint rowPtr, byte[] destination, int uOffset, int vOffset) =>
+        Array.ForEach(_chromaCols, col =>
+        {
+            var pair = (byte*)(rowPtr + col * PAIR);
+            destination[uOffset + col] = pair[ZERO];
+            destination[vOffset + col] = pair[ONE];
+        });
 
     private static byte[] _FormatHeader(int width, int height, int fpsNum, int fpsDen) =>
         Encoding.ASCII.GetBytes(string.Concat(

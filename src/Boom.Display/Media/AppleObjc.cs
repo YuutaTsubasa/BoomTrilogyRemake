@@ -28,12 +28,14 @@ internal readonly struct CmTimeRange
 internal static unsafe partial class AppleObjc
 {
     private const string OBJC_LIB = "/usr/lib/libobjc.A.dylib";
+    private const string SYSTEM_LIB = "/usr/lib/libSystem.B.dylib";
     private const string CF_LIB = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const string FOUNDATION_LIB = "/System/Library/Frameworks/Foundation.framework/Foundation";
     private const string AVF_LIB = "/System/Library/Frameworks/AVFoundation.framework/AVFoundation";
     private const string CM_LIB = "/System/Library/Frameworks/CoreMedia.framework/CoreMedia";
     private const string CV_LIB = "/System/Library/Frameworks/CoreVideo.framework/CoreVideo";
     private const string SYM_POSITIVE_INFINITY = "kCMTimePositiveInfinity";
+    private const string SYM_STACK_BLOCK = "_NSConcreteStackBlock";
     private const string NS_STRING = "NSString", NS_NUMBER = "NSNumber", NS_DICTIONARY = "NSDictionary";
     private const string SEL_STRING_UTF8 = "stringWithUTF8String:", SEL_UTF8_STRING = "UTF8String";
     private const string SEL_NUM_UINT = "numberWithUnsignedInt:", SEL_NUM_INT = "numberWithInt:";
@@ -41,13 +43,14 @@ internal static unsafe partial class AppleObjc
     private const string SEL_DICT = "dictionaryWithObjects:forKeys:count:";
     private const byte ZERO_BYTE = 0, ONE_BYTE = 1;
 
-    private static readonly Lazy<(nint Avf, nint Cm, nint Cv)> FRAMEWORKS = new(() =>
+    private static readonly Lazy<(nint System, nint Avf, nint Cm, nint Cv)> FRAMEWORKS = new(() =>
     {
         _ = NativeLibrary.Load(FOUNDATION_LIB);
-        return (NativeLibrary.Load(AVF_LIB), NativeLibrary.Load(CM_LIB), NativeLibrary.Load(CV_LIB));
+        return (NativeLibrary.Load(SYSTEM_LIB), NativeLibrary.Load(AVF_LIB), NativeLibrary.Load(CM_LIB), NativeLibrary.Load(CV_LIB));
     });
 
     public static void EnsureLoaded() => _ = FRAMEWORKS.Value;
+    public static nint StackBlockIsa => NativeLibrary.GetExport(FRAMEWORKS.Value.System, SYM_STACK_BLOCK);
     public static nint AvfSymbol(string symbol) => *(nint*)NativeLibrary.GetExport(FRAMEWORKS.Value.Avf, symbol);
     public static nint CvSymbol(string symbol) => *(nint*)NativeLibrary.GetExport(FRAMEWORKS.Value.Cv, symbol);
     public static CmTime PositiveInfinity => *(CmTime*)NativeLibrary.GetExport(FRAMEWORKS.Value.Cm, SYM_POSITIVE_INFINITY);
@@ -105,6 +108,9 @@ internal static unsafe partial class AppleObjc
 
     [LibraryImport(OBJC_LIB, EntryPoint = "objc_msgSend")]
     public static partial void SendVoid(nint target, nint sel, nint arg);
+
+    [LibraryImport(OBJC_LIB, EntryPoint = "objc_msgSend")]
+    public static partial void SendVoid(nint target, nint sel, nint arg1, nint arg2);
 
     [LibraryImport(OBJC_LIB, EntryPoint = "objc_msgSend")]
     private static partial void _SendByteArg(nint target, nint sel, byte value);
