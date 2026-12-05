@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "fi.music.title.event",
+  "game": "fi",
+  "kind": "sound-event",
+  "source": "/Audio/Music.fev",
+  "format": "json",
+  "parameters": {
+    "selector": "Music_Title",
+    "waveId": "fi.music.title"
+  }
+}

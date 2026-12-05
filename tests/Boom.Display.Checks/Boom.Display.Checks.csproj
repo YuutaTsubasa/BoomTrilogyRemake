@@ -1,7 +1,15 @@
 <Project Sdk="MSTest.Sdk/4.5.3">
   <ItemGroup>
+    <None Update="Fixtures/test-pattern.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/links/sc.movie.intro*.asset.json" Link="opening/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Boom.Player/Boom.Player.csproj" />
-    <None Include="../../assets/links/fi.title.sonic-logo.asset.json;../../assets/links/fi.music.title.asset.json"
+    <ProjectReference Include="../../src/Boom.AssetLinks/Boom.AssetLinks.csproj" />
+    <Compile Include="../Boom.Checks/CheckProcess.cs" Link="CheckProcess.cs" />
+    <None Include="../../assets/links/*.menu.*.asset.json;../../assets/links/*.music.title.asset.json;../../assets/links/rol.title.save-slot-atlas.asset.json"
+          Link="menu/links/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/share.json" Link="menu/share.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/original/**/*" Link="menu/original/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/links/fi.title.sonic-logo.asset.json;../../assets/links/fi.music.title.asset.json;../../assets/links/fi.music.title.event.asset.json;../../assets/links/fi.sfx.ring.event.asset.json"
           Link="recipes/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <PropertyGroup>
@@ -10,6 +18,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Boom.Display/Boom.Display.csproj" />
+    <ProjectReference Include="../../src/Boom.Images/Boom.Images.csproj" />
     <ProjectReference Include="../../src/Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

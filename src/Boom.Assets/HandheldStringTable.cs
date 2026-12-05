@@ -10,7 +10,6 @@ public sealed class HandheldStringTable
     private const byte TERMINATOR = 0;
     private const int MAX_ALIAS_HOPS = 32, ONE_HOP = 1;
     private const int TERMINATOR_SIZE = sizeof(byte);
-    private const uint HASH_FACTOR = 31, HASH_SEED = 0;
     private const char TOKEN_MARKER = '$';
     private const char UNDERSCORE = '_';
     private static readonly byte[] MAGIC = "SSTRN3DS"u8.ToArray();
@@ -70,7 +69,7 @@ public sealed class HandheldStringTable
 
     private string _Resolve(string token, string fallback, int hopsLeft)
     {
-        var hash = token.Skip(TOKEN_PREFIX).Aggregate(HASH_SEED, (value, ch) => unchecked(value * HASH_FACTOR + char.ToUpperInvariant(ch)));
+        var hash = HandheldNameHash.ComputeAfter(token, TOKEN_PREFIX);
         if (!_entries.TryGetValue(hash, out var value))
             return fallback;
 

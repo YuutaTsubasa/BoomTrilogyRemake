@@ -7,6 +7,8 @@ namespace Boom.Remake.Player;
 
 internal sealed unsafe class MediaVoice : IDisposable
 {
+    private sealed class AudioDeviceUnavailable(string? message) : IOException(message);
+
     private const int EMPTY = 0;
     private const nint NO_USER_DATA = 0;
     private readonly MediaVoiceQueue _queue;
@@ -17,11 +19,21 @@ internal sealed unsafe class MediaVoice : IDisposable
 
     public long QueuedFrames => _queue.QueuedFrames;
 
+    public static MediaVoice? OpenOptional(PcmWave wave, PcmEventMode mode = PcmEventMode.Once)
+    {
+        try { return new(wave, mode); }
+        catch (AudioDeviceUnavailable error)
+        {
+            Console.Error.WriteLine(error.Message);
+            return null;
+        }
+    }
+
     public MediaVoice(PcmWave wave, PcmEventMode mode = PcmEventMode.Once)
     {
         _queue = new(wave, mode);
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
-            throw new IOException(SDL_GetError());
+            throw new AudioDeviceUnavailable(SDL_GetError());
 
         try
         {
@@ -29,17 +41,17 @@ internal sealed unsafe class MediaVoice : IDisposable
             var spec = new SDL_AudioSpec { format = format, channels = wave.Channels, freq = wave.SampleRate };
             _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, NO_USER_DATA);
             if (_stream == null)
-                throw new IOException(SDL_GetError());
+                throw new AudioDeviceUnavailable(SDL_GetError());
 
             SDL_AudioSpec device;
             int frames;
             if (!SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(_stream), &device, &frames))
-                throw new IOException(SDL_GetError());
+                throw new AudioDeviceUnavailable(SDL_GetError());
 
             _devicePeriod = TimeSpan.FromSeconds((double)frames / device.freq);
             _queue.Submit(_stream);
             if (!SDL_ResumeAudioStreamDevice(_stream))
-                throw new IOException(SDL_GetError());
+                throw new AudioDeviceUnavailable(SDL_GetError());
         }
         catch
         {

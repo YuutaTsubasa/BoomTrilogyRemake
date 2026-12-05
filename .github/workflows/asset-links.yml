@@ -20,6 +20,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
+      - name: Install the Linux movie decoder for playback tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - run: dotnet test -c Release --output Detailed
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
       - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "fi.movie.intro.captions.en",
+  "game": "fi",
+  "kind": "movie-captions",
+  "source": "/Scripts/Movies/MOV01_FireIceIntro.xmb",
+  "format": "json",
+  "parameters": {
+    "selector": "English"
+  }
+}

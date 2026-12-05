@@ -32,14 +32,17 @@ internal static class ConversionRules
         if (link.Kind != AssetKind.SoundEvent && options.WaveId != null)
             throw new InvalidDataException("waveId is only supported by sound-event.");
 
+        if (link.Kind != AssetKind.TitleLayer && options.Milliseconds.HasValue)
+            throw new InvalidDataException("milliseconds is only supported by title-layer.");
+
         if (link.Kind != AssetKind.Image && (options.Scale != null || options.Filter != null))
             throw new InvalidDataException("scale and filter are only supported for image.");
 
         if (link.Kind != AssetKind.Sample && options.Kbps != null)
             throw new InvalidDataException("kbps is only supported for MP3 samples.");
 
-        if (link.Kind != AssetKind.Particle && options.Entry != null)
-            throw new InvalidDataException("entry is only supported for particle.");
+        if (link.Kind is not (AssetKind.Particle or AssetKind.AtlasLayout) && options.Entry != null)
+            throw new InvalidDataException("entry is only supported for particle and atlas-layout.");
 
         switch (link.Kind)
         {
@@ -47,6 +50,11 @@ internal static class ConversionRules
             case AssetKind.Sample: _Sample(link); break;
             case AssetKind.SoundEvent: PcmEvent.CheckRecipe(link); break;
             case AssetKind.Texture: _Texture(link); break;
+            case AssetKind.TitleLayer: TitleLayer.Validate(link); break;
+            case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
+            case AssetKind.Movie: _Movie(link); break;
+            case AssetKind.TitleMotion: TitleLayer.ValidateMotion(link); break;
+            case AssetKind.AtlasLayout: _AtlasLayout(link); break;
             case AssetKind.Camera: _Camera(link); break;
             case AssetKind.Particle: _Particle(link); break;
             case AssetKind.OpeningStage: _OpeningStage(link); break;
@@ -61,6 +69,33 @@ internal static class ConversionRules
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _Movie(AssetLink link)
+    {
+        const string SC = "/Movies/MOV_Intro.moflex", FI = "/Movies/MOV01_FireIceIntro.moflex";
+        if ((link.Game, link.Source) is not ((Game.Sc, SC) or (Game.Fi, FI)))
+            throw new InvalidDataException("A movie recipe must point to the opening movie for the selected handheld game.");
+
+        _Format(link, AssetFormat.Mp4);
+        _Selector(link, required: false);
+    }
+
+    private static void _AtlasLayout(AssetLink link)
+    {
+        if (link.Game == Game.Rol)
+            throw new InvalidDataException("atlas-layout requires a 3DS game.");
+
+        _Format(link, AssetFormat.Json);
+        var selector = link.Parameters.Selector;
+        if (string.IsNullOrEmpty(selector) || !selector.All(c => char.IsAsciiLetterOrDigit(c) || c == UNDERSCORE))
+            throw new InvalidDataException("atlas-layout selector must name a scene root.");
+
+        if (!link.Source.StartsWith(HANDHELD_LEVELS, StringComparison.Ordinal) || !link.Source.EndsWith(LEVEL_PACKAGE, StringComparison.Ordinal))
+            throw new InvalidDataException("source must point to a handheld level archive.");
+
+        if (link.Parameters.Entry is not string texture || !RecipePath.IsFileName(texture) || !texture.EndsWith(TGA, EXTENSION_CASE))
+            throw new InvalidDataException("atlas-layout entry must be the atlas texture filename.");
     }
 
     private static void _IgcActor(AssetLink link)

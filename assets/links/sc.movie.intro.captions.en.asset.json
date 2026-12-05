@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "sc.movie.intro.captions.en",
+  "game": "sc",
+  "kind": "movie-captions",
+  "source": "/Scripts/Movies/MOV_Intro.xmb",
+  "format": "json",
+  "parameters": {
+    "selector": "English"
+  }
+}
