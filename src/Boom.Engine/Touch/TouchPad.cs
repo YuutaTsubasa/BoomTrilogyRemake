@@ -6,14 +6,14 @@ public enum TouchButton { South, West, East, North, LeftShoulder, RightShoulder,
 
 public readonly record struct TouchStickLayout(TouchRect CaptureArea, float Radius, float DeadZone);
 
-public readonly record struct TouchLookLayout(TouchRect CaptureArea, float FullTurnStep);
+public readonly record struct TouchLookLayout(TouchRect CaptureArea, float FullTurnPerSecond);
 
 public readonly record struct TouchButtonZone(TouchButton Button, TouchCircle Area);
 
 public readonly record struct TouchPadLayout(TouchStickLayout Stick, TouchLookLayout Look, TouchButtonZone[] Buttons)
 {
     private const float ORIGIN = 0f, HALF_WIDTH = 0.5f, FULL_HEIGHT = 1f;
-    private const float STICK_RADIUS = 0.14f, STICK_DEAD_ZONE = 0.02f, LOOK_FULL_TURN_STEP = 0.02f;
+    private const float STICK_RADIUS = 0.14f, STICK_DEAD_ZONE = 0.02f, LOOK_FULL_TURN_PER_SECOND = 1.2f;
     private const float FACE_RADIUS = 0.065f, UTILITY_RADIUS = 0.055f;
     private const float SOUTH_X = 0.84f, SOUTH_Y = 0.80f;
     private const float WEST_X = 0.76f, WEST_Y = 0.67f;
@@ -24,7 +24,7 @@ public readonly record struct TouchPadLayout(TouchStickLayout Stick, TouchLookLa
 
     public static TouchPadLayout Landscape => new(
         new(new(ORIGIN, ORIGIN, HALF_WIDTH, FULL_HEIGHT), STICK_RADIUS, STICK_DEAD_ZONE),
-        new(new(HALF_WIDTH, ORIGIN, HALF_WIDTH, FULL_HEIGHT), LOOK_FULL_TURN_STEP),
+        new(new(HALF_WIDTH, ORIGIN, HALF_WIDTH, FULL_HEIGHT), LOOK_FULL_TURN_PER_SECOND),
         [
             new(TouchButton.South, new(new(SOUTH_X, SOUTH_Y), FACE_RADIUS)),
             new(TouchButton.West, new(new(WEST_X, WEST_Y), FACE_RADIUS)),
@@ -38,6 +38,7 @@ public readonly record struct TouchPadLayout(TouchStickLayout Stick, TouchLookLa
 
 public sealed class TouchPad
 {
+    public const float DEFAULT_STEP = 1f / RoadChase.HERTZ;
     private const float CENTER = 0f, FULL = 1f;
     private readonly TouchStickLayout _stick;
     private readonly TouchLookLayout _look;
@@ -54,7 +55,6 @@ public sealed class TouchPad
     public float AspectRatio => _aspectRatio;
     public float StickX { get; private set; }
     public float StickY { get; private set; }
-    public float Turn => Math.Clamp(_turnDelta / _look.FullTurnStep, -FULL, FULL);
     public bool StickActive => _stickFinger.HasValue;
     public bool LookActive => _lookFinger.HasValue;
     public TouchPoint StickOrigin => _stickOrigin;
@@ -69,8 +69,8 @@ public sealed class TouchPad
         if (!float.IsFinite(layout.Stick.DeadZone) || layout.Stick.DeadZone < CENTER || layout.Stick.DeadZone >= layout.Stick.Radius)
             throw new ArgumentOutOfRangeException(nameof(layout), "Stick dead zone must be non-negative and smaller than radius.");
 
-        if (!float.IsFinite(layout.Look.FullTurnStep) || layout.Look.FullTurnStep <= CENTER)
-            throw new ArgumentOutOfRangeException(nameof(layout), "Look full-turn step must be positive.");
+        if (!float.IsFinite(layout.Look.FullTurnPerSecond) || layout.Look.FullTurnPerSecond <= CENTER)
+            throw new ArgumentOutOfRangeException(nameof(layout), "Look full-turn rate must be positive.");
 
         SetAspectRatio(aspectRatio);
         _stick = layout.Stick;
@@ -171,12 +171,20 @@ public sealed class TouchPad
         _pressed.Clear();
     }
 
+    public float Turn(float stepSeconds = DEFAULT_STEP)
+    {
+        if (!float.IsFinite(stepSeconds) || stepSeconds <= CENTER)
+            throw new ArgumentOutOfRangeException(nameof(stepSeconds), "Step duration must be a positive finite number.");
+
+        return Math.Clamp(_turnDelta / (_look.FullTurnPerSecond * stepSeconds), -FULL, FULL);
+    }
+
     public ChaseInput Chase() => new(-StickX, Pressed(TouchButton.South));
 
-    public ArenaInput Arena() => new(
+    public ArenaInput Arena(float stepSeconds = DEFAULT_STEP) => new(
         -StickY,
         StickX,
-        Turn,
+        Turn(stepSeconds),
         Pressed(TouchButton.South),
         Pressed(TouchButton.East),
         Pressed(TouchButton.West))

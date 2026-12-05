@@ -1,3 +1,5 @@
+using System.Numerics;
+using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Engine.Touch;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -6,10 +8,22 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class TouchPadChecks
 {
+    private sealed class FlatTerrain : IArenaPlayerTerrain
+    {
+        private const float FLOOR = 0f;
+        public float? Height(Vector3 feet, float minimum, float maximum) => FLOOR;
+        public Vector3 Slide(Vector3 start, Vector3 goal) => goal;
+        public Vector3 Slide(Vector3 start, Vector3 destination, float bodyHeight) => destination;
+        public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => player;
+        public float? Ceiling(Vector3 feet, float minimum, float maximum) => null;
+    }
+
     private const long STICK_FINGER = 1, JUMP_FINGER = 2, ATTACK_FINGER = 3, EXTRA_FINGER = 4, LOOK_FINGER = 5;
+    private const int STEPS_60_HZ = 60, STEPS_120_HZ = 120, FIRST_STEP = 1;
     private const float ZERO = 0f, FULL = 1f, HALF = 0.5f, TOLERANCE = 0.001f;
     private const float STICK_X = 0.20f, STICK_Y = 0.65f, DRIFT_X = 0.21f, HALF_RIGHT_X = 0.28f, FAR_RIGHT_X = 0.50f, UP_Y = 0.45f;
     private const float LOOK_X = 0.60f, LOOK_Y = 0.40f, LOOK_HALF_STEP = 0.01f, LOOK_LARGE_STEP = 0.08f, LOOK_PIXEL_DRAG = 10.8f;
+    private const float ONE_SECOND_DRAG = 0.5f;
     private const float SOUTH_X = 0.84f, SOUTH_Y = 0.80f, WEST_X = 0.76f, WEST_Y = 0.67f, EAST_X = 0.92f, EAST_Y = 0.67f;
     private const float LEFT_SHOULDER_X = 0.10f, RIGHT_SHOULDER_X = 0.90f, SHOULDER_Y = 0.12f, PAUSE_X = 0.50f, PAUSE_Y = 0.10f;
     private const float BAD_RADIUS = 0f, VALID_RADIUS = 0.1f, BAD_DEAD_ZONE = 0.1f, NEGATIVE_DEAD_ZONE = -0.01f;
@@ -139,38 +153,65 @@ public sealed class TouchPadChecks
 
         pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
         Assert.IsTrue(pad.LookActive);
-        Assert.AreEqual(ZERO, pad.Turn);
+        Assert.AreEqual(ZERO, pad.Turn());
 
         var dragX = LOOK_PIXEL_DRAG / SCREEN_WIDTH;
         pad.Move(LOOK_FINGER, new(LOOK_X + dragX, LOOK_Y));
-        Assert.AreEqual(HALF, pad.Turn, TOLERANCE);
+        Assert.AreEqual(HALF, pad.Turn(), TOLERANCE);
         Assert.AreEqual(HALF, pad.Arena().Turn, TOLERANCE);
         Assert.AreEqual(FULL, pad.Arena().Side, TOLERANCE);
         Assert.IsTrue(pad.Arena().HoldJump);
 
         pad.FinishStep();
-        Assert.AreEqual(ZERO, pad.Turn);
+        Assert.AreEqual(ZERO, pad.Turn());
         Assert.IsTrue(pad.LookActive);
 
         pad.Move(LOOK_FINGER, new(LOOK_X - LOOK_LARGE_STEP, LOOK_Y));
-        Assert.AreEqual(-FULL, pad.Turn, TOLERANCE);
+        Assert.AreEqual(-FULL, pad.Turn(), TOLERANCE);
 
         pad.Down(EXTRA_FINGER, new(LOOK_X, LOOK_Y));
         pad.Move(EXTRA_FINGER, new(LOOK_X + LOOK_LARGE_STEP, LOOK_Y));
-        Assert.AreEqual(-FULL, pad.Turn, TOLERANCE);
+        Assert.AreEqual(-FULL, pad.Turn(), TOLERANCE);
 
         pad.Up(LOOK_FINGER);
         Assert.IsFalse(pad.LookActive);
-        Assert.AreEqual(-FULL, pad.Turn, TOLERANCE);
+        Assert.AreEqual(-FULL, pad.Turn(), TOLERANCE);
         pad.FinishStep();
-        Assert.AreEqual(ZERO, pad.Turn);
+        Assert.AreEqual(ZERO, pad.Turn());
 
         pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
         pad.Move(LOOK_FINGER, new(LOOK_X + LOOK_HALF_STEP, LOOK_Y));
-        Assert.IsGreaterThan(ZERO, pad.Turn);
+        Assert.IsGreaterThan(ZERO, pad.Turn());
         pad.Cancel(LOOK_FINGER);
         Assert.IsFalse(pad.LookActive);
-        Assert.AreEqual(ZERO, pad.Turn);
+        Assert.AreEqual(ZERO, pad.Turn());
+    }
+
+    [TestMethod]
+    public void ConstantDragSpeedIntegratesIdenticalTotalTurnAt60HzAnd120Hz()
+    {
+        var turn60 = _IntegrateDrag(STEPS_60_HZ);
+        var turn120 = _IntegrateDrag(STEPS_120_HZ);
+        Assert.IsGreaterThan(ZERO, turn60);
+        Assert.AreEqual(turn60, turn120, TOLERANCE);
+    }
+
+    [TestMethod]
+    public void RightDragTurnSignMatchesRightGamepadAxisConvention()
+    {
+        var pad = new TouchPad(TouchPadLayout.Landscape, ASPECT_16_9);
+        pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
+        pad.Move(LOOK_FINGER, new(LOOK_X + LOOK_HALF_STEP, LOOK_Y));
+        var touchInput = pad.Arena();
+        var gamepadRightStick = new ArenaInput(ZERO, ZERO, FULL);
+
+        var terrain = new FlatTerrain();
+        var start = new ArenaPlayer(Vector3.Zero, ZERO, Grounded: true);
+        var touchHeading = start.Move(touchInput, terrain).Heading;
+        var gamepadHeading = start.Move(gamepadRightStick, terrain).Heading;
+
+        Assert.IsGreaterThan(ZERO, touchInput.Turn);
+        Assert.AreEqual(Math.Sign(gamepadHeading - start.Heading), Math.Sign(touchHeading - start.Heading));
     }
 
     [TestMethod]
@@ -178,6 +219,7 @@ public sealed class TouchPadChecks
     {
         var stickArea = TouchPadLayout.Landscape.Stick.CaptureArea;
         var look = TouchPadLayout.Landscape.Look;
+        var validPad = new TouchPad(TouchPadLayout.Landscape);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(stickArea, BAD_RADIUS, ZERO), look, [])));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(stickArea, VALID_RADIUS, BAD_DEAD_ZONE), look, [])));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(stickArea, VALID_RADIUS, NEGATIVE_DEAD_ZONE), look, [])));
@@ -188,6 +230,26 @@ public sealed class TouchPadChecks
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, NEGATIVE_ASPECT));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, float.NaN));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, float.PositiveInfinity));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => validPad.Turn(ZERO));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => validPad.Turn(NEGATIVE_ASPECT));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => validPad.Turn(float.NaN));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => validPad.Turn(float.PositiveInfinity));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchCircle(new(SOUTH_X, SOUTH_Y), VALID_RADIUS).Contains(new(SOUTH_X, SOUTH_Y), ZERO));
+    }
+
+    private static float _IntegrateDrag(int stepsPerSecond)
+    {
+        var pad = new TouchPad(TouchPadLayout.Landscape, ASPECT_16_9);
+        var dt = FULL / stepsPerSecond;
+        var totalNormalizedX = ONE_SECOND_DRAG / ASPECT_16_9;
+        pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
+        return Enumerable.Range(FIRST_STEP, stepsPerSecond).Aggregate(ZERO, (total, step) =>
+        {
+            var x = LOOK_X + totalNormalizedX * (step / (float)stepsPerSecond);
+            pad.Move(LOOK_FINGER, new(x, LOOK_Y));
+            var turn = pad.Arena(dt).Turn;
+            pad.FinishStep();
+            return total + turn * dt;
+        });
     }
 }
