@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Foundation;
 using SDL;
 using static SDL.SDL3;
 
@@ -10,11 +11,19 @@ namespace Boom.Remake.iOS;
 [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP006", Justification = "Run owns the bundle: its finally disposes it, and a session is used for one Run only.")]
 internal sealed unsafe class IosSession
 {
-    private const string TITLE = "Boom Trilogy", METAL = "metal";
+    private const string TITLE = "Boom Trilogy", MOLTENVK_FRAMEWORK = "MoltenVK.framework", MOLTENVK_BINARY = "MoltenVK";
     private const int DEFAULT_WIDTH = 1280, DEFAULT_HEIGHT = 720, FRAME_MS = 16;
     private const int FIRST_TICK = 0, NEXT_TICK = 1, NONE = 0, PENDING = 1;
-    private const byte WAITING_RED = 0, WAITING_GREEN = 56, WAITING_BLUE = 143;
-    private const byte READY_RED = 0, READY_GREEN = 107, READY_BLUE = 92, CLEAR_ALPHA = byte.MaxValue;
+    private const float WAITING_RED = 0f, WAITING_GREEN = 0.22f, WAITING_BLUE = 0.56f;
+    private const float READY_RED = 0f, READY_GREEN = 0.42f, READY_BLUE = 0.36f, FULL_ALPHA = 1f;
+    private static readonly SDL_FColor WAITING_COLOR = new()
+    {
+        r = WAITING_RED, g = WAITING_GREEN, b = WAITING_BLUE, a = FULL_ALPHA
+    };
+    private static readonly SDL_FColor READY_COLOR = new()
+    {
+        r = READY_RED, g = READY_GREEN, b = READY_BLUE, a = FULL_ALPHA
+    };
     private readonly string _bundlePath;
     private readonly IosDocumentPicker _picker;
     private LocalBundleReader? _bundle;
@@ -39,20 +48,28 @@ internal sealed unsafe class IosSession
         try
         {
             _TryLoadExisting();
-            SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, METAL, SDL_HintPriority.SDL_HINT_OVERRIDE);
+            _ConfigureMoltenVk();
             using var window = new PlayWindow(TITLE, DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
+            using var gpu = new VulkanDevice(window.Handle);
             using var gamepad = new LevelGamepad(window.Handle);
-            window.Render(TITLE, (_, renderer) =>
-            {
-                Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _Step(window, renderer, gamepad));
-                return true;
-            });
+            Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _Step(window, gpu, gamepad));
         }
         finally
         {
             _bundle?.Dispose();
             _bundle = null;
         }
+    }
+
+    private static void _ConfigureMoltenVk()
+    {
+        var frameworks = NSBundle.MainBundle.PrivateFrameworksPath;
+        if (string.IsNullOrEmpty(frameworks))
+            return;
+
+        var moltenVkPath = Path.Combine(frameworks, MOLTENVK_FRAMEWORK, MOLTENVK_BINARY);
+        if (File.Exists(moltenVkPath))
+            SDL_SetHintWithPriority(SDL_HINT_VULKAN_LIBRARY, moltenVkPath, SDL_HintPriority.SDL_HINT_OVERRIDE);
     }
 
     private void _TryLoadExisting()
@@ -79,7 +96,7 @@ internal sealed unsafe class IosSession
         }
     }
 
-    private bool _Step(PlayWindow window, SDL_Renderer* renderer, LevelGamepad gamepad)
+    private bool _Step(PlayWindow window, VulkanDevice gpu, LevelGamepad gamepad)
     {
         if (Interlocked.Exchange(ref _reloadPending, NONE) == PENDING)
             _TryOpenBundle();
@@ -92,22 +109,21 @@ internal sealed unsafe class IosSession
         if (requestedImport)
             _picker.RequestImport();
 
+        var color = _bundle != null ? READY_COLOR : WAITING_COLOR;
+        var presented = false;
         if (!_suspended)
-            _Draw(renderer, _bundle != null);
+            gpu.Present((commands, target, width, height) =>
+            {
+                gpu.RenderDepth(commands, target, width, height, color, _ => { });
+                presented = true;
+            });
 
         gamepad.FinishStep();
+        if (presented)
+            return false;
+
         SDL_Event evt;
         return SDL_WaitEventTimeout(&evt, FRAME_MS) && _Handle(evt, window, gamepad);
-    }
-
-    private static void _Draw(SDL_Renderer* renderer, bool ready)
-    {
-        var red = ready ? READY_RED : WAITING_RED;
-        var green = ready ? READY_GREEN : WAITING_GREEN;
-        var blue = ready ? READY_BLUE : WAITING_BLUE;
-        if (!SDL_SetRenderDrawColor(renderer, red, green, blue, CLEAR_ALPHA)
-            || !SDL_RenderClear(renderer) || !SDL_RenderPresent(renderer))
-            throw new IOException(SDL_GetError());
     }
 
     private bool _Drain(PlayWindow window, LevelGamepad gamepad)
