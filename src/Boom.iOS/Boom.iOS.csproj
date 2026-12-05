@@ -10,10 +10,18 @@
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <BoomMoltenVkDir Condition="'$(BoomMoltenVkDir)' == ''">$(MSBuildThisFileDirectory)../../artifacts/moltenvk-ios</BoomMoltenVkDir>
+    <BoomMoltenVkXcframework Condition="'$(BoomMoltenVkXcframework)' == ''">$(BoomMoltenVkDir)/MoltenVK.xcframework</BoomMoltenVkXcframework>
+    <BoomMoltenVkLicense Condition="'$(BoomMoltenVkLicense)' == ''">$(BoomMoltenVkDir)/MoltenVK-LICENSE.txt</BoomMoltenVkLicense>
   </PropertyGroup>
+  <Target Name="EnsureMoltenVk" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(BoomMoltenVkXcframework)/Info.plist') or !Exists('$(BoomMoltenVkLicense)')" Text="MoltenVK.xcframework or MoltenVK-LICENSE.txt was not found at '$(BoomMoltenVkDir)'. Run 'bash tools/fetch-moltenvk-ios.sh' or override -p:BoomMoltenVkXcframework and -p:BoomMoltenVkLicense." />
+  </Target>
   <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" GeneratePathProperty="true" />
     <NativeReference Include="$(Pkgppy_SDL3_CS)/runtimes/ios/native/SDL3.xcframework" />
+    <NativeReference Include="$(BoomMoltenVkXcframework)" />
+    <BundleResource Include="$(BoomMoltenVkLicense)" Link="Licenses/MoltenVK-LICENSE.txt" />
     <ProjectReference Include="../Boom.Assets/Boom.Assets.csproj" />
     <ProjectReference Include="../Boom.Display/Boom.Display.csproj" />
     <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
