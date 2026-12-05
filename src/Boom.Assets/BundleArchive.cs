@@ -44,6 +44,15 @@ internal sealed class BundleArchive : IDisposable
         }
     }
 
+    public bool Contains(string id)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _items.ContainsKey(id);
+        }
+    }
+
     public bool TryRead(string id, [NotNullWhen(true)] out byte[]? bytes)
     {
         lock (_gate)

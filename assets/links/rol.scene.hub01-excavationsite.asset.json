@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.scene.hub01-excavationsite",
+  "game": "rol",
+  "kind": "scene",
+  "source": "/content/Sonic_Crytek/Levels/hub01_excavationsite.wiiu.stream",
+  "format": "glb",
+  "parameters": {}
+}

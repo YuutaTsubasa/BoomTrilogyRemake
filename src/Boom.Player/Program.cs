@@ -6,6 +6,7 @@ using Boom.Remake.Player;
 using Boom.Remake.Player.Lyric;
 
 const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1, ONE_HERO = 1;
+const string CAPTURE_LEVEL = "capture-lyric-level", PLAY_LEVEL = "play-lyric-level";
 const string SOUND_EVENT = "sound-event";
 const string CAPTURE_LYRIC = "capture-lyric", PLAY_LYRIC = "play-lyric", LYRIC_TITLE = "Sonic Boom: Rise of Lyric", NO_MUSIC = "none";
 if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var heroText] && heroText.Length <= ONE_HERO)
@@ -21,6 +22,51 @@ if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var he
     {
         using var lyric = new LocalBundleReader(bundlePath);
         LyricCapture.Run(lyric, ticks, picture, hero);
+        return SUCCESS;
+    }
+    catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine(error.Message);
+        return FAILURE;
+    }
+}
+
+if (args is [CAPTURE_LEVEL, var levelBundle, var levelName, var pointText, var levelTicks, var levelPicture, .. var mode] && mode is [] or [LevelCapture.RUN])
+{
+    if (!LyricCapture.TryTicks(pointText, out var point) || !LyricCapture.TryTicks(levelTicks, out var steps))
+    {
+        Console.Error.WriteLine("Usage: Boom.Player capture-lyric-level <local.boomassets> <level> <save point> <ticks> <out.png> [run]");
+        return FAILURE;
+    }
+
+    try
+    {
+        using var lyric = new LocalBundleReader(levelBundle);
+        LevelCapture.Run(lyric, levelName, point, steps, mode is [LevelCapture.RUN], levelPicture);
+        return SUCCESS;
+    }
+    catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine(error.Message);
+        return FAILURE;
+    }
+}
+
+if (args is [PLAY_LEVEL, var playBundle, var playLevel, .. var playPoint] && playPoint.Length <= ONE_HERO)
+{
+    var arrival = LevelStage.LEVEL_START;
+    if (playPoint is [var pointArgument] && !LyricCapture.TryTicks(pointArgument, out arrival))
+    {
+        Console.Error.WriteLine("Usage: Boom.Player play-lyric-level <local.boomassets> <level> [save point]");
+        return FAILURE;
+    }
+
+    try
+    {
+        using var lyric = new LocalBundleReader(playBundle);
+        using var window = new PlayWindow(LYRIC_TITLE, WIDTH, HEIGHT);
+        var result = LevelWindow.Play(window, lyric, playLevel, arrival);
+        Console.WriteLine($"Tick {result.Ticks}, {result.Level} after {result.LevelChanges} level changes, {result.Rings} rings: {result.End}.");
         return SUCCESS;
     }
     catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
