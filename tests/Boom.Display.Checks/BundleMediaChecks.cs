@@ -12,7 +12,7 @@ using static SDL.SDL3;
 namespace Boom.Display.Checks;
 
 [TestClass]
-public sealed unsafe class BundleMediaChecks
+public sealed unsafe partial class BundleMediaChecks
 {
     private const string PICTURE = "fi.title.sonic-logo", SOUND = "fi.music.title", DUMMY = "dummy";
     private const int WIDTH = 192, HEIGHT = 108, SAMPLE_RATE = 8000, FRAMES = 4701, MONO = 1, PIXEL = 1;
