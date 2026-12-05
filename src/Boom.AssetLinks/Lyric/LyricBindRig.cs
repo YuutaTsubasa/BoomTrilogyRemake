@@ -40,7 +40,7 @@ public static class LyricBindRig
         var primitives = parts.Select(Primitive).ToArray();
         var bones = skin.Bones;
         var joints = Enumerable.Range(FIRST, bones.Length).ToArray();
-        var nodes = joints.Select(i => (object)Bone(i)).ToList();
+        var nodes = joints.Select(i => (object)_Bone(bones, joints, i)).ToList();
         var skeleton = nodes.Count;
         nodes.Add(new { name = name + RIG_SUFFIX, matrix = _Components(Matrix4x4.CreateRotationX(Y_UP)), children = joints.Where(i => bones[i].Parent < FIRST) });
         var inverseBindMatrices = Field(Array.ConvertAll(bones, b => b.InverseBind with { M44 = AFFINE_W }), MAT4, FLOAT);
@@ -73,21 +73,6 @@ public static class LyricBindRig
             return new { attributes, indices, material };
         }
 
-        Dictionary<string, object> Bone(int index)
-        {
-            var bone = bones[index];
-            if (!Matrix4x4.Decompose(bone.LocalBind, out var scale, out var rotation, out var translation))
-                throw new InvalidDataException($"Invalid bind transform for {bone.Name}.");
-
-            var q = Quaternion.Normalize(rotation);
-            var node = new Dictionary<string, object> { [NAME] = bone.Name, [TRANSLATION] = _Components(translation), [SCALE] = _Components(scale),
-                [ROTATION] = new[] { q.X, q.Y, q.Z, q.W }, [EXTRAS] = new { jointId = bone.Id, localBind = _Components(bone.LocalBind), inverseBindW = bone.InverseBind.M44 } };
-            var children = joints.Where(i => bones[i].Parent == index).ToArray();
-            if (children.Length > EMPTY)
-                node.Add(CHILDREN, children);
-            return node;
-        }
-
         int Field<T>(T[] data, string type, int componentType, int? target = null, int? items = null, float[]? min = null, float[]? max = null) where T : unmanaged
         {
             var bufferView = View(MemoryMarshal.AsBytes(data.AsSpan()), target);
@@ -106,6 +91,21 @@ public static class LyricBindRig
             binary.Write(bytes);
             return index;
         }
+    }
+
+    private static Dictionary<string, object> _Bone(Bone[] bones, int[] joints, int index)
+    {
+        var bone = bones[index];
+        if (!Matrix4x4.Decompose(bone.LocalBind, out var scale, out var rotation, out var translation))
+            throw new InvalidDataException($"Invalid bind transform for {bone.Name}.");
+
+        var q = Quaternion.Normalize(rotation);
+        var node = new Dictionary<string, object> { [NAME] = bone.Name, [TRANSLATION] = _Components(translation), [SCALE] = _Components(scale),
+            [ROTATION] = new[] { q.X, q.Y, q.Z, q.W }, [EXTRAS] = new { jointId = bone.Id, localBind = _Components(bone.LocalBind), inverseBindW = bone.InverseBind.M44 } };
+        var children = joints.Where(i => bones[i].Parent == index).ToArray();
+        if (children.Length > EMPTY)
+            node.Add(CHILDREN, children);
+        return node;
     }
 
     private static float[] _Components(Vector3 v) => [v.X, v.Y, v.Z];

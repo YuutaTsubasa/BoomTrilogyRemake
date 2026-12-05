@@ -17,8 +17,8 @@ internal static class CryCollisionTriangles
 
         var flags = (MeshFlags)unchecked((uint)data.Int(FLAGS));
         var offset = MAPS;
-        var mapping = Map(vertexCount);
-        var foreign = Map(faceCount);
+        var mapping = _Map(data, ref offset, vertexCount);
+        var foreign = _Map(data, ref offset, faceCount);
         var indexed = foreign != null && !flags.HasFlag(MeshFlags.Serialized);
         CryCollisionShape? external = indexed || flags.HasFlag(MeshFlags.Shared) ? sharedMesh() : null;
         var indexCount = faceCount * CORNERS;
@@ -28,37 +28,47 @@ internal static class CryCollisionTriangles
             throw new InvalidDataException("Missing shared physics vertices.");
 
         var vertices = external?.Vertices ?? Enumerable.Range(FIRST, vertexCount).Select(i => data.Vector(offset + i * CryPhysicsData.VECTOR_BYTES)).ToImmutableArray();
-        var elements = Enumerable.Range(FIRST, indexCount).Select(i =>
-        {
-            var index = indexed ? At(external!.Value.Indices, foreign![i / CORNERS] * CORNERS + i % CORNERS) : data.Short(indexAt + i * HALF);
-            return mapping == null ? index : At(mapping, index);
-        }).ToImmutableArray();
+        var elements = _Elements(data, indexed ? external : null, foreign, mapping, indexAt, indexCount);
         if (elements.Any(index => (uint)index >= vertices.Length))
             throw new InvalidDataException("Physics index outside the vertex stream.");
 
         var shape = new CryCollisionShape(vertices, elements);
-        if (indexed)
-            return external!.Value.FaceSlots is {} slots ? shape with { FaceSlots = [..foreign!.Select(index => At(slots, index))] } : shape;
+        return indexed ? _SharedSlots(shape, external!.Value, foreign!) : _OwnSlots(data, shape, slotsAt, faceCount);
+    }
 
+    private static int[]? _Map(CryPhysicsData data, ref int offset, int length)
+    {
+        if (data.Byte(offset++) == FIRST)
+            return null;
+
+        var start = offset;
+        offset = _End(data, start, length, HALF);
+        return Enumerable.Range(FIRST, length).Select(index => data.Short(start + index * HALF)).ToArray();
+    }
+
+    private static ImmutableArray<int> _Elements(CryPhysicsData data, CryCollisionShape? indexed, int[]? foreign, int[]? mapping, int indexAt,
+        int indexCount) => Enumerable.Range(FIRST, indexCount).Select(i =>
+        {
+            var index = indexed is {} shared
+                ? _At(shared.Indices, foreign![i / CORNERS] * CORNERS + i % CORNERS)
+                : data.Short(indexAt + i * HALF);
+            return mapping == null ? index : _At(mapping, index);
+        }).ToImmutableArray();
+
+    private static CryCollisionShape _SharedSlots(CryCollisionShape shape, CryCollisionShape external, int[] foreign) =>
+        external.FaceSlots is {} slots ? shape with { FaceSlots = [..foreign.Select(index => _At(slots, index))] } : shape;
+
+    private static CryCollisionShape _OwnSlots(CryPhysicsData data, CryCollisionShape shape, int slotsAt, int faceCount)
+    {
         if (data.Byte(slotsAt) == FIRST)
             return shape;
 
         var slotStart = slotsAt + BYTE;
         _End(data, slotStart, faceCount, BYTE);
         return shape with { FaceSlots = [..Enumerable.Range(FIRST, faceCount).Select(i => data.Byte(slotStart + i) == byte.MaxValue ? data.DefaultSlot : data.Byte(slotStart + i))] };
-
-        int[]? Map(int length)
-        {
-            if (data.Byte(offset++) == FIRST)
-                return null;
-
-            var start = offset;
-            offset = _End(data, start, length, HALF);
-            return Enumerable.Range(FIRST, length).Select(index => data.Short(start + index * HALF)).ToArray();
-        }
-
-        static int At(IReadOnlyList<int> values, int index) => (uint)index < values.Count ? values[index] : throw new InvalidDataException("Invalid physics remap index.");
     }
+
+    private static int _At(IReadOnlyList<int> values, int index) => (uint)index < values.Count ? values[index] : throw new InvalidDataException("Invalid physics remap index.");
 
     private static int _End(CryPhysicsData data, int start, int count, int stride) =>
         start <= data.Length && count <= (data.Length - start) / stride ? start + count * stride : throw new InvalidDataException("Truncated physics mesh.");
