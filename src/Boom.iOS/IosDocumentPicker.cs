@@ -32,7 +32,10 @@ internal sealed class IosDocumentPicker(string bundlePath, Action onImported)
 
         using var url = NSUrl.FromFilename(path);
         using var excluded = NSNumber.FromBoolean(true);
-        url.SetResource(NSUrl.IsExcludedFromBackupKey, excluded, out _);
+        if (url.SetResource(NSUrl.IsExcludedFromBackupKey, excluded, out var error))
+            return;
+
+        Console.Error.WriteLine($"Could not exclude {path} from iOS backup: {error?.LocalizedDescription}");
     }
 
     private void _PresentPicker()
@@ -141,8 +144,9 @@ internal sealed class IosDocumentPicker(string bundlePath, Action onImported)
             if (presenter == null)
                 return;
 
-            var alert = UIAlertController.Create(title, message, UIAlertControllerStyle.Alert);
-            alert.AddAction(UIAlertAction.Create(OK_LABEL, UIAlertActionStyle.Default, null));
+            using var alert = UIAlertController.Create(title, message, UIAlertControllerStyle.Alert);
+            using var ok = UIAlertAction.Create(OK_LABEL, UIAlertActionStyle.Default, null);
+            alert.AddAction(ok);
             presenter.PresentViewController(alert, true, null);
         });
 
