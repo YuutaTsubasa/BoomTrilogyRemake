@@ -67,5 +67,21 @@ public sealed class LevelExitChecks
         Assert.IsNull(CryLevelExitImporter.Arrival(second, MISSING));
     }
 
+    [TestMethod]
+    public void AMissingSavePointMeansTheLevelStartButAMalformedOneIsAnError()
+    {
+        const string WALK_LAUNCH = "LevelName=\"Road_H1-R2\" SavepointNumber=\"0\"", ABSENT = "LevelName=\"Road_H1-R2\"";
+        const string MALFORMED = "LevelName=\"Road_H1-R2\" SavepointNumber=\"oops\"", OVERFLOW = "LevelName=\"Road_H1-R2\" SavepointNumber=\"99999999999\"";
+        using var absent = _Mission(MISSION.Replace(WALK_LAUNCH, ABSENT, StringComparison.Ordinal));
+        Assert.AreEqual(LEVEL_START, CryLevelExitImporter.Read(absent).Single(exit => exit.Trigger == WALK).Savepoint);
+
+        using var malformed = _Mission(MISSION.Replace(WALK_LAUNCH, MALFORMED, StringComparison.Ordinal));
+        Assert.Throws<InvalidDataException>(() => CryLevelExitImporter.Read(malformed));
+        using var overflow = _Mission(MISSION.Replace(WALK_LAUNCH, OVERFLOW, StringComparison.Ordinal));
+        Assert.Throws<InvalidDataException>(() => CryLevelExitImporter.Read(overflow));
+    }
+
+    private static MemoryStream _Mission(string text) => new(Encoding.UTF8.GetBytes(text));
+
     private static MemoryStream _Mission() => new(Encoding.UTF8.GetBytes(MISSION));
 }
