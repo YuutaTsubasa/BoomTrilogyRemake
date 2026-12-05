@@ -18,6 +18,7 @@ public sealed class LyricSession
     public int Ticks { get; private set; }
     public bool Moving { get; private set; }
     public ImmutableArray<LyricEnemy> Swordsmen { get; private set; } = [];
+    public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
     public string Clip => Run.Phase == OpeningPhase.Chase
