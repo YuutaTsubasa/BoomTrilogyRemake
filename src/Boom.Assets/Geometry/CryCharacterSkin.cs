@@ -39,24 +39,26 @@ public readonly record struct CryCharacterSkin(Bone[] Bones, VertexSkin[] Vertic
             return result;
         });
 
-        var weights = Enumerable.Range(FIRST, (vertices.Length - PREFIX) / VERTEX_BYTES).Select(index =>
-        {
-            var start = PREFIX + index * VERTEX_BYTES;
-            int Joint(int component) => BinaryPrimitives.ReadUInt16BigEndian(vertices.Span[(start + JOINTS + component * HALF)..]);
-            float Weight(int component) => BinaryPrimitives.ReadSingleBigEndian(vertices.Span[(start + WEIGHTS + component * WORD)..]);
-            var skin = new VertexSkin(Joint(FIRST), Joint(Y), Joint(Z), Joint(W), new(Weight(FIRST), Weight(Y), Weight(Z), Weight(W)));
-            if (skin.A >= bones.Length || skin.B >= bones.Length || skin.C >= bones.Length || skin.D >= bones.Length
-                || Vector4.Min(skin.Weights, Vector4.Zero) != Vector4.Zero || !(MathF.Abs(Vector4.Dot(skin.Weights, Vector4.One) - UNIT) <= WEIGHT_TOLERANCE))
-                throw new InvalidDataException("Invalid Wii U character skin weights.");
-
-            return skin;
-        }).ToArray();
+        var weights = Enumerable.Range(FIRST, (vertices.Length - PREFIX) / VERTEX_BYTES).Select(index => _Skin(vertices, index, bones.Length)).ToArray();
         var ordered = Enumerable.Range(FIRST, map.Length / HALF).Select(index =>
         {
             var vertex = BinaryPrimitives.ReadUInt16BigEndian(map.Span[(index * HALF)..]);
             return vertex < weights.Length ? weights[vertex] : throw new InvalidDataException("Invalid Wii U character vertex map.");
         }).ToArray();
         return new(bones, ordered);
+    }
+
+    private static VertexSkin _Skin(ReadOnlyMemory<byte> vertices, int index, int boneCount)
+    {
+        var start = PREFIX + index * VERTEX_BYTES;
+        int Joint(int component) => BinaryPrimitives.ReadUInt16BigEndian(vertices.Span[(start + JOINTS + component * HALF)..]);
+        float Weight(int component) => BinaryPrimitives.ReadSingleBigEndian(vertices.Span[(start + WEIGHTS + component * WORD)..]);
+        var skin = new VertexSkin(Joint(FIRST), Joint(Y), Joint(Z), Joint(W), new(Weight(FIRST), Weight(Y), Weight(Z), Weight(W)));
+        if (skin.A >= boneCount || skin.B >= boneCount || skin.C >= boneCount || skin.D >= boneCount
+            || Vector4.Min(skin.Weights, Vector4.Zero) != Vector4.Zero || !(MathF.Abs(Vector4.Dot(skin.Weights, Vector4.One) - UNIT) <= WEIGHT_TOLERANCE))
+            throw new InvalidDataException("Invalid Wii U character skin weights.");
+
+        return skin;
     }
 
     private static Matrix4x4 _Bind(ReadOnlySpan<byte> record)

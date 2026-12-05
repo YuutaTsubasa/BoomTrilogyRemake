@@ -29,34 +29,43 @@ public static class CryPayload
         {
             var token = source.Span[offset++];
             var length = _Integer(source, ref offset, token, token % MATCH);
-            if (token % RADIX < MATCH)
-            {
-                if (length > entry.ExpandedLength - position || length > source.Length - offset)
-                    throw new InvalidDataException("Truncated or oversized CryEngine literal.");
-
-                if (destination != null)
-                    source.Span.Slice(offset, length).CopyTo(destination.AsSpan(position));
-
-                offset += length;
-                return position + length;
-            }
-
-            if (length > entry.ExpandedLength - position - MIN_MATCH || offset == source.Length)
-                throw new InvalidDataException("Invalid CryEngine match length or missing distance.");
-
-            length += MIN_MATCH;
-            var first = source.Span[offset++];
-            var distance = _Integer(source, ref offset, first, first % RADIX);
-            if (distance == START || distance > position)
-                throw new InvalidDataException("CryEngine match precedes the decoded payload.");
-
-            if (destination != null)
-                _CopyMatch(destination, position, distance, length);
-
-            return position + length;
+            return token % RADIX < MATCH
+                ? _Literal(entry, destination, ref offset, position, length)
+                : _Match(entry, destination, ref offset, position, length);
         });
         if (written != entry.ExpandedLength)
             throw new InvalidDataException("Short CryEngine payload.");
+    }
+
+    private static int _Literal(CryArchiveEntry entry, byte[]? destination, ref int offset, int position, int length)
+    {
+        var source = entry.Stored;
+        if (length > entry.ExpandedLength - position || length > source.Length - offset)
+            throw new InvalidDataException("Truncated or oversized CryEngine literal.");
+
+        if (destination != null)
+            source.Span.Slice(offset, length).CopyTo(destination.AsSpan(position));
+
+        offset += length;
+        return position + length;
+    }
+
+    private static int _Match(CryArchiveEntry entry, byte[]? destination, ref int offset, int position, int length)
+    {
+        var source = entry.Stored;
+        if (length > entry.ExpandedLength - position - MIN_MATCH || offset == source.Length)
+            throw new InvalidDataException("Invalid CryEngine match length or missing distance.");
+
+        length += MIN_MATCH;
+        var first = source.Span[offset++];
+        var distance = _Integer(source, ref offset, first, first % RADIX);
+        if (distance == START || distance > position)
+            throw new InvalidDataException("CryEngine match precedes the decoded payload.");
+
+        if (destination != null)
+            _CopyMatch(destination, position, distance, length);
+
+        return position + length;
     }
 
     private static int _Integer(ReadOnlyMemory<byte> source, ref int offset, int first, int value)

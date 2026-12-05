@@ -62,32 +62,32 @@ public sealed partial class DbaLibrary
             _ => throw new InvalidDataException($"Unsupported Wii U animation value format {track.Format}.")
         };
         var data = _Bytes(track, stride);
-        return Enumerable.Range(FIRST, track.Count).Select(i => Read(data.Span.Slice(i * stride, stride))).ToArray();
+        return Enumerable.Range(FIRST, track.Count).Select(i => _Key(data.Span.Slice(i * stride, stride), rotation, track.Format)).ToArray();
+    }
 
-        Vector4 Read(ReadOnlySpan<byte> key)
+    private static Vector4 _Key(ReadOnlySpan<byte> key, bool rotation, int format)
+    {
+        if (!rotation)
+            return new(BinaryPrimitives.ReadSingleBigEndian(key), BinaryPrimitives.ReadSingleBigEndian(key[WORD..]),
+                BinaryPrimitives.ReadSingleBigEndian(key[(Z_COMPONENT * WORD)..]), EMPTY);
+
+        var shortForm = format == QUAT48;
+        var packed = shortForm
+            ? BinaryPrimitives.ReadUInt16BigEndian(key) + HIGH_HALF * BinaryPrimitives.ReadUInt16BigEndian(key[HALF..])
+                + HIGH_WORD * BinaryPrimitives.ReadUInt16BigEndian(key[(Z_COMPONENT * HALF)..])
+            : BinaryPrimitives.ReadUInt32BigEndian(key) + HIGH_WORD * BinaryPrimitives.ReadUInt32BigEndian(key[WORD..]);
+        var bits = shortForm ? QUAT15 : QUAT21;
+        var scale = shortForm ? SCALE15 : SCALE21;
+        var a = BitHelper.Field(packed, FIRST, bits) / scale - RANGE;
+        var b = BitHelper.Field(packed, bits, bits) / scale - RANGE;
+        var c = BitHelper.Field(packed, Z_COMPONENT * bits, shortForm ? QUAT15 : QUAT20) / (shortForm ? SCALE15 : SCALE20) - RANGE;
+        var d = MathF.Sqrt(Math.Max(EMPTY, UNIT_LENGTH - a * a - b * b - c * c));
+        return BitHelper.Field(packed, shortForm ? LOW48_SELECTOR : LOW64_SELECTOR, QUAT_SELECTOR) switch
         {
-            if (!rotation)
-                return new(BinaryPrimitives.ReadSingleBigEndian(key), BinaryPrimitives.ReadSingleBigEndian(key[WORD..]),
-                    BinaryPrimitives.ReadSingleBigEndian(key[(Z_COMPONENT * WORD)..]), EMPTY);
-
-            var shortForm = track.Format == QUAT48;
-            var packed = shortForm
-                ? BinaryPrimitives.ReadUInt16BigEndian(key) + HIGH_HALF * BinaryPrimitives.ReadUInt16BigEndian(key[HALF..])
-                    + HIGH_WORD * BinaryPrimitives.ReadUInt16BigEndian(key[(Z_COMPONENT * HALF)..])
-                : BinaryPrimitives.ReadUInt32BigEndian(key) + HIGH_WORD * BinaryPrimitives.ReadUInt32BigEndian(key[WORD..]);
-            var bits = shortForm ? QUAT15 : QUAT21;
-            var scale = shortForm ? SCALE15 : SCALE21;
-            var a = BitHelper.Field(packed, FIRST, bits) / scale - RANGE;
-            var b = BitHelper.Field(packed, bits, bits) / scale - RANGE;
-            var c = BitHelper.Field(packed, Z_COMPONENT * bits, shortForm ? QUAT15 : QUAT20) / (shortForm ? SCALE15 : SCALE20) - RANGE;
-            var d = MathF.Sqrt(Math.Max(EMPTY, UNIT_LENGTH - a * a - b * b - c * c));
-            return BitHelper.Field(packed, shortForm ? LOW48_SELECTOR : LOW64_SELECTOR, QUAT_SELECTOR) switch
-            {
-                X_COMPONENT => new(d, a, b, c),
-                Y_COMPONENT => new(a, d, b, c),
-                Z_COMPONENT => new(a, b, d, c),
-                _ => new(a, b, c, d)
-            };
-        }
+            X_COMPONENT => new(d, a, b, c),
+            Y_COMPONENT => new(a, d, b, c),
+            Z_COMPONENT => new(a, b, d, c),
+            _ => new(a, b, c, d)
+        };
     }
 }
