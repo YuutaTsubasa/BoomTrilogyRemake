@@ -4,8 +4,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="$(BoomFfmpeg)" Condition="'$(BoomFfmpeg)' != ''" Link="ffmpeg%(Extension)" CopyToPublishDirectory="Always" />
-    <Content Include="$(BoomFfmpegLicense)" Condition="'$(BoomFfmpegLicense)' != ''" Link="licenses/FFmpeg-LICENSE.txt" CopyToPublishDirectory="Always" />
+    <Content Include="$(BoomFfmpeg)" Condition="'$(BoomFfmpeg)' != ''" Link="ffmpeg%(Extension)" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" />
+    <Content Include="$(BoomFfmpegLicense)" Condition="'$(BoomFfmpegLicense)' != ''" Link="licenses/FFmpeg-LICENSE.txt" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Boom.Display.Checks" />
@@ -15,6 +15,7 @@
     <ProjectReference Include="../Boom.Display/Boom.Display.csproj" />
     <ProjectReference Include="../Boom.Engine/Boom.Engine.csproj" />
     <None Include="../../licenses/Barlow-OFL.txt" Link="licenses/Barlow-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(BoomBundle)" Link="boom.boomassets" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" Condition="'$(BoomBundle)' != ''" />
     <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
