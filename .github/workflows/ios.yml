@@ -13,6 +13,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
+      - name: Select newest installed Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          echo "Selecting $newest"
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
       - name: Install .NET iOS workload
         run: dotnet workload install ios
       - name: Build unsigned iOS simulator app
