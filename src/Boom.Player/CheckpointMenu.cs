@@ -29,28 +29,28 @@ public static unsafe class CheckpointMenu
                 throw new IOException(SDL_GetError());
 
             Draw();
-            Enumerable.InfiniteSequence(FIRST, NEXT).First(_ => Tick());
+            Enumerable.InfiniteSequence(FIRST, NEXT).First(_ => _Tick(window, pads, slots, ref menu, Draw));
             return menu.Page == MenuPage.Play ? new(NAMES[menu.Game], SaveSlotFiles.GameKeys[menu.Game], menu.Slot) : null;
 
             void Draw() => FileCards.Draw(renderer, text, menu, slots, NAMES, pads.Controls);
-
-            bool Tick()
-            {
-                SDL_Event evt;
-                var before = pads.Controls;
-                var received = SDL_WaitEventTimeout(&evt, POLL_MS);
-                var input = (received ? pads.Read(evt) ?? _Input(evt, window) : null) ?? pads.Repeat();
-                if (input is {} action)
-                    menu = slots.Apply(menu, action, available: true);
-                if (menu.Page is MenuPage.Play or MenuPage.Closed)
-                    return true;
-
-                if (input.HasValue || pads.Controls != before || received && (SDL_EventType)evt.type is
-                    SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
-                    Draw();
-                return false;
-            }
         });
+
+    private static bool _Tick(PlayWindow window, MenuGamepads pads, MenuSaveSlots slots, ref TrilogyMenu menu, Action draw)
+    {
+        SDL_Event evt;
+        var before = pads.Controls;
+        var received = SDL_WaitEventTimeout(&evt, POLL_MS);
+        var input = (received ? pads.Read(evt) ?? _Input(evt, window) : null) ?? pads.Repeat();
+        if (input is {} action)
+            menu = slots.Apply(menu, action, available: true);
+        if (menu.Page is MenuPage.Play or MenuPage.Closed)
+            return true;
+
+        var repainted = received && (SDL_EventType)evt.type is SDL_EventType.SDL_EVENT_WINDOW_EXPOSED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED;
+        if (input.HasValue || pads.Controls != before || repainted)
+            draw();
+        return false;
+    }
 
     private static MenuInput? _Input(SDL_Event evt, PlayWindow window)
     {
