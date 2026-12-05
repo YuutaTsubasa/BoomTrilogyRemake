@@ -7,38 +7,11 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '11.0.x'
-      - run: dotnet test -c Release --output Detailed
-      - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- pack-share assets/links artifacts/boom.boomshare assets/share.json
-      - run: dotnet run --no-build -c Release --project src/Boom.AssetLinks -- verify-share artifacts/boom.boomshare
-      - run: |
-          dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
-          cmp assets/original/ui/library.json artifacts/library.json
-      - name: Check SDL Vulkan window handoffs on a virtual display
-        shell: bash
-        env:
-          BOOM_VULKAN_TEST_VIDEO: x11
-          SDL_RENDER_DRIVER: software
-        run: |
-          if ! command -v xvfb-run || ! command -v xauth || ! command -v glslangValidator || ! compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' > /dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers glslang-tools
-          fi
-          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
-          export VK_DRIVER_FILES="${drivers[0]}"
-          export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
-          export BOOM_DEPTH_SHADER_DIR="$(mktemp -d)"
-          for stage in vert frag; do
-            glslangValidator -V "tests/Boom.Display.Checks/Shaders/crossing.$stage" -o "$BOOM_DEPTH_SHADER_DIR/crossing.$stage.spv"
-          done
-          xvfb-run -a dotnet test --no-build -c Release --project tests/Boom.Display.Checks
-  macos:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     env:
       SDL_AUDIO_DRIVER: dummy
       SDL_VIDEO_DRIVER: dummy
@@ -53,3 +26,23 @@ jobs:
       - run: |
           dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
           cmp assets/original/ui/library.json artifacts/library.json
+      - name: Check SDL Vulkan window handoffs on a virtual display
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          BOOM_VULKAN_TEST_VIDEO: x11
+          SDL_RENDER_DRIVER: software
+          SDL_VIDEO_DRIVER: ''
+        run: |
+          if ! command -v xvfb-run || ! command -v xauth || ! command -v glslangValidator || ! compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers glslang-tools
+          fi
+          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          export VK_DRIVER_FILES="${drivers[0]}"
+          export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
+          export BOOM_DEPTH_SHADER_DIR="$(mktemp -d)"
+          for stage in vert frag; do
+            glslangValidator -V "tests/Boom.Display.Checks/Shaders/crossing.$stage" -o "$BOOM_DEPTH_SHADER_DIR/crossing.$stage.spv"
+          done
+          xvfb-run -a dotnet test --no-build -c Release --project tests/Boom.Display.Checks
