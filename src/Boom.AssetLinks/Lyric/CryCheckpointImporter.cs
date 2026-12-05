@@ -17,14 +17,16 @@ public static class CryCheckpointImporter
     public static ImmutableArray<LevelCheckpoint> Read(Stream mission)
     {
         var scene = new CryMissionScene(CryMissionDocument.Read(mission));
-        var linked = scene.Entities.Where(node => node.Element(AREA) != null)
-            .SelectMany(area => (area.Element(AREA)!.Element(TARGETS)?.Elements(ENTITY) ?? [])
-                .Select(target => ((string?)target.Attribute(TARGET_ID), area)))
-            .Where(link => link.Item1 != null).ToLookup(link => link.Item1!, link => link.area, StringComparer.Ordinal);
+        var linked = LinkedAreas(scene);
         return [.. scene.Entities.Where(node => (string?)node.Attribute(CLASS) == CHECKPOINT)
             .Select(node => _Checkpoint(node, scene, linked[(string?)node.Attribute(ID) ?? string.Empty]))
             .Where(checkpoint => !checkpoint.Volumes.IsEmpty).OrderBy(checkpoint => checkpoint.Number)];
     }
+
+    internal static ILookup<string, XElement> LinkedAreas(CryMissionScene scene) => scene.Entities.Where(node => node.Element(AREA) != null)
+        .SelectMany(area => (area.Element(AREA)!.Element(TARGETS)?.Elements(ENTITY) ?? [])
+            .Select(target => ((string?)target.Attribute(TARGET_ID), area)))
+        .Where(link => link.Item1 != null).ToLookup(link => link.Item1!, link => link.area, StringComparer.Ordinal);
 
     private static LevelCheckpoint _Checkpoint(XElement node, CryMissionScene scene, IEnumerable<XElement> areas)
     {
@@ -36,11 +38,11 @@ public static class CryCheckpointImporter
         var world = scene.World(node);
         var spawn = (string?)properties.Attribute(LOCAL) == ON ? Vector3.Transform(offset, world) : world.Translation + offset;
         var forward = Vector3.TransformNormal(Vector3.UnitY, world);
-        var volumes = areas.Prepend(node).Distinct().Select(area => _Volume(area, scene)).OfType<CheckpointVolume>().ToImmutableArray();
+        var volumes = areas.Prepend(node).Distinct().Select(area => Volume(area, scene)).OfType<CheckpointVolume>().ToImmutableArray();
         return new(name, number, spawn, MathF.Atan2(forward.X, forward.Y), volumes);
     }
 
-    private static CheckpointVolume? _Volume(XElement entity, CryMissionScene scene)
+    internal static CheckpointVolume? Volume(XElement entity, CryMissionScene scene)
     {
         if (entity.Element(AREA) is not {} area)
             return null;
