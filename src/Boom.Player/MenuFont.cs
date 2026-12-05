@@ -35,11 +35,10 @@ internal sealed unsafe class MenuFont : IDisposable
         }
     }
 
-    public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, bool gold = false)
-    {
-        const uint GOLD = 0xffce50, WHITE = 0xffffff;
+    public const uint WHITE = 0xffffff, MUTED = 0xc3d2df, GOLD = 0xffce50;
+
+    public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, bool gold = false) =>
         Draw(renderer, text, center, top, size, gold ? GOLD : WHITE);
-    }
 
     public float Width(string text, float size) => _Glyphs(text).Sum(index => _metrics.Advance[index]) * size / _metrics.Em;
 
@@ -55,11 +54,14 @@ internal sealed unsafe class MenuFont : IDisposable
         return string.Concat(prefix) + ELLIPSIS;
     }
 
-    public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, uint rgb)
+    public void Draw(SDL_Renderer* renderer, string text, float center, float top, float size, uint rgb) =>
+        DrawFrom(renderer, text, center - Width(text, size) * MenuPainter.HALF, top, size, rgb);
+
+    public void DrawFrom(SDL_Renderer* renderer, string text, float left, float top, float size, uint rgb = WHITE)
     {
         var scale = size / _metrics.Em;
         var glyphs = _Glyphs(text);
-        var x = center - glyphs.Sum(index => _metrics.Advance[index]) * scale * MenuPainter.HALF;
+        var x = left;
         var color = System.Drawing.Color.FromArgb((int)rgb);
         if (!SDL_SetTextureColorMod(_texture.Handle, color.R, color.G, color.B))
             throw new IOException(SDL_GetError());
