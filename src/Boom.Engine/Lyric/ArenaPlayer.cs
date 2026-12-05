@@ -8,12 +8,21 @@ public interface IArenaPlayerTerrain : IArenaTerrain
     float? Ceiling(Vector3 feet, float minimum, float maximum);
 }
 
-public readonly record struct ArenaInput(float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false);
+public readonly record struct ArenaInput(float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false)
+{
+    public bool HoldJump { get; init; }
+    public bool NextHero { get; init; }
+}
 
 public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false)
 {
     internal const float REST = 0f;
-    public const float GRAVITY = 23f, JUMP_HEIGHT = 2f, AIR_JUMP_HEIGHT = 1.5f, RUN_SPEED = 7.5f;
+    public const float GRAVITY = 23f, JUMP_HEIGHT = 2f, AIR_JUMP_HEIGHT = 1.5f, RUN_SPEED = 7.5f, GLIDE_DESCENT = -2.85f;
+    private const int NEXT = 1;
+    private static readonly int HEROES = Enum.GetValues<LyricHero>().Length;
+    public LyricHero Hero { get; init; }
+    public bool TripleJumpUsed { get; init; }
+    public bool Gliding { get; init; }
     private const float STEP = 1f / RoadChase.HERTZ, TURN_SPEED = 2.3f, SLAM_SPEED = 24f, TWICE = 2f;
     public static readonly float JUMP_SPEED = MathF.Sqrt(TWICE * GRAVITY * JUMP_HEIGHT), AIR_JUMP_SPEED = MathF.Sqrt(TWICE * GRAVITY * AIR_JUMP_HEIGHT);
     private const float STEP_UP = .6f, STEP_DOWN = .8f, SONIC_HEIGHT = 1.05f, HEAD = 1.45f, FULL = 1f, ZERO = 0f;
@@ -28,7 +37,9 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
         var right = new Vector2(forward.Y, -forward.X);
         var move = Math.Clamp(input.Forward, -FULL, FULL) * forward + Math.Clamp(input.Side, -FULL, FULL) * right;
         move /= Math.Max(FULL, move.Length());
-        var airJump = input.Jump && !Grounded && !AirJumpUsed && !Slamming;
+        var hero = input.NextHero ? (LyricHero)(((int)Hero + NEXT) % HEROES) : Hero;
+        var amy = hero == LyricHero.Amy;
+        var airJump = input.Jump && !Grounded && (!AirJumpUsed || amy && !TripleJumpUsed) && !Slamming;
         var launch = input.Jump && Grounded
             ? JUMP_SPEED
             : airJump
@@ -36,6 +47,9 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
                 : FallSpeed;
         var vertical = launch - GRAVITY * STEP;
         var slam = Slamming || input.Slam && !Grounded;
+        var gliding = hero == LyricHero.Tails && input.HoldJump && !slam && !Grounded && vertical < GLIDE_DESCENT;
+        if (gliding)
+            vertical = GLIDE_DESCENT;
         if (slam)
             vertical = -SLAM_SPEED;
 
@@ -50,6 +64,11 @@ public readonly record struct ArenaPlayer(Vector3 Feet, float Heading, float Fal
         if (floor is float z)
             next.Z = z;
 
-        return new(next, heading, floor.HasValue ? ZERO : vertical, floor.HasValue, !floor.HasValue && (airJump || AirJumpUsed), !floor.HasValue && slam);
+        return new(next, heading, floor.HasValue ? ZERO : vertical, floor.HasValue, !floor.HasValue && (airJump || AirJumpUsed), !floor.HasValue && slam)
+        {
+            Hero = hero,
+            TripleJumpUsed = !floor.HasValue && (TripleJumpUsed || airJump && AirJumpUsed),
+            Gliding = !floor.HasValue && gliding
+        };
     }
 }
