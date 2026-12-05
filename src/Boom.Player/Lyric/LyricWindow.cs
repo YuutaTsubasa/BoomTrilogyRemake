@@ -1,0 +1,81 @@
+using Boom.Remake.Assets;
+using Boom.Remake.Display;
+using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine.Lyric;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Remake.Player.Lyric;
+
+public enum LyricEnd { Left, Closed, Cleared }
+public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, LyricEnd End);
+
+public static unsafe class LyricWindow
+{
+    private enum Poll { Empty, Quit, More }
+    private const ulong STEP_NS = 1_000_000_000UL / RoadChase.HERTZ, MOST_STEPS = 5, NO_LAG = 0;
+    private const int FIRST_FRAME = 0, NEXT_FRAME = 1, FIRST_STEP = 0;
+
+    public static LyricPlayback Play(PlayWindow window, LocalBundleReader bundle)
+    {
+        using var data = new MemoryStream(bundle.Read(OpeningStage.ASSET_ID), writable: false);
+        var session = new LyricSession(new OpeningRun(OpeningStage.Read(data)));
+        var visuals = new LyricVisuals(bundle.Read);
+        using var gpu = new VulkanDevice(window.Handle);
+        using var renderer = new SceneRenderer(gpu, visuals.Geometry);
+        using var pad = new LevelGamepad(window.Handle);
+        var keys = new LevelKeyboard(window.Handle);
+        var controls = new LyricControls(pad, keys);
+        var end = LyricEnd.Left;
+        var clock = SDL_GetTicksNS();
+        var lag = NO_LAG;
+        Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).First(_ => Frame());
+        return new(session.Ticks, session.Run.Phase, end);
+
+        bool Frame()
+        {
+            var closed = Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).Select(_ => _Poll(window, pad, keys)).First(poll => poll != Poll.More) == Poll.Quit;
+            if (closed || controls.Leave)
+            {
+                end = closed ? LyricEnd.Closed : LyricEnd.Left;
+                return true;
+            }
+
+            var now = SDL_GetTicksNS();
+            lag = Math.Min(lag + now - clock, STEP_NS * MOST_STEPS);
+            clock = now;
+            Array.ForEach(Enumerable.Range(FIRST_STEP, (int)(lag / STEP_NS)).ToArray(), _ =>
+            {
+                session.Step(controls.Chase(), controls.Arena());
+                controls.FinishStep();
+            });
+            lag %= STEP_NS;
+            if (session.Run.Phase == OpeningPhase.Cleared)
+            {
+                end = LyricEnd.Cleared;
+                return true;
+            }
+
+            gpu.Present((commands, target, width, height) =>
+            {
+                renderer.Pose(visuals.Sonic, visuals.SonicVertices(session.Clip, session.Seconds));
+                var instances = visuals.Scenery.Append(new SceneInstance(visuals.Sonic, LyricVisuals.Placement(session.Run.Feet, session.Heading))).ToArray();
+                var (eye, look) = session.Camera;
+                var view = LyricCamera.Look(eye, look, width / (float)height, visuals.Light);
+                renderer.Render(commands, target, width, height, view, instances);
+            });
+            return false;
+        }
+    }
+
+    private static Poll _Poll(PlayWindow window, LevelGamepad pad, LevelKeyboard keys)
+    {
+        SDL_Event evt;
+        if (!SDL_PollEvent(&evt))
+            return Poll.Empty;
+
+        pad.Handle(evt);
+        keys.Handle(evt);
+        return PlayWindow.Quit(evt, window) ? Poll.Quit : Poll.More;
+    }
+}
