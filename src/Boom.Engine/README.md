@@ -81,7 +81,7 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 
 從開場追逐接續遊玩時，用 `ArenaSession.FromChase(story, plan, checkpoints)` 帶入 Sonic 的位置、朝向與金環。每格傳入 `ArenaInput` 的前進、橫移、轉向、跳躍、重擊和攻擊，以及該場地的 `IArenaPlayerTerrain`。引擎會在任務解除輸入鎖後接受操作，支援二段跳、重擊落地與貼牆滑動。`checkpoints` 是關卡的 `LevelCheckpoint` 清單。角色走進某個檢查點的球形或方形範圍，而且它的編號比目前的大時，`session.Checkpoint` 與 `CheckpointHeading` 就改成那個檢查點的重生位置與朝向。掉坑或零環受傷都回到這裡。戰鬥影片與接續音樂由 `session.Fight` 提供。
 
-播放器要從頭玩完開場時，用 `new OpeningRun(stage, saved)` 把兩段接在一起。每格呼叫 `Step(chaseInput, arenaInput)`：追逐階段只讀第一個，抵達後自動換成戰鬥場，只讀第二個。`Movie` 不是空值時模擬暫停，播完呼叫 `FinishMovie()`。`Phase` 依序是 `Chase`、`Arena`、`Cleared`；看完戰鬥結束的影片後進入 `Cleared`，不再前進。`Music` 和 `Feet` 會依目前階段取自追逐或戰鬥場。從已抵達戰鬥場的 `ChaseStoryState` 讀回時，一開始就在 `Arena` 階段，第一格就讀戰鬥輸入。`check-lyric-opening-bundle` 也透過它跑完整段開場。
+播放器要從頭玩完開場時，用 `new OpeningRun(stage, saved)` 把兩段接在一起。每格呼叫 `Step(chaseInput, arenaInput)`：追逐階段只讀第一個，抵達後自動換成戰鬥場，只讀第二個。`Movie` 不是空值時模擬暫停，播完呼叫 `FinishMovie()`。`Phase` 依序是 `Chase`、`Arena`、`Cleared`；看完戰鬥結束的影片後進入 `Cleared`：戰鬥不再前進，但角色照樣讀第二個輸入在整個墓穴自由移動，掉進坑裡會回到檢查點。`Music` 和 `Feet` 會依目前階段取自追逐或戰鬥場。從已抵達戰鬥場的 `ChaseStoryState` 讀回時，一開始就在 `Arena` 階段，第一格就讀戰鬥輸入。`check-lyric-opening-bundle` 也透過它跑完整段開場。
 
 `ArenaTerrain` 可直接作為這段場地。將已套用世界變換的碰撞三角形與各生成點的追擊多邊形交給建構子，再用 `Write` 烘焙。遊戲讀回 `ArenaTerrain.Read` 後，就能在本機查詢地面、天花板、牆面和追擊邊界。三角形使用 Z 軸向上的遊戲世界座標，頂點依碰撞面朝向排列。追擊多邊形會自動從最後一點閉合到第一點。
 
@@ -91,7 +91,7 @@ Boom.Replay run-chase-story opening.json chase-road.json launch.json landing-roa
 Boom.AssetLinks cook-lyric-arena level01_lyricstomb.wiiu.stream assets/cook/rol.opening-arena.json > terrain.json
 ```
 
-第一個參數也接受已解出的目錄，目錄內保留原版 `levels/` 和 `objects/` 的相對路徑。配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
+第一個參數也接受已解出的目錄，目錄內保留原版 `levels/` 和 `objects/` 的相對路徑。配方指定進場影片、角色周圍要保留的水平範圍，以及在戰鬥中保持靜止的任務物件。`rol.opening-arena.json` 的範圍是 1280 公尺，涵蓋整個 Lyric's Tomb（約 21 萬個三角形），戰鬥後才能繼續探索；只烘焙戰鬥場時可以把範圍縮小。工具從任務取得角色出生點與敵人追擊區域名稱，從 `areasmission0.bai` 讀取邊界，再依 `terrain.dat`、可選的 `indoor.dat` 與 CGF 碰撞面重建場地。烘焙完即可用 `terrain.json` 回放。
 
 要從新遊戲重現開場追逐與第一場戰鬥，可使用本機的美版關卡封裝執行
 

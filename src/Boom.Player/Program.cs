@@ -1,23 +1,25 @@
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine.Lyric;
 using Boom.Remake.Player;
 using Boom.Remake.Player.Lyric;
 
-const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1;
+const int WIDTH = 1280, HEIGHT = 720, SUCCESS = 0, FAILURE = 1, ONE_HERO = 1;
 const string CAPTURE_LYRIC = "capture-lyric", PLAY_LYRIC = "play-lyric", LYRIC_TITLE = "Sonic Boom: Rise of Lyric", NO_MUSIC = "none";
-if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture])
+if (args is [CAPTURE_LYRIC, var bundlePath, var tickText, var picture, .. var heroText] && heroText.Length <= ONE_HERO)
 {
-    if (!LyricCapture.TryTicks(tickText, out var ticks))
+    var hero = LyricHero.Sonic;
+    if (!LyricCapture.TryTicks(tickText, out var ticks) || heroText is [var name] && !LyricCapture.TryHero(name, out hero))
     {
-        Console.Error.WriteLine("Usage: Boom.Player capture-lyric <local.boomassets> <ticks, 0 or more> <out.png>");
+        Console.Error.WriteLine("Usage: Boom.Player capture-lyric <local.boomassets> <ticks, 0 or more> <out.png> [sonic|tails|knuckles|amy]");
         return FAILURE;
     }
 
     try
     {
         using var lyric = new LocalBundleReader(bundlePath);
-        LyricCapture.Run(lyric, ticks, picture);
+        LyricCapture.Run(lyric, ticks, picture, hero);
         return SUCCESS;
     }
     catch (Exception error) when (error is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)

@@ -35,10 +35,11 @@ public sealed class ArenaSession
 
     public ArenaFightFrame Step(ArenaInput input, IArenaPlayerTerrain terrain)
     {
-        if (Fight.Movie != null || Fight.Music != null)
+        if (Fight.Movie != null)
             return new(new([]), false);
 
-        if (!InputEnabled)
+        var cleared = Fight.Music != null;
+        if (!InputEnabled && !cleared)
             input = default;
 
         var moved = Player.Move(input, terrain);
@@ -47,6 +48,12 @@ public sealed class ArenaSession
         var next = fell ? new ArenaPlayer(Checkpoint, CheckpointHeading) { Hero = moved.Hero } : moved;
         if (!fell)
             _Reach(next.Feet);
+        if (cleared)
+        {
+            Player = next;
+            return new(new([]), fell);
+        }
+
         var frame = Fight.Step(next.Feet, input.Attack, stomp, terrain);
         Player = frame.Respawn ? new(Checkpoint, CheckpointHeading) { Hero = next.Hero } : next;
         return fell ? frame with { Respawn = true } : frame;
