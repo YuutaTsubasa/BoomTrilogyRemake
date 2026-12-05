@@ -7,7 +7,14 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      SDL_AUDIO_DRIVER: dummy
+      SDL_VIDEO_DRIVER: dummy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -20,10 +27,12 @@ jobs:
           dotnet run --no-build -c Release --project src/Boom.AssetLinks -- read-share artifacts/boom.boomshare ui.library > artifacts/library.json
           cmp assets/original/ui/library.json artifacts/library.json
       - name: Check SDL Vulkan window handoffs on a virtual display
+        if: runner.os == 'Linux'
         shell: bash
         env:
           BOOM_VULKAN_TEST_VIDEO: x11
           SDL_RENDER_DRIVER: software
+          SDL_VIDEO_DRIVER: ''
         run: |
           if ! command -v xvfb-run || ! command -v xauth || ! command -v glslangValidator || ! compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' > /dev/null; then
             sudo apt-get update
