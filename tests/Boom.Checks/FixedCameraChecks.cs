@@ -45,8 +45,8 @@ public sealed class FixedCameraChecks
         var aim = new RoadCameraAim(ZERO, PITCH, FULL, false, false, true, BLEND);
         var plan = new ChaseCameraPlan(aim, TETHER, [new(ENTER, _Box(INSIDE), Fixed: STILL), new(LEAVE, _Box(OUT), Release: SHOT)]);
         var road = ChaseCamera.Start(plan, Vector3.UnitY);
-        var shot = road.Step(Vector3.Zero, new(INSIDE, ZERO, ZERO), Vector3.UnitY);
-        var back = shot.Step(new(INSIDE, ZERO, ZERO), new(OUT, ZERO, ZERO), Vector3.UnitY);
+        var shot = road.Step(plan, Vector3.Zero, new(INSIDE, ZERO, ZERO), Vector3.UnitY);
+        var back = shot.Step(plan, new(INSIDE, ZERO, ZERO), new(OUT, ZERO, ZERO), Vector3.UnitY);
 
         Assert.AreEqual(Vector3.Zero, shot.View(new(INSIDE, ZERO, ZERO)).Eye);
         Assert.IsNull(back.Fixed);

@@ -4,7 +4,7 @@ namespace Boom.Remake.Engine.Lyric;
 
 public readonly record struct ChaseCameraView(Vector3 Eye, Vector3 Forward, float FieldOfView);
 
-public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim Aim, CameraFollow Angle, CameraFollow Pitch, CameraFollow Tether,
+public readonly record struct ChaseCamera(RoadCameraAim Aim, CameraFollow Angle, CameraFollow Pitch, CameraFollow Tether,
     float TetherGoal, float RoadYaw, FixedCameraFollow? Fixed = null)
 {
     public const float ADDED_PITCH_DEGREES = 20f, TARGET_LIFT = .25f, FIELD_OF_VIEW_DEGREES = 70f;
@@ -19,14 +19,14 @@ public readonly record struct ChaseCamera(ChaseCameraPlan Plan, RoadCameraAim Ai
 
     public float Yaw => Aim.WorldAngle ? Angle.Value : RoadYaw + Angle.Value;
 
-    public static ChaseCamera Start(ChaseCameraPlan plan, Vector3 roadForward) => new(plan, plan.StartAim,
+    public static ChaseCamera Start(ChaseCameraPlan plan, Vector3 roadForward) => new(plan.StartAim,
         new(plan.StartAim.AngleDegrees, STOPPED), new(plan.StartAim.PitchDegrees, STOPPED), new(plan.StartTether, STOPPED),
         plan.StartTether, _Heading(roadForward, LEVEL));
 
-    public ChaseCamera Step(Vector3 before, Vector3 after, Vector3? roadForward)
+    public ChaseCamera Step(ChaseCameraPlan plan, Vector3 before, Vector3 after, Vector3? roadForward)
     {
         var road = roadForward is {} forward ? _Heading(forward, RoadYaw) : RoadYaw;
-        var cued = Plan.Cues.Where(cue => cue.Entered(before, after)).Aggregate(this with { RoadYaw = road }, (camera, cue) => camera._Apply(cue, after));
+        var cued = plan.Cues.Where(cue => cue.Entered(before, after)).Aggregate(this with { RoadYaw = road }, (camera, cue) => camera._Apply(cue, after));
         return cued with
         {
             Fixed = cued.Fixed?.Step(after),
