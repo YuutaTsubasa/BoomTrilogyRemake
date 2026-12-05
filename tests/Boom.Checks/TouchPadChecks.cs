@@ -9,9 +9,11 @@ public sealed class TouchPadChecks
     private const long STICK_FINGER = 1, JUMP_FINGER = 2, ATTACK_FINGER = 3, EXTRA_FINGER = 4;
     private const float ZERO = 0f, FULL = 1f, TOLERANCE = 0.001f;
     private const float STICK_X = 0.20f, STICK_Y = 0.65f, DRIFT_X = 0.21f, HALF_RIGHT_X = 0.28f, FAR_RIGHT_X = 0.50f, UP_Y = 0.45f;
-    private const float SOUTH_X = 0.84f, SOUTH_Y = 0.80f, WEST_X = 0.74f, WEST_Y = 0.67f, EAST_X = 0.92f, EAST_Y = 0.67f;
+    private const float SOUTH_X = 0.84f, SOUTH_Y = 0.80f, WEST_X = 0.76f, WEST_Y = 0.67f, EAST_X = 0.92f, EAST_Y = 0.67f;
     private const float LEFT_SHOULDER_X = 0.10f, RIGHT_SHOULDER_X = 0.90f, SHOULDER_Y = 0.12f, PAUSE_X = 0.50f, PAUSE_Y = 0.10f;
     private const float BAD_RADIUS = 0f, VALID_RADIUS = 0.1f, BAD_DEAD_ZONE = 0.1f, NEGATIVE_DEAD_ZONE = -0.01f;
+    private const float SCREEN_WIDTH = 1920f, SCREEN_HEIGHT = 1080f, ASPECT_16_9 = SCREEN_WIDTH / SCREEN_HEIGHT;
+    private const float PIXEL_DRAG = 100f, CIRCLE_MARGIN = 0.06f, NEGATIVE_ASPECT = -1f;
 
     [TestMethod]
     public void FloatingStickAppliesDeadZoneClampsMagnitudeAndMapsToLyricInputs()
@@ -45,6 +47,33 @@ public sealed class TouchPadChecks
         Assert.IsFalse(pad.StickActive);
         Assert.AreEqual(ZERO, pad.StickX);
         Assert.AreEqual(ZERO, pad.StickY);
+    }
+
+    [TestMethod]
+    public void EqualPixelDragsAndButtonCirclesStayIsotropicOnWidescreen()
+    {
+        var pad = new TouchPad(TouchPadLayout.Landscape, ASPECT_16_9);
+        var dx = PIXEL_DRAG / SCREEN_WIDTH;
+        var dy = PIXEL_DRAG / SCREEN_HEIGHT;
+        pad.Down(STICK_FINGER, new(STICK_X, STICK_Y));
+        pad.Move(STICK_FINGER, new(STICK_X + dx, STICK_Y));
+        var horizontal = pad.StickX;
+        Assert.IsTrue(horizontal is > ZERO and < FULL);
+
+        pad.Move(STICK_FINGER, new(STICK_X, STICK_Y - dy));
+        var vertical = -pad.StickY;
+        Assert.AreEqual(horizontal, vertical, TOLERANCE);
+
+        pad.Move(STICK_FINGER, new(STICK_X + dx, STICK_Y - dy));
+        Assert.AreEqual(pad.StickX, -pad.StickY, TOLERANCE);
+        pad.Up(STICK_FINGER);
+
+        var insideHorizontal = new TouchPoint(SOUTH_X + CIRCLE_MARGIN / ASPECT_16_9, SOUTH_Y);
+        var outsideHorizontal = new TouchPoint(SOUTH_X + CIRCLE_MARGIN, SOUTH_Y);
+        pad.Down(JUMP_FINGER, outsideHorizontal);
+        Assert.IsFalse(pad.Held(TouchButton.South));
+        pad.Down(JUMP_FINGER, insideHorizontal);
+        Assert.IsTrue(pad.Held(TouchButton.South));
     }
 
     [TestMethod]
@@ -91,7 +120,7 @@ public sealed class TouchPadChecks
     [TestMethod]
     public void ShoulderButtonInsideLeftHalfTakesPrecedenceOverFloatingStick()
     {
-        var pad = new TouchPad(TouchPadLayout.Landscape);
+        var pad = new TouchPad(TouchPadLayout.Landscape, ASPECT_16_9);
         pad.Down(EXTRA_FINGER, new(LEFT_SHOULDER_X, SHOULDER_Y));
         Assert.IsTrue(pad.Held(TouchButton.LeftShoulder));
         Assert.IsTrue(pad.Pressed(TouchButton.LeftShoulder));
@@ -99,11 +128,16 @@ public sealed class TouchPadChecks
     }
 
     [TestMethod]
-    public void InvalidStickLayoutParametersAreRejected()
+    public void InvalidStickLayoutAndAspectRatiosAreRejected()
     {
         var area = TouchPadLayout.Landscape.Stick.CaptureArea;
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(area, BAD_RADIUS, ZERO), [])));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(area, VALID_RADIUS, BAD_DEAD_ZONE), [])));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(new(new(area, VALID_RADIUS, NEGATIVE_DEAD_ZONE), [])));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, ZERO));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, NEGATIVE_ASPECT));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, float.NaN));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchPad(TouchPadLayout.Landscape, float.PositiveInfinity));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new TouchCircle(new(SOUTH_X, SOUTH_Y), VALID_RADIUS).Contains(new(SOUTH_X, SOUTH_Y), ZERO));
     }
 }

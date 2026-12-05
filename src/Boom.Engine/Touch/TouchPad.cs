@@ -14,7 +14,7 @@ public readonly record struct TouchPadLayout(TouchStickLayout Stick, TouchButton
     private const float STICK_RADIUS = 0.14f, STICK_DEAD_ZONE = 0.02f;
     private const float FACE_RADIUS = 0.065f, UTILITY_RADIUS = 0.055f;
     private const float SOUTH_X = 0.84f, SOUTH_Y = 0.80f;
-    private const float WEST_X = 0.74f, WEST_Y = 0.67f;
+    private const float WEST_X = 0.76f, WEST_Y = 0.67f;
     private const float EAST_X = 0.92f, EAST_Y = 0.67f;
     private const float NORTH_X = 0.84f, NORTH_Y = 0.54f;
     private const float LEFT_SHOULDER_X = 0.10f, RIGHT_SHOULDER_X = 0.90f, SHOULDER_Y = 0.12f;
@@ -40,16 +40,18 @@ public sealed class TouchPad
     private readonly TouchButtonZone[] _buttons;
     private readonly Dictionary<long, TouchButton> _buttonFingers = [];
     private readonly HashSet<TouchButton> _pressed = [];
+    private float _aspectRatio;
     private long? _stickFinger;
     private TouchPoint _stickOrigin;
 
+    public float AspectRatio => _aspectRatio;
     public float StickX { get; private set; }
     public float StickY { get; private set; }
     public bool StickActive => _stickFinger.HasValue;
     public TouchPoint StickOrigin => _stickOrigin;
     public bool Leave => Pressed(TouchButton.Pause);
 
-    public TouchPad(TouchPadLayout layout)
+    public TouchPad(TouchPadLayout layout, float aspectRatio = TouchCircle.SQUARE)
     {
         ArgumentNullException.ThrowIfNull(layout.Buttons);
         if (layout.Stick.Radius <= CENTER)
@@ -58,8 +60,17 @@ public sealed class TouchPad
         if (layout.Stick.DeadZone < CENTER || layout.Stick.DeadZone >= layout.Stick.Radius)
             throw new ArgumentOutOfRangeException(nameof(layout), "Stick dead zone must be non-negative and smaller than radius.");
 
+        SetAspectRatio(aspectRatio);
         _stick = layout.Stick;
         _buttons = layout.Buttons.ToArray();
+    }
+
+    public void SetAspectRatio(float aspectRatio)
+    {
+        if (!float.IsFinite(aspectRatio) || aspectRatio <= CENTER)
+            throw new ArgumentOutOfRangeException(nameof(aspectRatio), "Aspect ratio must be a positive finite number.");
+
+        _aspectRatio = aspectRatio;
     }
 
     public void Down(long fingerId, TouchPoint point)
@@ -86,7 +97,7 @@ public sealed class TouchPad
         if (_stickFinger != fingerId)
             return;
 
-        var dx = point.X - _stickOrigin.X;
+        var dx = (point.X - _stickOrigin.X) * _aspectRatio;
         var dy = point.Y - _stickOrigin.Y;
         var distance = MathF.Sqrt(dx * dx + dy * dy);
         if (distance <= _stick.DeadZone)
@@ -146,8 +157,8 @@ public sealed class TouchPad
 
     private bool _TryHitButton(TouchPoint point, out TouchButton button)
     {
-        var hit = _buttons.FirstOrDefault(zone => zone.Area.Contains(point));
-        if (!hit.Area.Contains(point))
+        var hit = _buttons.FirstOrDefault(zone => zone.Area.Contains(point, _aspectRatio));
+        if (!hit.Area.Contains(point, _aspectRatio))
         {
             button = default;
             return false;
