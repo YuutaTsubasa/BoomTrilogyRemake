@@ -100,6 +100,33 @@ internal static class LintExamples
                 return x;
             }
             """, "YTS0019"),
+        ("CrowdedWhile", """
+            public int Run(bool a, bool b, int x)
+            {
+                if (a)
+                {
+                    x++;
+                }
+                while (b)
+                {
+                    x--;
+                }
+
+                return x;
+            }
+            """, "YTS0009 YTS0019"),
+        ("DoWhile", """
+            public int Run(bool b, int x)
+            {
+                do
+                {
+                    x--;
+                }
+                while (b);
+
+                return x;
+            }
+            """, "YTS0009"),
         ("RoomyBlock", """
             public int Run(int x)
             {
