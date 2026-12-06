@@ -52,6 +52,28 @@ public sealed class ChaseStoryChecks
     }
 
     [TestMethod]
+    public void AMovieThatBeamsTheHeroesResumesTheChaseFurtherAlongTheRoad()
+    {
+        const float BEAM_AT = 3;
+        var stage = Stage();
+        var beamed = new ChaseFilmCue(MIDDLE, null, stage.Films[ZERO].Trigger, NEXT, resume: Vector3.UnitY * BEAM_AT);
+        var story = (stage with { Films = [beamed, stage.Films[NEXT]] }).Begin();
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        Assert.AreEqual(MIDDLE, story.State.Movie);
+        Assert.IsLessThan(BEAM_AT, story.Feet.Y);
+        Assert.IsTrue(story.FinishMovie(MIDDLE));
+        Assert.AreEqual(BEAM_AT, story.Feet.Y, WINDOW);
+        Assert.IsTrue(story.State.Rider is ChaseSegment.Riding { Ride.Road: FIRST });
+        story.Step(default);
+        Assert.IsGreaterThan(BEAM_AT, story.Feet.Y);
+        var far = new ChaseFilmCue(MIDDLE, null, stage.Films[ZERO].Trigger, NEXT, resume: Vector3.UnitX * LENGTH);
+        Assert.ThrowsExactly<InvalidDataException>(() => (stage with { Films = [far, stage.Films[NEXT]] }).Begin());
+        var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
+        Assert.ThrowsExactly<InvalidDataException>(() => new ChaseFilmCue(LAST, null, stage.Films[ZERO].Trigger, ZERO, arrival, Vector3.UnitY));
+    }
+
+    [TestMethod]
     public void RingNamesKeepOrdinalOrderAndOlderSavesStartWithAnEmptySet()
     {
         const string UPPER = "Z-ring", LOWER = "a-ring", RINGS = "rings";

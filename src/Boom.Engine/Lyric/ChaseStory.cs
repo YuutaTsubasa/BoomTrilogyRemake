@@ -35,6 +35,7 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
             throw new InvalidDataException("Invalid opening story state or movie set.");
 
         _ = course.FeetAt(State.Rider);
+        _ = _films.Values.Select(cue => cue.Resume).OfType<Vector3>().Select(course.Resume).ToArray();
     }
 
     public bool FinishMovie(string movie)
@@ -43,7 +44,8 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
             return false;
 
         var music = movie == _opening.Movie ? _opening.Music : _films[movie].Music;
-        Publish(State with { Movie = null, Music = music ?? State.Music });
+        var resumed = movie != _opening.Movie && _films[movie].Resume is {} point ? _Resume(State, point) : State;
+        Publish(resumed with { Movie = null, Music = music ?? State.Music });
         return true;
     }
 
@@ -72,6 +74,13 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
         var arrival = _films[movie].Arrival;
         return state with { Tick = next, Rider = rider, Movie = movie, Scheduled = scheduled.Remove(movie), Played = state.Played.Add(movie), Rings = rings, Camera = camera,
             ExitMovie = arrival != null ? movie : state.ExitMovie, ExitAt = arrival is {} landing ? checked(state.Tick + landing.DelayTicks) : state.ExitAt };
+    }
+
+    private ChaseStoryState _Resume(ChaseStoryState state, Vector3 point)
+    {
+        var rider = _course.Resume(point);
+        var camera = _camera is {} plan && state.Camera != null ? ChaseCamera.Start(plan, _course.RoadForwardAt(rider) ?? Vector3.UnitY) : state.Camera;
+        return state with { Rider = rider, Camera = camera };
     }
 
     private static ChaseStoryState _Begin(ChaseStoryState state, OpeningChase course, ChaseCameraPlan? camera) =>
