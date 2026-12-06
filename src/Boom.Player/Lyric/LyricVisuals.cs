@@ -18,14 +18,16 @@ public sealed class LyricVisuals
     public IReadOnlyDictionary<LyricHero, LyricActor> Heroes { get; }
     public LyricActor? Swordsman { get; }
     public int? Ring { get; }
+    private readonly string?[] _entities;
 
     public LyricVisuals(Func<string, byte[]> read, string level = LEVEL, bool swordsmen = true)
     {
         var scene = LyricSceneGeometry.ReadScene(level, read(SceneId(level)));
         Light = LyricCamera.Light(scene.Light ?? throw new InvalidDataException("The level scene has no original lighting."));
         var models = scene.Meshes.ToDictionary(pair => pair.Key, pair => Geometry.Add(pair.Value), StringComparer.OrdinalIgnoreCase);
-        Scenery = (scene.Brushes ?? []).Where(brush => models.ContainsKey(brush.Path))
-            .Select(brush => new SceneInstance(models[brush.Path], brush.Transform)).ToArray();
+        var placed = (scene.Brushes ?? []).Where(brush => models.ContainsKey(brush.Path)).ToArray();
+        Scenery = placed.Select(brush => new SceneInstance(models[brush.Path], brush.Transform)).ToArray();
+        _entities = placed.Select(brush => brush.Entity).ToArray();
         var cast = new LyricOpeningCast(read);
         Heroes = Enum.GetValues<LyricHero>().ToDictionary(hero => hero, hero => new LyricActor(cast.Find(hero.ToString()), Geometry, ONE));
         Swordsman = swordsmen ? new LyricActor(cast.Find(SWORDSMAN), Geometry, SWORDSMEN) : null;
@@ -48,7 +50,7 @@ public sealed class LyricVisuals
         });
         var spin = Matrix4x4.CreateRotationZ(session.Seconds * RING_SPIN);
         var rings = Ring is int shape ? session.Rings.Select(position => new SceneInstance(shape, spin * Matrix4x4.CreateTranslation(position))) : [];
-        return Scenery.Append(new SceneInstance(hero, Placement(session.Run.Feet, session.Heading))).Concat(enemies).Concat(rings).ToArray();
+        return Moved(session.Moved).Append(new SceneInstance(hero, Placement(session.Run.Feet, session.Heading))).Concat(enemies).Concat(rings).ToArray();
     }
 
     public SceneInstance[] Frame(SceneRenderer renderer, LevelSession session)
@@ -60,6 +62,11 @@ public sealed class LyricVisuals
         var rings = Ring is int shape ? session.Rings.Select(position => new SceneInstance(shape, spin * Matrix4x4.CreateTranslation(position))) : [];
         return Scenery.Append(new SceneInstance(hero, Placement(session.Player.Feet, session.Player.Heading))).Concat(rings).ToArray();
     }
+
+    public IEnumerable<SceneInstance> Moved(IReadOnlyDictionary<string, Vector3> offsets) => offsets.Count == FIRST ? Scenery
+        : Scenery.Select((instance, index) => _entities[index] is string entity && offsets.TryGetValue(entity, out var offset)
+            ? instance with { World = instance.World * Matrix4x4.CreateTranslation(offset) }
+            : instance);
 
     public static IEnumerable<string> Needs(string level, bool swordsmen) =>
         [SceneId(level), .. Enum.GetValues<LyricHero>().Select(hero => LyricOpeningCast.Id(hero.ToString())), .. swordsmen ? [LyricOpeningCast.Id(SWORDSMAN)] : Array.Empty<string>()];

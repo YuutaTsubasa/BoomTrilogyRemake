@@ -10,7 +10,8 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     ImmutableArray<string> Played, ImmutableSortedDictionary<string, int> Scheduled, string? ExitMovie, int ExitAt, bool Arrived,
     ImmutableSortedSet<string>? Rings = null, int RingCount = ChaseStoryState.STARTING_RINGS, ChaseCamera? Camera = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tip = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ImmutableArray<int> TipHides = default)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ImmutableArray<int> TipHides = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableSortedDictionary<string, int>? Sequences = null)
 {
     private sealed class RingNames : JsonConverter<ImmutableSortedSet<string>>
     {

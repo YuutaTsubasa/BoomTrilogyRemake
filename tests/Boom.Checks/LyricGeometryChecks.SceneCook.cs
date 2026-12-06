@@ -17,6 +17,7 @@ public sealed partial class LyricGeometryChecks
     private const string TERRAIN_FILE = "terrain/terrain.dat", MISSION_FILE = "mission_mission0.xml", TERRAIN_MODEL = "a.cgf", EXAMPLE = "example";
     private const string MODEL_FILE = "props/example.cgf", MATERIAL_FILE = "props/example.mtl", TEXTURE_FILE = "props/paint.dds", MTL = ".mtl", LIST = ", ";
     private const string LOCAL_MATERIAL = """<Material Shader="brb_illum"><Textures><Texture Map="Diffuse" File="%level%/props/paint.tif"/></Textures></Material>""";
+    private const string RAISED_ENTITY = "S01_RoadPiece_01";
     private const string LOCAL_MISSION = """<Mission><Entity EntityId="1" EntityClass="GeomEntity" Geometry="%level%/props/example.cgf" Pos="1,2,3"/></Mission>""";
 
     [TestMethod]
@@ -29,8 +30,8 @@ public sealed partial class LyricGeometryChecks
         var model = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
         byte[] texture = [INDEX_WIDTH, MODEL_NODE];
         var raised = Matrix4x4.CreateRotationZ(MathF.PI) * Matrix4x4.CreateTranslation(Vector3.UnitZ);
-        Brush[] brushes = [new(SCENE_MODEL, -Vector3.One, Vector3.One, Matrix4x4.Identity), new(ABSENT_MODEL, Vector3.Zero, Vector3.Zero, Matrix4x4.Identity),
-            new(SCENE_MODEL, Vector3.Zero, Vector3.One, raised, RAISED_LAYER)];
+        Brush[] brushes = [new(SCENE_MODEL, -Vector3.One, Vector3.One, Matrix4x4.Identity, null), new(ABSENT_MODEL, Vector3.Zero, Vector3.Zero, Matrix4x4.Identity, null),
+            new(SCENE_MODEL, Vector3.Zero, Vector3.One, raised, RAISED_ENTITY, RAISED_LAYER)];
         var light = new LyricSceneLight(-Vector3.UnitZ, Vector3.One, Vector3.UnitY, Vector3.UnitX);
         var missing = new List<string>();
         using var output = new MemoryStream();
