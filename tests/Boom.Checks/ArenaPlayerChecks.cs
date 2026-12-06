@@ -139,7 +139,7 @@ public sealed class ArenaPlayerChecks
         Assert.AreEqual(NEXT, _Jumps(LyricHero.Knuckles));
         Assert.AreEqual(NEXT + FIRST, _Jumps(LyricHero.Amy));
 
-        var tails = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) { Hero = LyricHero.Tails }.Move(idle with { Jump = true }, FIELD);
+        var tails = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true, Hero: LyricHero.Tails).Move(idle with { Jump = true }, FIELD);
         var hold = idle with { HoldJump = true };
         var gliding = Enumerable.Range(FIRST, GLIDE).Aggregate(tails, (player, _) => player.Move(hold, FIELD));
         Assert.IsTrue(gliding.Gliding);
@@ -167,7 +167,7 @@ public sealed class ArenaPlayerChecks
 
     private static int _Jumps(LyricHero hero)
     {
-        var start = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) { Hero = hero };
+        var start = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true, Hero: hero);
         return _Airtime(start.Move(new(FLOOR, FLOOR, FLOOR, true), FIELD), FIRST);
     }
 

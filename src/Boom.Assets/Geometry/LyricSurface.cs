@@ -5,10 +5,9 @@ namespace Boom.Remake.Assets;
 
 public readonly record struct Liquid(Vector3 Color, Vector3 Specular, float Speed, float Tiling, float Bump, float Power, float Bias);
 
-public readonly partial record struct LyricSurface(float Cutout, Vector2 Scale, Vector2 Offset, Liquid? Water, float Beam, float? Glass)
+public readonly partial record struct LyricSurface(float Cutout, Vector2 Scale, Vector2 Offset, Liquid? Water, float Beam, float? Glass,
+    bool Lit = true)
 {
-    public bool Lit { get; init; } = true;
-
     public Vector2[] Map(Vector2[] uv)
     {
         var (scale, offset) = (Scale, Offset);
@@ -31,8 +30,8 @@ public readonly partial record struct LyricSurface(float Cutout, Vector2 Scale, 
         var glass = surface.GetProperty(GLASS);
         return new(_Number(surface, CUTOUT_VALUE), GlbData.Packed<Vector2>(surface.GetProperty(SCALE)),
             GlbData.Packed<Vector2>(surface.GetProperty(OFFSET)), _Water(surface.GetProperty(WATER)),
-            _Number(surface, BEAM), glass.ValueKind == JsonValueKind.Null ? null : _Number(surface, GLASS))
-            { Lit = surface.GetProperty(LIT).GetBoolean() };
+            _Number(surface, BEAM), glass.ValueKind == JsonValueKind.Null ? null : _Number(surface, GLASS),
+            surface.GetProperty(LIT).GetBoolean());
     }
 
     private static Liquid? _Water(JsonElement water) => water.ValueKind == JsonValueKind.Null ? null

@@ -95,7 +95,7 @@ public sealed class LyricSessionChecks
         var ahead = new Vector3(MathF.Sin(session.Heading), MathF.Cos(session.Heading), ZERO);
         Assert.IsLessThan(ZERO, Vector3.Dot(session.Camera.Eye - session.Run.Feet, ahead));
 
-        Array.ForEach(Enumerable.Range(ZERO, AMY).ToArray(), _ => session.Step(default, new ArenaInput(ZERO, ZERO, ZERO) { NextHero = true }));
+        Array.ForEach(Enumerable.Range(ZERO, AMY).ToArray(), _ => session.Step(default, new ArenaInput(ZERO, ZERO, ZERO, NextHero: true)));
         Assert.AreEqual(LyricHero.Amy, session.Hero);
         var jump = new ArenaInput(ZERO, ZERO, ZERO, true);
         session.Step(default, jump);

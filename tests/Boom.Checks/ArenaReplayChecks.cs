@@ -46,7 +46,7 @@ public sealed class ArenaReplayChecks
         var trigger = new ChaseTrigger(start, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, -Vector3.One, Vector3.One);
         var ending = new ChaseFilmCue(FILM, null, trigger, FIRST, new(HERO, start, ZERO, FIRST));
         var story = new ChaseStoryState(new ChaseSegment.Flying(start, FIRST), FIRST, null, null, [FILM],
-            ImmutableSortedDictionary<string, int>.Empty, FILM, FIRST, arrived) { Rings = [RING], RingCount = ChaseStoryState.STARTING_RINGS + FIRST };
+            ImmutableSortedDictionary<string, int>.Empty, FILM, FIRST, arrived, [RING], ChaseStoryState.STARTING_RINGS + FIRST);
         var fighter = new ArenaSpawn(new(FIRST, FIRST, ZERO), KIND, start, ZERO, ZERO, FIRST, ZERO);
         var next = fighter with { Id = new(SECOND, SECOND, ZERO), ActivationTick = ZERO };
         var plan = new ArenaBattlePlan(new([fighter]), new([next]), FIRST, WIN, MUSIC);

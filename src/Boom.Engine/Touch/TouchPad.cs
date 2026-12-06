@@ -187,11 +187,9 @@ public sealed class TouchPad
         Turn(stepSeconds),
         Pressed(TouchButton.South),
         Pressed(TouchButton.East),
-        Pressed(TouchButton.West))
-    {
-        HoldJump = Held(TouchButton.South),
-        NextHero = Pressed(TouchButton.RightShoulder)
-    };
+        Pressed(TouchButton.West),
+        Held(TouchButton.South),
+        Pressed(TouchButton.RightShoulder));
 
     private void _MoveStick(TouchPoint point)
     {

@@ -27,13 +27,13 @@ public sealed unsafe class LyricControlsChecks
         {
             _Focus(window, true, keys.Handle);
             Array.ForEach(new[] { SDL_SCANCODE_W, SDL_SCANCODE_D, SDL_SCANCODE_RIGHT, SDL_SCANCODE_SPACE, SDL_SCANCODE_X, SDL_SCANCODE_C, SDL_SCANCODE_TAB }, key => _Key(window, keys, key, true));
-            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, true, true, true) { HoldJump = true, NextHero = true }, controls.Arena());
+            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, true, true, true, HoldJump: true, NextHero: true), controls.Arena());
             Assert.AreEqual(new ChaseInput(-FULL, true), controls.Chase());
             Assert.IsFalse(controls.Leave);
 
             controls.FinishStep();
             _Key(window, keys, SDL_SCANCODE_SPACE, true);
-            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL) { HoldJump = true }, controls.Arena());
+            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, HoldJump: true), controls.Arena());
             _Key(window, keys, SDL_SCANCODE_D, false);
             _Key(window, keys, SDL_SCANCODE_A, true);
             Assert.AreEqual(new ChaseInput(FULL, false), controls.Chase());
@@ -50,7 +50,7 @@ public sealed unsafe class LyricControlsChecks
 
             _Key(window, keys, SDL_SCANCODE_SPACE, true, repeat: true);
             _Key(window, keys, SDL_SCANCODE_W, true, repeat: true);
-            Assert.AreEqual(new ArenaInput(FULL, CENTER, CENTER) { HoldJump = true }, controls.Arena());
+            Assert.AreEqual(new ArenaInput(FULL, CENTER, CENTER, HoldJump: true), controls.Arena());
             Assert.IsTrue(keys.Held(SDL_SCANCODE_SPACE));
         });
     }
@@ -69,13 +69,13 @@ public sealed unsafe class LyricControlsChecks
             Array.ForEach(new[] { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_START,
                 SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER }, button => player.Button(button, true));
             pump();
-            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, true, true, true) { HoldJump = true, NextHero = true }, controls.Arena());
+            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, true, true, true, HoldJump: true, NextHero: true), controls.Arena());
             Assert.AreEqual(new ChaseInput(-FULL, true), controls.Chase());
             Assert.IsTrue(controls.Leave);
 
             controls.FinishStep();
             Assert.IsFalse(controls.Leave);
-            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL) { HoldJump = true }, controls.Arena());
+            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, HoldJump: true), controls.Arena());
             _Key(window, keys, SDL_SCANCODE_A, true);
             Assert.AreEqual(CENTER, controls.Arena().Side);
         });

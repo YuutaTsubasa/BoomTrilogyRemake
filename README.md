@@ -156,6 +156,8 @@ YTS0022 限制每個方法、建構式與屬性存取子的認知複雜度最多
 
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
+YTS0023 要求有主要建構式的 record 把資料全部放在參數列。型別本體宣告的屬性若有對外開放的 `init` 或 `set`，就報錯；呼叫端在 `new` 後面用物件初始設定式指定這類屬性也報錯，即使屬性來自另一個組件。有預設值的欄位改成參數列尾端的選用參數，沿用原本的預設值；呼叫端在用預設值的地方不動，值不同時才用具名引數指定，不另寫中途的工廠函式。JSON 屬性改寫成 `[property: JsonIgnore(…)]`，System.Text.Json 對缺少的欄位會套用參數的預設值。允許的寫法有：只有 `get` 的計算屬性、與參數同名並由參數初始化的正規化屬性（例如 `Crowns { get; init; } = Crowns.IsDefault ? [] : Crowns`）、`with` 運算式，只有型別自己能設定的 `private init`／`private set`（含沒寫存取修飾詞的屬性），以及 `static` 屬性。沒有主要建構式的 record（例如 `TrilogyMenu`）不在範圍內：它們由自己的建構式或工廠方法維持狀態，沒有參數列可以收資料，而存檔的 JSON DTO 是 `sealed class`，本來就不是 record。
+
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 
 編譯器用同一組 `YTS` 加四位數字識別專案的風格規則。新增規則沿用下一個可用編號，既有編號與規則的對應保持固定。若沿用較早分支的診斷設定，可依下表更新。
@@ -171,6 +173,7 @@ Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯�
 | YTS0019 | | 區塊結束後空一行 |
 | YTS0020 | | 控制流程巢狀最多三層 |
 | YTS0022 | | 方法認知複雜度最多 15 |
+| YTS0023 | | record 資料只經主要建構式傳入 |
 
 ### 烘焙 Wii U 角色
 
