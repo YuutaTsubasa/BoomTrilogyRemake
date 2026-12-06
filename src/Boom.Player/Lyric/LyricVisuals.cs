@@ -11,6 +11,7 @@ public sealed class LyricVisuals
     public const int SWORDSMEN = 8;
     private const string LEVEL = "level01_lyricstomb", SWORDSMAN = "BrbCommando|Swordsman", RING = "objects/gameplay_assets/ring.cgf";
     private const int FIRST = 0, ONE = 1;
+    private const LyricHero COMPANION = LyricHero.Tails;
     private const float RING_SPIN = MathF.PI;
     public SceneGeometry Geometry { get; } = new();
     public SceneInstance[] Scenery { get; }
@@ -50,7 +51,19 @@ public sealed class LyricVisuals
         });
         var spin = Matrix4x4.CreateRotationZ(session.Seconds * RING_SPIN);
         var rings = Ring is int shape ? session.Rings.Select(position => new SceneInstance(shape, spin * Matrix4x4.CreateTranslation(position))) : [];
-        return Moved(session.Moved).Append(new SceneInstance(hero, Placement(session.Run.Feet, session.Heading))).Concat(enemies).Concat(rings).ToArray();
+        return Moved(session.Moved).Append(new SceneInstance(hero, Placement(session.Run.Feet, session.Heading))).Concat(_Companion(renderer, session))
+            .Concat(enemies).Concat(rings).ToArray();
+    }
+
+    private IEnumerable<SceneInstance> _Companion(SceneRenderer renderer, LyricSession session)
+    {
+        if (session.Companion is not {} place)
+            return [];
+
+        var actor = Heroes[COMPANION];
+        var model = actor.Models[FIRST];
+        renderer.Pose(model, actor.Vertices(session.Clip, session.ClipSeconds));
+        return [new SceneInstance(model, Placement(place.Feet, place.Heading))];
     }
 
     public SceneInstance[] Frame(SceneRenderer renderer, LevelSession session)
