@@ -10,9 +10,29 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class OpeningPlayCheckChecks
 {
-    private const string PAD = "pad", LAST = "last", ARENA_MUSIC = "battle", BOOST_PADS = "boostPads";
-    private const int FIRST = 0, SECOND = 1;
-    private const float PAD_AT = .5f, BOOST = 60, HOLD = 1, ACCELERATION = 10000, WIDE = 3;
+    private const string PAD = "pad", MIDDLE = "middle", LAST = "last", ARENA_MUSIC = "battle";
+    private const string FILMS = "films", RESUME = "resume", BOOST_PADS = "boostPads";
+    private const int FIRST = 0, SECOND = 1, NEXT = 1;
+    private const float PAD_AT = .5f, BOOST = 60, HOLD = 1, ACCELERATION = 10000, WIDE = 3, BEAM_AT = 3, GATE = 2, NARROW = .25f;
+
+    [TestMethod]
+    public void TheVerifierAcceptsStagesCookedWithAndWithoutTheBeam()
+    {
+        var stage = _Steerable(ChaseStoryChecks.Stage());
+        var gate = stage.Films[FIRST].Trigger;
+        var wide = new ChaseTrigger(gate.Position, gate.AxisX, gate.AxisY, gate.AxisZ, -new Vector3(GATE, NARROW, GATE), new Vector3(GATE, NARROW, GATE));
+        var beam = new ChaseFilmCue(MIDDLE, null, wide, NEXT, resume: Vector3.UnitY * BEAM_AT);
+        var beamed = stage with { Films = [beam, stage.Films[SECOND]] };
+        var cooked = OpeningPlayCheck.Chase(beamed);
+        Assert.AreEqual(OpeningPhase.Arena, cooked.Phase);
+        Assert.AreEqual(OpeningPhase.Arena, OpeningPlayCheck.Chase(beamed, cooked).Phase);
+
+        var older = _Without(beamed, json => Array.ForEach(json[FILMS]!.AsArray().ToArray(), film => film!.AsObject().Remove(RESUME)));
+        Assert.IsNull(older.Films[FIRST].Resume);
+        var old = OpeningPlayCheck.Chase(older);
+        Assert.AreEqual(OpeningPhase.Arena, old.Phase);
+        Assert.AreNotEqual(cooked.Chase.State.Tick, old.Chase.State.Tick);
+    }
 
     [TestMethod]
     public void TheVerifierAcceptsStagesCookedWithAndWithoutBoostPads()
@@ -23,12 +43,7 @@ public sealed class OpeningPlayCheckChecks
         Assert.AreEqual(OpeningPhase.Arena, cooked.Phase);
         Assert.AreEqual(OpeningPhase.Arena, OpeningPlayCheck.Chase(boosted, cooked).Phase);
 
-        using var file = new MemoryStream();
-        boosted.Write(file);
-        var json = JsonNode.Parse(file.ToArray())!.AsObject();
-        Assert.IsTrue(json.Remove(BOOST_PADS));
-        using var older = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
-        var stage = OpeningStage.Read(older);
+        var stage = _Without(boosted, json => Assert.IsTrue(json.AsObject().Remove(BOOST_PADS)));
         Assert.IsTrue(stage.BoostPads.IsEmpty);
         var old = OpeningPlayCheck.Chase(stage);
         Assert.AreEqual(OpeningPhase.Arena, old.Phase);
@@ -42,6 +57,16 @@ public sealed class OpeningPlayCheckChecks
         var stranded = stage with { Films = [stage.Films[FIRST], new ChaseFilmCue(LAST, ARENA_MUSIC, stage.Films[SECOND].Trigger, FIRST)] };
         Assert.ThrowsExactly<InvalidDataException>(() => OpeningPlayCheck.Chase(stranded));
         Assert.ThrowsExactly<InvalidDataException>(() => OpeningPlayCheck.Chase(stage, new OpeningRun(stage)));
+    }
+
+    private static OpeningStage _Without(OpeningStage stage, Action<JsonNode> remove)
+    {
+        using var file = new MemoryStream();
+        stage.Write(file);
+        var json = JsonNode.Parse(file.ToArray())!;
+        remove(json);
+        using var older = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        return OpeningStage.Read(older);
     }
 
     private static OpeningStage _Steerable(OpeningStage stage)
