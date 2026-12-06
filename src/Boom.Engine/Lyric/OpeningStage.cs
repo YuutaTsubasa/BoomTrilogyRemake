@@ -8,14 +8,15 @@ namespace Boom.Remake.Engine.Lyric;
 public readonly record struct OpeningStage(int Version, ChaseOpening Opening, RoadDefinition FirstRoad, ChaseLaunchPad LaunchPad,
     RoadDefinition SecondRoad, ImmutableArray<ChaseFilmCue> Films, ChaseRings Rings, ArenaBattlePlan Battle, ArenaTerrain Terrain,
     ImmutableArray<LevelCheckpoint> Checkpoints = default, ImmutableArray<LevelCrown> Crowns = default,
-    ImmutableArray<TubeRide> TubeRides = default, ChaseCameraPlan? Camera = null, ImmutableArray<ChaseBoostPad> BoostPads = default)
+    ImmutableArray<TubeRide> TubeRides = default, ChaseCameraPlan? Camera = null, ImmutableArray<ChaseBoostPad> BoostPads = default,
+    ImmutableArray<ChaseTip> Tips = default)
 {
     public const string ASSET_ID = "rol.opening.lyrics-tomb";
     public const int SCHEMA = 1;
     public ImmutableArray<LevelCheckpoint> Checkpoints { get; init; } = Checkpoints.IsDefault ? [] : Checkpoints;
     public ImmutableArray<LevelCrown> Crowns { get; init; } = Crowns.IsDefault ? [] : Crowns;
     public ImmutableArray<TubeRide> TubeRides { get; init; } = TubeRides.IsDefault ? [] : TubeRides;
-    public ImmutableArray<ChaseTip> Tips { get; init; } = [];
+    public ImmutableArray<ChaseTip> Tips { get; init; } = Tips.IsDefault ? [] : Tips;
     public ImmutableArray<ChaseBoostPad> BoostPads { get; init; } = BoostPads.IsDefault ? [] : BoostPads;
     private static readonly JsonSerializerOptions JSON = new(RoadDefinition.JSON) { RespectNullableAnnotations = true };
 

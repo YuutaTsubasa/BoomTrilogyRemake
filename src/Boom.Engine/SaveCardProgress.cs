@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace Boom.Remake.Engine;
 
-public readonly record struct SaveCardProgress(string? Level, int? Percent)
+public readonly record struct SaveCardProgress(string? Level, int? Percent, bool ShowLocation = false)
 {
     private readonly record struct Tokens(bool RingToken, bool TimeToken);
     private readonly record struct Stage(string[]? Treasures);
@@ -31,7 +31,6 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent)
     private const string BLUEPRINT_PREFAB = "BlueprintBoxA", SHARD_PREFAB = "CrystalShardBoxA", HAMMER = "HammerItemPod", JUNK = "JunkItemPod", PAINTING = "PaintingItemPod";
     private const string PERCENT = "%", RANGE = "–", DETAIL_GAP = "  ";
     public int? MaximumPercent { get; private init; }
-    public bool ShowLocation { get; init; }
 
     public string? Label => Percent is {} value
         ? _Percent(value)

@@ -130,8 +130,8 @@ public sealed class SceneChecks
         var normals = Array.ConvertAll(corners, _ => -Vector3.UnitY);
         var uv = Array.ConvertAll(corners, _ => Vector2.Zero);
         var image = new LyricDiffuseImage(texture, true, _Block(texture == RED ? RED_565 : GREEN_565));
-        return new CryPart(texture, FIRST, corners, normals, uv, [FIRST, SECOND, THIRD, FIRST, THIRD, FOURTH])
-            { Surface = new LyricSurface(NEAR_DEPTH, Vector2.One, Vector2.Zero, null, NEAR_DEPTH, null) { Lit = false }, DiffuseImage = image };
+        return new CryPart(texture, FIRST, corners, normals, uv, [FIRST, SECOND, THIRD, FIRST, THIRD, FOURTH],
+            new LyricSurface(NEAR_DEPTH, Vector2.One, Vector2.Zero, null, NEAR_DEPTH, null, Lit: false), image);
     }
 
     private static byte[] _Block(ushort color)

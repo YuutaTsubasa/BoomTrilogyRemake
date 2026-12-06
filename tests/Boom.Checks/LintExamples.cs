@@ -92,6 +92,18 @@ internal static class LintExamples
         ("ReferenceRecord", "public sealed record class Item(int Count);", "YTS0018"),
         ("ReferenceRecordBody", "public abstract record class Item<T> {}", "YTS0018"),
         ("OrdinaryClass", "public sealed class Item {}", null),
+        ("RecordInitProperty", "public readonly record struct Item(int Count) { public int Extra { get; init; } }", "YTS0023"),
+        ("RecordSetProperty", "public record struct Item(int Count) { public int Extra { get; set; } }", "YTS0023"),
+        ("RecordDefaultProperty", "public readonly record struct Item(int Count) { public bool Lit { get; init; } = true; }", "YTS0023"),
+        ("PartialRecordProperty", "public readonly partial record struct Item(int Count); public readonly partial record struct Item { public int Extra { get; init; } }", "YTS0023"),
+        ("RecordObjectInitializer", "public readonly record struct Item(bool Count, bool Extra = false); public static Item Make() => new(true) { Extra = true };", "YTS0023"),
+        ("RecordParameterDefault", "public readonly record struct Item(bool Count, bool Extra = false); public static Item Make() => new(true, Extra: true);", null),
+        ("RecordWith", "public readonly record struct Item(bool Count); public static Item Make(Item item) => item with { Count = true };", null),
+        ("RecordReadOnly", "public readonly record struct Item(int Count) { public int Twice => Count + Count; public string Name { get; } = nameof(Count); }", null),
+        ("RecordNormalized", "public readonly record struct Item(int[] Counts) { public int[] Counts { get; init; } = Counts ?? []; }", null),
+        ("RecordPrivateInit", "public readonly record struct Item(int Count) { public int Peak { get; private init; } private int Spare { get; init; } public Item Raise() => this with { Peak = Count, Spare = Count }; }", null),
+        ("RecordWithoutConstructor", "public readonly record struct Item { public bool Count { get; init; } } public static Item Make() => new() { Count = true };", null),
+        ("ClassInitProperty", "public sealed class Item(bool count) { public bool Count { get; } = count; public bool Extra { get; init; } public static Item Make() => new(true) { Extra = true }; }", null),
         ("CrowdedBlock", """
             public int Run(bool a, int x)
             {

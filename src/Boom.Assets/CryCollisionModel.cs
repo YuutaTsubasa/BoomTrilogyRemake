@@ -3,11 +3,11 @@ using System.Numerics;
 
 namespace Boom.Remake.Assets;
 
-public readonly record struct CryCollisionShape(ImmutableArray<Vector3> Vertices, ImmutableArray<int> Indices)
+public readonly record struct CryCollisionShape(ImmutableArray<Vector3> Vertices, ImmutableArray<int> Indices, string? Material = null,
+    int DefaultSlot = CryCollisionShape.NO_SLOT, ImmutableArray<int>? FaceSlots = null)
 {
-    public string Material { get; init; } = string.Empty;
-    public int DefaultSlot { get; init; }
-    public ImmutableArray<int>? FaceSlots { get; init; }
+    internal const int NO_SLOT = 0;
+    public string Material { get; init; } = Material ?? string.Empty;
 }
 
 public static class CryCollisionModel

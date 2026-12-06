@@ -18,8 +18,8 @@ public sealed class LyricBindRigChecks
     {
         var surface = new LyricSurface(CUTOFF, Vector2.One, Vector2.Zero, null, ZERO, null);
         var part = new CryPart(MATERIAL, SLOT, [Vector3.Zero, Vector3.UnitX, Vector3.UnitY],
-            [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ], [Vector2.Zero, Vector2.UnitX, Vector2.UnitY], [ZERO, ONE, TWO])
-            { Surface = surface, DiffuseImage = new(TEXTURE, true, DDS) };
+            [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ], [Vector2.Zero, Vector2.UnitX, Vector2.UnitY], [ZERO, ONE, TWO],
+            surface, new(TEXTURE, true, DDS));
         var weight = new VertexSkin(ZERO, ZERO, ZERO, ZERO, Vector4.UnitX);
         var skin = new CryCharacterSkin([new(JOINT, BONE, ROOT, Matrix4x4.CreateTranslation(Vector3.UnitY), Matrix4x4.Identity)], [weight, weight, weight]);
         using var output = new MemoryStream();

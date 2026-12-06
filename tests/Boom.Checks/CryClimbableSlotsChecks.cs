@@ -13,7 +13,7 @@ public sealed class CryClimbableSlotsChecks
     private const string CLIMB = """<Material><SubMaterials><Material SurfaceType="mat_brb_climbable"/></SubMaterials></Material>""";
     private const string PLAIN = """<Material><SubMaterials><Material SurfaceType="mat_default"/></SubMaterials></Material>""";
     private const int FACE = 0;
-    private static readonly CryCollisionShape SHAPE = new([], []) { Material = MATERIAL };
+    private static readonly CryCollisionShape SHAPE = new([], [], MATERIAL);
 
     [TestMethod]
     public void SameNamedMaterialsInDifferentFoldersKeepTheirOwnSurfaceInEitherReadOrder()

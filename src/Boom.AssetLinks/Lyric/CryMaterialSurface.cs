@@ -32,7 +32,7 @@ internal static class CryMaterialSurface
                 (float?)p.Attribute(FRESNEL_POWER) ?? POWER, (float?)p.Attribute(FRESNEL_BIAS) ?? BIAS) : null;
         var beam = shader == BEAM ? GLOW * ((float?)material.Attribute(GLOW_AMOUNT) ?? ONE) : ZERO;
         float? glass = shader == GLASS ? Math.Clamp((float?)p?.Attribute(FRESNEL_BIAS) ?? BIAS, BIAS, ONE) : null;
-        return new(cutout, scale, offset, water, beam, glass) { Lit = shader == null || !UNLIT.Contains(shader) };
+        return new(cutout, scale, offset, water, beam, glass, shader == null || !UNLIT.Contains(shader));
     }
 
     private static Vector3 _Vector(string? text, Vector3 fallback) => text?.Split(COMMA) is [var x, var y, var z]
