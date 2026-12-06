@@ -9,22 +9,25 @@ internal static class ImportCommands
     private const int SUCCESS = 0, FAILURE = 1;
     private const string INSPECT_CCI = "inspect-cci", READ_CCI = "read-cci", IMPORT_CCI = "import-cci", IMPORT_CCI_WAV = "import-cci-wav";
     private const string IMPORT_WUX = "import-wux";
+    private const string INSPECT_HANDHELD_SCENE = "inspect-handheld-scene";
 
     public static int? Run(string[] args) => args switch
     {
         [INSPECT_CCI, var card] => _Report(card, () => _InspectCard(card)),
         [READ_CCI, var card, var entry] => _Report(card, () => _ReadCard(card, entry)),
+        [INSPECT_HANDHELD_SCENE, var assets, var world] => _Report(world, () => _InspectHandheldScene(assets, world)),
         [(IMPORT_CCI or IMPORT_CCI_WAV) and var command, var card, var recipe, var directory] => _ImportCard(card, recipe, directory, waveOnly: command == IMPORT_CCI_WAV),
         [IMPORT_WUX, var image, var discKey, var commonKey, var recipe, var directory] =>
             _Report(recipe, () => WudMediaImport.Run(image, discKey, commonKey, recipe, directory)),
         [AcbCommand.LIST, var path] => _Report(path, () => AcbCommand.List(path)),
-        [INSPECT_CCI or READ_CCI or IMPORT_CCI or IMPORT_CCI_WAV or IMPORT_WUX, ..] => Usage(),
+        [INSPECT_CCI or READ_CCI or IMPORT_CCI or IMPORT_CCI_WAV or IMPORT_WUX or INSPECT_HANDHELD_SCENE, ..] => Usage(),
         _ => null
     };
 
     public static int Usage()
     {
         Console.Error.WriteLine("3DS card: inspect-cci <image> | read-cci <image> <asset path> | import-cci[-wav] <image> <recipe> <output directory>");
+        Console.Error.WriteLine("Scene references: inspect-handheld-scene <assets archive> <world archive>");
         Console.Error.WriteLine("Wii U media import: import-wux <image> <disc key file> <common key file> <texture, music or campaign metadata recipe> <output directory>");
         return FAILURE;
     }
@@ -41,6 +44,13 @@ internal static class ImportCommands
         using var reader = new CardAssetReader(path);
         using var output = Console.OpenStandardOutput();
         reader.CopyTo(entry, output);
+    }
+
+    private static void _InspectHandheldScene(string assets, string world)
+    {
+        var placed = HandheldSceneLayout.Read(File.ReadAllBytes(assets), File.ReadAllBytes(world));
+        var resolved = placed.Count(item => item.MeshId.HasValue);
+        Console.WriteLine($"Placed: {placed.Length}, mesh references: {resolved}, unresolved: {placed.Length - resolved}.");
     }
 
     private static int _ImportCard(string card, string recipe, string directory, bool waveOnly)
