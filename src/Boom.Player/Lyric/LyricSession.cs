@@ -25,6 +25,10 @@ public sealed class LyricSession
     public LyricHero Hero => Run.Arena?.Player.Hero ?? LyricHero.Sonic;
     public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
+    public IReadOnlyDictionary<string, Vector3> Moved => (Run.Chase.State.Sequences ?? ImmutableSortedDictionary<string, int>.Empty)
+        .Join(_stage.Sequences, started => started.Key, sequence => sequence.Name,
+            (started, sequence) => sequence.Pose((Run.Chase.State.Tick - started.Value) / (float)RoadChase.HERTZ))
+        .SelectMany(pose => pose).GroupBy(pair => pair.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
 
     public (Vector3 Eye, Vector3 Target, float FieldOfView) Camera => Run.Arena != null

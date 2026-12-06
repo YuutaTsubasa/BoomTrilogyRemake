@@ -4,7 +4,7 @@ namespace Boom.Remake.Assets.Lyric;
 
 internal static class CryMissionGeometry
 {
-    private const string CLASS = "EntityClass", GEOMETRY = "Geometry", PROPERTIES = "Properties", MODEL = "object_Model";
+    private const string NAME = "Name", CLASS = "EntityClass", GEOMETRY = "Geometry", PROPERTIES = "Properties", MODEL = "object_Model";
     private const string GEOM_ENTITY = "GeomEntity", DESTRUCTABLE = "brbDestructable", ANIMATED = "AnimObject", UBER = "UberEntity", BOOST = "brbAcceleratorPad";
     private const string CGF = ".cgf";
     private static readonly HashSet<string> STATIC = new([GEOM_ENTITY, DESTRUCTABLE, ANIMATED, UBER, BOOST], StringComparer.Ordinal);
@@ -18,7 +18,7 @@ internal static class CryMissionGeometry
             .Select(item =>
             {
                 var world = scene.World(item.Entity);
-                return new Brush(item.Path!, world.Translation, world.Translation, world);
+                return new Brush(item.Path!, world.Translation, world.Translation, world) { Entity = (string?)item.Entity.Attribute(NAME) };
             });
     }
 }

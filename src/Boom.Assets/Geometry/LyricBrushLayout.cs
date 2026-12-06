@@ -6,6 +6,7 @@ namespace Boom.Remake.Assets;
 public readonly record struct Brush(string Path, Vector3 Minimum, Vector3 Maximum, Matrix4x4 Transform, int Layer = Brush.BASE_LAYER)
 {
     public const int BASE_LAYER = 0;
+    public string? Entity { get; init; }
 }
 public readonly record struct LyricSceneAsset(IReadOnlyDictionary<string, CryPart[]> Meshes, Brush[]? Brushes)
 {
@@ -47,7 +48,8 @@ internal static class LyricBrushLayout
                 if (Vector3.Min(min, max) != min)
                     throw new InvalidDataException("Inverted bounds for " + path);
 
-                return new Brush(path, min, max, GlbData.Packed<Matrix4x4>(node.GetProperty(MATRIX)), brush.GetProperty(LAYER).GetInt32());
+                return new Brush(path, min, max, GlbData.Packed<Matrix4x4>(node.GetProperty(MATRIX)), brush.GetProperty(LAYER).GetInt32())
+                    { Entity = node.TryGetProperty(NAME, out var entity) ? entity.GetString() : null };
             }).OfType<Brush>().ToArray();
     }
 }
