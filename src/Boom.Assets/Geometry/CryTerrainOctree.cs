@@ -67,7 +67,7 @@ internal sealed class CryTerrainOctree(string[] models, string[] plants, Immutab
                 * Matrix4x4.CreateRotationY(bytes.Span[start + ANGLE_Y] * BYTE_TO_RADIANS)
                 * Matrix4x4.CreateRotationZ(bytes.Span[start + ANGLE_Z] * BYTE_TO_RADIANS) * Matrix4x4.CreateTranslation(Vector(MATRIX));
             var layer = type == BRUSH ? BinaryPrimitives.ReadUInt16LittleEndian(bytes.Span[(start + LAYER)..]) : Brush.BASE_LAYER;
-            brushes.Add(new(names[index], Vector(BOX_MIN), Vector(BOX_MAX), transform, layer));
+            brushes.Add(new(names[index], Vector(BOX_MIN), Vector(BOX_MAX), transform, null, layer));
         }
 
         return start + stride;

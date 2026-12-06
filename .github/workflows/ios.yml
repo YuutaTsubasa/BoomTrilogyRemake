@@ -122,8 +122,11 @@ jobs:
           fi
           sleep "$SMOKE_SECONDS"
           alive=0
-          if kill -0 "$pid" 2>/dev/null && xcrun simctl spawn "$udid" launchctl list | grep -Fq "$bundle_id"; then
-            alive=1
+          if kill -0 "$pid" 2>/dev/null; then
+            launchctl_list=$(xcrun simctl spawn "$udid" launchctl list)
+            if [[ "$launchctl_list" == *"$bundle_id"* ]]; then
+              alive=1
+            fi
           fi
           if [ "$alive" -ne 1 ]; then
             echo "Boom.iOS simulator process $pid exited prematurely." >&2

@@ -60,6 +60,7 @@ internal static class ConversionRules
             case AssetKind.MovieCaptions: MovieCaptionRecipe.Validate(link); break;
             case AssetKind.Movie: _Movie(link); break;
             case AssetKind.LocationNames:
+            case AssetKind.TextTable:
             case AssetKind.ObjectiveIndex: _CampaignText(link); break;
             case AssetKind.TitleMotion: TitleLayer.ValidateMotion(link); break;
             case AssetKind.AtlasLayout: _AtlasLayout(link); break;
@@ -83,7 +84,7 @@ internal static class ConversionRules
 
     private static void _CampaignText(AssetLink link)
     {
-        var source = link.Kind == AssetKind.LocationNames ? ENGLISH_TEXT : GLOBAL_ARCHIVE;
+        var source = link.Kind is AssetKind.LocationNames or AssetKind.TextTable ? ENGLISH_TEXT : GLOBAL_ARCHIVE;
         if (link.Game != Game.Rol || link.Format != AssetFormat.Json || link.Source != source || link.Parameters != new ImportOptions())
             throw new InvalidDataException("Expected the original Wii U campaign metadata archive without parameters.");
     }

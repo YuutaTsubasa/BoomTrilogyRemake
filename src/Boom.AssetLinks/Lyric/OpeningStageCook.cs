@@ -7,6 +7,8 @@ namespace Boom.Remake.Assets.Lyric;
 public static class OpeningStageCook
 {
     private const string MISSION = "levels/level01_lyricstomb/mission_mission0.xml", SECOND_ROAD = "S01_Road_02", PAD = "brbJumpPadRoad_01";
+    private const string MOVIES = "levels/level01_lyricstomb/moviedata.xml";
+    private static readonly string[] COLLAPSES = ["S01_3A", "S01_3A2"];
     private const string MIDDLE = "L01-01b", LAST = "L01-01c", DESIGN = "S01_Design", COLLECTIBLES = "S01_Collectibles";
 
     public static OpeningStage Read(Stream assetLink, Stream terrainRecipe, Func<string, ReadOnlyMemory<byte>> readDiscFile)
@@ -36,8 +38,15 @@ public static class OpeningStageCook
         var crowns = Import(CryCrownImporter.Read);
         var tubes = Import(CryTubeRideImporter.Read);
         var camera = Import(stream => CryChaseCameraImporter.Read(stream, opening.Movie));
-        return new(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints, crowns, tubes, camera,
-            boosts);
+        var movies = source.Required(MOVIES).ToArray();
+        var sequences = COLLAPSES.Select(name => Import(stream =>
+        {
+            using var timeline = new MemoryStream(movies, false);
+            return CryChaseSequenceImporter.Read(stream, timeline, name);
+        })).ToImmutableArray();
+        var tips = Import(stream => CryChaseTipImporter.Read(stream, [first, second]));
+        return new OpeningStage(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints, crowns, tubes,
+            camera, boosts) { Tips = tips, Sequences = sequences };
 
         T Import<T>(Func<Stream, T> read)
         {

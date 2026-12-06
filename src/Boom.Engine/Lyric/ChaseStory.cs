@@ -11,13 +11,15 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
     private readonly ImmutableDictionary<string, ChaseFilmCue> _films;
     private readonly ChaseRings? _rings;
     private readonly ChaseCameraPlan? _camera;
+    private readonly ImmutableArray<ChaseTip> _tips;
+    private readonly ImmutableArray<ChaseSequence> _sequences;
     public ChaseArrival? Arrival => State.Arrived ? _films[State.ExitMovie!].Arrival : null;
     public Vector3 Feet => Arrival?.Position ?? (State.Tick == START ? _opening.Destination : _course.FeetAt(State.Rider));
 
     public Vector3? RoadForward => Arrival != null ? null : _course.RoadForwardAt(State.Rider);
 
     public ChaseStory(ChaseOpening opening, OpeningChase course, IEnumerable<ChaseFilmCue> films, ChaseStoryState? saved = null, ChaseRings? rings = null,
-        ChaseCameraPlan? camera = null)
+        ChaseCameraPlan? camera = null, IEnumerable<ChaseTip>? tips = null, IEnumerable<ChaseSequence>? sequences = null)
         : base(_Begin(saved ?? new(course.State, START, opening.Movie, null, [], ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), null,
             START, false), course, camera))
     {
@@ -25,13 +27,16 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
         _opening = opening;
         _course = course;
         _rings = rings;
+        _tips = tips?.ToImmutableArray() ?? [];
+        _sequences = sequences?.ToImmutableArray() ?? [];
         _films = films.ToImmutableDictionary(cue => cue.Movie, StringComparer.Ordinal);
-        if (_films.ContainsKey(opening.Movie) || State.Tick < START || State.Played.IsDefault || State.Scheduled == null || State.Rings == null
+        if (_films.ContainsKey(opening.Movie) || State.Tick < START || State.Played.IsDefault || State.Scheduled == null || State.Rings == null || State.RingCount < ChaseStoryState.NO_RINGS
             || State.Movie != null && State.Movie != opening.Movie && !_films.ContainsKey(State.Movie)
             || State.Played.Any(name => !_films.ContainsKey(name))
             || State.Scheduled.Any(pair => !_films.ContainsKey(pair.Key) || State.Played.Contains(pair.Key))
             || State.ExitMovie != null && (!_films.TryGetValue(State.ExitMovie, out var exit) || exit.Arrival == null)
-            || State.Arrived && State.ExitMovie == null)
+            || State.Arrived && State.ExitMovie == null || _tips.Any(tip => !tip.Valid) || _sequences.Any(sequence => !sequence.Valid)
+            || State.Sequences?.Keys.Any(name => !_sequences.Any(sequence => sequence.Name == name)) == true)
             throw new InvalidDataException("Invalid opening story state or movie set.");
 
         _ = course.FeetAt(State.Rider);
@@ -61,7 +66,9 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
         var before = state.Tick == START ? _opening.Destination : _course.FeetAt(state.Rider);
         var rider = _course.Advance(state.Rider, input);
         var after = _course.FeetAt(rider);
-        var rings = _rings?.Collect(after, state.Rings) ?? state.Rings;
+        var collected = _rings is {} placed ? state.Collect(placed.Collect(after, state.Rings)) : state;
+        var played = ChaseSequence.Start(collected, _sequences, before, after);
+        var shown = ChaseTip.Step(played, _tips, before, after);
         var camera = _camera is {} plan ? state.Camera?.Step(plan, before, after, _course.RoadForwardAt(rider)) : state.Camera;
         var scheduled = _films.Values.Aggregate(state.Scheduled, (pending, cue) =>
             !state.Played.Contains(cue.Movie) && !pending.ContainsKey(cue.Movie) && cue.Enter(before, after, state.Tick) is int due
@@ -69,10 +76,10 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
         var movie = scheduled.Where(pair => pair.Value <= state.Tick).OrderBy(pair => pair.Value)
             .ThenBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key).FirstOrDefault();
         if (movie == null)
-            return state with { Tick = next, Rider = rider, Scheduled = scheduled, Rings = rings, Camera = camera };
+            return shown with { Tick = next, Rider = rider, Scheduled = scheduled, Camera = camera };
 
         var arrival = _films[movie].Arrival;
-        return state with { Tick = next, Rider = rider, Movie = movie, Scheduled = scheduled.Remove(movie), Played = state.Played.Add(movie), Rings = rings, Camera = camera,
+        return shown with { Tick = next, Rider = rider, Movie = movie, Scheduled = scheduled.Remove(movie), Played = state.Played.Add(movie), Camera = camera,
             ExitMovie = arrival != null ? movie : state.ExitMovie, ExitAt = arrival is {} landing ? checked(state.Tick + landing.DelayTicks) : state.ExitAt };
     }
 

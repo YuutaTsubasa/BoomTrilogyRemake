@@ -13,7 +13,7 @@ internal static class WudMediaImport
         var link = RecipeDirectory.ReadFile(recipe);
         var texture = link.Kind == AssetKind.Texture && link.Format == AssetFormat.Png;
         var music = link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav && link.Source.EndsWith(ACB, StringComparison.OrdinalIgnoreCase);
-        var metadata = link.Kind is AssetKind.LocationNames or AssetKind.ObjectiveIndex;
+        var metadata = link.Kind is AssetKind.LocationNames or AssetKind.ObjectiveIndex or AssetKind.TextTable;
         if (link.Game != Game.Rol || !(texture || music || metadata))
             throw new InvalidDataException("Expected a Wii U atlas, ACB WAV, or campaign metadata recipe.");
 
@@ -22,15 +22,8 @@ internal static class WudMediaImport
         var source = _Read(reader, link.Source);
         if (metadata)
         {
-            var location = link.Kind == AssetKind.LocationNames;
-            var script = CryArchive.FindDefault(CryArchive.Read(source), location ? LyricLocationNames.ENTRY : LyricObjectiveIndex.ENTRY).Decode();
-            ImportedAsset.Write(directory, link, output =>
-            {
-                if (location)
-                    JsonSerializer.Serialize(output, LyricLocationNames.Read(script));
-                else
-                    JsonSerializer.Serialize(output, LyricObjectiveIndex.Read(script));
-            }, image, discKey, commonKey, recipe);
+            var table = _CampaignText(link.Kind, source);
+            ImportedAsset.Write(directory, link, output => JsonSerializer.Serialize(output, table, table.GetType()), image, discKey, commonKey, recipe);
             return;
         }
 
@@ -59,6 +52,18 @@ internal static class WudMediaImport
         using var stream = new MemoryStream(array.Array!, array.Offset, array.Count, writable: false);
         var track = Afs2Bank.Read(stream).Find((uint)id);
         return bank.Slice((int)track.Offset, (int)track.Length);
+    }
+
+    private static object _CampaignText(AssetKind kind, ReadOnlyMemory<byte> source)
+    {
+        var objectives = kind == AssetKind.ObjectiveIndex;
+        var script = CryArchive.FindDefault(CryArchive.Read(source), objectives ? LyricObjectiveIndex.ENTRY : LyricLocationNames.ENTRY).Decode();
+        return kind switch
+        {
+            AssetKind.ObjectiveIndex => LyricObjectiveIndex.Read(script),
+            AssetKind.TextTable => LyricStringTable.Read(script),
+            _ => LyricLocationNames.Read(script)
+        };
     }
 
     private static ReadOnlyMemory<byte> _Read(WudFileReader reader, string path)

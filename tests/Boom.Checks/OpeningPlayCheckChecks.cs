@@ -51,6 +51,14 @@ public sealed class OpeningPlayCheckChecks
     }
 
     [TestMethod]
+    public void TheArenaStartsWithTheStartingRingsPlusTheCollectedOnes()
+    {
+        var run = OpeningPlayCheck.Chase(_Steerable(ChaseStoryChecks.Stage()));
+        Assert.AreEqual(OpeningPhase.Arena, run.Phase);
+        Assert.AreEqual(ChaseStoryState.STARTING_RINGS + run.Chase.State.Rings.Count, run.Arena!.Fight.Rings);
+    }
+
+    [TestMethod]
     public void TheVerifierRejectsAChaseThatNeverArrivesOrDiffersBetweenRuns()
     {
         var stage = ChaseStoryChecks.Stage();

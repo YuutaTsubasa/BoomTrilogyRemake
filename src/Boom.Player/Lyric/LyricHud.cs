@@ -13,6 +13,9 @@ public static class LyricHud
     public static HudFont? Font(Func<string, byte[]?> read) =>
         read(HudFont.METRICS_ID) is byte[] metrics && read(HudFont.ATLAS_ID) is byte[] atlas ? HudFont.Read(metrics, atlas) : null;
 
+    public static HudQuad[] Quads(HudFont font, int rings, LyricTips? tips, string? tip, bool gamepad, uint width, uint height) =>
+        tips?.Text(tip, gamepad) is string text ? [.. Quads(font, rings, width, height), .. LyricTips.Quads(font, text, width, height)] : Quads(font, rings, width, height);
+
     public static HudQuad[] Quads(HudFont font, int rings, uint width, uint height)
     {
         var size = height * SIZE;

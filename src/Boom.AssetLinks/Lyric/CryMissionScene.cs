@@ -42,6 +42,21 @@ internal sealed class CryMissionScene
             .Select(node => (string?)node.Attribute(TARGET_ID)).OfType<string>();
     }
 
+    public IEnumerable<ChaseTrigger> Areas(string id) => Entities
+        .Where(node => node.Element(AREA)?.Element(TARGETS)?.Elements(ENTITY).Any(target => (string?)target.Attribute(TARGET_ID) == id) == true)
+        .Select(Box).OfType<ChaseTrigger>();
+
+    public ChaseTrigger? Box(XElement node)
+    {
+        var area = node.Element(AREA);
+        if ((string?)area?.Attribute(MIN) is not string min || (string?)area.Attribute(MAX) is not string max)
+            return null;
+
+        var world = World(node);
+        return new(world.Translation, Vector3.TransformNormal(Vector3.UnitX, world), Vector3.TransformNormal(Vector3.UnitY, world),
+            Vector3.TransformNormal(Vector3.UnitZ, world), CryCoordinates.Vector(min), CryCoordinates.Vector(max));
+    }
+
     public ChaseTrigger? Gate(XElement entity)
     {
         var properties = entity.Element(PROPERTIES);

@@ -14,6 +14,7 @@ public sealed class LyricSession
     private const float STILL = 1e-6f;
     private const int FIRST = 0;
     private readonly OpeningStage _stage;
+    private readonly ChaseCompanion _companion = ChaseCompanion.Following();
     private int _clipStart;
     public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
@@ -23,8 +24,17 @@ public sealed class LyricSession
     public string Clip { get; private set; } = CHASE_CLIP;
     public float ClipSeconds => (Ticks - _clipStart) / (float)RoadChase.HERTZ;
     public LyricHero Hero => Run.Arena?.Player.Hero ?? LyricHero.Sonic;
-    public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
+    public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.RingCount;
+    public ChaseCompanionPlace? Companion => Run.Phase == OpeningPhase.Chase ? _companion.Place(Forward) : null;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
+    public string? Tip => Run.Phase == OpeningPhase.Chase && Run.Chase.State.Tip is string key
+        ? _stage.Tips.Where(tip => tip.Key == key).Select(tip => tip.Text).FirstOrDefault()
+        : null;
+
+    public IReadOnlyDictionary<string, Vector3> Moved => (Run.Chase.State.Sequences ?? ImmutableSortedDictionary<string, int>.Empty)
+        .Join(_stage.Sequences, started => started.Key, sequence => sequence.Name,
+            (started, sequence) => sequence.Pose((Run.Chase.State.Tick - started.Value) / (float)RoadChase.HERTZ))
+        .SelectMany(pose => pose).GroupBy(pair => pair.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
 
     public (Vector3 Eye, Vector3 Target, float FieldOfView) Camera => Run.Arena != null
@@ -54,6 +64,7 @@ public sealed class LyricSession
         Moving = moved.LengthSquared() > STILL;
         if (chasing && Run.Phase == OpeningPhase.Chase && Moving)
             Forward = Vector3.Normalize(moved);
+        _Follow();
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
@@ -71,6 +82,14 @@ public sealed class LyricSession
             session.Step(default, default);
             return session;
         });
+    }
+
+    private void _Follow()
+    {
+        if (Run.Phase == OpeningPhase.Chase)
+            _companion.Record(Run.Feet);
+        else
+            _companion.Reset();
     }
 
     internal static string HeroClip(ArenaPlayer? player, bool moving) => player switch
