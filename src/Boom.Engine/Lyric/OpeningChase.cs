@@ -16,7 +16,8 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
     public Vector3 Feet => FeetAt(State);
     public bool AtRoadEnd => State is ChaseSegment.Riding riding && riding.Ride.Distance == _Road(riding.Ride).Path.Length;
 
-    public OpeningChase(ChaseOpening opening, RoadDefinition first, ChaseLaunchPad pad, RoadDefinition second, ChaseSegment? saved = null)
+    public OpeningChase(ChaseOpening opening, RoadDefinition first, ChaseLaunchPad pad, RoadDefinition second, ChaseSegment? saved = null,
+        IEnumerable<ChaseBoostPad>? boosts = null)
         : base(saved ?? new ChaseSegment.Riding((opening ?? throw new ArgumentNullException(nameof(opening))).BeginChase(first).State))
     {
         ArgumentNullException.ThrowIfNull(opening);
@@ -28,8 +29,9 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
 
         _first = first;
         _second = second;
-        _firstRide = new(first);
-        _secondRide = new(second);
+        var pads = (boosts ?? []).ToArray();
+        _firstRide = new(first, null, pads);
+        _secondRide = new(second, null, pads);
         _pad = pad;
         var distance = second.Path.NearestDistance(pad.Target);
         if (Vector3.DistanceSquared(second.Path.At(distance).Position, pad.Target) > LANDING_REACH * LANDING_REACH)
