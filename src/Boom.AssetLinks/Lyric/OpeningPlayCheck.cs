@@ -17,7 +17,7 @@ internal static class OpeningPlayCheck
     public static void Run(OpeningStage stage, TextWriter output)
     {
         var first = Chase(stage);
-        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.Rings.Count} rings.");
+        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.RingCount} rings.");
         Array.ForEach(ROUTES, route => _Fight(route == ROUTES[START] ? first : Chase(stage, first), stage.Battle.InputLockTicks, route, output));
     }
 
@@ -33,7 +33,7 @@ internal static class OpeningPlayCheck
         var story = run.Chase;
         if (!arrived || story.State.Rings.IsEmpty || same?.Chase.State is {} earlier
             && (earlier.Tick != story.State.Tick || !earlier.Rings.SetEquals(story.State.Rings)))
-            throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.Rings.Count} rings and arrival={arrived}.");
+            throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.RingCount} rings and arrival={arrived}.");
 
         return run;
     }

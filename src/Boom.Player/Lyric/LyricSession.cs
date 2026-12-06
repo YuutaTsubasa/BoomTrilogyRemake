@@ -23,7 +23,7 @@ public sealed class LyricSession
     public string Clip { get; private set; } = CHASE_CLIP;
     public float ClipSeconds => (Ticks - _clipStart) / (float)RoadChase.HERTZ;
     public LyricHero Hero => Run.Arena?.Player.Hero ?? LyricHero.Sonic;
-    public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
+    public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.RingCount;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public string? Tip => Run.Phase == OpeningPhase.Chase && Run.Chase.State.Tip is string key
         ? _stage.Tips.Where(tip => tip.Key == key).Select(tip => tip.Text).FirstOrDefault()
