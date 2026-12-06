@@ -14,6 +14,38 @@ public sealed class ChaseStoryChecks
     private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f;
 
     [TestMethod]
+    public void TheRingCounterIsStoredSoLossesCanTakeItBelowTheStartingRings()
+    {
+        var story = _Story();
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        var collected = story.State;
+        Assert.AreEqual(collected.RingCount, collected.Collect(collected.Rings).RingCount);
+        var hit = collected.Lose(ChaseStoryState.STARTING_RINGS);
+        Assert.IsTrue(hit.RingCount < ChaseStoryState.STARTING_RINGS);
+        Assert.AreEqual(ZERO, hit.Lose(ChaseStoryState.STARTING_RINGS).RingCount);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => hit.Lose(-NEXT));
+        using var slot = new MemoryStream();
+        hit.Write(slot);
+        slot.Position = ZERO;
+        Assert.AreEqual(hit.RingCount, _Story(ChaseStoryState.Read(slot)).State.RingCount);
+    }
+
+    [TestMethod]
+    public void AnOlderSaveWithoutTheCounterStartsFromTheCollectedRings()
+    {
+        var story = _Story();
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        using var slot = new MemoryStream();
+        story.State.Write(slot);
+        var old = JsonNode.Parse(slot.ToArray())!.AsObject();
+        Assert.IsTrue(old.Remove(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseStoryState.RingCount))));
+        using var legacy = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old.ToJsonString()));
+        Assert.AreEqual(ChaseStoryState.STARTING_RINGS + story.State.Rings.Count, ChaseStoryState.Read(legacy).RingCount);
+    }
+
+    [TestMethod]
     public void PlaybackCompletionResumesMovementAndLoadsTheLeadCharacterInTheArena()
     {
         var story = _Story();
@@ -33,7 +65,7 @@ public sealed class ChaseStoryChecks
         using var slot = new MemoryStream();
         story.State.Write(slot);
         slot.Position = ZERO;
-        Assert.IsFalse(JsonNode.Parse(slot.ToArray())!.AsObject().ContainsKey(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseStoryState.RingCount))));
+        Assert.IsTrue(JsonNode.Parse(slot.ToArray())!.AsObject().ContainsKey(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseStoryState.RingCount))));
         slot.Position = ZERO;
         var loaded = _Story(ChaseStoryState.Read(slot));
         Assert.AreEqual(story.State.RingCount, loaded.State.RingCount);
