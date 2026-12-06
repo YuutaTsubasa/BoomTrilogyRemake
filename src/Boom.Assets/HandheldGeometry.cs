@@ -17,7 +17,7 @@ public readonly record struct HandheldGeometry(uint Id, uint Mesh)
 
         var children = geometry.Children().ToArray();
         var lod = children.FirstOrDefault(c => c.Tag == LOD);
-        if (lod == null)
+        if (lod.Tag != LOD)
             return null;
 
         if (children.Where(c => c.Tag == HEADER).ToArray() is not [var header] || header.Payload.Length < ID + WORD || lod.Payload.Length < MESH + WORD)

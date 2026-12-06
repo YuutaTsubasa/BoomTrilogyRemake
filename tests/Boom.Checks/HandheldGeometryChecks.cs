@@ -38,4 +38,26 @@ public sealed class HandheldGeometryChecks
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(SCALE), float.NaN);
         Assert.ThrowsExactly<InvalidDataException>(() => HandheldGeometryInstance.Read(bytes));
     }
+
+    [TestMethod]
+    public void ReadsTheFirstMeshReferenceAndRejectsAnEmptyLod()
+    {
+        const string HEADER = "GEOH", LOD = "GLOD";
+        const int GEOMETRY_ID_OFFSET = 25, MESH_ID_OFFSET = 1;
+        var header = new byte[GEOMETRY_ID_OFFSET + WORD];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(GEOMETRY_ID_OFFSET), X);
+        var lod = new byte[MESH_ID_OFFSET + WORD];
+        BinaryPrimitives.WriteUInt32LittleEndian(lod.AsSpan(MESH_ID_OFFSET), Y);
+        byte[] empty = [.. Chunk(HEADER, header), .. Chunk(LOD, [])];
+        byte[] complete = [.. Chunk(HEADER, header), .. Chunk(LOD, lod), .. Chunk(LOD, [])];
+        Assert.AreEqual(new HandheldGeometry(X, Y), HandheldGeometry.Read(new(GEOMETRY, complete)));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldGeometry.Read(new(GEOMETRY, empty)));
+
+        static byte[] Chunk(string tag, byte[] payload)
+        {
+            var size = new byte[WORD];
+            BinaryPrimitives.WriteInt32LittleEndian(size, WORD + payload.Length);
+            return [.. Encoding.ASCII.GetBytes(tag), .. size, .. payload];
+        }
+    }
 }
