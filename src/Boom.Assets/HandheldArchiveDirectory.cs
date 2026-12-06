@@ -52,6 +52,12 @@ public sealed class HandheldArchiveDirectory
     private readonly HandheldChunkRegion _file;
     private readonly Func<long, long, HandheldChunkRegion> _read;
 
+    internal HandheldArchiveDirectory(ReadOnlyMemory<byte> archive)
+    {
+        _file = new(string.Empty, START, archive.Length);
+        _read = (offset, end) => _Decode(archive.Span.Slice((int)offset, HEADER_BYTES), offset, end);
+    }
+
     public HandheldArchiveDirectory(Stream source, long length)
     {
         ArgumentNullException.ThrowIfNull(source);
