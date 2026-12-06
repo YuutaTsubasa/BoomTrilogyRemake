@@ -36,8 +36,8 @@ public sealed class ChaseOpening
         return new(road, new(Road, distance, REST, REST, REST));
     }
 
-    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, RoadDefinition.JSON);
+    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, LyricJsonContext.CONFIGURED.ChaseOpening);
 
-    public static ChaseOpening Read(Stream stream) => JsonSerializer.Deserialize<ChaseOpening>(stream, RoadDefinition.JSON)
+    public static ChaseOpening Read(Stream stream) => JsonSerializer.Deserialize(stream, LyricJsonContext.CONFIGURED.ChaseOpening)
         ?? throw new InvalidDataException("Expected a chase opening.");
 }

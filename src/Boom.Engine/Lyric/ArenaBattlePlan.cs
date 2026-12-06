@@ -28,8 +28,8 @@ public sealed class ArenaBattlePlan
         InputLockTicks = inputLockTicks;
     }
 
-    public static ArenaBattlePlan Read(Stream input) => JsonSerializer.Deserialize<ArenaBattlePlan>(input, RoadDefinition.JSON)
+    public static ArenaBattlePlan Read(Stream input) => JsonSerializer.Deserialize(input, LyricJsonContext.CONFIGURED.ArenaBattlePlan)
         ?? throw new InvalidDataException("Missing opening battle plan.");
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ArenaBattlePlan);
 }

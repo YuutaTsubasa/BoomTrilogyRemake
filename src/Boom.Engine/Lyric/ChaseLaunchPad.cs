@@ -23,8 +23,8 @@ public sealed class ChaseLaunchPad : ChaseTrigger
 
     public ChaseFlight? Launch(Vector3 feet) => Contains(feet) ? new(feet, Target, Speed, Duration) : null;
 
-    public static ChaseLaunchPad Read(Stream stream) => JsonSerializer.Deserialize<ChaseLaunchPad>(stream, RoadDefinition.JSON)
+    public static ChaseLaunchPad Read(Stream stream) => JsonSerializer.Deserialize(stream, LyricJsonContext.CONFIGURED.ChaseLaunchPad)
         ?? throw new InvalidDataException("Expected a chase launch pad.");
 
-    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, RoadDefinition.JSON);
+    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, LyricJsonContext.CONFIGURED.ChaseLaunchPad);
 }

@@ -4,7 +4,7 @@ using Boom.Remake.Display.Hud;
 using Boom.Remake.Display.Scene;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Boom.Assets.AotChecks;
+namespace Boom.AotChecks;
 
 [TestClass]
 public sealed class HudFontAotChecks

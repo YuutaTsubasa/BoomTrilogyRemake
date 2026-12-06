@@ -7,7 +7,7 @@ public readonly record struct CrystalCompletion(int Blueprints, int CrystalShard
     private const int BLUEPRINTS = 48, SHARDS = 40, TOKENS = 36, BADGES = 34, TOYS = 61;
     private const float ITEMS = .15f, BADGE_WEIGHT = .45f, TOY_WEIGHT = .10f, EMPTY = 0f, FULL = 1f, PERCENT = 100f;
     [JsonIgnore] public int SequenceSteps => Toys;
-    [JsonInclude, JsonPropertyName(nameof(SequenceSteps))] private int LegacyToys { init => Toys = Math.Max(Toys, value); }
+    [JsonInclude, JsonPropertyName(nameof(SequenceSteps))] internal int LegacyToys { init => Toys = Math.Max(Toys, value); }
 
     public int Percent
     {

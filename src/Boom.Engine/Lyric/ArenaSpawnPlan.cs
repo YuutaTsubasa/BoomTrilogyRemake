@@ -27,8 +27,8 @@ public sealed class ArenaSpawnPlan
 
     public IEnumerable<ArenaSpawn> Activate(int elapsedTicks) => Enemies.Where(spawn => spawn.ActivationTick == elapsedTicks);
 
-    public static ArenaSpawnPlan Read(Stream input) => JsonSerializer.Deserialize<ArenaSpawnPlan>(input, RoadDefinition.JSON)
+    public static ArenaSpawnPlan Read(Stream input) => JsonSerializer.Deserialize(input, LyricJsonContext.CONFIGURED.ArenaSpawnPlan)
         ?? throw new InvalidDataException("Missing opening arena spawn plan.");
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ArenaSpawnPlan);
 }

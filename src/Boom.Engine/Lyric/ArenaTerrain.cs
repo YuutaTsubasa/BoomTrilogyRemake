@@ -83,8 +83,8 @@ public sealed class ArenaTerrain : IArenaPlayerTerrain
 
     public Vector2 ChaseGoal(ArenaEnemyId enemy, Vector2 player) => _zones.TryGetValue(enemy.Point, out var leash) ? leash.Clamp(player) : player;
 
-    public static ArenaTerrain Read(Stream input) => JsonSerializer.Deserialize<ArenaTerrain>(input, RoadDefinition.JSON)
+    public static ArenaTerrain Read(Stream input) => JsonSerializer.Deserialize(input, LyricJsonContext.CONFIGURED.ArenaTerrain)
         ?? throw new InvalidDataException("Missing arena terrain.");
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ArenaTerrain);
 }

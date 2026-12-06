@@ -9,7 +9,7 @@ public union ChaseSegment(ChaseSegment.Riding, ChaseSegment.Flying)
 {
     [JsonDerivedType(typeof(Riding), "road")]
     [JsonDerivedType(typeof(Flying), "flight")]
-    private interface ISavedCase
+    internal interface ISavedCase
     {
         ChaseSegment Restore();
     }
@@ -26,10 +26,10 @@ public union ChaseSegment(ChaseSegment.Riding, ChaseSegment.Flying)
         ChaseSegment ISavedCase.Restore() => this;
     }
 
-    private sealed class SaveConverter : JsonConverter<ChaseSegment>
+    internal sealed class SaveConverter : JsonConverter<ChaseSegment>
     {
         public override ChaseSegment Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-            JsonSerializer.Deserialize<ISavedCase>(ref reader, options)?.Restore()
+            JsonSerializer.Deserialize(ref reader, LyricJsonContext.CONFIGURED.ISavedCase)?.Restore()
                 ?? throw new InvalidDataException("Missing opening chase state.");
 
         public override void Write(Utf8JsonWriter writer, ChaseSegment value, JsonSerializerOptions options)
@@ -40,11 +40,11 @@ public union ChaseSegment(ChaseSegment.Riding, ChaseSegment.Flying)
                 Flying flying => flying,
                 null => throw new InvalidDataException("Missing opening chase state.")
             };
-            JsonSerializer.Serialize(writer, payload, options);
+            JsonSerializer.Serialize(writer, payload, LyricJsonContext.CONFIGURED.ISavedCase);
         }
     }
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ChaseSegment);
 
-    public static ChaseSegment Read(Stream input) => JsonSerializer.Deserialize<ChaseSegment>(input, RoadDefinition.JSON);
+    public static ChaseSegment Read(Stream input) => JsonSerializer.Deserialize(input, LyricJsonContext.CONFIGURED.ChaseSegment);
 }

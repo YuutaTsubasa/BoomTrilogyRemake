@@ -10,7 +10,7 @@ public sealed class RoadDefinition
     private sealed class Coordinates : JsonConverter<Vector3>
     {
         public override Vector3 Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-            JsonSerializer.Deserialize<float[]>(ref reader, options) is [var x, var y, var z] ? new(x, y, z)
+            JsonSerializer.Deserialize(ref reader, LyricJsonContext.CONFIGURED.SingleArray) is [var x, var y, var z] ? new(x, y, z)
                 : throw new JsonException("Road coordinates require three numbers.");
 
         public override void Write(Utf8JsonWriter writer, Vector3 value, JsonSerializerOptions options)
@@ -55,8 +55,8 @@ public sealed class RoadDefinition
         }
     }
 
-    public static RoadDefinition Read(Stream stream) => JsonSerializer.Deserialize<RoadDefinition>(stream, JSON)
+    public static RoadDefinition Read(Stream stream) => JsonSerializer.Deserialize(stream, LyricJsonContext.CONFIGURED.RoadDefinition)
         ?? throw new InvalidDataException("Expected a road definition.");
 
-    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, JSON);
+    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, LyricJsonContext.CONFIGURED.RoadDefinition);
 }

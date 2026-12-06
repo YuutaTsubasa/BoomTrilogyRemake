@@ -5,7 +5,7 @@ using System.Text.Json;
 using Boom.Remake.Assets;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Boom.Assets.AotChecks;
+namespace Boom.AotChecks;
 
 [TestClass]
 public sealed class AssetsAotChecks
