@@ -59,6 +59,13 @@ internal static class LintExamples
             + "private sealed class Reader : Source { public override long Position { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); } }", null),
         ("UnsupportedMethod", "public void Run() => throw new System.NotSupportedException();", "YTS0014"),
         ("OverrideOtherThrow", "public override string ToString() => throw new System.InvalidOperationException();", "YTS0014"),
+        ("UnsupportedIndexer", "private abstract class Table { public abstract int this[int i] { get; } } "
+            + "private sealed class Empty : Table { public override int this[int i] => throw new System.NotSupportedException(); }", null),
+        ("UnsupportedEvent", "private abstract class Source { public abstract event System.Action Changed; } "
+            + "private sealed class Quiet : Source { public override event System.Action Changed { add => throw new System.NotSupportedException(); remove { throw new System.NotSupportedException(); } } }", "YTS0014"),
+        ("UnsupportedFactory", "private static System.NotSupportedException _Build() => new System.PlatformNotSupportedException(); "
+            + "public override string ToString() => throw _Build();", "YTS0014"),
+        ("DerivedUnsupported", "public override string ToString() => throw new System.PlatformNotSupportedException();", "YTS0014"),
         ("UnsupportedAfterWork", "public override int GetHashCode() { System.Console.WriteLine(); throw new System.NotSupportedException(); }", "YTS0014"),
         ("MagicChar", "const char VALUE = 'a'; public static bool Match(char c) => c == 'x';", "YTS0015"),
         ("MagicString", """public static bool Match(string s) => s is "rol" or "fi";""", "YTS0015"),

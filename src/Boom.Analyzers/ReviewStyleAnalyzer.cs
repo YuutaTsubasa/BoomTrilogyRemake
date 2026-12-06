@@ -68,7 +68,8 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
             ThrowStatementSyntax statement => statement.Expression,
             _ => null
         };
-        if (thrown == null || context.SemanticModel.GetTypeInfo(thrown, context.CancellationToken).Type?.ToDisplayString() != UNSUPPORTED_TYPE)
+        if (thrown is not BaseObjectCreationExpressionSyntax created
+            || context.SemanticModel.GetTypeInfo(created, context.CancellationToken).Type?.ToDisplayString() != UNSUPPORTED_TYPE)
             return false;
 
         var body = context.Node.Parent switch
@@ -77,8 +78,9 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
             BlockSyntax { Statements.Count: ONE_LINE } block => block.Parent,
             _ => null
         };
-        var member = body is AccessorDeclarationSyntax accessor ? accessor.Parent?.Parent : body;
-        return member is MemberDeclarationSyntax declaration && declaration.Modifiers.Any(SyntaxKind.OverrideKeyword);
+        var member = body is AccessorDeclarationSyntax accessor ? accessor.Parent?.Parent as BasePropertyDeclarationSyntax : body;
+        return member is (MethodDeclarationSyntax or PropertyDeclarationSyntax or IndexerDeclarationSyntax) and MemberDeclarationSyntax declaration
+            && declaration.Modifiers.Any(SyntaxKind.OverrideKeyword);
     }
 
     private static void _Literal(SyntaxNodeAnalysisContext context)
