@@ -46,6 +46,16 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
         null => throw new ArgumentException("Missing opening chase segment.", nameof(state))
     };
 
+    public ChaseSegment Resume(Vector3 point)
+    {
+        var road = new[] { _first, _second }.Select(road => (Road: road, Distance: road.Path.NearestDistance(point)))
+            .MinBy(pair => Vector3.DistanceSquared(pair.Road.Path.At(pair.Distance).Position, point));
+        if (Vector3.DistanceSquared(road.Road.Path.At(road.Distance).Position, point) > LANDING_REACH * LANDING_REACH)
+            throw new InvalidDataException("The place to resume the chase is too far from both roads.");
+
+        return new ChaseSegment.Riding(new(road.Road.Name, road.Distance, REST, REST, REST));
+    }
+
     public Vector3? RoadForwardAt(ChaseSegment state) => state is ChaseSegment.Riding riding ? _Runner(riding.Ride).ForwardAt(riding.Ride) : null;
 
     public override ChaseSegment Advance(ChaseSegment state, ChaseInput input) => state switch
