@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets.Handheld;
@@ -5,6 +6,8 @@ namespace Boom.Remake.Assets.Handheld;
 internal static class CardMediaImport
 {
     private const string FSB = ".fsb", FEV = ".fev", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
+    private const string CARD_METADATA = "Card metadata exceeds the maximum .NET array length.";
+    private const string FEV_METADATA = "FEV metadata exceeds the maximum .NET array length.";
     private const char SLASH = '/';
     private const int REGION_LENGTH = 1, AFTER_SEPARATOR = 1;
 
@@ -13,6 +16,9 @@ internal static class CardMediaImport
         var link = RecipeDirectory.ReadFile(recipe);
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
+
+        if (!waveOnly && link.Kind == AssetKind.LevelIndex)
+            return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
             && (link.Source.EndsWith(FSB, StringComparison.OrdinalIgnoreCase) || link.Source.EndsWith(FEV, StringComparison.OrdinalIgnoreCase)))
@@ -35,6 +41,13 @@ internal static class CardMediaImport
             return destination => destination.Write(PngImage.Encode(texture));
         }
 
+        if (link.Kind == AssetKind.LevelIndex)
+        {
+            var listing = HandheldScriptReader.Read(card.Read(link.Source, (source, length) => _Metadata(source, length, CARD_METADATA)));
+            var directory = CardLevelDirectory.Read(card, listing);
+            return output => JsonSerializer.Serialize(output, directory, AssetLink.JSON);
+        }
+
         var wave = _Wave(card, link);
         return destination => PcmWaveWriter.Write(destination, wave.SampleRate, wave.Channels, wave.Samples, wave.Loop);
     }
@@ -45,20 +58,22 @@ internal static class CardMediaImport
         var name = link.Parameters.Selector!;
         if (path.EndsWith(FEV, StringComparison.OrdinalIgnoreCase))
         {
-            var project = card.Read(path, (source, length) =>
-            {
-                if (length > Array.MaxLength)
-                    throw new InvalidDataException("FEV metadata exceeds the maximum .NET array length.");
-
-                var bytes = new byte[(int)length];
-                source.ReadExactly(bytes);
-                return new FevMusicProject(bytes);
-            });
+            var project = new FevMusicProject(card.Read(path, (source, length) => _Metadata(source, length, FEV_METADATA)));
             name = project.Sample(name);
             var directory = path[..(path.LastIndexOf(SLASH) + AFTER_SEPARATOR)];
             path = directory + project.Bank + FSB;
         }
 
         return card.Read(path, (source, length) => Fsb5DspBank.ReadSample(source, length, name));
+    }
+
+    private static byte[] _Metadata(Stream source, long length, string tooLarge)
+    {
+        if (length > Array.MaxLength)
+            throw new InvalidDataException(tooLarge);
+
+        var bytes = new byte[(int)length];
+        source.ReadExactly(bytes);
+        return bytes;
     }
 }
