@@ -34,7 +34,7 @@ public static unsafe class LyricCapture
         session.Advance(ticks - switches);
         Enumerable.Range(FIRST, switches).Aggregate(session, (playing, _) =>
         {
-            playing.Step(default, ArenaInput.Stick(STILL, STILL, STILL) with { NextHero = true });
+            playing.Step(default, new ArenaInput(STILL, STILL, STILL, Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: true));
             return playing;
         });
         return session.Hero == hero ? session

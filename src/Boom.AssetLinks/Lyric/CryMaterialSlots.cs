@@ -12,7 +12,7 @@ public sealed class CryMaterialSlots(string model, Func<string, XElement?> readM
     private const char BACKSLASH = '\\', SLASH = '/';
     private const int ZERO = 0;
     private const float DEFAULT_CUTOUT = .3f;
-    private static readonly LyricSurface DEFAULT = new(DEFAULT_CUTOUT, Vector2.One, Vector2.Zero, null, ZERO, null, true);
+    private static readonly LyricSurface DEFAULT = new(DEFAULT_CUTOUT, Vector2.One, Vector2.Zero, null, ZERO, null, Lit: true);
     private readonly Dictionary<string, Slot[]> _materials = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, LyricDiffuseImage?> _textures = new(StringComparer.OrdinalIgnoreCase);
 

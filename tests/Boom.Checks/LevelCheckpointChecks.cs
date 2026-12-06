@@ -20,7 +20,8 @@ public sealed class LevelCheckpointChecks
     private const string STUCK = "The hero never reached the expected state.";
     private const int ONE = 1, TWO = 2, LATER = 20, EARLIER = 10, NO_RINGS = 0, LIMIT = 600;
     private const float FLOOR = 0f, FULL = 1f, NEAR = 5f, BACK = 9f, EDGE = 12f, FAR = 100f, RADIUS = 2f, TURNED = 1f, HALF = .5f;
-    private static readonly ArenaInput RUN = ArenaInput.Stick(FULL, FLOOR, FLOOR);
+    private static readonly ArenaInput RUN = new ArenaInput(FULL, FLOOR, FLOOR,
+        Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
 
     [TestMethod]
     public void SphereAndBoxVolumesFollowTheirShapes()

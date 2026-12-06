@@ -37,7 +37,7 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
         if (Vector3.DistanceSquared(second.Path.At(distance).Position, pad.Target) > LANDING_REACH * LANDING_REACH)
             throw new InvalidDataException("The jump target is too far from its landing road.");
 
-        _landing = new(ChaseRide.At(second.Name, distance));
+        _landing = new(new ChaseRide(second.Name, distance, Lane: REST, Lift: REST, LiftSpeed: REST, Boost: null));
         _ = FeetAt(State);
     }
 
@@ -55,7 +55,7 @@ public sealed class OpeningChase : Simulation<ChaseSegment, ChaseInput>
         if (Vector3.DistanceSquared(road.Road.Path.At(road.Distance).Position, point) > LANDING_REACH * LANDING_REACH)
             throw new InvalidDataException("The place to resume the chase is too far from both roads.");
 
-        return new ChaseSegment.Riding(ChaseRide.At(road.Road.Name, road.Distance));
+        return new ChaseSegment.Riding(new ChaseRide(road.Road.Name, road.Distance, Lane: REST, Lift: REST, LiftSpeed: REST, Boost: null));
     }
 
     public Vector3? RoadForwardAt(ChaseSegment state) => state is ChaseSegment.Riding riding ? _Runner(riding.Ride).ForwardAt(riding.Ride) : null;

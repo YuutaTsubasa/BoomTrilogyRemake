@@ -10,7 +10,8 @@ public sealed class ArenaClimbChecks
     private const int NONE = 0, LIMIT = 600, FULL_STEP = 1;
     private const float GROUND = 0f, WALL = 2f, TOP = 3f, FAR = 10f, WIDE = 10f, FULL = 1f, TOLERANCE = .001f, NEAR = 1.6f;
     private const string STUCK = "The climber never reached the expected state.";
-    private static readonly ArenaInput PUSH = ArenaInput.Stick(FULL, GROUND, GROUND), DOWN = ArenaInput.Stick(-FULL, GROUND, GROUND);
+    private static readonly ArenaInput PUSH = new ArenaInput(FULL, GROUND, GROUND,
+        Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false), DOWN = new ArenaInput(-FULL, GROUND, GROUND, Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
 
     [TestMethod]
     public void OnlyClimbableWallsAnswerTheReachRay()
@@ -35,7 +36,8 @@ public sealed class ArenaClimbChecks
     public void KnucklesClimbsAtTheAnimationSpeedAndPullsHimselfOverTheTop()
     {
         var terrain = _Terrain(true);
-        var knuckles = ArenaPlayer.Standing(Vector3.Zero, GROUND, LyricHero.Knuckles) with { Grounded = true };
+        var knuckles = new ArenaPlayer(Vector3.Zero, GROUND, FallSpeed: ArenaPlayer.REST, Grounded: true, AirJumpUsed: false, Slamming: false,
+            Hero: LyricHero.Knuckles, TripleJumpUsed: false, Gliding: false, Climbing: null);
         var sonic = knuckles with { Hero = LyricHero.Sonic };
 
         var holding = _Until(knuckles, PUSH, terrain, player => player.Climbing != null);
@@ -52,7 +54,8 @@ public sealed class ArenaClimbChecks
     public void ClimbingDownLandsAndJumpingLetsGo()
     {
         var terrain = _Terrain(true);
-        var holding = _Until(ArenaPlayer.Standing(Vector3.Zero, GROUND, LyricHero.Knuckles) with { Grounded = true }, PUSH, terrain, player => player.Climbing != null);
+        var holding = _Until(new ArenaPlayer(Vector3.Zero, GROUND, FallSpeed: ArenaPlayer.REST, Grounded: true, AirJumpUsed: false, Slamming: false,
+            Hero: LyricHero.Knuckles, TripleJumpUsed: false, Gliding: false, Climbing: null), PUSH, terrain, player => player.Climbing != null);
         var up = Enumerable.Range(NONE, RoadChase.HERTZ / (int)TOP).Aggregate(holding, (player, _) => player.Move(PUSH, terrain));
 
         var landed = _Until(up, DOWN, terrain, player => player.Grounded);
@@ -69,7 +72,8 @@ public sealed class ArenaClimbChecks
     public void SwitchingHeroWhileClimbingLetsGoAsTheNextHero()
     {
         var terrain = _Terrain(true);
-        var holding = _Until(ArenaPlayer.Standing(Vector3.Zero, GROUND, LyricHero.Knuckles) with { Grounded = true }, PUSH, terrain, player => player.Climbing != null);
+        var holding = _Until(new ArenaPlayer(Vector3.Zero, GROUND, FallSpeed: ArenaPlayer.REST, Grounded: true, AirJumpUsed: false, Slamming: false,
+            Hero: LyricHero.Knuckles, TripleJumpUsed: false, Gliding: false, Climbing: null), PUSH, terrain, player => player.Climbing != null);
 
         var switched = holding.Move(PUSH with { NextHero = true }, terrain);
         var after = switched.Move(PUSH, terrain);

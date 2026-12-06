@@ -33,7 +33,7 @@ public sealed class ChaseOpening
         if (Vector3.DistanceSquared(road.Path.At(distance).Position, Destination) > ATTACH_REACH * ATTACH_REACH)
             throw new InvalidDataException("The opening destination is too far from its road.");
 
-        return new(road, ChaseRide.At(Road, distance));
+        return new(road, new ChaseRide(Road, distance, Lane: REST, Lift: REST, LiftSpeed: REST, Boost: null));
     }
 
     public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, RoadDefinition.JSON);

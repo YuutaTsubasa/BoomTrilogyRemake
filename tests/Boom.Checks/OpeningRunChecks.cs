@@ -48,7 +48,7 @@ public sealed class OpeningRunChecks
         Assert.AreEqual(run.Feet, restored.Feet);
         Assert.AreEqual(run.Arena.Fight.Tick, restored.Arena!.Fight.Tick);
         var tick = run.Arena.Fight.Tick;
-        var input = ArenaInput.Stick(FORWARD, ZERO, ZERO);
+        var input = new ArenaInput(FORWARD, ZERO, ZERO, Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
         Assert.IsNotNull(run.Step(default, input));
         Assert.IsNotNull(restored.Step(default, input));
         Assert.AreEqual(tick + NEXT, run.Arena.Fight.Tick);

@@ -36,8 +36,6 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
         ? _Percent(value)
         : Level;
 
-    public static SaveCardProgress Summary(string? level, int? percent) => new(level, percent, false);
-
     public static SaveCardProgress? Read(SaveSlotFiles slot) => Read(slot, null);
 
     public static SaveCardProgress? Read(SaveSlotFiles slot, IReadOnlyDictionary<string, Dictionary<string, string>>? index,
@@ -71,13 +69,13 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
     private static SaveCardProgress _Progress(string game, Journal journal, Func<string, string, string?>? lookup, Func<string, FireIceLevelGoals?>? goals)
     {
         if (game == CRYSTAL && journal.CrystalCounts is {} crystal)
-            return Summary(journal.Current, _StoredOrCountedPercent(crystal, (CrystalCompletion counts) => counts.Percent));
+            return new SaveCardProgress(journal.Current, _StoredOrCountedPercent(crystal, (CrystalCompletion counts) => counts.Percent), ShowLocation: false);
 
         if (game == FIRE_ICE && journal.FireIceCounts is {} fire)
-            return Summary(journal.Current, _StoredOrCountedPercent(fire, (FireIceCompletion counts) => counts.Percent));
+            return new SaveCardProgress(journal.Current, _StoredOrCountedPercent(fire, (FireIceCompletion counts) => counts.Percent), ShowLocation: false);
 
         if (journal.Cleared is null || game is not (CRYSTAL or FIRE_ICE))
-            return Summary(journal.Current, null);
+            return new SaveCardProgress(journal.Current, null, ShowLocation: false);
 
         var items = _Items(journal, lookup);
         var cleared = journal.Cleared.OfType<string>().ToHashSet(StringComparer.Ordinal);
@@ -116,7 +114,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
             .ToDictionary(pair => pair.Key, pair => pair.Value.GetValueOrDefault(), StringComparer.Ordinal);
         cleared.UnionWith(finishes.Keys);
         if (!indexed && (cleared.Count != FIRST || items.Length != FIRST || journal.TradingCards is { Length: > FIRST }))
-            return Summary(journal.Current, null);
+            return new SaveCardProgress(journal.Current, null, ShowLocation: false);
 
         var paintings = items.Where(item => item.Kind == PAINTING).Select(item => (item.Level, item.Name))
             .Union(finishes.SelectMany(pair => (pair.Value.PaintingPods ?? []).OfType<string>().Select(name => (Level: pair.Key, Name: name)))).ToArray();
@@ -126,10 +124,10 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
             journal.FireIceMechs?.OfType<string>().Distinct().Count() ?? FIRST);
         if (journal.FireIceMechs != null && goals != null && journal.FireIceRecords != null && cleared.SetEquals(finishes.Keys)
             && FireIcePerfectCredit.Count(finishes, goals, items.Select(i => (i.Level, i.Kind)), paintings.Select(i => i.Level).Concat(cards)) is {} perfect)
-            return Summary(journal.Current, (collected with { PerfectLevels = perfect }).Percent);
+            return new SaveCardProgress(journal.Current, (collected with { PerfectLevels = perfect }).Percent, ShowLocation: false);
 
         var high = (collected with { PerfectLevels = cleared.Count }).Percent;
-        return Summary(journal.Current, collected.Percent) with { MaximumPercent = high == collected.Percent ? null : high };
+        return new SaveCardProgress(journal.Current, collected.Percent, ShowLocation: false) with { MaximumPercent = high == collected.Percent ? null : high };
     }
 
     private static SaveCardProgress _Crystal(Journal journal, Item[] items, HashSet<string> cleared, bool indexed)
@@ -139,7 +137,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
         var badges = cleared.Select(_Entry).Distinct().Count() + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
         var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges,
             journal.ToyWallet?.CompletionCount ?? FIRST);
-        return Summary(journal.Current, counted.Percent);
+        return new SaveCardProgress(journal.Current, counted.Percent, ShowLocation: false);
 
         int Count(string prefix, string prefab) => items.Count(item => indexed ? item.Kind == prefab : item.Name.StartsWith(prefix, StringComparison.Ordinal));
     }

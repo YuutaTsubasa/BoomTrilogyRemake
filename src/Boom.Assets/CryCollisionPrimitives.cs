@@ -23,7 +23,8 @@ internal static class CryCollisionPrimitives
         var z = data.Vector(CryPhysicsData.PAYLOAD + CryPhysicsData.VECTOR_BYTES + CryPhysicsData.VECTOR_BYTES) * scale.Z;
         var vertices = Face(x, y, z).Concat(Face(-x, z, y)).Concat(Face(y, z, x)).Concat(Face(-y, x, z))
             .Concat(Face(z, x, y)).Concat(Face(-z, y, x)).ToArray();
-        return CryCollisionShape.Unplaced([..vertices], [..Enumerable.Range(FIRST, vertices.Length)]);
+        return new CryCollisionShape([..vertices], [..Enumerable.Range(FIRST, vertices.Length)],
+            Material: string.Empty, DefaultSlot: CryCollisionShape.NO_SLOT, FaceSlots: null);
 
         Vector3[] Face(Vector3 normal, Vector3 u, Vector3 v)
         {
@@ -65,7 +66,7 @@ internal static class CryCollisionPrimitives
             var b = row * SIDES + (index + NEXT) % SIDES;
             return new[] { a, b, b + SIDES, a, b + SIDES, a + SIDES };
         }));
-        return CryCollisionShape.Unplaced([..vertices], [..indices]);
+        return new CryCollisionShape([..vertices], [..indices], Material: string.Empty, DefaultSlot: CryCollisionShape.NO_SLOT, FaceSlots: null);
 
         (float, float) Arc(int i, float offset) => (offset + radius * MathF.Sin(i * HALF_PI / LATITUDES), radius * MathF.Cos(i * HALF_PI / LATITUDES));
     }

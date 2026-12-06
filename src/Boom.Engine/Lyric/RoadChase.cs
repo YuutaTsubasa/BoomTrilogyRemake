@@ -83,7 +83,7 @@ public sealed class RoadChase : Simulation<ChaseRide, ChaseInput>
     private static ChaseRide _Start(RoadDefinition road, ChaseRide? saved)
     {
         ArgumentNullException.ThrowIfNull(road);
-        var state = saved ?? ChaseRide.At(road.Name, REST);
+        var state = saved ?? new ChaseRide(road.Name, REST, Lane: REST, Lift: REST, LiftSpeed: REST, Boost: null);
         _Validate(road, state);
         return state;
     }

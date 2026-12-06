@@ -108,7 +108,7 @@ public sealed class SaveCardRefreshChecks
     }
 
     private MenuSaveSlots _Menu() => new(_root.FullName, GAMES, slot =>
-        new SaveFile<string>(slot.Path).Read() is {} label ? SaveCardProgress.Summary(label, null) : null);
+        new SaveFile<string>(slot.Path).Read() is {} label ? new SaveCardProgress(label, null, ShowLocation: false) : null);
 
     private SaveFile<string> _Save(int slot) => new(new SaveSlotFiles(_root.FullName, GAMES[FIRST], slot).Path);
 
