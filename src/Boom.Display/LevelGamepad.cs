@@ -94,13 +94,25 @@ public sealed unsafe class LevelGamepad : IDisposable
             SDL_CloseGamepad((SDL_Gamepad*)removed);
             _SelectAvailable();
         }
-        else if (_focused && type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION
-            && (SDL_GamepadAxis)evt.gaxis.axis is SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY
-                or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY
-            && Math.Abs((int)evt.gaxis.value) > DEAD_ZONE)
+        else if (_focused && type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION && _Pushed(evt.gaxis))
             _Claim(evt.gaxis.which);
         else if (_focused && type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN && _Claim(evt.gbutton.which))
             _pressed.Add((SDL_GamepadButton)evt.gbutton.button);
+    }
+
+    private static bool _Pushed(SDL_GamepadAxisEvent motion) =>
+        (SDL_GamepadAxis)motion.axis is SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY
+            or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX or SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY
+        && Math.Abs((int)motion.value) > DEAD_ZONE;
+
+    public bool Used(SDL_Event evt)
+    {
+        var type = (SDL_EventType)evt.type;
+        if (!_focused || _active is not {} active)
+            return false;
+
+        return type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN && evt.gbutton.which == active
+            || type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION && evt.gaxis.which == active && _Pushed(evt.gaxis);
     }
 
     public bool Connected => _pad != null;

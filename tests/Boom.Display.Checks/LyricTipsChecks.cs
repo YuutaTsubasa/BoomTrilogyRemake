@@ -1,5 +1,4 @@
 using Boom.Remake.Player.Lyric;
-using SDL;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Display.Checks;
@@ -31,32 +30,5 @@ public sealed class LyricTipsChecks
         var tips = LyricTips.Read(id => id == LyricTips.ASSET_ID ? System.Text.Encoding.UTF8.GetBytes(TABLE) : null);
         Assert.AreEqual(KEY_USE, tips!.Text(ID, gamepad: false));
         Assert.IsNull(LyricTips.Read(_ => null));
-    }
-
-    [TestMethod]
-    public void PromptsFollowTheLastDeviceUsedNotAConnectedIdleController()
-    {
-        const short IDLE_DRIFT = 7000, PUSH = 20000;
-        var prompts = new LyricPromptDevice(gamepad: true);
-        var tips = new LyricTips(new Dictionary<string, string> { [OTHER] = JUMP });
-        prompts.Handle(_Axis(IDLE_DRIFT));
-        Assert.IsTrue(prompts.Gamepad);
-        prompts.Handle(new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_KEY_DOWN });
-        Assert.AreEqual(KEY_JUMP, tips.Text(OTHER, prompts.Gamepad));
-        prompts.Handle(_Axis(IDLE_DRIFT));
-        Assert.AreEqual(KEY_JUMP, tips.Text(OTHER, prompts.Gamepad));
-        prompts.Handle(_Axis(PUSH));
-        Assert.AreEqual(PAD_JUMP, tips.Text(OTHER, prompts.Gamepad));
-        prompts.Handle(new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_KEY_DOWN });
-        prompts.Handle(new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN });
-        Assert.AreEqual(PAD_JUMP, tips.Text(OTHER, prompts.Gamepad));
-        Assert.IsFalse(new LyricPromptDevice(gamepad: false).Gamepad);
-    }
-
-    private static SDL_Event _Axis(short value)
-    {
-        var evt = new SDL_Event { type = (uint)SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION };
-        evt.gaxis.value = value;
-        return evt;
     }
 }

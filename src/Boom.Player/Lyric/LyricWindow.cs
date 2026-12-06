@@ -75,7 +75,7 @@ public static unsafe class LyricWindow
 
         pad.Handle(evt);
         keys.Handle(evt);
-        prompts.Handle(evt);
+        prompts.Handle(evt, pad, keys);
         return PlayWindow.Quit(evt, window) ? Poll.Quit : Poll.More;
     }
 }
