@@ -13,7 +13,7 @@ public sealed class LyricTips(IReadOnlyDictionary<string, string> table)
     private const int FIRST = 0, NEXT = 1;
 
     public static LyricTips? Read(Func<string, byte[]?> read) =>
-        read(ASSET_ID) is byte[] bytes && JsonSerializer.Deserialize<Dictionary<string, string>>(bytes) is {} table ? new(table) : null;
+        read(ASSET_ID) is byte[] bytes && JsonSerializer.Deserialize(bytes, LyricTipsJsonContext.Default.DictionaryStringString) is {} table ? new(table) : null;
 
     public string? Text(string? id, bool gamepad) => id != null && table.TryGetValue(id, out var text)
         ? text.Replace(MOVE, gamepad ? PAD_MOVE : KEY_MOVE, StringComparison.Ordinal).Replace(JUMP, gamepad ? PAD_JUMP : KEY_JUMP, StringComparison.Ordinal)

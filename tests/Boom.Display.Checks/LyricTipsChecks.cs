@@ -22,4 +22,13 @@ public sealed class LyricTipsChecks
         Assert.IsNull(tips.Text(MISSING, gamepad: true));
         Assert.IsNull(tips.Text(null, gamepad: true));
     }
+
+    [TestMethod]
+    public void TheBundledTableIsReadAndAMissingTableGivesNoTips()
+    {
+        const string TABLE = $$"""{"{{ID}}":"{{USE}}"}""";
+        var tips = LyricTips.Read(id => id == LyricTips.ASSET_ID ? System.Text.Encoding.UTF8.GetBytes(TABLE) : null);
+        Assert.AreEqual(KEY_USE, tips!.Text(ID, gamepad: false));
+        Assert.IsNull(LyricTips.Read(_ => null));
+    }
 }
