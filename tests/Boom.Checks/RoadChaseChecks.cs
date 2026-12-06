@@ -9,7 +9,7 @@ namespace Boom.Checks;
 public sealed class RoadChaseChecks
 {
     private const string ROAD = "synthetic chase", OTHER = "other road";
-    private const float REST = 0, RIGHT = 1, WIDTH = 2, RUN = 128, STEER_SPEED = 10, SPEED = 32;
+    private const float REST = 0, RIGHT = 1, WIDTH = 2, RUN = 128, STEER_SPEED = 10, SPEED = 23;
     private const float BANK = 90, TOLERANCE = .0001f;
     private const int FIRST = 0, FULL_RUN_SECONDS = 5;
 
