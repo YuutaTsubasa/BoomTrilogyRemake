@@ -13,7 +13,7 @@ internal sealed unsafe class MenuAnimation : IDisposable
     public MenuAnimation(SDL_Renderer* renderer, byte[] still, LocalBundleReader bundle, string? movieId)
     {
         _still = new(renderer, still);
-        if (movieId != null && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+        if (movieId != null && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()))
             _open = () =>
             {
                 var file = LocalMovieFile.TryOpen(bundle, movieId);

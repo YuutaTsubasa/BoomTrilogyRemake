@@ -41,7 +41,7 @@ public sealed class OpeningRunChecks
         Assert.AreEqual(ARENA_MUSIC, run.Music);
         Assert.IsNull(run.Movie);
         Assert.AreEqual(Vector3.UnitX * LENGTH, run.Feet);
-        Assert.AreEqual(run.Chase.State.Rings.Count, run.Arena!.Fight.Rings);
+        Assert.AreEqual(run.Chase.State.RingCount, run.Arena!.Fight.Rings);
 
         var restored = new OpeningRun(ChaseStoryChecks.Stage(), run.Chase.State);
         Assert.AreEqual(run.Phase, restored.Phase);

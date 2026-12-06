@@ -39,7 +39,7 @@ public sealed class ArenaSession
 
     public static ArenaSession FromChase(ChaseStory chase, ArenaBattlePlan plan, ImmutableArray<LevelCheckpoint> checkpoints = default,
         ImmutableArray<LevelCrown> crowns = default, ImmutableArray<TubeRide> tubes = default) =>
-        new(chase.Arrival ?? throw new InvalidOperationException("The road chase has not reached the arena."), chase.State.Rings.Count, plan, checkpoints, crowns, tubes);
+        new(chase.Arrival ?? throw new InvalidOperationException("The road chase has not reached the arena."), chase.State.RingCount, plan, checkpoints, crowns, tubes);
 
     public ArenaFightFrame Step(ArenaInput input, IArenaPlayerTerrain terrain)
     {

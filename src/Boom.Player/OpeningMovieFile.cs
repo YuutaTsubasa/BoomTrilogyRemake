@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Boom.Remake.Assets;
+using Boom.Remake.Display.Media;
 
 namespace Boom.Remake.Player;
 
@@ -18,13 +19,16 @@ internal sealed class OpeningMovieFile : IDisposable
     public static OpeningMovieFile? TryOpen(LocalBundleReader bundle, string id) =>
         LocalMovieFile.TryOpen(bundle, id) is { } file ? new(file) : null;
 
-    public MoviePipe Video() => _file.Video();
+    public IMovieSource Video() => _file.Video();
 
     public PcmWave? Audio()
     {
         using (var input = File.OpenRead(_file.FilePath))
             if (!new MovieTracks(input).HasAudio())
                 return null;
+
+        if (AppleMovieDecoder.Supported)
+            return AppleMovieDecoder.ReadAudio(_file.FilePath, RATE, STEREO, MAX_AUDIO);
 
         using var pipe = _file.Decode(AUDIO);
         using var pcm = new MemoryStream();

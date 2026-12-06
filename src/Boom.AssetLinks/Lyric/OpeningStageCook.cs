@@ -32,6 +32,7 @@ public static class OpeningStageCook
         var pad = Import(stream => CryLaunchPadImporter.Read(stream, PAD));
         var films = new[] { MIDDLE, LAST }.Select(name => Import(stream => CryChaseFilmImporter.Read(stream, name))).ToImmutableArray();
         var rings = Import(stream => CryChaseRingImporter.Read(stream, [DESIGN, COLLECTIBLES]));
+        var boosts = Import(stream => CryBoostPadImporter.Read(stream, DESIGN));
         var battle = Import(stream => CryBattleImporter.Read(stream, LAST));
         var checkpoints = Import(CryCheckpointImporter.Read);
         var crowns = Import(CryCrownImporter.Read);
@@ -43,8 +44,9 @@ public static class OpeningStageCook
             using var timeline = new MemoryStream(movies, false);
             return CryChaseSequenceImporter.Read(stream, timeline, name);
         })).ToImmutableArray();
+        var tips = Import(stream => CryChaseTipImporter.Read(stream, [first, second]));
         return new OpeningStage(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints, crowns, tubes,
-            camera) { Sequences = sequences };
+            camera, boosts) { Tips = tips, Sequences = sequences };
 
         T Import<T>(Func<Stream, T> read)
         {

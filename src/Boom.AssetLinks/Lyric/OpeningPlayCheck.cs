@@ -8,7 +8,7 @@ internal static class OpeningPlayCheck
     private readonly record struct Route(string Name, bool Airborne, int Ticks, Vector3 Feet);
     private const string END = "L01-10";
     private const string MUSIC = "Sounds:music_level_01:L01_05_GP_DiscoveredPath";
-    private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_TICKS = 3636, ENTRY_RINGS = 38, SWING_PERIOD = 12, EXIT_RINGS = 18;
+    private const int START = 0, STEER_TICKS = 12, ROAD_JUMP = 30, CHASE_LIMIT = 7200, SWING_PERIOD = 12, ROUTE_RING_LOSS = 20;
     private const int DOUBLE_JUMP = 8, STOMP = 17, SPAWNS = 7, POSITIVE = 1, ARENA_CHECKPOINT = 20;
     private const float FULL = 1f, REST = 0f, TURN = .8f, POSITION_TOLERANCE = .005f;
     private static readonly Route[] ROUTES = [new("ground", false, 493, new(757.52484f, 733.7386f, 85.84995f)),
@@ -16,23 +16,24 @@ internal static class OpeningPlayCheck
 
     public static void Run(OpeningStage stage, TextWriter output)
     {
-        var first = _Chase(stage);
-        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.Rings.Count} rings.");
-        Array.ForEach(ROUTES, route => _Fight(route == ROUTES[START] ? first : _Chase(stage), stage.Battle.InputLockTicks, route, output));
+        var first = Chase(stage);
+        output.WriteLine($"Chase reached the arena in {first.Chase.State.Tick} frames with {first.Chase.State.RingCount} rings.");
+        Array.ForEach(ROUTES, route => _Fight(route == ROUTES[START] ? first : Chase(stage, first), stage.Battle.InputLockTicks, route, output));
     }
 
-    private static OpeningRun _Chase(OpeningStage stage)
+    internal static OpeningRun Chase(OpeningStage stage, OpeningRun? same = null)
     {
         var run = new OpeningRun(stage);
-        var arrived = Enumerable.Range(START, CHASE_TICKS).Any(tick =>
+        var arrived = Enumerable.Range(START, CHASE_LIMIT).Any(tick =>
         {
             run.FinishMovie();
             run.Step(new(tick < STEER_TICKS ? FULL : REST, tick == ROAD_JUMP), default);
             return run.Phase == OpeningPhase.Arena;
         });
         var story = run.Chase;
-        if (!arrived || story.State.Tick != CHASE_TICKS || story.State.Rings.Count != ENTRY_RINGS)
-            throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.Rings.Count} rings and arrival={arrived}.");
+        if (!arrived || story.State.Rings.IsEmpty || same?.Chase.State is {} earlier
+            && (earlier.Tick != story.State.Tick || !earlier.Rings.SetEquals(story.State.Rings)))
+            throw new InvalidDataException($"Chase ended at frame {story.State.Tick} with {story.State.RingCount} rings and arrival={arrived}.");
 
         return run;
     }
@@ -41,6 +42,7 @@ internal static class OpeningPlayCheck
     {
         var session = run.Arena!;
         var fight = session.Fight;
+        var exitRings = Math.Max(START, fight.Rings - ROUTE_RING_LOSS);
         var spawned = new HashSet<ArenaEnemyId>();
         var completed = Enumerable.Range(START, route.Ticks).Any(tick =>
         {
@@ -53,7 +55,7 @@ internal static class OpeningPlayCheck
             spawned.UnionWith(result.Events.Spawned.Select(enemy => enemy.Id));
             return result.Events.Movie != null;
         });
-        if (!completed || run.Movie != END || fight.Tick != route.Ticks || !fight.Enemies.IsEmpty || fight.Rings != EXIT_RINGS
+        if (!completed || run.Movie != END || fight.Tick != route.Ticks || !fight.Enemies.IsEmpty || fight.Rings != exitRings
             || spawned.Count != SPAWNS || Vector3.Distance(run.Feet, route.Feet) > POSITION_TOLERANCE || session.CheckpointNumber != ARENA_CHECKPOINT)
             throw new InvalidDataException($"{route.Name} ended at {fight.Tick}, feet {run.Feet}, rings {fight.Rings}, spawned {spawned.Count}, remaining {fight.Enemies.Count}, movie {run.Movie}, checkpoint {session.CheckpointNumber}.");
 

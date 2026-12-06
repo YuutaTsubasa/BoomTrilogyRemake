@@ -34,6 +34,9 @@ public sealed unsafe class LevelKeyboard
             _held.Remove(evt.key.scancode);
     }
 
+    public bool Used(SDL_Event evt) =>
+        _focused && (SDL_EventType)evt.type == SDL_EventType.SDL_EVENT_KEY_DOWN && evt.key.windowID == SDL_GetWindowID(_window);
+
     public bool Held(SDL_Scancode key) => _focused && _held.Contains(key);
     public bool Pressed(SDL_Scancode key) => _pressed.Contains(key);
     public void FinishStep() => _pressed.Clear();

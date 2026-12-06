@@ -9,7 +9,7 @@ internal sealed unsafe class PortableTitleMovie : TitleMovie
     private const double HALF = .5;
     private readonly int _count;
     private readonly LocalMovieFile _file;
-    private MoviePipe _pipe = null!;
+    private IMovieSource _pipe = null!;
     private YuvMovieFrames _frames = null!;
     private int _index = UNREAD;
     public PlayerTexture Texture { get; }
