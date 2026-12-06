@@ -17,7 +17,7 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private const int MAX_LINES = 400;
     private const int NO_LINES = 0, ONE_LINE = 1;
     private const string CATEGORY = "Style", WRITE = "Write", WRITE_LINE = "WriteLine";
-    private const string CONSOLE_TYPE = "System.Console", WRITER_TYPE = "System.IO.TextWriter";
+    private const string CONSOLE_TYPE = "System.Console", WRITER_TYPE = "System.IO.TextWriter", UNSUPPORTED_TYPE = "System.NotSupportedException";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [FILE_SIZE, GUARDED_THROW, MAGIC_LITERAL, MORE_ROOM, RECORD_KIND];
 
@@ -54,10 +54,33 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     {
         var parents = context.Node.Ancestors().TakeWhile(n => n is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax));
         if (parents.Any(n => n is IfStatementSyntax or SwitchSectionSyntax or SwitchExpressionArmSyntax or ConditionalExpressionSyntax or CatchClauseSyntax
-                || n.IsKind(SyntaxKind.CoalesceExpression)))
+                || n.IsKind(SyntaxKind.CoalesceExpression)) || _UnsupportedOverride(context))
             return;
 
         context.ReportDiagnostic(Diagnostic.Create(GUARDED_THROW, context.Node.GetLocation()));
+    }
+
+    private static bool _UnsupportedOverride(SyntaxNodeAnalysisContext context)
+    {
+        var thrown = context.Node switch
+        {
+            ThrowExpressionSyntax expression => expression.Expression,
+            ThrowStatementSyntax statement => statement.Expression,
+            _ => null
+        };
+        if (thrown is not BaseObjectCreationExpressionSyntax created
+            || context.SemanticModel.GetTypeInfo(created, context.CancellationToken).Type?.ToDisplayString() != UNSUPPORTED_TYPE)
+            return false;
+
+        var body = context.Node.Parent switch
+        {
+            ArrowExpressionClauseSyntax arrow => arrow.Parent,
+            BlockSyntax { Statements.Count: ONE_LINE } block => block.Parent,
+            _ => null
+        };
+        var member = body is AccessorDeclarationSyntax accessor ? accessor.Parent?.Parent as BasePropertyDeclarationSyntax : body;
+        return member is (MethodDeclarationSyntax or PropertyDeclarationSyntax or IndexerDeclarationSyntax) and MemberDeclarationSyntax declaration
+            && declaration.Modifiers.Any(SyntaxKind.OverrideKeyword);
     }
 
     private static void _Literal(SyntaxNodeAnalysisContext context)
