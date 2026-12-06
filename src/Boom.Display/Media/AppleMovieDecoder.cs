@@ -6,9 +6,6 @@ namespace Boom.Remake.Display.Media;
 
 public static unsafe class AppleMovieDecoder
 {
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void TrackLoadCallback(nint block, nint tracks, nint error);
-
     [StructLayout(LayoutKind.Sequential)]
     private struct BlockDescriptor
     {
@@ -29,19 +26,47 @@ public static unsafe class AppleMovieDecoder
 
     private sealed class TrackLoadState : IDisposable
     {
-        public ManualResetEventSlim Ready { get; } = new(false);
-        public nint Tracks { get; set; }
-        public nint Error { get; set; }
+        private readonly Lock _sync = new();
+        private readonly ManualResetEventSlim _ready = new(false);
+        private bool _disposed;
+
+        public nint Tracks { get; private set; }
+        public nint Error { get; private set; }
+
+        public bool Wait(TimeSpan timeout) => _ready.Wait(timeout);
+
+        public void Complete(nint tracks, nint error)
+        {
+            lock (_sync)
+            {
+                if (_disposed)
+                    return;
+
+                Tracks = AppleObjc.Retain(tracks);
+                Error = AppleObjc.Retain(error);
+                _ready.Set();
+            }
+        }
 
         public void Dispose()
         {
-            AppleObjc.Release(Tracks);
-            AppleObjc.Release(Error);
-            Ready.Dispose();
+            lock (_sync)
+            {
+                if (_disposed)
+                    return;
+
+                _disposed = true;
+                AppleObjc.Release(Tracks);
+                AppleObjc.Release(Error);
+                Tracks = nint.Zero;
+                Error = nint.Zero;
+                _ready.Dispose();
+            }
         }
     }
 
     private const int ZERO = 0, ONE = 1, BIT_DEPTH = 16, SAMPLE_BYTES = sizeof(short), TIME_SCALE = 600, FAILED_STATUS = 3;
+    private const int TRACK_LOAD_TIMEOUT_SECONDS = 30;
     private const uint PIXEL_FORMAT_NV12 = 0x34323076u, AUDIO_FORMAT_LPCM = 0x6C70636Du;
     private const string MEDIA_VIDEO = "vide", MEDIA_AUDIO = "soun", SPACE = " ";
     private const string CLS_URL = "NSURL", CLS_ASSET = "AVURLAsset", CLS_READER = "AVAssetReader", CLS_OUTPUT = "AVAssetReaderTrackOutput";
@@ -55,8 +80,8 @@ public static unsafe class AppleMovieDecoder
     private const string KEY_AUDIO_FORMAT = "AVFormatIDKey", KEY_SAMPLE_RATE = "AVSampleRateKey", KEY_CHANNELS = "AVNumberOfChannelsKey";
     private const string KEY_BIT_DEPTH = "AVLinearPCMBitDepthKey", KEY_IS_FLOAT = "AVLinearPCMIsFloatKey";
     private const string KEY_BIG_ENDIAN = "AVLinearPCMIsBigEndianKey", KEY_NON_INTERLEAVED = "AVLinearPCMIsNonInterleaved";
-    private static readonly TrackLoadCallback ON_TRACKS_LOADED = _OnTracksLoaded;
-    private static readonly Lazy<(nint Invoke, nint Descriptor)> TRACK_BLOCK = new(_PrepareTrackBlock);
+    private static readonly TimeSpan TRACK_LOAD_TIMEOUT = TimeSpan.FromSeconds(TRACK_LOAD_TIMEOUT_SECONDS);
+    private static readonly Lazy<nint> TRACK_DESCRIPTOR = new(_AllocateDescriptor);
 
     public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
 
@@ -127,21 +152,18 @@ public static unsafe class AppleMovieDecoder
             throw new InvalidDataException("Could not open movie asset with AVFoundation.");
 
         using var state = new TrackLoadState();
-        var handle = GCHandle.Alloc(state);
-        try
+        var selector = AppleObjc.Sel(SEL_LOAD_TRACKS);
+        var type = AppleObjc.NsString(mediaType);
+        var block = new TrackLoadBlock
         {
-            var (invoke, descriptor) = TRACK_BLOCK.Value;
-            var block = new TrackLoadBlock
-            {
-                Isa = AppleObjc.StackBlockIsa,
-                Invoke = invoke,
-                Descriptor = descriptor,
-                State = GCHandle.ToIntPtr(handle)
-            };
-            AppleObjc.SendVoid(asset, AppleObjc.Sel(SEL_LOAD_TRACKS), AppleObjc.NsString(mediaType), (nint)(&block));
-            state.Ready.Wait();
-        }
-        finally { handle.Free(); }
+            Isa = AppleObjc.StackBlockIsa,
+            Invoke = (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, void>)&_OnTracksLoaded,
+            Descriptor = TRACK_DESCRIPTOR.Value,
+            State = GCHandle.ToIntPtr(GCHandle.Alloc(state))
+        };
+        AppleObjc.SendVoid(asset, selector, type, (nint)(&block));
+        if (!state.Wait(TRACK_LOAD_TIMEOUT))
+            throw new InvalidDataException("Timed out loading AVFoundation tracks.");
 
         if (state.Error != nint.Zero)
             throw new InvalidDataException(_DescribeError(state.Error, "Could not load AVFoundation tracks."));
@@ -153,20 +175,21 @@ public static unsafe class AppleMovieDecoder
         return (asset, track);
     }
 
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void _OnTracksLoaded(nint blockPtr, nint tracks, nint error)
     {
-        var state = (TrackLoadState)GCHandle.FromIntPtr(((TrackLoadBlock*)blockPtr)->State).Target!;
-        state.Tracks = AppleObjc.Retain(tracks);
-        state.Error = AppleObjc.Retain(error);
-        state.Ready.Set();
+        var handle = GCHandle.FromIntPtr(((TrackLoadBlock*)blockPtr)->State);
+        var state = (TrackLoadState)handle.Target!;
+        handle.Free();
+        state.Complete(tracks, error);
     }
 
-    private static (nint Invoke, nint Descriptor) _PrepareTrackBlock()
+    private static nint _AllocateDescriptor()
     {
         var descriptor = (BlockDescriptor*)NativeMemory.Alloc((nuint)Unsafe.SizeOf<BlockDescriptor>());
         descriptor->Reserved = ZERO;
         descriptor->Size = (nuint)Unsafe.SizeOf<TrackLoadBlock>();
-        return (Marshal.GetFunctionPointerForDelegate(ON_TRACKS_LOADED), (nint)descriptor);
+        return (nint)descriptor;
     }
 
     private static (nint Reader, nint Output) _StartReader(nint asset, nint track, nint settings, TimeSpan seek)
