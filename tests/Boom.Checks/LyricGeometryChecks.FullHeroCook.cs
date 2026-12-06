@@ -27,9 +27,9 @@ public sealed partial class LyricGeometryChecks
     {
         var skin = CryCharacterSkinChecks.SkinFixture();
         var chunks = CryVisibleMeshChecks.MeshFixture(INDEX_WIDTH, true);
-        chunks[SKIN_CHUNK] = new(CryCharacterSkin.BONE_DESCRIPTORS, skin.Item1);
-        chunks[VERTEX_CHUNK] = new(CryCharacterSkin.INTERNAL_VERTICES, skin.Item2);
-        chunks[MAP_CHUNK] = new(CryCharacterSkin.EXTERNAL_VERTEX_MAP, skin.Item3);
+        chunks[SKIN_CHUNK] = CryVisibleMeshChecks.Chunk(CryCharacterSkin.BONE_DESCRIPTORS, skin.Item1);
+        chunks[VERTEX_CHUNK] = CryVisibleMeshChecks.Chunk(CryCharacterSkin.INTERNAL_VERTICES, skin.Item2);
+        chunks[MAP_CHUNK] = CryVisibleMeshChecks.Chunk(CryCharacterSkin.EXTERNAL_VERTEX_MAP, skin.Item3);
         var node = chunks[MODEL_NODE].Data.ToArray();
         BinaryPrimitives.WriteInt32BigEndian(node.AsSpan(MATERIAL_AT), MATERIAL_CHUNK);
         chunks[MODEL_NODE] = chunks[MODEL_NODE] with { Data = node };
@@ -38,7 +38,7 @@ public sealed partial class LyricGeometryChecks
         chunks[SUBSETS_CHUNK] = chunks[SUBSETS_CHUNK] with { Data = sets };
         var name = new byte[NAME_AT + NAME_LENGTH];
         Encoding.UTF8.GetBytes(PAINT).CopyTo(name, NAME_AT);
-        chunks[MATERIAL_CHUNK] = new(FIRST, name);
+        chunks[MATERIAL_CHUNK] = CryVisibleMeshChecks.Chunk(FIRST, name);
         var chr = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
         byte[] image = [INDEX_WIDTH, MODEL_NODE];
         byte[] local = [..STREAM_MAGIC, ..Entry(modelPath, chr), ..Entry(materialPath, Encoding.UTF8.GetBytes(SKIN_MATERIAL))];

@@ -25,7 +25,7 @@ public sealed class CryMaterialSlotChecks
     {
         var missing = new List<string>();
         var slots = new CryMaterialSlots(MODEL, _ => null, _ => null, missing.Add);
-        var part = new CryPart(PAINT, FIRST, [], [], [], []);
+        var part = new CryPart(PAINT, FIRST, [], [], [], [], null, null);
         Assert.IsNotNull(slots.Resolve(part)?.Surface);
         Assert.IsNull(slots.Resolve(part)?.DiffuseImage);
         CollectionAssert.AreEqual(new[] { Path.GetFileName(LOCAL) }, missing);
@@ -57,6 +57,6 @@ public sealed class CryMaterialSlotChecks
         Assert.AreEqual(Vector3.UnitY, liquid.Water!.Value.Color);
         Assert.AreEqual((float)TWO, liquid.Water!.Value.Speed);
 
-        static CryPart Part(int slot) => new(PAINT, slot, [], [], [], []);
+        static CryPart Part(int slot) => new(PAINT, slot, [], [], [], [], null, null);
     }
 }

@@ -6,7 +6,7 @@ namespace Boom.Remake.Assets;
 public readonly record struct Liquid(Vector3 Color, Vector3 Specular, float Speed, float Tiling, float Bump, float Power, float Bias);
 
 public readonly partial record struct LyricSurface(float Cutout, Vector2 Scale, Vector2 Offset, Liquid? Water, float Beam, float? Glass,
-    bool Lit = true)
+    bool Lit)
 {
     public Vector2[] Map(Vector2[] uv)
     {

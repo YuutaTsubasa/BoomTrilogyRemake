@@ -17,7 +17,7 @@ public static unsafe class LevelCapture
     public static LevelSession Prepare(Func<string, LevelStage> load, string level, int savepoint, int ticks, bool run)
     {
         var session = new LevelSession(load, level, savepoint);
-        var input = new ArenaInput(run ? FULL : STILL, STILL, STILL);
+        var input = ArenaInput.Stick(run ? FULL : STILL, STILL, STILL);
         Enumerable.Range(FIRST, ticks).Aggregate(session, (playing, _) =>
         {
             playing.Step(input);

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine.Lyric;
@@ -46,5 +47,14 @@ public union ChaseSegment(ChaseSegment.Riding, ChaseSegment.Flying)
 
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
-    public static ChaseSegment Read(Stream input) => JsonSerializer.Deserialize<ChaseSegment>(input, RoadDefinition.JSON);
+    public static ChaseSegment Read(Stream input) =>
+        (Fill(JsonNode.Parse(input)) ?? throw new InvalidDataException("Missing opening chase state.")).Deserialize<ChaseSegment>(RoadDefinition.JSON);
+
+    internal static JsonNode? Fill(JsonNode? segment)
+    {
+        if (segment is JsonObject { } saved && saved[JsonNamingPolicy.CamelCase.ConvertName(nameof(Riding.Ride))] is JsonObject ride)
+            ride.TryAdd(JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseRide.Boost)), null);
+
+        return segment;
+    }
 }

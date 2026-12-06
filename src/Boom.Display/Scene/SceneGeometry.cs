@@ -13,7 +13,7 @@ public readonly record struct SurfaceLook(float Cutout, bool Lit, bool Blend, fl
 
     public static SurfaceLook From(LyricSurface? surface)
     {
-        var look = surface ?? new(NONE, Vector2.One, Vector2.Zero, null, NONE, null);
+        var look = surface ?? new(NONE, Vector2.One, Vector2.Zero, null, NONE, null, true);
         var blend = look.Glass.HasValue || look.Water != null || look.Beam > NONE;
         var opacity = look.Glass ?? OPAQUE;
         return new(blend ? NONE : look.Cutout, look.Lit, blend, opacity, new(look.Scale, look.Offset.X, look.Offset.Y));

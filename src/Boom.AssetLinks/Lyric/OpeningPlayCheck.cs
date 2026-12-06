@@ -48,7 +48,7 @@ internal static class OpeningPlayCheck
         {
             var input = _Pursue(session, tick);
             if (route.Airborne && tick < lockTicks)
-                input = new(FULL, FULL, FULL, true, true, true);
+                input = new(FULL, FULL, FULL, true, true, true, false, false);
             else if (route.Airborne && tick - lockTicks <= STOMP)
                 input = input with { Turn = TURN, Jump = tick - lockTicks is START or DOUBLE_JUMP, Slam = tick - lockTicks == STOMP };
             var result = run.Step(default, input) ?? throw new InvalidDataException($"{route.Name} stopped stepping at {fight.Tick}.");
@@ -61,7 +61,7 @@ internal static class OpeningPlayCheck
 
         run.FinishMovie();
         var cleared = run.Feet;
-        var roam = run.Step(default, new(FULL, REST, REST));
+        var roam = run.Step(default, ArenaInput.Stick(FULL, REST, REST));
         if (run.Phase != OpeningPhase.Cleared || run.Music != MUSIC || roam is not { Respawn: false, Events.Spawned.IsEmpty: true }
             || fight.Tick != route.Ticks || run.Feet == cleared)
             throw new InvalidDataException($"Unexpected {route.Name} ending: {run.Phase}, music {run.Music}, feet {cleared} -> {run.Feet}.");
@@ -77,6 +77,6 @@ internal static class OpeningPlayCheck
         var direction = new Vector2(delta.X, delta.Y);
         direction = direction.LengthSquared() > POSITIVE ? Vector2.Normalize(direction) : Vector2.Zero;
         var forward = new Vector2(MathF.Sin(player.Heading), MathF.Cos(player.Heading));
-        return new(Vector2.Dot(direction, forward), Vector2.Dot(direction, new(forward.Y, -forward.X)), REST, Attack: tick % SWING_PERIOD == START);
+        return ArenaInput.Stick(Vector2.Dot(direction, forward), Vector2.Dot(direction, new(forward.Y, -forward.X)), REST) with { Attack = tick % SWING_PERIOD == START };
     }
 }

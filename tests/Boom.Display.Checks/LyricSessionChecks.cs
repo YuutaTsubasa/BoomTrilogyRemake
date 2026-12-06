@@ -84,15 +84,15 @@ public sealed class LyricSessionChecks
         Assert.AreEqual(enemy.Heading, drawn.Heading);
         CollectionAssert.Contains(new[] { LyricSession.ENEMY_RUN_CLIP, LyricSession.ENEMY_IDLE_CLIP }, drawn.Clip);
 
-        session.Step(default, new ArenaInput(FORWARD, ZERO, ZERO));
+        session.Step(default, ArenaInput.Stick(FORWARD, ZERO, ZERO));
         Assert.IsTrue(session.Moving);
         Assert.AreEqual(LyricSession.ARENA_RUN_CLIP, session.Clip);
         var ahead = new Vector3(MathF.Sin(session.Heading), MathF.Cos(session.Heading), ZERO);
         Assert.IsLessThan(ZERO, Vector3.Dot(session.Camera.Eye - session.Run.Feet, ahead));
 
-        Array.ForEach(Enumerable.Range(ZERO, AMY).ToArray(), _ => session.Step(default, new ArenaInput(ZERO, ZERO, ZERO, NextHero: true)));
+        Array.ForEach(Enumerable.Range(ZERO, AMY).ToArray(), _ => session.Step(default, ArenaInput.Stick(ZERO, ZERO, ZERO) with { NextHero = true }));
         Assert.AreEqual(LyricHero.Amy, session.Hero);
-        var jump = new ArenaInput(ZERO, ZERO, ZERO, true);
+        var jump = ArenaInput.Stick(ZERO, ZERO, ZERO) with { Jump = true };
         session.Step(default, jump);
         Assert.AreEqual(LyricSession.AIR_CLIP, session.Clip);
         Assert.AreEqual(ZERO, session.ClipSeconds);
@@ -152,7 +152,7 @@ public sealed class LyricSessionChecks
         var battle = new ArenaBattlePlan(new([spawn]), new([spawn with { Id = new(CHASE_TICKS, CHASE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO }]), NEXT, LAST, ARENA_MUSIC, lockTicks);
         var terrain = new ArenaTerrain([new(new(-GROUND, -GROUND, ZERO), new(GROUND, -GROUND, ZERO), Vector3.UnitY * GROUND)], []);
         return new(OpeningStage.SCHEMA, opening, Road(FIRST, ZERO, LENGTH), pad, Road(SECOND, LENGTH, LENGTH + LENGTH), [last],
-            new ChaseRings([new(NEAR, Vector3.UnitY), new(FAR, new(GROUND, PAD_AT, ZERO))]), battle, terrain);
+            new ChaseRings([new(NEAR, Vector3.UnitY), new(FAR, new(GROUND, PAD_AT, ZERO))]), battle, terrain, [], []);
 
         static ChaseTrigger Trigger(float y) => new(Vector3.UnitY * y, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
             -Vector3.One * WINDOW, Vector3.One * WINDOW);

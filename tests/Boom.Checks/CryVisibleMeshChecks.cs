@@ -17,6 +17,8 @@ public sealed class CryVisibleMeshChecks
     private const uint NODE = 0xcccc000b, MESH = 0xcccc0000;
     private const byte HIDDEN = (byte)'$';
 
+    internal static CryModelChunk Chunk(uint type, ReadOnlyMemory<byte> data) => new(type, data, ZERO);
+
     [TestMethod]
     [DataRow(HALF, false)]
     [DataRow(WORD, true)]
@@ -36,11 +38,11 @@ public sealed class CryVisibleMeshChecks
         var chunks = MeshFixture(WORD, false);
         var node = chunks[NODE_ID].Data.ToArray();
         node[ZERO] = HIDDEN;
-        var helpers = new Dictionary<int, CryModelChunk>(chunks) { [NODE_ID] = new(NODE, node) };
+        var helpers = new Dictionary<int, CryModelChunk>(chunks) { [NODE_ID] = Chunk(NODE, node) };
         Assert.IsEmpty(CryVisibleMesh.Read(helpers));
         var invalid = chunks[INDEX_ID].Data.ToArray();
         _Word(invalid, HEADER, int.MaxValue);
-        chunks[INDEX_ID] = new(ZERO, invalid);
+        chunks[INDEX_ID] = Chunk(ZERO, invalid);
         Assert.ThrowsExactly<InvalidDataException>(() => CryVisibleMesh.Read(chunks));
     }
 
@@ -69,8 +71,8 @@ public sealed class CryVisibleMeshChecks
                 BinaryPrimitives.WriteUInt16BigEndian(elements.AsSpan(HEADER + i * width), (ushort)i);
             _Float(normals, HEADER + i * VECTOR + WORD, ONE);
         });
-        return new() { [NODE_ID] = new(NODE, node), [MESH_ID] = new(MESH, mesh), [SUBSET_ID] = new(ZERO, ranges),
-            [POSITION_ID] = new(ZERO, positions), [INDEX_ID] = new(ZERO, elements), [NORMAL_ID] = new(ZERO, normals), [UV_ID] = new(ZERO, uv) };
+        return new() { [NODE_ID] = Chunk(NODE, node), [MESH_ID] = Chunk(MESH, mesh), [SUBSET_ID] = Chunk(ZERO, ranges),
+            [POSITION_ID] = Chunk(ZERO, positions), [INDEX_ID] = Chunk(ZERO, elements), [NORMAL_ID] = Chunk(ZERO, normals), [UV_ID] = Chunk(ZERO, uv) };
 
         static byte[] Stream(int stride)
         {

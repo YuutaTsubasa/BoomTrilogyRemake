@@ -32,7 +32,7 @@ public sealed class ArenaSession
         _crowns = crowns.IsDefault ? [] : crowns;
         _tubes = tubes.IsDefault ? [] : tubes;
         Fight = new(plan, rings);
-        Player = new(arrival.Position, arrival.Heading);
+        Player = ArenaPlayer.Standing(arrival.Position, arrival.Heading, LyricHero.Sonic);
         Checkpoint = arrival.Position;
         CheckpointHeading = arrival.Heading;
     }
@@ -56,7 +56,7 @@ public sealed class ArenaSession
         var moved = Player.Move(input, terrain);
         var fell = !moved.Grounded && moved.Feet.Z < Checkpoint.Z - PIT_DEPTH && !terrain.Height(moved.Feet, float.MinValue, moved.Feet.Z).HasValue;
         var stomp = (Player.Slamming || input.Slam && !Player.Grounded) && moved.Grounded;
-        var next = fell ? new ArenaPlayer(Checkpoint, CheckpointHeading, Hero: moved.Hero) : moved;
+        var next = fell ? ArenaPlayer.Standing(Checkpoint, CheckpointHeading, moved.Hero) : moved;
         if (!fell)
         {
             _Reach(next.Feet);
@@ -85,7 +85,7 @@ public sealed class ArenaSession
         var approaching = gap.Length() > step;
         var distance = approaching ? riding.Distance : Math.Min(riding.Distance + step, tube.Length);
         var feet = approaching ? Player.Feet + gap * (step / gap.Length()) : tube.At(distance);
-        Player = new(feet, approaching ? Player.Heading : tube.Heading(distance), Hero: Player.Hero);
+        Player = ArenaPlayer.Standing(feet, approaching ? Player.Heading : tube.Heading(distance), Player.Hero);
         Riding = !approaching && distance >= tube.Length ? null : riding with { Distance = distance };
         _Collect(LevelCrown.Pelvis(feet, Player.Hero));
         var frame = Fight.Step(feet, false, false, terrain);
@@ -96,7 +96,7 @@ public sealed class ArenaSession
 
     private void _Respawn()
     {
-        Player = new(Checkpoint, CheckpointHeading, Hero: Player.Hero);
+        Player = ArenaPlayer.Standing(Checkpoint, CheckpointHeading, Player.Hero);
         Riding = null;
     }
 

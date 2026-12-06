@@ -26,7 +26,7 @@ public sealed class LyricSaveCardChecks
         var original = File.ReadAllBytes(slot.Path);
         var result = LyricSaveCard.Read(slot, _Goals);
         var expected = new LyricCompletion(FIRST, FIRST, FIRST, RINGS, FIRST, TIERS, MID).Percent;
-        Assert.AreEqual(new SaveCardProgress(LEVEL, expected), result);
+        Assert.AreEqual(SaveCardProgress.Summary(LEVEL, expected), result);
         CollectionAssert.AreEqual(original, File.ReadAllBytes(slot.Path));
     }
 
@@ -34,7 +34,7 @@ public sealed class LyricSaveCardChecks
     public void MissingCountsAndIncompleteObjectiveTablesKeepTheLocation()
     {
         string[] stats = [];
-        var fallback = new SaveCardProgress(LEVEL, null);
+        var fallback = SaveCardProgress.Summary(LEVEL, null);
         var requested = false;
         Assert.AreEqual(fallback, LyricSaveCard.Read(_Write(new { Stats = stats }), () => { requested = true; return _Goals(); }));
         Assert.IsFalse(requested);

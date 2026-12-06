@@ -21,7 +21,7 @@ public sealed class ChaseStory : Simulation<ChaseStoryState, ChaseInput>
     public ChaseStory(ChaseOpening opening, OpeningChase course, IEnumerable<ChaseFilmCue> films, ChaseStoryState? saved = null, ChaseRings? rings = null,
         ChaseCameraPlan? camera = null, IEnumerable<ChaseTip>? tips = null, IEnumerable<ChaseSequence>? sequences = null)
         : base(_Begin(saved ?? new(course.State, START, opening.Movie, null, [], ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal), null,
-            START, false), course, camera))
+            START, false, ImmutableSortedSet.Create<string>(StringComparer.Ordinal), ChaseStoryState.STARTING_RINGS, null, null, default, null), course, camera))
     {
         _camera = camera;
         _opening = opening;

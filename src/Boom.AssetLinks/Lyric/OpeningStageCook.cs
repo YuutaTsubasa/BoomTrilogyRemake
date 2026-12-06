@@ -45,8 +45,8 @@ public static class OpeningStageCook
             return CryChaseSequenceImporter.Read(stream, timeline, name);
         })).ToImmutableArray();
         var tips = Import(stream => CryChaseTipImporter.Read(stream, [first, second]));
-        return new OpeningStage(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), checkpoints, crowns, tubes,
-            camera, boosts, tips, sequences);
+        return new OpeningStage(OpeningStage.SCHEMA, opening, first, pad, second, films, rings, battle, ArenaTerrainCook.Read(source, recipe), tips, sequences,
+            checkpoints, crowns, tubes, camera, boosts);
 
         T Import<T>(Func<Stream, T> read)
         {

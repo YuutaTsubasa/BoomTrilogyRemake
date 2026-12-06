@@ -33,7 +33,7 @@ public sealed unsafe class LyricControlsChecks
 
             controls.FinishStep();
             _Key(window, keys, SDL_SCANCODE_SPACE, true);
-            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, HoldJump: true), controls.Arena());
+            Assert.AreEqual(ArenaInput.Stick(FULL, FULL, FULL) with { HoldJump = true }, controls.Arena());
             _Key(window, keys, SDL_SCANCODE_D, false);
             _Key(window, keys, SDL_SCANCODE_A, true);
             Assert.AreEqual(new ChaseInput(FULL, false), controls.Chase());
@@ -50,7 +50,7 @@ public sealed unsafe class LyricControlsChecks
 
             _Key(window, keys, SDL_SCANCODE_SPACE, true, repeat: true);
             _Key(window, keys, SDL_SCANCODE_W, true, repeat: true);
-            Assert.AreEqual(new ArenaInput(FULL, CENTER, CENTER, HoldJump: true), controls.Arena());
+            Assert.AreEqual(ArenaInput.Stick(FULL, CENTER, CENTER) with { HoldJump = true }, controls.Arena());
             Assert.IsTrue(keys.Held(SDL_SCANCODE_SPACE));
         });
     }
@@ -75,7 +75,7 @@ public sealed unsafe class LyricControlsChecks
 
             controls.FinishStep();
             Assert.IsFalse(controls.Leave);
-            Assert.AreEqual(new ArenaInput(FULL, FULL, FULL, HoldJump: true), controls.Arena());
+            Assert.AreEqual(ArenaInput.Stick(FULL, FULL, FULL) with { HoldJump = true }, controls.Arena());
             _Key(window, keys, SDL_SCANCODE_A, true);
             Assert.AreEqual(CENTER, controls.Arena().Side);
         });

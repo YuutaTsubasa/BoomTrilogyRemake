@@ -46,7 +46,7 @@ public sealed class LyricSkinnedPoseChecks
         Bone[] bones = [new(ROOT_ID, nameof(ROOT), NO_PARENT, Matrix4x4.Identity, Matrix4x4.Identity),
             new(HAND_ID, nameof(HAND), ROOT, Matrix4x4.CreateTranslation(Vector3.UnitZ), Matrix4x4.CreateTranslation(-Vector3.UnitZ))];
         VertexSkin[] skin = [new(HAND, HAND, HAND, HAND, Vector4.UnitX)];
-        var part = new CryPart(RUN, FIRST, [Vector3.UnitZ], [Vector3.UnitY], [Vector2.Zero], [FIRST, FIRST, FIRST]);
+        var part = new CryPart(RUN, FIRST, [Vector3.UnitZ], [Vector3.UnitY], [Vector2.Zero], [FIRST, FIRST, FIRST], null, null);
         float[] keys = [FIRST, FRAMES];
         var tracks = new Dictionary<uint, JointTracks>
         {

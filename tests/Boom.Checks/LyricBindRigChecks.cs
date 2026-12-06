@@ -16,7 +16,7 @@ public sealed class LyricBindRigChecks
     [TestMethod]
     public void PreservesSkinBindGeometryAndMaterialThroughTheGlbReader()
     {
-        var surface = new LyricSurface(CUTOFF, Vector2.One, Vector2.Zero, null, ZERO, null);
+        var surface = new LyricSurface(CUTOFF, Vector2.One, Vector2.Zero, null, ZERO, null, true);
         var part = new CryPart(MATERIAL, SLOT, [Vector3.Zero, Vector3.UnitX, Vector3.UnitY],
             [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ], [Vector2.Zero, Vector2.UnitX, Vector2.UnitY], [ZERO, ONE, TWO],
             surface, new(TEXTURE, true, DDS));

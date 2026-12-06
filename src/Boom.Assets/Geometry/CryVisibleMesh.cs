@@ -54,7 +54,7 @@ public static class CryVisibleMesh
             throw new InvalidDataException("Missing visible mesh subsets.");
 
         return CryMeshStreams.Ranges(subsets, indices.Length).Select(range => new CryPart(name, range.Material, vertices, normals, uv,
-            indices.AsSpan(range.Start, range.Count).ToArray())).ToArray();
+            indices.AsSpan(range.Start, range.Count).ToArray(), null, null)).ToArray();
     }
 
     private static Vector3[] _Normals(CryModelChunk? normals, Matrix4x4 transform, Vector3[] vertices, int[] indices)

@@ -44,13 +44,13 @@ public sealed class ArenaPlayerChecks
         Array.ForEach(Enumerable.Range(FIRST, plan.InputLockTicks).ToArray(), _ =>
         {
             Assert.IsFalse(session.InputEnabled);
-            session.Step(new(FULL, FULL, FULL, true, false, true), FIELD);
+            session.Step(new(FULL, FULL, FULL, Jump: true, Slam: false, Attack: true, HoldJump: false, NextHero: false), FIELD);
         });
         Assert.AreEqual(FLOOR, session.Player.Feet.X);
         Assert.AreEqual(FLOOR, session.Player.Feet.Y);
         Assert.IsLessThan(arrival.Position.Z, session.Player.Feet.Z);
         Assert.IsTrue(session.InputEnabled);
-        session.Step(new(FULL, FULL, FULL), FIELD);
+        session.Step(ArenaInput.Stick(FULL, FULL, FULL), FIELD);
         Assert.AreEqual(ArenaPlayer.RUN_SPEED / RoadChase.HERTZ, new Vector2(session.Player.Feet.X, session.Player.Feet.Y).Length(), TOLERANCE);
         Assert.IsGreaterThan(FLOOR, session.Player.Heading);
     }
@@ -59,18 +59,18 @@ public sealed class ArenaPlayerChecks
     public void CeilingStopsAscentAndLandingRestoresTheAirJump()
     {
         var room = new Room(LOW_CEILING);
-        var player = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true);
-        var bump = new ArenaPlayer(Vector3.Zero, FLOOR, SPEED).Move(new(FLOOR, FLOOR, FLOOR), room);
+        var player = ArenaPlayer.Standing(Vector3.Zero, FLOOR, LyricHero.Sonic) with { FallSpeed = FLOOR, Grounded = true };
+        var bump = (ArenaPlayer.Standing(Vector3.Zero, FLOOR, LyricHero.Sonic) with { FallSpeed = SPEED }).Move(ArenaInput.Stick(FLOOR, FLOOR, FLOOR), room);
         Assert.AreEqual(LOW_CEILING - HEAD, bump.Feet.Z, TOLERANCE);
         Assert.AreEqual(FLOOR, bump.FallSpeed);
-        var jumped = player.Move(new(FLOOR, FLOOR, FLOOR, true), FIELD);
+        var jumped = player.Move(new(FLOOR, FLOOR, FLOOR, Jump: true, Slam: false, Attack: false, HoldJump: false, NextHero: false), FIELD);
         Assert.IsFalse(jumped.Grounded);
-        var second = jumped.Move(new(FLOOR, FLOOR, FLOOR, true), FIELD);
+        var second = jumped.Move(new(FLOOR, FLOOR, FLOOR, Jump: true, Slam: false, Attack: false, HoldJump: false, NextHero: false), FIELD);
         Assert.IsTrue(second.AirJumpUsed);
-        var third = second.Move(new(FLOOR, FLOOR, FLOOR, true), FIELD);
+        var third = second.Move(new(FLOOR, FLOOR, FLOOR, Jump: true, Slam: false, Attack: false, HoldJump: false, NextHero: false), FIELD);
         Assert.IsLessThan(second.FallSpeed, third.FallSpeed);
-        var landed = third.Move(new(FLOOR, FLOOR, FLOOR, false, true), FIELD);
-        landed = landed.Move(new(FLOOR, FLOOR, FLOOR), FIELD);
+        var landed = third.Move(new(FLOOR, FLOOR, FLOOR, Jump: false, Slam: true, Attack: false, HoldJump: false, NextHero: false), FIELD);
+        landed = landed.Move(ArenaInput.Stick(FLOOR, FLOOR, FLOOR), FIELD);
         Assert.IsTrue(landed.Grounded);
         Assert.IsFalse(landed.Slamming);
         Assert.IsFalse(landed.AirJumpUsed);
@@ -79,9 +79,9 @@ public sealed class ArenaPlayerChecks
     [TestMethod]
     public void JumpsReachTheOriginalHeightsUnderTheOriginalGravity()
     {
-        var jump = new ArenaInput(FLOOR, FLOOR, FLOOR, true);
-        var idle = new ArenaInput(FLOOR, FLOOR, FLOOR);
-        var first = _Peak(new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true).Move(jump, FIELD), idle);
+        var jump = ArenaInput.Stick(FLOOR, FLOOR, FLOOR) with { Jump = true };
+        var idle = ArenaInput.Stick(FLOOR, FLOOR, FLOOR);
+        var first = _Peak((ArenaPlayer.Standing(Vector3.Zero, FLOOR, LyricHero.Sonic) with { FallSpeed = FLOOR, Grounded = true }).Move(jump, FIELD), idle);
         Assert.AreEqual(ArenaPlayer.JUMP_HEIGHT, first.Feet.Z, STEP_ERROR);
         var second = _Peak(first.Move(jump, FIELD), idle);
         Assert.AreEqual(ArenaPlayer.AIR_JUMP_HEIGHT, second.Feet.Z - first.Feet.Z, STEP_ERROR);
@@ -103,7 +103,7 @@ public sealed class ArenaPlayerChecks
         var reinforcement = new ArenaSpawn(new(NEXT, FIRST, NONE), SWORDSMAN, Vector3.Zero, FLOOR, NONE, NONE, NONE);
         var plan = new ArenaBattlePlan(new([opening]), new([reinforcement]), FIRST, END_MOVIE, EXPLORE);
         var session = new ArenaSession(new ChaseArrival(SONIC, Vector3.Zero, FLOOR, FIRST), NO_RINGS, plan);
-        var strike = new ArenaInput(FLOOR, FLOOR, FLOOR, Attack: true);
+        var strike = ArenaInput.Stick(FLOOR, FLOOR, FLOOR) with { Attack = true };
         Assert.IsTrue(Enumerable.Range(FIRST, BATTLE).Any(_ =>
         {
             session.Step(strike, FIELD);
@@ -114,14 +114,14 @@ public sealed class ArenaPlayerChecks
 
         var tick = session.Fight.Tick;
         var start = session.Player.Feet;
-        var frame = session.Step(new(FULL, FLOOR, FLOOR), FIELD);
+        var frame = session.Step(ArenaInput.Stick(FULL, FLOOR, FLOOR), FIELD);
         Assert.IsFalse(frame.Respawn);
         Assert.IsEmpty(frame.Events.Spawned);
         Assert.AreEqual(ArenaPlayer.RUN_SPEED / RoadChase.HERTZ, Vector3.Distance(start, session.Player.Feet), TOLERANCE);
         Assert.AreEqual(tick, session.Fight.Tick);
 
         var pit = new Room(float.PositiveInfinity, floor: false);
-        var fell = Enumerable.Range(FIRST, PIT).Select(_ => session.Step(new(FLOOR, FLOOR, FLOOR), pit)).Any(step => step.Respawn);
+        var fell = Enumerable.Range(FIRST, PIT).Select(_ => session.Step(ArenaInput.Stick(FLOOR, FLOOR, FLOOR), pit)).Any(step => step.Respawn);
         Assert.IsTrue(fell);
         Assert.AreEqual(session.Checkpoint, session.Player.Feet);
     }
@@ -129,8 +129,8 @@ public sealed class ArenaPlayerChecks
     [TestMethod]
     public void NextHeroCyclesThePartyAndKeepsTheirOwnAirMoves()
     {
-        var idle = new ArenaInput(FLOOR, FLOOR, FLOOR);
-        var cycle = Enumerable.Range(FIRST, Enum.GetValues<LyricHero>().Length).Aggregate(new[] { new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true) },
+        var idle = ArenaInput.Stick(FLOOR, FLOOR, FLOOR);
+        var cycle = Enumerable.Range(FIRST, Enum.GetValues<LyricHero>().Length).Aggregate(new[] { ArenaPlayer.Standing(Vector3.Zero, FLOOR, LyricHero.Sonic) with { FallSpeed = FLOOR, Grounded = true } },
             (seen, _) => [..seen, seen[^FIRST].Move(idle with { NextHero = true }, FIELD)]);
         CollectionAssert.AreEqual(new[] { LyricHero.Sonic, LyricHero.Tails, LyricHero.Knuckles, LyricHero.Amy, LyricHero.Sonic },
             cycle.Select(player => player.Hero).ToArray());
@@ -139,7 +139,7 @@ public sealed class ArenaPlayerChecks
         Assert.AreEqual(NEXT, _Jumps(LyricHero.Knuckles));
         Assert.AreEqual(NEXT + FIRST, _Jumps(LyricHero.Amy));
 
-        var tails = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true, Hero: LyricHero.Tails).Move(idle with { Jump = true }, FIELD);
+        var tails = (ArenaPlayer.Standing(Vector3.Zero, FLOOR, LyricHero.Tails) with { FallSpeed = FLOOR, Grounded = true }).Move(idle with { Jump = true }, FIELD);
         var hold = idle with { HoldJump = true };
         var gliding = Enumerable.Range(FIRST, GLIDE).Aggregate(tails, (player, _) => player.Move(hold, FIELD));
         Assert.IsTrue(gliding.Gliding);
@@ -149,7 +149,7 @@ public sealed class ArenaPlayerChecks
         var released = held.Move(idle, FIELD);
         Assert.IsFalse(released.Gliding);
         Assert.IsLessThan(ArenaPlayer.GLIDE_DESCENT, released.FallSpeed);
-        var sonic = Enumerable.Range(FIRST, GLIDE).Aggregate(new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true).Move(idle with { Jump = true }, FIELD),
+        var sonic = Enumerable.Range(FIRST, GLIDE).Aggregate((ArenaPlayer.Standing(Vector3.Zero, FLOOR, LyricHero.Sonic) with { FallSpeed = FLOOR, Grounded = true }).Move(idle with { Jump = true }, FIELD),
             (player, _) => player.Move(hold, FIELD));
         Assert.IsFalse(sonic.Gliding);
         Assert.IsLessThan(ArenaPlayer.GLIDE_DESCENT, sonic.FallSpeed);
@@ -167,8 +167,8 @@ public sealed class ArenaPlayerChecks
 
     private static int _Jumps(LyricHero hero)
     {
-        var start = new ArenaPlayer(Vector3.Zero, FLOOR, FLOOR, true, Hero: hero);
-        return _Airtime(start.Move(new(FLOOR, FLOOR, FLOOR, true), FIELD), FIRST);
+        var start = ArenaPlayer.Standing(Vector3.Zero, FLOOR, hero) with { FallSpeed = FLOOR, Grounded = true };
+        return _Airtime(start.Move(new(FLOOR, FLOOR, FLOOR, Jump: true, Slam: false, Attack: false, HoldJump: false, NextHero: false), FIELD), FIRST);
     }
 
     private static int _Airtime(ArenaPlayer player, int jumps)
@@ -176,7 +176,7 @@ public sealed class ArenaPlayerChecks
         if (player.Grounded)
             return jumps;
 
-        var next = player.Move(new(FLOOR, FLOOR, FLOOR, player.FallSpeed < FLOOR), FIELD);
+        var next = player.Move(new(FLOOR, FLOOR, FLOOR, Jump: player.FallSpeed < FLOOR, Slam: false, Attack: false, HoldJump: false, NextHero: false), FIELD);
         return _Airtime(next, jumps + (!next.Grounded && next.FallSpeed > player.FallSpeed ? FIRST : NONE));
     }
 }

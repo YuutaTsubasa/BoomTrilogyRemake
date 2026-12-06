@@ -24,27 +24,27 @@ public readonly partial record struct ArenaPlayer
     {
         var inward = _Inward(hold);
         if (input.Jump || input.NextHero)
-            return new ArenaPlayer(Feet, Heading, input.Jump ? JUMP_SPEED : ZERO, Hero: input.NextHero
+            return Standing(Feet, Heading, input.NextHero
                 ? (LyricHero)(((int)Hero + NEXT) % HEROES)
-                : Hero);
+                : Hero) with { FallSpeed = input.Jump ? JUMP_SPEED : ZERO };
 
         var right = new Vector3(inward.Y, -inward.X, ZERO);
         var climb = Math.Clamp(input.Forward, -FULL, FULL) * CLIMB_UP_SPEED * STEP;
         var next = Feet + Vector3.UnitZ * climb + right * (Math.Clamp(input.Side, -FULL, FULL) * CLIMB_SIDE_SPEED * STEP);
         if (climb < ZERO && terrain.Height(next, next.Z, Feet.Z) is float floor)
-            return new ArenaPlayer(next with { Z = floor }, Heading, ZERO, true, Hero: Hero);
+            return Standing(next with { Z = floor }, Heading, Hero) with { Grounded = true };
 
         if (terrain.ClimbableWall(next + Vector3.UnitZ * CLIMB_HAND_HEIGHT, inward * CLIMB_REACH) is {} wall)
-            return _Hold(next, wall) with { Hero = Hero };
+            return _Hold(next, wall, Hero);
 
         var top = climb > ZERO ? next + Vector3.UnitZ * CLIMB_HAND_HEIGHT + inward * CLIMB_REACH : Feet;
-        return new ArenaPlayer(top, Heading, Hero: Hero);
+        return Standing(top, Heading, Hero);
     }
 
-    private static ArenaPlayer _Hold(Vector3 feet, ClimbHold wall)
+    private static ArenaPlayer _Hold(Vector3 feet, ClimbHold wall, LyricHero hero)
     {
         var inward = _Inward(wall);
-        return new ArenaPlayer(feet, MathF.Atan2(inward.X, inward.Y), Climbing: wall);
+        return Standing(feet, MathF.Atan2(inward.X, inward.Y), hero) with { Climbing = wall };
     }
 
     private static Vector3 _Inward(ClimbHold wall) => Vector3.Normalize(-wall.Normal with { Z = ZERO });
