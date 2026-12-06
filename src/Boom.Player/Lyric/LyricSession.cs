@@ -14,6 +14,7 @@ public sealed class LyricSession
     private const float STILL = 1e-6f;
     private const int FIRST = 0;
     private readonly OpeningStage _stage;
+    private readonly ChaseCompanion _companion = new();
     private int _clipStart;
     public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;
@@ -24,6 +25,7 @@ public sealed class LyricSession
     public float ClipSeconds => (Ticks - _clipStart) / (float)RoadChase.HERTZ;
     public LyricHero Hero => Run.Arena?.Player.Hero ?? LyricHero.Sonic;
     public int RingCount => Run.Arena?.Fight.Rings ?? Run.Chase.State.Rings.Count;
+    public ChaseCompanionPlace? Companion => Run.Phase == OpeningPhase.Chase ? _companion.Place(Forward) : null;
     public float Seconds => Ticks / (float)RoadChase.HERTZ;
     public float Heading => Run.Arena?.Player.Heading ?? MathF.Atan2(Forward.X, Forward.Y);
 
@@ -54,6 +56,7 @@ public sealed class LyricSession
         Moving = moved.LengthSquared() > STILL;
         if (chasing && Run.Phase == OpeningPhase.Chase && Moving)
             Forward = Vector3.Normalize(moved);
+        _Follow();
         Swordsmen = (Run.Arena?.Fight.Visible ?? []).OrderBy(enemy => enemy.Spawn.Id.Controller).ThenBy(enemy => enemy.Spawn.Id.Point)
             .ThenBy(enemy => enemy.Spawn.Id.Index).Select(enemy => _Enemy(enemy, enemies)).ToImmutableArray();
         Ticks++;
@@ -71,6 +74,14 @@ public sealed class LyricSession
             session.Step(default, default);
             return session;
         });
+    }
+
+    private void _Follow()
+    {
+        if (Run.Phase == OpeningPhase.Chase)
+            _companion.Record(Run.Feet);
+        else
+            _companion.Reset();
     }
 
     internal static string HeroClip(ArenaPlayer? player, bool moving) => player switch

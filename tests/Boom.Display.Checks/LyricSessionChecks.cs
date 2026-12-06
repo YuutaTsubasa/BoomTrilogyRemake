@@ -66,6 +66,10 @@ public sealed class LyricSessionChecks
         CollectionAssert.AreEqual(new[] { new Vector3(GROUND, PAD_AT, ZERO) }, session.Rings.ToArray());
         Assert.AreEqual(NEXT, session.RingCount);
         Assert.IsEmpty(session.Swordsmen);
+        var tails = session.Companion!.Value;
+        Assert.AreEqual(ChaseCompanion.GAP, session.Run.Feet.Y - tails.Feet.Y, CLOSE);
+        Assert.AreEqual(ChaseCompanion.LANE, tails.Feet.X - session.Run.Feet.X, CLOSE);
+        Assert.AreEqual(session.Heading, tails.Heading, CLOSE);
 
         Assert.IsTrue(Enumerable.Range(ZERO, ENOUGH).Any(_ =>
         {
@@ -75,6 +79,7 @@ public sealed class LyricSessionChecks
         Array.ForEach(Enumerable.Range(ZERO, SETTLE).ToArray(), _ => session.Step(default, default));
         Assert.IsFalse(session.Moving);
         Assert.AreEqual(LyricSession.ARENA_IDLE_CLIP, session.Clip);
+        Assert.IsNull(session.Companion);
         Assert.AreEqual(session.Run.Arena!.Player.Heading, session.Heading);
         Assert.IsEmpty(session.Rings);
         Assert.AreEqual(session.Run.Arena.Fight.Rings, session.RingCount);
