@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Boom.Remake.Display;
+using Boom.Remake.Player.Lyric;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDL;
 using static SDL.SDL3;
@@ -55,7 +56,7 @@ public sealed unsafe class LevelGamepadChecks
     [TestMethod]
     [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP016", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
     [SuppressMessage("IDisposableAnalyzers.Correctness", "IDISP017", Justification = "The check disposes early on purpose to test what happens after Dispose.")]
-    public void VirtualPadsKeepPendingTapsUntilAStepAndTransferControlAfterRemoval()
+    public void VirtualPadsKeepPendingTapsUntilAStepAndTransferControlAfterRemovalAndOnlyTheActivePadSetsPrompts()
     {
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         var background = SDL_GetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
@@ -66,10 +67,15 @@ public sealed unsafe class LevelGamepadChecks
             using var level = new LevelGamepad(window.Handle);
             using var spare = new VirtualPad();
             using var player = new VirtualPad();
+            var keys = new LevelKeyboard(window.Handle);
+            LyricPromptDevice? prompts = null;
             Pump();
+            prompts = new LyricPromptDevice(level.Connected);
+            Assert.IsFalse(prompts.Gamepad);
             Focus(true);
             player.Button(true);
             Pump();
+            Assert.IsTrue(prompts.Gamepad);
             player.Button(false);
             Pump();
             Assert.IsTrue(level.Pressed(SDL_GAMEPAD_BUTTON_SOUTH));
@@ -77,15 +83,22 @@ public sealed unsafe class LevelGamepadChecks
             level.FinishStep();
             Assert.IsFalse(level.Pressed(SDL_GAMEPAD_BUTTON_SOUTH));
 
+            Key();
+            Assert.IsFalse(prompts.Gamepad);
             player.Axis(DRIFT);
             Pump();
             Assert.AreEqual(CENTER, level.Axis(SDL_GAMEPAD_AXIS_LEFTX));
+            Assert.IsFalse(prompts.Gamepad);
             player.Axis(PARTIAL);
             Pump();
             Assert.IsTrue(level.Axis(SDL_GAMEPAD_AXIS_LEFTX) is > CENTER and < FULL);
+            Assert.IsTrue(prompts.Gamepad);
+            Key();
+            Assert.IsFalse(prompts.Gamepad);
             spare.Axis(short.MinValue);
             Pump();
             Assert.IsTrue(level.Axis(SDL_GAMEPAD_AXIS_LEFTX) > CENTER);
+            Assert.IsFalse(prompts.Gamepad);
 
             player.Button(true);
             Pump();
@@ -98,19 +111,32 @@ public sealed unsafe class LevelGamepadChecks
 
             player.Dispose();
             Pump();
+            Key();
             spare.Button(true);
             Pump();
             Assert.IsTrue(level.Pressed(SDL_GAMEPAD_BUTTON_SOUTH));
+            Assert.IsTrue(prompts.Gamepad);
             Assert.IsTrue(level.Held(SDL_GAMEPAD_BUTTON_SOUTH));
             Assert.AreEqual(-FULL, level.Axis(SDL_GAMEPAD_AXIS_LEFTX));
             spare.Dispose();
             level.Dispose();
             Assert.IsFalse(level.Pressed(SDL_GAMEPAD_BUTTON_SOUTH));
 
-            void Focus(bool active) => level.Handle(new() { window = new() {
+            void Focus(bool active) => Handle(new() { window = new() {
                 type = active ? SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST,
                 windowID = SDL_GetWindowID(window.Handle)
             } });
+
+            void Key() => Handle(new() { key = new() {
+                type = SDL_EventType.SDL_EVENT_KEY_DOWN, windowID = SDL_GetWindowID(window.Handle), scancode = SDL_Scancode.SDL_SCANCODE_SPACE
+            } });
+
+            void Handle(SDL_Event evt)
+            {
+                level.Handle(evt);
+                keys.Handle(evt);
+                prompts?.Handle(evt, level, keys);
+            }
 
             void Pump()
             {
@@ -122,7 +148,7 @@ public sealed unsafe class LevelGamepadChecks
                 var events = new SDL_Event[count];
                 fixed (SDL_Event* buffer = events)
                     Assert.AreEqual(count, SDL_PeepEvents(buffer, count, SDL_EventAction.SDL_GETEVENT, FIRST, LAST));
-                Array.ForEach(events, level.Handle);
+                Array.ForEach(events, Handle);
             }
         }
         finally

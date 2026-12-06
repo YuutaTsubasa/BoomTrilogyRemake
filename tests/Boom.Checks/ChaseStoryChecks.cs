@@ -14,9 +14,43 @@ public sealed class ChaseStoryChecks
     private const float LENGTH = 24, PAD_AT = 4, WIDTH = 2, SPEED = 20, SECONDS = .25f, WINDOW = .25f;
 
     [TestMethod]
+    public void TheRingCounterIsStoredSoLossesCanTakeItBelowTheStartingRings()
+    {
+        var story = _Story();
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        var collected = story.State;
+        Assert.AreEqual(collected.RingCount, collected.Collect(collected.Rings).RingCount);
+        var hit = collected.Lose(ChaseStoryState.STARTING_RINGS);
+        Assert.IsTrue(hit.RingCount < ChaseStoryState.STARTING_RINGS);
+        Assert.AreEqual(ZERO, hit.Lose(ChaseStoryState.STARTING_RINGS).RingCount);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => hit.Lose(-NEXT));
+        using var slot = new MemoryStream();
+        hit.Write(slot);
+        slot.Position = ZERO;
+        Assert.AreEqual(hit.RingCount, _Story(ChaseStoryState.Read(slot)).State.RingCount);
+    }
+
+    [TestMethod]
+    public void AnOlderSaveWithoutTheCounterStartsFromTheCollectedRings()
+    {
+        var story = _Story();
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        using var slot = new MemoryStream();
+        story.State.Write(slot);
+        var old = JsonNode.Parse(slot.ToArray())!.AsObject();
+        Assert.IsTrue(old.Remove(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseStoryState.RingCount))));
+        using var legacy = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old.ToJsonString()));
+        Assert.AreEqual(ChaseStoryState.STARTING_RINGS + story.State.Rings.Count, ChaseStoryState.Read(legacy).RingCount);
+    }
+
+    [TestMethod]
     public void PlaybackCompletionResumesMovementAndLoadsTheLeadCharacterInTheArena()
     {
         var story = _Story();
+        const int ORIGINAL_START = 20;
+        Assert.AreEqual(ORIGINAL_START, story.State.RingCount);
         var waiting = story.State;
         story.Step(default);
         Assert.AreEqual(waiting, story.State);
@@ -26,11 +60,15 @@ public sealed class ChaseStoryChecks
         Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
         Assert.AreEqual(MIDDLE, story.State.Movie);
         Assert.IsTrue(story.State.Rings.Contains(FIRST));
+        Assert.AreEqual(ORIGINAL_START + story.State.Rings.Count, story.State.RingCount);
         Assert.IsFalse(story.FinishMovie(INTRO));
         using var slot = new MemoryStream();
         story.State.Write(slot);
         slot.Position = ZERO;
+        Assert.IsTrue(JsonNode.Parse(slot.ToArray())!.AsObject().ContainsKey(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(nameof(ChaseStoryState.RingCount))));
+        slot.Position = ZERO;
         var loaded = _Story(ChaseStoryState.Read(slot));
+        Assert.AreEqual(story.State.RingCount, loaded.State.RingCount);
         Assert.IsTrue(loaded.State.Rings.SetEquals(story.State.Rings));
         Assert.AreEqual(story.Feet, loaded.Feet);
         Assert.IsTrue(loaded.FinishMovie(MIDDLE));
@@ -49,6 +87,28 @@ public sealed class ChaseStoryChecks
         var end = loaded.State;
         loaded.Step(default);
         Assert.AreEqual(end, loaded.State);
+    }
+
+    [TestMethod]
+    public void AMovieThatBeamsTheHeroesResumesTheChaseFurtherAlongTheRoad()
+    {
+        const float BEAM_AT = 3;
+        var stage = Stage();
+        var beamed = new ChaseFilmCue(MIDDLE, null, stage.Films[ZERO].Trigger, NEXT, resume: Vector3.UnitY * BEAM_AT);
+        var story = (stage with { Films = [beamed, stage.Films[NEXT]] }).Begin();
+        Assert.IsTrue(story.FinishMovie(INTRO));
+        Array.ForEach(Enumerable.Range(ZERO, MIDDLE_TICKS).ToArray(), _ => story.Step(default));
+        Assert.AreEqual(MIDDLE, story.State.Movie);
+        Assert.IsLessThan(BEAM_AT, story.Feet.Y);
+        Assert.IsTrue(story.FinishMovie(MIDDLE));
+        Assert.AreEqual(BEAM_AT, story.Feet.Y, WINDOW);
+        Assert.IsTrue(story.State.Rider is ChaseSegment.Riding { Ride.Road: FIRST });
+        story.Step(default);
+        Assert.IsGreaterThan(BEAM_AT, story.Feet.Y);
+        var far = new ChaseFilmCue(MIDDLE, null, stage.Films[ZERO].Trigger, NEXT, resume: Vector3.UnitX * LENGTH);
+        Assert.ThrowsExactly<InvalidDataException>(() => (stage with { Films = [far, stage.Films[NEXT]] }).Begin());
+        var arrival = new ChaseArrival(HERO, Vector3.UnitX * LENGTH, ZERO, NEXT);
+        Assert.ThrowsExactly<InvalidDataException>(() => new ChaseFilmCue(LAST, null, stage.Films[ZERO].Trigger, ZERO, arrival, Vector3.UnitY));
     }
 
     [TestMethod]

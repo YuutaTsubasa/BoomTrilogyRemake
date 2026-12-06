@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rol.text.en",
+  "game": "rol",
+  "kind": "text-table",
+  "source": "/content/Sonic_Crytek/english_xml.wiiu.stream",
+  "format": "json",
+  "parameters": {}
+}

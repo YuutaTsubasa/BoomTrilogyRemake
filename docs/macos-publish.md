@@ -57,4 +57,5 @@ Play Rise of Lyric interactively in a window:
 
 - Never commit `.boomassets` bundles, game images, or keys to Git or CI.
 - Ad-hoc signing is for local execution only; Developer ID signing and notarization are handled separately outside Git/CI.
-- Video decoding via AVFoundation (shared with iOS) and Finder double-click auto-discovery of `Contents/Resources/boom.local.boomassets` are tracked separately in #257.
+- MP4 video and audio playback on macOS uses Apple's built-in AVFoundation (`Boom.Remake.Display.Media.AppleMovieDecoder`, shared with iOS), so `BoomTrilogy.app` does not bundle or require `ffmpeg`.
+- Launching `BoomTrilogy.app` without arguments (including Finder `-psn_*`) automatically opens `Contents/Resources/boom.local.boomassets` in the trilogy menu.

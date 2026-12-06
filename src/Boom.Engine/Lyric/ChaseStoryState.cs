@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine.Lyric;
@@ -21,13 +22,34 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
             JsonSerializer.Serialize(writer, value.WithComparer(StringComparer.Ordinal).ToArray(), options);
     }
 
+    public const int STARTING_RINGS = 20, NO_RINGS = 0;
+
     [JsonConverter(typeof(RingNames))]
     public ImmutableSortedSet<string> Rings { get; init; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
 
+    public int RingCount { get; init; } = STARTING_RINGS;
+
     public ChaseCamera? Camera { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tip { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<int> TipHides { get; init; }
 
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
-    public static ChaseStoryState Read(Stream input) => JsonSerializer.Deserialize<ChaseStoryState?>(input, RoadDefinition.JSON)
-        ?? throw new InvalidDataException("Missing opening story state.");
+    public ChaseStoryState Collect(ImmutableSortedSet<string> rings) =>
+        this with { Rings = rings, RingCount = checked(RingCount + rings.Except(Rings).Count) };
+
+    public ChaseStoryState Lose(int rings) => rings >= NO_RINGS ? this with { RingCount = RingCount - Math.Min(rings, RingCount) }
+        : throw new ArgumentOutOfRangeException(nameof(rings), "A loss cannot be negative.");
+
+    public static ChaseStoryState Read(Stream input)
+    {
+        var node = JsonNode.Parse(input) as JsonObject ?? throw new InvalidDataException("Missing opening story state.");
+        var state = node.Deserialize<ChaseStoryState?>(RoadDefinition.JSON) ?? throw new InvalidDataException("Missing opening story state.");
+        return node.ContainsKey(JsonNamingPolicy.CamelCase.ConvertName(nameof(RingCount))) ? state
+            : state with { RingCount = STARTING_RINGS + state.Rings.Count };
+    }
 }
