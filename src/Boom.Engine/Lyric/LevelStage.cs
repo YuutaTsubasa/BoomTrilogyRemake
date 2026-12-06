@@ -51,7 +51,7 @@ public sealed class LevelRoam
         Rings = rings;
         Crowns = crowns ?? ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
         Respawn = stage.Arrival(savepoint);
-        Player = new(Respawn.Spawn, Respawn.Heading) { Hero = hero };
+        Player = new(Respawn.Spawn, Respawn.Heading, Hero: hero);
     }
 
     public LevelExit? Step(ArenaInput input)
@@ -61,7 +61,7 @@ public sealed class LevelRoam
 
         var moved = Player.Move(input, Stage.Terrain);
         var fell = !moved.Grounded && moved.Feet.Z < Respawn.Spawn.Z - PIT_DEPTH && !Stage.Terrain.Height(moved.Feet, float.MinValue, moved.Feet.Z).HasValue;
-        Player = fell ? new(Respawn.Spawn, Respawn.Heading) { Hero = moved.Hero } : moved;
+        Player = fell ? new(Respawn.Spawn, Respawn.Heading, Hero: moved.Hero) : moved;
         var collected = fell ? Collected : Stage.Rings.Collect(moved.Feet, Collected);
         Rings = Math.Min(MAX_RINGS, Rings + collected.Count - Collected.Count);
         Collected = collected;

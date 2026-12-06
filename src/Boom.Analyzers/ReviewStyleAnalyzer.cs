@@ -14,12 +14,14 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor MAGIC_LITERAL = _Rule("YTS0015", "Give the literal a domain name");
     private static readonly DiagnosticDescriptor MORE_ROOM = _Rule("YTS0016", "Leave a blank line after the guard");
     private static readonly DiagnosticDescriptor RECORD_KIND = _Rule("YTS0018", "Use a record struct for values or a class for reference types");
+    private static readonly DiagnosticDescriptor RECORD_DATA = _Rule("YTS0023", "Pass record data through the primary constructor");
     private const int MAX_LINES = 400;
     private const int NO_LINES = 0, ONE_LINE = 1;
     private const string CATEGORY = "Style", WRITE = "Write", WRITE_LINE = "WriteLine";
     private const string CONSOLE_TYPE = "System.Console", WRITER_TYPE = "System.IO.TextWriter", UNSUPPORTED_TYPE = "System.NotSupportedException";
+    private const string DECONSTRUCT = "Deconstruct", GENERATED_TYPE = "System.Runtime.CompilerServices.CompilerGeneratedAttribute";
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [FILE_SIZE, GUARDED_THROW, MAGIC_LITERAL, MORE_ROOM, RECORD_KIND];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [FILE_SIZE, GUARDED_THROW, MAGIC_LITERAL, MORE_ROOM, RECORD_KIND, RECORD_DATA];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -31,7 +33,58 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
             SyntaxKind.InterpolatedStringExpression, SyntaxKind.DefaultExpression, SyntaxKind.DefaultLiteralExpression);
         context.RegisterSyntaxNodeAction(_Spacing, SyntaxKind.IfStatement);
         context.RegisterSyntaxNodeAction(_RecordKind, SyntaxKind.RecordDeclaration);
+        context.RegisterSyntaxNodeAction(_RecordProperty, SyntaxKind.PropertyDeclaration);
+        context.RegisterSyntaxNodeAction(_RecordInitializer, SyntaxKind.ObjectInitializerExpression);
     }
+
+    private static void _RecordProperty(SyntaxNodeAnalysisContext context)
+    {
+        var property = (PropertyDeclarationSyntax)context.Node;
+        if (property.Parent is not RecordDeclarationSyntax
+            || context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken) is not { IsStatic: false, GetMethod: not null } symbol
+            || !_OpenWriter(symbol) || _Parameters(symbol.ContainingType) is not {} parameters)
+            return;
+
+        var writer = property.AccessorList?.Accessors.FirstOrDefault(accessor =>
+            accessor.IsKind(SyntaxKind.InitAccessorDeclaration) || accessor.IsKind(SyntaxKind.SetAccessorDeclaration));
+        if (writer == null || property.Initializer != null && parameters.Contains(property.Identifier.ValueText))
+            return;
+
+        context.ReportDiagnostic(Diagnostic.Create(RECORD_DATA, writer.GetLocation()));
+    }
+
+    private static void _RecordInitializer(SyntaxNodeAnalysisContext context)
+    {
+        var initializer = (InitializerExpressionSyntax)context.Node;
+        if (initializer.Parent is not BaseObjectCreationExpressionSyntax creation
+            || context.SemanticModel.GetTypeInfo(creation, context.CancellationToken).Type is not INamedTypeSymbol type || _Parameters(type) == null)
+            return;
+
+        var assignments = initializer.Expressions.OfType<AssignmentExpressionSyntax>()
+            .Where(assignment => _OpenWriter(context.SemanticModel.GetSymbolInfo(assignment.Left, context.CancellationToken).Symbol)).ToArray();
+        Array.ForEach(assignments, assignment => context.ReportDiagnostic(Diagnostic.Create(RECORD_DATA, assignment.GetLocation())));
+    }
+
+    private static bool _OpenWriter(ISymbol? member) => member switch
+    {
+        IPropertySymbol property => property.DeclaredAccessibility != Accessibility.Private
+            && property.SetMethod is { DeclaredAccessibility: not Accessibility.Private },
+        IFieldSymbol field => field.DeclaredAccessibility != Accessibility.Private,
+        _ => false
+    };
+
+    private static ImmutableHashSet<string>? _Parameters(INamedTypeSymbol type) => !type.IsValueType && !type.IsRecord ? null
+        : type.DeclaringSyntaxReferences.IsEmpty ? _CompiledParameters(type)
+        : type.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax()).OfType<RecordDeclarationSyntax>()
+            .FirstOrDefault(record => record.ParameterList != null) is { ParameterList: {} list }
+            ? list.Parameters.Select(parameter => parameter.Identifier.ValueText).ToImmutableHashSet()
+            : null;
+
+    private static ImmutableHashSet<string>? _CompiledParameters(INamedTypeSymbol type) =>
+        type.GetMembers(DECONSTRUCT).OfType<IMethodSymbol>().FirstOrDefault(method => method.IsImplicitlyDeclared
+            || method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == GENERATED_TYPE)) is {} deconstruct
+            ? deconstruct.Parameters.Select(parameter => parameter.Name).ToImmutableHashSet()
+            : null;
 
     private static void _RecordKind(SyntaxNodeAnalysisContext context)
     {

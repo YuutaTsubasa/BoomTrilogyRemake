@@ -4,11 +4,8 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public readonly record struct CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices)
-{
-    public LyricSurface? Surface { get; init; }
-    public LyricDiffuseImage? DiffuseImage { get; init; }
-}
+public readonly record struct CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices,
+    LyricSurface? Surface = null, LyricDiffuseImage? DiffuseImage = null);
 
 public static class LyricSceneGeometry
 {
@@ -24,8 +21,8 @@ public static class LyricSceneGeometry
         GlbData.Open(level, bytes, data => Meshes(level, data));
 
     public static LyricSceneAsset ReadScene(string level, ReadOnlyMemory<byte> bytes) =>
-        GlbData.Open(level, bytes, data => new LyricSceneAsset(Meshes(level, data), LyricBrushLayout.Read(data.Root))
-            { Light = LyricSceneLight.Read(data.Root) });
+        GlbData.Open(level, bytes, data => new LyricSceneAsset(Meshes(level, data), LyricBrushLayout.Read(data.Root),
+            LyricSceneLight.Read(data.Root)));
 
     internal static Dictionary<string, CryPart[]> Meshes(string level, GlbData data)
     {
@@ -64,8 +61,8 @@ public static class LyricSceneGeometry
 
             return new(material[prefix.Length..separator], slot, Attribute(vectors, position, VEC3, count),
                 Attribute(vectors, attributes.GetProperty(NORMAL), VEC3, count),
-                Attribute(coords, attributes.GetProperty(UV), VEC2, count), data.Indices(indices, elements, count))
-                { DiffuseImage = images.ForMaterial(binding), Surface = LyricSurface.FromMaterial(binding) };
+                Attribute(coords, attributes.GetProperty(UV), VEC2, count), data.Indices(indices, elements, count),
+                LyricSurface.FromMaterial(binding), images.ForMaterial(binding));
         }
 
         T[] Attribute<T>(Dictionary<int, T[]> cache, JsonElement index, string type, int count) where T : unmanaged

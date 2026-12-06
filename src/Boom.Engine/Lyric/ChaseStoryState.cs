@@ -7,7 +7,11 @@ namespace Boom.Remake.Engine.Lyric;
 
 [method: JsonConstructor]
 public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, string? Movie, string? Music,
-    ImmutableArray<string> Played, ImmutableSortedDictionary<string, int> Scheduled, string? ExitMovie, int ExitAt, bool Arrived)
+    ImmutableArray<string> Played, ImmutableSortedDictionary<string, int> Scheduled, string? ExitMovie, int ExitAt, bool Arrived,
+    ImmutableSortedSet<string>? Rings = null, int RingCount = ChaseStoryState.STARTING_RINGS, ChaseCamera? Camera = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tip = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ImmutableArray<int> TipHides = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableSortedDictionary<string, int>? Sequences = null)
 {
     internal sealed class RingNames : JsonConverter<ImmutableSortedSet<string>>
     {
@@ -25,20 +29,7 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     public const int STARTING_RINGS = 20, NO_RINGS = 0;
 
     [JsonConverter(typeof(RingNames))]
-    public ImmutableSortedSet<string> Rings { get; init; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
-
-    public int RingCount { get; init; } = STARTING_RINGS;
-
-    public ChaseCamera? Camera { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Tip { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public ImmutableArray<int> TipHides { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ImmutableSortedDictionary<string, int>? Sequences { get; init; }
+    public ImmutableSortedSet<string> Rings { get; init; } = Rings ?? ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
 
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ChaseStoryState);
 
@@ -51,6 +42,9 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     public static ChaseStoryState Read(Stream input)
     {
         var node = JsonNode.Parse(input) as JsonObject ?? throw new InvalidDataException("Missing opening story state.");
+        if (node.TryGetPropertyValue(JsonNamingPolicy.CamelCase.ConvertName(nameof(Rings)), out var rings) && rings == null)
+            throw new InvalidDataException("Opening story state has no ring history.");
+
         var state = node.Deserialize(LyricJsonContext.CONFIGURED.NullableChaseStoryState) ?? throw new InvalidDataException("Missing opening story state.");
         return node.ContainsKey(JsonNamingPolicy.CamelCase.ConvertName(nameof(RingCount))) ? state
             : state with { RingCount = STARTING_RINGS + state.Rings.Count };
