@@ -40,13 +40,13 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     private static void _RecordProperty(SyntaxNodeAnalysisContext context)
     {
         var property = (PropertyDeclarationSyntax)context.Node;
-        if (property.Parent is not RecordDeclarationSyntax record || property.Modifiers.Any(SyntaxKind.PrivateKeyword)
-            || context.SemanticModel.GetDeclaredSymbol(record, context.CancellationToken) is not {} type || _Parameters(type) is not {} parameters)
+        if (property.Parent is not RecordDeclarationSyntax
+            || context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken) is not { IsStatic: false } symbol
+            || !_OpenWriter(symbol) || _Parameters(symbol.ContainingType) is not {} parameters)
             return;
 
         var writer = property.AccessorList?.Accessors.FirstOrDefault(accessor =>
-            (accessor.IsKind(SyntaxKind.InitAccessorDeclaration) || accessor.IsKind(SyntaxKind.SetAccessorDeclaration))
-            && !accessor.Modifiers.Any(SyntaxKind.PrivateKeyword));
+            accessor.IsKind(SyntaxKind.InitAccessorDeclaration) || accessor.IsKind(SyntaxKind.SetAccessorDeclaration));
         if (writer == null || property.Initializer != null && parameters.Contains(property.Identifier.ValueText))
             return;
 
@@ -74,7 +74,14 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     };
 
     private static ImmutableHashSet<string>? _Parameters(INamedTypeSymbol type) => !type.IsValueType && !type.IsRecord ? null
-        : type.GetMembers(DECONSTRUCT).OfType<IMethodSymbol>().FirstOrDefault(method => method.IsImplicitlyDeclared
+        : type.DeclaringSyntaxReferences.IsEmpty ? _CompiledParameters(type)
+        : type.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax()).OfType<RecordDeclarationSyntax>()
+            .FirstOrDefault(record => record.ParameterList != null) is { ParameterList: {} list }
+            ? list.Parameters.Select(parameter => parameter.Identifier.ValueText).ToImmutableHashSet()
+            : null;
+
+    private static ImmutableHashSet<string>? _CompiledParameters(INamedTypeSymbol type) =>
+        type.GetMembers(DECONSTRUCT).OfType<IMethodSymbol>().FirstOrDefault(method => method.IsImplicitlyDeclared
             || method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == GENERATED_TYPE)) is {} deconstruct
             ? deconstruct.Parameters.Select(parameter => parameter.Name).ToImmutableHashSet()
             : null;
