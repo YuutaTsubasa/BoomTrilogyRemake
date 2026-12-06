@@ -8,13 +8,14 @@ namespace Boom.Remake.Engine.Lyric;
 public readonly record struct OpeningStage(int Version, ChaseOpening Opening, RoadDefinition FirstRoad, ChaseLaunchPad LaunchPad,
     RoadDefinition SecondRoad, ImmutableArray<ChaseFilmCue> Films, ChaseRings Rings, ArenaBattlePlan Battle, ArenaTerrain Terrain,
     ImmutableArray<LevelCheckpoint> Checkpoints = default, ImmutableArray<LevelCrown> Crowns = default,
-    ImmutableArray<TubeRide> TubeRides = default, ChaseCameraPlan? Camera = null)
+    ImmutableArray<TubeRide> TubeRides = default, ChaseCameraPlan? Camera = null, ImmutableArray<ChaseBoostPad> BoostPads = default)
 {
     public const string ASSET_ID = "rol.opening.lyrics-tomb";
     public const int SCHEMA = 1;
     public ImmutableArray<LevelCheckpoint> Checkpoints { get; init; } = Checkpoints.IsDefault ? [] : Checkpoints;
     public ImmutableArray<LevelCrown> Crowns { get; init; } = Crowns.IsDefault ? [] : Crowns;
     public ImmutableArray<TubeRide> TubeRides { get; init; } = TubeRides.IsDefault ? [] : TubeRides;
+    public ImmutableArray<ChaseBoostPad> BoostPads { get; init; } = BoostPads.IsDefault ? [] : BoostPads;
 
     public static OpeningStage Read(Stream input)
     {
@@ -28,7 +29,7 @@ public readonly record struct OpeningStage(int Version, ChaseOpening Opening, Ro
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.STRICT.OpeningStage);
 
     public ChaseStory Begin(ChaseStoryState? saved = null) => new(Opening,
-        new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider), Films, saved, Rings, Camera);
+        new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider, BoostPads), Films, saved, Rings, Camera);
 
     public ArenaSession EnterArena(ChaseStory story) => ArenaSession.FromChase(story, Battle, Checkpoints, Crowns, TubeRides);
 }
