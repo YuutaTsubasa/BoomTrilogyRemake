@@ -57,7 +57,7 @@ public readonly record struct HandheldMeshPart(uint Material, HandheldVertex[] V
             if (!float.IsFinite(position.LengthSquared()) || !float.IsFinite(normal.LengthSquared()) || !float.IsFinite(uv.X) || !float.IsFinite(uv.Y))
                 throw new InvalidDataException("Nonfinite handheld mesh vertex.");
 
-            return new HandheldVertex(position, normal == Vector3.Zero ? Vector3.UnitY : Vector3.Normalize(normal), uv, color);
+            return new HandheldVertex(position, normal.LengthSquared() > ZERO ? Vector3.Normalize(normal) : Vector3.UnitY, uv, color);
         }).ToArray();
         var indices = Enumerable.Range(ZERO, length).Select(i => BinaryPrimitives.ReadUInt16LittleEndian(triangles.Span[(i * INDEX_BYTES)..])).ToArray();
         if (indices.Any(index => index >= count))

@@ -11,7 +11,7 @@ public sealed class HandheldMeshChecks
 {
     private const int ZERO = 0, COUNT = 3, HEADER = 18, STRIDE = 36, COLOR = 12, UV = 16, FLAGS = 1;
     private const int INDICES = 3, PART = 6, SCALE = 14, ID = 17, WORD = sizeof(uint), SHORT = sizeof(ushort);
-    private const int INDEX_ONE = 1, INDEX_TWO = 2, RED = 255, BAD = 4;
+    private const int INDEX_ONE = 1, INDEX_TWO = 2, RED = 255, BAD = 4, NORMAL = 24;
     private const uint MESH_ID = 18, MATERIAL = 24;
     private const float ONE = 1f, DOUBLE = 2f, HALF = .5f;
     private const string MESH = "MESH", INFO = "MSHH", SUB = "SMSH", PRIMITIVE = "MHDR", DATA = "MVTX", ELEMENTS = "MIDX";
@@ -35,7 +35,15 @@ public sealed class HandheldMeshChecks
         Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(x: float.NaN)));
     }
 
-    private static HandheldCookedChunk _Mesh(bool shorter = false, ushort last = INDEX_TWO, float x = ONE)
+    [TestMethod]
+    public void UsesUpForANormalWhoseSquaredLengthUnderflows()
+    {
+        var part = HandheldMesh.Read(_Mesh(normalX: float.Epsilon)).Parts.Single();
+        Assert.AreEqual(Vector3.UnitY, part.Vertices[ZERO].Normal);
+        Assert.AreEqual(Vector3.UnitX, HandheldMesh.Read(_Mesh(normalX: DOUBLE)).Parts.Single().Vertices[ZERO].Normal);
+    }
+
+    private static HandheldCookedChunk _Mesh(bool shorter = false, ushort last = INDEX_TWO, float x = ONE, float normalX = ZERO)
     {
         var header = new byte[ID + WORD];
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(ID), MESH_ID);
@@ -46,6 +54,7 @@ public sealed class HandheldMeshChecks
         BinaryPrimitives.WriteSingleLittleEndian(part.AsSpan(SCALE), DOUBLE);
         var vertices = new byte[COUNT * STRIDE - Convert.ToInt32(shorter)];
         BinaryPrimitives.WriteSingleLittleEndian(vertices, x);
+        BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(NORMAL), normalX);
         vertices[COLOR] = RED;
         BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(UV), HALF);
         var indices = new byte[COUNT * SHORT];
