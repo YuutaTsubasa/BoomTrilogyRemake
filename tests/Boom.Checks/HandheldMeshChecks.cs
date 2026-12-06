@@ -38,12 +38,22 @@ public sealed class HandheldMeshChecks
     [TestMethod]
     public void UsesUpForANormalWhoseSquaredLengthUnderflows()
     {
-        var part = HandheldMesh.Read(_Mesh(normalX: float.Epsilon)).Parts.Single();
+        var part = HandheldMesh.Read(_Mesh(normal: Vector3.UnitX * float.Epsilon)).Parts.Single();
         Assert.AreEqual(Vector3.UnitY, part.Vertices[ZERO].Normal);
-        Assert.AreEqual(Vector3.UnitX, HandheldMesh.Read(_Mesh(normalX: DOUBLE)).Parts.Single().Vertices[ZERO].Normal);
+        Assert.AreEqual(Vector3.UnitX, HandheldMesh.Read(_Mesh(normal: Vector3.UnitX * DOUBLE)).Parts.Single().Vertices[ZERO].Normal);
     }
 
-    private static HandheldCookedChunk _Mesh(bool shorter = false, ushort last = INDEX_TWO, float x = ONE, float normalX = ZERO)
+    [TestMethod]
+    public void UsesUpForAnAllNanNormalButRejectsPartialNansAndInfinity()
+    {
+        var missing = new Vector3(float.NaN);
+        var part = HandheldMesh.Read(_Mesh(normal: missing)).Parts.Single();
+        Assert.AreEqual(Vector3.UnitY, part.Vertices[ZERO].Normal);
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(normal: new Vector3(float.NaN, ONE, ZERO))));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(normal: new Vector3(float.PositiveInfinity))));
+    }
+
+    private static HandheldCookedChunk _Mesh(bool shorter = false, ushort last = INDEX_TWO, float x = ONE, Vector3 normal = default)
     {
         var header = new byte[ID + WORD];
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(ID), MESH_ID);
@@ -54,7 +64,9 @@ public sealed class HandheldMeshChecks
         BinaryPrimitives.WriteSingleLittleEndian(part.AsSpan(SCALE), DOUBLE);
         var vertices = new byte[COUNT * STRIDE - Convert.ToInt32(shorter)];
         BinaryPrimitives.WriteSingleLittleEndian(vertices, x);
-        BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(NORMAL), normalX);
+        BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(NORMAL), normal.X);
+        BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(NORMAL + WORD), normal.Y);
+        BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(NORMAL + WORD + WORD), normal.Z);
         vertices[COLOR] = RED;
         BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(UV), HALF);
         var indices = new byte[COUNT * SHORT];
