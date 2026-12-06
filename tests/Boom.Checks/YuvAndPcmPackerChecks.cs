@@ -44,8 +44,8 @@ public sealed class YuvAndPcmPackerChecks
     [TestMethod]
     public void PacksCroppedSemiPlanarNv12WithTightAndroidChromaBuffer()
     {
-        const int ALLOC_W = 8, ALLOC_H = 6, CROP_LEFT = 2, CROP_TOP = 2, CROP_W = 4, CROP_H = 4;
-        const int UV_ROW_STRIDE = 8, CHROMA_H = 3, CHROMA_W = 4;
+        const int ALLOC_W = 40, ALLOC_H = 6, CROP_LEFT = 2, CROP_TOP = 2, CROP_W = 36, CROP_H = 4;
+        const int UV_ROW_STRIDE = 40, CHROMA_H = 3, CHROMA_W = 20;
         var yPlane = Enumerable.Range(ZERO, ALLOC_W * ALLOC_H).Select(index => (byte)(LUMA_BASE + index)).ToArray();
         var interleaved = Enumerable.Range(ZERO, CHROMA_H * UV_ROW_STRIDE)
             .Select(index => index % TWO == ZERO ? (byte)(U_BASE + index / TWO) : (byte)(V_BASE + index / TWO))
@@ -121,6 +121,47 @@ public sealed class YuvAndPcmPackerChecks
             uPlane, new(THREE, ONE),
             vPlane, new(THREE, ONE),
             packed));
+
+        Assert.ThrowsExactly<ArgumentException>(() => Yuv420PlanarPacker.Pack(
+            new(ZERO, ZERO, FIVE, THREE),
+            yPlane, new(ZERO, ONE),
+            uPlane, new(THREE, ONE),
+            vPlane, new(THREE, ONE),
+            packed));
+
+        Assert.ThrowsExactly<ArgumentException>(() => Yuv420PlanarPacker.Pack(
+            new(ZERO, ZERO, FIVE, THREE),
+            yPlane, new(FOUR, ONE),
+            uPlane, new(THREE, ONE),
+            vPlane, new(THREE, ONE),
+            packed));
+    }
+
+    [TestMethod]
+    public void DownmixesSurround51ToStereoPreservingCenterDialogueAndSurrounds()
+    {
+        const int SURROUND_5_1 = 6;
+        const short DIALOGUE = 10000, ATTENUATED = 7071, LOUD = 30000, SILENT = 0;
+        short[] surround =
+        [
+            SILENT, SILENT, DIALOGUE, SILENT, SILENT, SILENT,
+            SILENT, SILENT, SILENT, SILENT, DIALOGUE, (short)(-DIALOGUE),
+            LOUD, SILENT, LOUD, SILENT, LOUD, SILENT,
+            SILENT, (short)(-LOUD), (short)(-LOUD), SILENT, SILENT, (short)(-LOUD)
+        ];
+
+        var stereo = PcmResampler.Resample(surround, RATE_48K, SURROUND_5_1, RATE_48K, TWO);
+        Assert.AreEqual(RATE_48K, stereo.SampleRate);
+        Assert.AreEqual(TWO, stereo.Channels);
+        CollectionAssert.AreEqual(
+            new short[]
+            {
+                ATTENUATED, ATTENUATED,
+                ATTENUATED, (short)(-ATTENUATED),
+                short.MaxValue, (short)Math.Round(LOUD * Math.Sqrt(ONE / (double)TWO)),
+                (short)Math.Round(-LOUD * Math.Sqrt(ONE / (double)TWO)), short.MinValue
+            },
+            stereo.Samples);
     }
 
     [TestMethod]

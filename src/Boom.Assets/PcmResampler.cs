@@ -2,7 +2,9 @@ namespace Boom.Remake.Assets;
 
 public static class PcmResampler
 {
-    private const int ZERO = 0, ONE = 1, HALF = 2;
+    private const int ZERO = 0, ONE = 1, STEREO = 2, HALF = 2, SURROUND_5_1 = 6;
+    private const int CH_FRONT_LEFT = 0, CH_FRONT_RIGHT = 1, CH_CENTER = 2, CH_SURROUND_LEFT = 4, CH_SURROUND_RIGHT = 5;
+    private const double SURROUND_DOWNMIX_GAIN = 0.7071067811865475;
 
     public static PcmWave Resample(ReadOnlySpan<short> samples, int sourceRate, int sourceChannels, int targetRate, int targetChannels)
     {
@@ -95,8 +97,15 @@ public static class PcmResampler
         if (targetChannels == ONE)
             return _Sum(source.Slice(frameOffset, sourceChannels), ZERO, sourceChannels) / (double)sourceChannels;
 
+        if (sourceChannels == SURROUND_5_1 && targetChannels == STEREO)
+            return _DownmixSurround51(source.Slice(frameOffset, SURROUND_5_1), channel);
+
         return channel < sourceChannels ? source[frameOffset + channel] : ZERO;
     }
+
+    private static double _DownmixSurround51(ReadOnlySpan<short> frame, int channel) => channel == CH_FRONT_LEFT
+        ? frame[CH_FRONT_LEFT] + SURROUND_DOWNMIX_GAIN * frame[CH_CENTER] + SURROUND_DOWNMIX_GAIN * frame[CH_SURROUND_LEFT]
+        : frame[CH_FRONT_RIGHT] + SURROUND_DOWNMIX_GAIN * frame[CH_CENTER] + SURROUND_DOWNMIX_GAIN * frame[CH_SURROUND_RIGHT];
 
     private static long _Sum(ReadOnlySpan<short> slice, int index, int count)
     {
