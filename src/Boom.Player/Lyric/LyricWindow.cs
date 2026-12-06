@@ -30,6 +30,7 @@ public static unsafe class LyricWindow
         using var pad = new LevelGamepad(window.Handle);
         var keys = new LevelKeyboard(window.Handle);
         var controls = new LyricControls(pad, keys);
+        var prompts = new LyricPromptDevice(pad.Connected);
         var end = LyricEnd.Left;
         var clock = SDL_GetTicksNS();
         var lag = NO_LAG;
@@ -38,7 +39,7 @@ public static unsafe class LyricWindow
 
         bool Frame()
         {
-            var closed = Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).Select(_ => _Poll(window, pad, keys)).First(poll => poll != Poll.More) == Poll.Quit;
+            var closed = Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).Select(_ => _Poll(window, pad, keys, prompts)).First(poll => poll != Poll.More) == Poll.Quit;
             if (closed || controls.Leave)
             {
                 end = closed ? LyricEnd.Closed : LyricEnd.Left;
@@ -60,13 +61,13 @@ public static unsafe class LyricWindow
                 var instances = visuals.Frame(renderer, session);
                 var view = LyricCamera.Look(session.Camera, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
-                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, tips, session.Tip, pad.Connected, width, height));
+                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, tips, session.Tip, prompts.Gamepad, width, height));
             });
             return false;
         }
     }
 
-    private static Poll _Poll(PlayWindow window, LevelGamepad pad, LevelKeyboard keys)
+    private static Poll _Poll(PlayWindow window, LevelGamepad pad, LevelKeyboard keys, LyricPromptDevice prompts)
     {
         SDL_Event evt;
         if (!SDL_PollEvent(&evt))
@@ -74,6 +75,7 @@ public static unsafe class LyricWindow
 
         pad.Handle(evt);
         keys.Handle(evt);
+        prompts.Handle(evt);
         return PlayWindow.Quit(evt, window) ? Poll.Quit : Poll.More;
     }
 }
