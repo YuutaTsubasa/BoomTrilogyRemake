@@ -67,7 +67,7 @@ public static class LyricSceneCook
 
         int Node(Brush brush, int mesh)
         {
-            nodes.Add(new { mesh, matrix = LyricSceneGlb.Components(brush.Transform), extras = new { boomBrush = new
+            nodes.Add(new { name = brush.Entity, mesh, matrix = LyricSceneGlb.Components(brush.Transform), extras = new { boomBrush = new
                 { min = LyricSceneGlb.Components(brush.Minimum), max = LyricSceneGlb.Components(brush.Maximum), layer = brush.Layer } } });
             return nodes.Count - LAST;
         }
