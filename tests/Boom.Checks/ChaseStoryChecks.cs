@@ -171,7 +171,7 @@ public sealed class ChaseStoryChecks
         var next = spawn with { Id = new(MIDDLE_TICKS, MIDDLE_TICKS, ZERO), Wave = NEXT, ActivationTick = ZERO };
         var battle = new ArenaBattlePlan(new([spawn]), new([next]), NEXT, LAST, ARENA_MUSIC);
         var terrain = new ArenaTerrain([new(Vector3.Zero, Vector3.UnitX, Vector3.UnitY)], []);
-        return new(OpeningStage.SCHEMA, opening, first, pad, second, [middle, last], rings, battle, terrain, Tips: [], Sequences: []);
+        return new(OpeningStage.SCHEMA, opening, first, pad, second, [middle, last], rings, battle, terrain);
 
         static ChaseTrigger Trigger(float y) => new(Vector3.UnitY * y, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
             -Vector3.One * WINDOW, Vector3.One * WINDOW);

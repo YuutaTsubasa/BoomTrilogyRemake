@@ -30,7 +30,7 @@ public static class ArenaReplay
         string? played = null;
         Array.ForEach(inputs, run =>
         {
-            var input = new ArenaInput(run.Forward, run.Side, run.Turn, run.Jump, run.Slam, run.Attack, HoldJump: false, NextHero: false);
+            var input = new ArenaInput(run.Forward, run.Side, run.Turn, run.Jump, run.Slam, run.Attack);
             Enumerable.Range(START, run.Ticks).TakeWhile(_ => fight.Music == null).Aggregate(input, (command, _) =>
             {
                 if (session.Step(command, terrain).Events.Movie is string movie)

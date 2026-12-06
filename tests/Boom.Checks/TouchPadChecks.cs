@@ -203,11 +203,10 @@ public sealed class TouchPadChecks
         pad.Down(LOOK_FINGER, new(LOOK_X, LOOK_Y));
         pad.Move(LOOK_FINGER, new(LOOK_X + LOOK_HALF_STEP, LOOK_Y));
         var touchInput = pad.Arena();
-        var gamepadRightStick = new ArenaInput(ZERO, ZERO, FULL, Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
+        var gamepadRightStick = new ArenaInput(ZERO, ZERO, FULL);
 
         var terrain = new FlatTerrain();
-        var start = new ArenaPlayer(Vector3.Zero, ZERO, FallSpeed: ArenaPlayer.REST, Grounded: true, AirJumpUsed: false, Slamming: false,
-            Hero: LyricHero.Sonic, TripleJumpUsed: false, Gliding: false, Climbing: null);
+        var start = new ArenaPlayer(Vector3.Zero, ZERO, Grounded: true);
         var touchHeading = start.Move(touchInput, terrain).Heading;
         var gamepadHeading = start.Move(gamepadRightStick, terrain).Heading;
 

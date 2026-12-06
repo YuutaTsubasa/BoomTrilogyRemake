@@ -73,7 +73,7 @@ public sealed partial class LyricGeometryChecks
         chunks[SUBSETS_CHUNK] = chunks[SUBSETS_CHUNK] with { Data = sets };
         var name = new byte[NAME_AT + NAME_LENGTH];
         Encoding.UTF8.GetBytes(EXAMPLE).CopyTo(name, NAME_AT);
-        chunks[MATERIAL_CHUNK] = new CryModelChunk(FIRST, name, Version: UNVERSIONED);
+        chunks[MATERIAL_CHUNK] = new(FIRST, name);
         var model = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
         byte[] texture = [INDEX_WIDTH, MODEL_NODE];
         byte[] local = [..STREAM_MAGIC, ..Entry(LEVEL_PREFIX + TERRAIN_FILE, CryTerrainBrushChecks.Outdoor()),

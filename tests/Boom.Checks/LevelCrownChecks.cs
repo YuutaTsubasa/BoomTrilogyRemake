@@ -19,8 +19,7 @@ public sealed class LevelCrownChecks
     private const string HERO = "Sonic", KIND = "BrbCommando|Swordsman", WIN = "win", MUSIC = "discovery", NEAR = "L01_S06_Crown_01", ASIDE = "L01_S07_Crown_01";
     private const int ONE = 1, TWO = 2, NONE = 0, STEPS = 120;
     private const float MEASURED = 1.5f, GROUND = 0f, FULL = 1f, SHORT = .01f, AHEAD = 6f, BESIDE = 3f, FAR = 100f;
-    private static readonly ArenaInput RUN = new ArenaInput(FULL, GROUND, GROUND,
-        Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
+    private static readonly ArenaInput RUN = new(FULL, GROUND, GROUND);
 
     [TestMethod]
     public void CrownSpheresOverlapTheHeroPelvisTarget()

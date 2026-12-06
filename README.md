@@ -156,7 +156,7 @@ YTS0022 限制每個方法、建構式與屬性存取子的認知複雜度最多
 
 小型資料若適合按值複製，優先用 `readonly record struct`。需要共享身分或管理生命週期的物件用 `class`。公開專案的 YTS0018 會將 `record`、`sealed record` 和顯式 `record class` 都列為建置錯誤。
 
-YTS0023 要求有主要建構式的 record 把資料全部放在參數列。型別本體宣告的屬性若有對外開放的 `init` 或 `set`，就報錯；呼叫端在 `new` 後面用物件初始設定式指定這類屬性也報錯，即使屬性來自另一個組件。搬進參數列的欄位一律是必要參數，不加 `= 值` 的預設值，也不另寫中途的工廠函式：每個呼叫端都帶齊所有值，有現成的具名常數或列舉就用它（例如 `ArenaPlayer.REST`），單獨的 `true`、`false`、`null` 寫成具名引數（例如 `Grounded: false`）。JSON 屬性改寫成 `[property: JsonIgnore(…)]`。`RoadDefinition.JSON` 要求建構式參數都出現，所以讀取舊存檔或舊 bundle 時，`Read` 會先檢查缺少的鍵、補上原本的值再反序列化（`ChaseStoryState.Read`、`ChaseSegment.Read`、`OpeningStage.Read`）。允許的寫法有：只有 `get` 的計算屬性、與參數同名並由參數初始化的正規化屬性（例如 `Crowns { get; init; } = Crowns.IsDefault ? [] : Crowns`）、`with` 運算式，以及只有型別自己能設定的 `private init`／`private set`。沒有主要建構式的 record（例如 `TrilogyMenu`）不在範圍內：它們由自己的建構式或工廠方法維持狀態，沒有參數列可以收資料，而存檔的 JSON DTO 是 `sealed class`，本來就不是 record。
+YTS0023 要求有主要建構式的 record 把資料全部放在參數列。型別本體宣告的屬性若有對外開放的 `init` 或 `set`，就報錯；呼叫端在 `new` 後面用物件初始設定式指定這類屬性也報錯，即使屬性來自另一個組件。有預設值的欄位改成參數列尾端的選用參數，呼叫端用具名引數指定；JSON 屬性改寫成 `[property: JsonIgnore(…)]`，System.Text.Json 對缺少的欄位會套用參數的預設值。允許的寫法有：只有 `get` 的計算屬性、與參數同名並由參數初始化的正規化屬性（例如 `Crowns { get; init; } = Crowns.IsDefault ? [] : Crowns`）、`with` 運算式，以及只有型別自己能設定的 `private init`／`private set`。沒有主要建構式的 record（例如 `TrilogyMenu`）不在範圍內：它們由自己的建構式或工廠方法維持狀態，沒有參數列可以收資料，而存檔的 JSON DTO 是 `sealed class`，本來就不是 record。
 
 Analyzer 專案刻意排除自身的診斷，讓乾淨的 checkout 能先編譯規則，再用它檢查素材工具與測試專案。它直接參照 .NET 11 SDK 內的 Roslyn，支援的建置入口是 `dotnet build` 和 `dotnet test`。Visual Studio／Rider 的 IDE 內建診斷仍待驗證。
 

@@ -31,7 +31,7 @@ public static class LyricSaveCard
 
             if (journal.State is not { Completion: { Rings: {} rings, TeamUpgradeLevels: {} upgrades }, Stats: {} saved } || objectives() is not {} goals
                 || goals.Count != LyricCompletion.OBJECTIVES || !goals.Values.Order().SequenceEqual(Enumerable.Range(FIRST, LyricCompletion.OBJECTIVES)))
-                return new SaveCardProgress(journal.Current, null, ShowLocation: false);
+                return new(journal.Current, null);
 
             var stats = saved.OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
             var chests = stats.Where(key => key.Contains(CHEST, StringComparison.Ordinal)
@@ -40,7 +40,7 @@ public static class LyricSaveCard
             var completion = new LyricCompletion((uint)chests, Count(SHINY), Count(CROWN), rings,
                 (uint)stats.Count(key => key.StartsWith(CHOICE, StringComparison.Ordinal)), upgrades,
                 (uint)stats.Select(key => goals.GetValueOrDefault(key)).DefaultIfEmpty(NONE).Max());
-            return new SaveCardProgress(journal.Current, completion.Percent, ShowLocation: false);
+            return new(journal.Current, completion.Percent);
 
             uint Count(string marker) => (uint)stats.Count(key => key.Contains(marker, StringComparison.Ordinal));
         }

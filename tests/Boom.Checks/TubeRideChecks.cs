@@ -20,8 +20,7 @@ public sealed class TubeRideChecks
     private const string STUCK = "The hero never reached the expected state.";
     private const int ONE = 1, TWO = 2, NONE = 0, LIMIT = 600;
     private const float GROUND = 0f, FULL = 1f, ENTRY = 5f, UP = 10f, END = 20f, RISING = .2f, FALLING = -1f, HALF = 2f, DEPTH = 2f, HIGH = 2f;
-    private static readonly ArenaInput RUN = new ArenaInput(FULL, GROUND, GROUND,
-        Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
+    private static readonly ArenaInput RUN = new(FULL, GROUND, GROUND);
     private static readonly ChaseTrigger BOX = new(Vector3.UnitY * ENTRY, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,
         new(-FULL, -DEPTH, GROUND), new(FULL, DEPTH, HIGH));
 
@@ -68,7 +67,7 @@ public sealed class TubeRideChecks
         var plan = new ArenaBattlePlan(new([fighter]), new([fighter with { Id = new(TWO, ONE, NONE), ActivationTick = NONE }]), ONE, WIN, MUSIC);
         var session = new ArenaSession(new(HERO, Vector3.Zero, GROUND, ONE), NONE, plan, tubes: [_Tube(false)]);
         var floor = new Floor();
-        var strike = new ArenaInput(GROUND, GROUND, GROUND, Jump: false, Slam: false, Attack: true, HoldJump: false, NextHero: false);
+        var strike = new ArenaInput(GROUND, GROUND, GROUND, Attack: true);
         Assert.IsTrue(Enumerable.Range(ONE, BATTLE).Any(_ =>
         {
             session.Step(strike, floor);

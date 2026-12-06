@@ -3,10 +3,11 @@ using System.Text;
 
 namespace Boom.Remake.Assets;
 
-public readonly record struct CryModelChunk(uint Type, ReadOnlyMemory<byte> Data, int Version)
+public readonly record struct CryModelChunk(uint Type, ReadOnlyMemory<byte> Data, int Version = CryModelChunk.UNVERSIONED)
 {
     private const byte TERMINATOR = 0;
     private const int MISSING = -1;
+    public const int UNVERSIONED = 0;
 
     public int Int(int at) => BinaryPrimitives.ReadInt32BigEndian(Data.Span[at..]);
     public float Float(int at) => BinaryPrimitives.ReadSingleBigEndian(Data.Span[at..]);

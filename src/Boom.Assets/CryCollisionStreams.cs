@@ -14,8 +14,7 @@ internal static class CryCollisionStreams
 
         var vertices = CryMeshStreams.Vectors(positions);
         var elements = CryMeshStreams.Elements(indices);
-        var source = new CryCollisionShape([..vertices], [..elements],
-            Material: string.Empty, DefaultSlot: CryCollisionShape.NO_SLOT, FaceSlots: null);
+        var source = new CryCollisionShape([..vertices], [..elements]);
         if (!chunks.TryGetValue(mesh.Int(CryMeshStreams.SUBSETS), out var subsets))
             return source;
 

@@ -32,7 +32,7 @@ internal static class CryCollisionTriangles
         if (elements.Any(index => (uint)index >= vertices.Length))
             throw new InvalidDataException("Physics index outside the vertex stream.");
 
-        var shape = new CryCollisionShape(vertices, elements, Material: string.Empty, DefaultSlot: CryCollisionShape.NO_SLOT, FaceSlots: null);
+        var shape = new CryCollisionShape(vertices, elements);
         return indexed ? _SharedSlots(shape, external!.Value, foreign!) : _OwnSlots(data, shape, slotsAt, faceCount);
     }
 

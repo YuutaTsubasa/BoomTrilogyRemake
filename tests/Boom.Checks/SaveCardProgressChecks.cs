@@ -23,7 +23,7 @@ public sealed class SaveCardProgressChecks
              "Stages":{"Coast/Beach01":{"Treasures":["INST_BlueprintBoxA1","INST_BlueprintBoxA6"]}}}
             """;
         const int EXPECTED = 2;
-        Assert.AreEqual(new SaveCardProgress(LEVEL, EXPECTED, ShowLocation: false), _Read(CRYSTAL, CRATES));
+        Assert.AreEqual(new SaveCardProgress(LEVEL, EXPECTED), _Read(CRYSTAL, CRATES));
     }
 
     [TestMethod]
@@ -52,7 +52,7 @@ public sealed class SaveCardProgressChecks
     public void OnlyReportsTheSavedLocationWhenTheGameLacksRequiredCounts(string game)
     {
         const string LOCATION = """{"Current":"Coast/Beach01","Cleared":["previous"]}""";
-        Assert.AreEqual(new SaveCardProgress(LEVEL, null, ShowLocation: false), _Read(game, LOCATION));
+        Assert.AreEqual(new SaveCardProgress(LEVEL, null), _Read(game, LOCATION));
     }
 
     [TestMethod]

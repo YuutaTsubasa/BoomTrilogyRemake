@@ -8,7 +8,7 @@ namespace Boom.Checks;
 
 public sealed partial class LyricGeometryChecks
 {
-    private const int ROOT_JOINT = 321, SKIN_CHUNK = 10, VERTEX_CHUNK = 11, MAP_CHUNK = 12, MATERIAL_CHUNK = 13, UNVERSIONED = 0;
+    private const int ROOT_JOINT = 321, SKIN_CHUNK = 10, VERTEX_CHUNK = 11, MAP_CHUNK = 12, MATERIAL_CHUNK = 13;
     private const int MODEL_NODE = 7, SUBSETS_CHUNK = 2, MATERIAL_AT = 76, NAME_AT = 8, SLOT_AT = 32, NAME_LENGTH = 128, INDEX_WIDTH = 2;
     private const string PAINT = "paint", PAINT_MTL = "objects/characters/1_heroes/sonic/paint.mtl", DIFFUSE = "art/paint.dds";
     private const string SKIN_FILE = "objects/characters/1_heroes/sonic/sonic.chr", MOTION_FILE = "animations/characters/1_heroes/sonic/sonic.dba";
@@ -27,9 +27,9 @@ public sealed partial class LyricGeometryChecks
     {
         var skin = CryCharacterSkinChecks.SkinFixture();
         var chunks = CryVisibleMeshChecks.MeshFixture(INDEX_WIDTH, true);
-        chunks[SKIN_CHUNK] = new CryModelChunk(CryCharacterSkin.BONE_DESCRIPTORS, skin.Item1, Version: UNVERSIONED);
-        chunks[VERTEX_CHUNK] = new CryModelChunk(CryCharacterSkin.INTERNAL_VERTICES, skin.Item2, Version: UNVERSIONED);
-        chunks[MAP_CHUNK] = new CryModelChunk(CryCharacterSkin.EXTERNAL_VERTEX_MAP, skin.Item3, Version: UNVERSIONED);
+        chunks[SKIN_CHUNK] = new(CryCharacterSkin.BONE_DESCRIPTORS, skin.Item1);
+        chunks[VERTEX_CHUNK] = new(CryCharacterSkin.INTERNAL_VERTICES, skin.Item2);
+        chunks[MAP_CHUNK] = new(CryCharacterSkin.EXTERNAL_VERTEX_MAP, skin.Item3);
         var node = chunks[MODEL_NODE].Data.ToArray();
         BinaryPrimitives.WriteInt32BigEndian(node.AsSpan(MATERIAL_AT), MATERIAL_CHUNK);
         chunks[MODEL_NODE] = chunks[MODEL_NODE] with { Data = node };
@@ -38,7 +38,7 @@ public sealed partial class LyricGeometryChecks
         chunks[SUBSETS_CHUNK] = chunks[SUBSETS_CHUNK] with { Data = sets };
         var name = new byte[NAME_AT + NAME_LENGTH];
         Encoding.UTF8.GetBytes(PAINT).CopyTo(name, NAME_AT);
-        chunks[MATERIAL_CHUNK] = new CryModelChunk(FIRST, name, Version: UNVERSIONED);
+        chunks[MATERIAL_CHUNK] = new(FIRST, name);
         var chr = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
         byte[] image = [INDEX_WIDTH, MODEL_NODE];
         byte[] local = [..STREAM_MAGIC, ..Entry(modelPath, chr), ..Entry(materialPath, Encoding.UTF8.GetBytes(SKIN_MATERIAL))];

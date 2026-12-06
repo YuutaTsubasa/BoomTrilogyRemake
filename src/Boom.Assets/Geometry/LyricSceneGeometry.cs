@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Boom.Remake.Assets;
 
 public readonly record struct CryPart(string Material, int Slot, Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv, int[] Indices,
-    LyricSurface? Surface, LyricDiffuseImage? DiffuseImage);
+    LyricSurface? Surface = null, LyricDiffuseImage? DiffuseImage = null);
 
 public static class LyricSceneGeometry
 {

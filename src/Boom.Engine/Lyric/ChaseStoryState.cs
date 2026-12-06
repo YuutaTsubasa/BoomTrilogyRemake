@@ -8,10 +8,10 @@ namespace Boom.Remake.Engine.Lyric;
 [method: JsonConstructor]
 public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, string? Movie, string? Music,
     ImmutableArray<string> Played, ImmutableSortedDictionary<string, int> Scheduled, string? ExitMovie, int ExitAt, bool Arrived,
-    [property: JsonConverter(typeof(ChaseStoryState.RingNames))] ImmutableSortedSet<string> Rings, int RingCount, ChaseCamera? Camera,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tip,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ImmutableArray<int> TipHides,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableSortedDictionary<string, int>? Sequences)
+    ImmutableSortedSet<string>? Rings = null, int RingCount = ChaseStoryState.STARTING_RINGS, ChaseCamera? Camera = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tip = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ImmutableArray<int> TipHides = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableSortedDictionary<string, int>? Sequences = null)
 {
     private sealed class RingNames : JsonConverter<ImmutableSortedSet<string>>
     {
@@ -28,6 +28,9 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
 
     public const int STARTING_RINGS = 20, NO_RINGS = 0;
 
+    [JsonConverter(typeof(RingNames))]
+    public ImmutableSortedSet<string> Rings { get; init; } = Rings ?? ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
+
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
     public ChaseStoryState Collect(ImmutableSortedSet<string> rings) =>
@@ -39,19 +42,8 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     public static ChaseStoryState Read(Stream input)
     {
         var node = JsonNode.Parse(input) as JsonObject ?? throw new InvalidDataException("Missing opening story state.");
-        var counted = node.ContainsKey(_Name(nameof(RingCount)));
-        var hidden = node.ContainsKey(_Name(nameof(TipHides)));
-        node.TryAdd(_Name(nameof(Rings)), new JsonArray());
-        node.TryAdd(_Name(nameof(RingCount)), NO_RINGS);
-        node.TryAdd(_Name(nameof(Camera)), null);
-        node.TryAdd(_Name(nameof(Tip)), null);
-        node.TryAdd(_Name(nameof(TipHides)), new JsonArray());
-        node.TryAdd(_Name(nameof(Sequences)), null);
-        ChaseSegment.Fill(node[_Name(nameof(Rider))]);
         var state = node.Deserialize<ChaseStoryState?>(RoadDefinition.JSON) ?? throw new InvalidDataException("Missing opening story state.");
-        state = hidden ? state : state with { TipHides = default };
-        return counted ? state : state with { RingCount = STARTING_RINGS + state.Rings.Count };
+        return node.ContainsKey(JsonNamingPolicy.CamelCase.ConvertName(nameof(RingCount))) ? state
+            : state with { RingCount = STARTING_RINGS + state.Rings.Count };
     }
-
-    private static string _Name(string property) => JsonNamingPolicy.CamelCase.ConvertName(property);
 }

@@ -9,15 +9,14 @@ public interface IArenaPlayerTerrain : IArenaTerrain
     ClimbHold? ClimbableWall(Vector3 origin, Vector3 ray) => null;
 }
 
-public readonly record struct ArenaInput(float Forward, float Side, float Turn, bool Jump, bool Slam, bool Attack, bool HoldJump, bool NextHero)
-{
-}
+public readonly record struct ArenaInput(float Forward, float Side, float Turn, bool Jump = false, bool Slam = false, bool Attack = false,
+    bool HoldJump = false, bool NextHero = false);
 
-public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed, bool Grounded, bool AirJumpUsed, bool Slamming,
-    LyricHero Hero, bool TripleJumpUsed, bool Gliding, ClimbHold? Climbing)
+public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, float FallSpeed = ArenaPlayer.REST, bool Grounded = false, bool AirJumpUsed = false, bool Slamming = false,
+    LyricHero Hero = LyricHero.Sonic, bool TripleJumpUsed = false, bool Gliding = false, ClimbHold? Climbing = null)
 {
     private readonly record struct Stride(float Heading, Vector2 Move, float Vertical, LyricHero Hero, bool AirJump, bool Slam, bool Gliding);
-    public const float REST = 0f;
+    internal const float REST = 0f;
     public const float GRAVITY = 23f, JUMP_HEIGHT = 2f, AIR_JUMP_HEIGHT = 1.5f, RUN_SPEED = 7.5f, GLIDE_DESCENT = -2.85f;
     private const int NEXT = 1;
     private static readonly int HEROES = Enum.GetValues<LyricHero>().Length;
@@ -40,7 +39,7 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
         var vertical = _Launch(input, airJump) - GRAVITY * STEP;
         var slam = Slamming || input.Slam && !Grounded;
         if (hero == LyricHero.Knuckles && !slam && !input.Jump && _Attach(move, terrain) is {} wall)
-            return _Hold(Feet, wall, hero);
+            return _Hold(Feet, wall) with { Hero = hero };
 
         var gliding = hero == LyricHero.Tails && input.HoldJump && !slam && !Grounded && vertical < GLIDE_DESCENT;
         if (gliding)
@@ -91,5 +90,5 @@ public readonly partial record struct ArenaPlayer(Vector3 Feet, float Heading, f
 
     private ArenaPlayer _Settle(Vector3 next, float vertical, bool landed, Stride stride) =>
         new(next, stride.Heading, landed ? ZERO : vertical, landed, !landed && (stride.AirJump || AirJumpUsed), !landed && stride.Slam,
-            stride.Hero, !landed && (TripleJumpUsed || stride.AirJump && AirJumpUsed), !landed && stride.Gliding, Climbing: null);
+            stride.Hero, !landed && (TripleJumpUsed || stride.AirJump && AirJumpUsed), !landed && stride.Gliding);
 }

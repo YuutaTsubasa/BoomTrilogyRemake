@@ -11,8 +11,7 @@ public sealed class WorldTravelChecks
     private const int HUB_RETURN = 20, NONE = 0, LIMIT = 600, ONE = 1, BANKED = 3, TWO_LEVELS = 2;
     private const float GROUND = 0f, WIDE = 10f, LIFT = 2f, AHEAD = 8f, FULL = 1f, HUB_Y = 100f;
     private const string STUCK = "The hero never left the level.";
-    private static readonly ArenaInput RUN = new ArenaInput(FULL, GROUND, GROUND,
-        Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
+    private static readonly ArenaInput RUN = new(FULL, GROUND, GROUND);
 
     [TestMethod]
     public void ReachingAnExitPlaysItsMovieAndArrivesAtTheNextLevelsSavePoint()

@@ -7,7 +7,7 @@ public readonly record struct Brush(string Path, Vector3 Minimum, Vector3 Maximu
 {
     public const int BASE_LAYER = 0;
 }
-public readonly record struct LyricSceneAsset(IReadOnlyDictionary<string, CryPart[]> Meshes, Brush[]? Brushes, LyricSceneLight? Light);
+public readonly record struct LyricSceneAsset(IReadOnlyDictionary<string, CryPart[]> Meshes, Brush[]? Brushes, LyricSceneLight? Light = null);
 
 internal static class LyricBrushLayout
 {

@@ -13,8 +13,7 @@ public sealed class LevelRoamChecks
     private const int RETURN_POINT = 20, NONE = 0, LIMIT = 600, ONE = 1, BANKED = 7;
     private const float GROUND = 0f, WIDE = 10f, LIFT = 2f, AHEAD = 8f, FULL = 1f, PIT = -40f, GAP = 30f, JUST_INSIDE = 1.45f;
     private const string STUCK = "The hero never reached the expected state.";
-    private static readonly ArenaInput RUN = new ArenaInput(FULL, GROUND, GROUND,
-        Jump: false, Slam: false, Attack: false, HoldJump: false, NextHero: false);
+    private static readonly ArenaInput RUN = new(FULL, GROUND, GROUND);
 
     [TestMethod]
     public void TheHeroStartsAtTheSavePointAndStopsAtTheExit()
