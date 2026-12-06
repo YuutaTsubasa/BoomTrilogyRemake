@@ -37,6 +37,9 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public ImmutableArray<int> TipHides { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableSortedDictionary<string, int>? Sequences { get; init; }
+
     public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
 
     public ChaseStoryState Collect(ImmutableSortedSet<string> rings) =>
