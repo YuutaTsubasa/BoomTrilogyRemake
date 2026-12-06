@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -6,7 +5,6 @@ namespace Boom.Remake.Display.Media;
 
 public sealed unsafe class AppleMovieVideo : IDisposable
 {
-    [SuppressMessage("Style", "YTS0014", Justification = "Forward-only YUV4MPEG2 read stream; seek and write Stream overrides unconditionally throw NotSupportedException.")]
     private sealed class AppleY4mStream(AppleMovieVideo owner, byte[] initial) : Stream
     {
         private byte[]? _current = initial;
