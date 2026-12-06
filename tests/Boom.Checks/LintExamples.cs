@@ -95,7 +95,7 @@ internal static class LintExamples
         ("DefaultParameter", "public static bool Run(bool flag = false) => flag;", "YTS0024"),
         ("DefaultConstructor", "private readonly bool _flag; public DefaultConstructor(string? name = null) => _flag = name is null;", "YTS0024"),
         ("DefaultRecordParameter", "public readonly record struct Item(bool Count, bool Extra = false);", "YTS0024"),
-        ("DefaultLambda", "public static System.Func<bool, bool> Run() => (bool flag = false) => flag;", "YTS0024"),
+        ("DefaultLambda", "public static bool Run() { var read = (bool flag = false) => flag; return read(true); }", "YTS0024"),
         ("DefaultDelegate", "public delegate bool Reader(bool flag = false);", "YTS0024"),
         ("ExplicitArguments", "public static bool Run(bool flag) => flag; public static bool Call() => Run(true);", null),
         ("CrowdedBlock", """
