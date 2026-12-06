@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine.Touch;
 using Foundation;
 using ObjCRuntime;
 using SDL;
@@ -47,17 +48,19 @@ internal sealed unsafe class IosSession
             _ConfigureMoltenVk();
             using var window = new PlayWindow(TITLE, DEFAULT_WIDTH, DEFAULT_HEIGHT, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
             using var gamepad = new LevelGamepad(window.Handle);
+            var touch = new TouchPad(TouchPadLayout.Landscape);
+            _SyncAspectRatio(window, touch);
             using var gpu = _TryCreateVulkan(window);
             if (gpu != null)
             {
-                Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _StepVulkan(window, gpu, gamepad));
+                Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _StepVulkan(window, gpu, gamepad, touch));
                 return;
             }
 
             SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, METAL, SDL_HintPriority.SDL_HINT_OVERRIDE);
             window.Render(TITLE, (_, renderer) =>
             {
-                Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _StepMetal(window, renderer, gamepad));
+                Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ => _StepMetal(window, renderer, gamepad, touch));
                 return true;
             });
         }
@@ -129,12 +132,12 @@ internal sealed unsafe class IosSession
         }
     }
 
-    private bool _PrepareStep(PlayWindow window, LevelGamepad gamepad)
+    private bool _PrepareStep(PlayWindow window, LevelGamepad gamepad, TouchPad touch)
     {
         if (Interlocked.Exchange(ref _reloadPending, NONE) == PENDING)
             _TryOpenBundle();
 
-        if (_Drain(window, gamepad))
+        if (_Drain(window, gamepad, touch))
             return true;
 
         var requestedImport = _bundle == null && gamepad.Pressed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH)
@@ -145,9 +148,9 @@ internal sealed unsafe class IosSession
         return false;
     }
 
-    private bool _StepVulkan(PlayWindow window, VulkanDevice gpu, LevelGamepad gamepad)
+    private bool _StepVulkan(PlayWindow window, VulkanDevice gpu, LevelGamepad gamepad, TouchPad touch)
     {
-        if (_PrepareStep(window, gamepad))
+        if (_PrepareStep(window, gamepad, touch))
             return true;
 
         var color = _bundle != null ? READY_COLOR : WAITING_COLOR;
@@ -160,24 +163,26 @@ internal sealed unsafe class IosSession
             });
 
         gamepad.FinishStep();
+        touch.FinishStep();
         if (presented)
             return false;
 
         SDL_Event evt;
-        return SDL_WaitEventTimeout(&evt, FRAME_MS) && _Handle(evt, window, gamepad);
+        return SDL_WaitEventTimeout(&evt, FRAME_MS) && _Handle(evt, window, gamepad, touch);
     }
 
-    private bool _StepMetal(PlayWindow window, SDL_Renderer* renderer, LevelGamepad gamepad)
+    private bool _StepMetal(PlayWindow window, SDL_Renderer* renderer, LevelGamepad gamepad, TouchPad touch)
     {
-        if (_PrepareStep(window, gamepad))
+        if (_PrepareStep(window, gamepad, touch))
             return true;
 
         if (!_suspended)
             _DrawMetal(renderer, _bundle != null);
 
         gamepad.FinishStep();
+        touch.FinishStep();
         SDL_Event evt;
-        return SDL_WaitEventTimeout(&evt, FRAME_MS) && _Handle(evt, window, gamepad);
+        return SDL_WaitEventTimeout(&evt, FRAME_MS) && _Handle(evt, window, gamepad, touch);
     }
 
     private static void _DrawMetal(SDL_Renderer* renderer, bool ready)
@@ -190,7 +195,7 @@ internal sealed unsafe class IosSession
             throw new IOException(SDL_GetError());
     }
 
-    private bool _Drain(PlayWindow window, LevelGamepad gamepad)
+    private bool _Drain(PlayWindow window, LevelGamepad gamepad, TouchPad touch)
     {
         var quit = false;
         Enumerable.InfiniteSequence(FIRST_TICK, NEXT_TICK).First(_ =>
@@ -199,26 +204,75 @@ internal sealed unsafe class IosSession
             if (!SDL_PollEvent(&evt))
                 return true;
 
-            quit = _Handle(evt, window, gamepad);
+            quit = _Handle(evt, window, gamepad, touch);
             return quit;
         });
         return quit;
     }
 
-    private bool _Handle(SDL_Event evt, PlayWindow window, LevelGamepad gamepad)
+    private bool _Handle(SDL_Event evt, PlayWindow window, LevelGamepad gamepad, TouchPad touch)
     {
         gamepad.Handle(evt);
         var type = (SDL_EventType)evt.type;
         if (PlayWindow.Quit(evt, window) || type == SDL_EventType.SDL_EVENT_TERMINATING)
             return true;
 
-        if (type == SDL_EventType.SDL_EVENT_FINGER_DOWN && _bundle == null)
-            _picker.RequestImport();
-        else if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_BACKGROUND)
-            _suspended = true;
-        else if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_FOREGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND)
-            _suspended = false;
+        if (type is SDL_EventType.SDL_EVENT_FINGER_DOWN or SDL_EventType.SDL_EVENT_FINGER_MOTION
+            or SDL_EventType.SDL_EVENT_FINGER_UP or SDL_EventType.SDL_EVENT_FINGER_CANCELED)
+            _HandleTouch(evt, type, touch);
+        else
+            _HandleLifecycle(evt, type, window, touch);
 
         return false;
+    }
+
+    private void _HandleTouch(SDL_Event evt, SDL_EventType type, TouchPad touch)
+    {
+        if (type == SDL_EventType.SDL_EVENT_FINGER_DOWN && _bundle == null)
+        {
+            _picker.RequestImport();
+            return;
+        }
+
+        var finger = unchecked((long)(ulong)evt.tfinger.fingerID);
+        if (type == SDL_EventType.SDL_EVENT_FINGER_DOWN)
+            touch.Down(finger, new(evt.tfinger.x, evt.tfinger.y));
+        else if (type == SDL_EventType.SDL_EVENT_FINGER_MOTION)
+            touch.Move(finger, new(evt.tfinger.x, evt.tfinger.y));
+        else if (type == SDL_EventType.SDL_EVENT_FINGER_UP)
+            touch.Up(finger);
+        else if (type == SDL_EventType.SDL_EVENT_FINGER_CANCELED)
+            touch.Cancel(finger);
+    }
+
+    private void _HandleLifecycle(SDL_Event evt, SDL_EventType type, PlayWindow window, TouchPad touch)
+    {
+        if (type is SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_RESIZED
+            && evt.window.windowID == SDL_GetWindowID(window.Handle))
+        {
+            _SyncAspectRatio(window, touch);
+            return;
+        }
+
+        if (type is SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_BACKGROUND)
+        {
+            _suspended = true;
+            touch.Reset();
+            return;
+        }
+
+        if (type is not (SDL_EventType.SDL_EVENT_WILL_ENTER_FOREGROUND or SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND))
+            return;
+
+        _suspended = false;
+    }
+
+    private static void _SyncAspectRatio(PlayWindow window, TouchPad touch)
+    {
+        int width, height;
+        if (!SDL_GetWindowSizeInPixels(window.Handle, &width, &height) || width <= NONE || height <= NONE)
+            return;
+
+        touch.SetAspectRatio(width / (float)height);
     }
 }
