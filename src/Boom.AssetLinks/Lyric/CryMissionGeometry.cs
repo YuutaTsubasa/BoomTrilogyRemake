@@ -18,7 +18,7 @@ internal static class CryMissionGeometry
             .Select(item =>
             {
                 var world = scene.World(item.Entity);
-                return new Brush(item.Path!, world.Translation, world.Translation, world) { Entity = (string?)item.Entity.Attribute(NAME) };
+                return new Brush(item.Path!, world.Translation, world.Translation, world, (string?)item.Entity.Attribute(NAME));
             });
     }
 }

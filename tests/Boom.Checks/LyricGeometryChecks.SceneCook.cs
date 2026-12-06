@@ -30,8 +30,8 @@ public sealed partial class LyricGeometryChecks
         var model = CryCollisionChecks.ChunkFile(chunks.Select(p => (p.Value.Type, p.Key, p.Value.Data.ToArray())).ToArray());
         byte[] texture = [INDEX_WIDTH, MODEL_NODE];
         var raised = Matrix4x4.CreateRotationZ(MathF.PI) * Matrix4x4.CreateTranslation(Vector3.UnitZ);
-        Brush[] brushes = [new(SCENE_MODEL, -Vector3.One, Vector3.One, Matrix4x4.Identity), new(ABSENT_MODEL, Vector3.Zero, Vector3.Zero, Matrix4x4.Identity),
-            new(SCENE_MODEL, Vector3.Zero, Vector3.One, raised, RAISED_LAYER) { Entity = RAISED_ENTITY }];
+        Brush[] brushes = [new(SCENE_MODEL, -Vector3.One, Vector3.One, Matrix4x4.Identity, null), new(ABSENT_MODEL, Vector3.Zero, Vector3.Zero, Matrix4x4.Identity, null),
+            new(SCENE_MODEL, Vector3.Zero, Vector3.One, raised, RAISED_ENTITY, RAISED_LAYER)];
         var light = new LyricSceneLight(-Vector3.UnitZ, Vector3.One, Vector3.UnitY, Vector3.UnitX);
         var missing = new List<string>();
         using var output = new MemoryStream();
