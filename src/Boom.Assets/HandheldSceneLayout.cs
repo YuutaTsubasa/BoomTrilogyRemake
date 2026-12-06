@@ -8,13 +8,41 @@ public static class HandheldSceneLayout
 
     public static HandheldPlacedGeometry[] Read(ReadOnlyMemory<byte> assets, ReadOnlyMemory<byte> world)
     {
-        var definitions = HandheldCookedChunk.Assets(assets).Where(chunk => chunk.Tag == GEOMETRY)
-            .Select(HandheldGeometry.Read).OfType<HandheldGeometry>().ToLookup(definition => definition.Id);
-        return HandheldCookedChunk.World(world).Where(chunk => chunk.Tag == INSTANCE)
-            .Select(_Instance).Where(instance => instance.Placed)
+        var definitions = _ReadAssets(assets);
+        return _ReadWorld(world).Where(instance => instance.Placed)
             .Select(instance => new HandheldPlacedGeometry(instance, _MeshId(definitions[instance.Definition], instance.Definition)))
             .ToArray();
     }
+
+    private static ILookup<uint, HandheldGeometry> _ReadAssets(ReadOnlyMemory<byte> assets)
+    {
+        try
+        {
+            return new HandheldArchiveDirectory(assets).Assets().Where(region => region.Tag == GEOMETRY)
+                .Select(region => HandheldGeometry.Read(_Slice(assets, region))).OfType<HandheldGeometry>()
+                .ToLookup(definition => definition.Id);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException($"Invalid assets archive: {ex.Message}", ex);
+        }
+    }
+
+    private static HandheldGeometryInstance[] _ReadWorld(ReadOnlyMemory<byte> world)
+    {
+        try
+        {
+            return new HandheldArchiveDirectory(world).World().Where(region => region.Tag == INSTANCE)
+                .Select(region => _Instance(_Slice(world, region))).ToArray();
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException($"Invalid world archive: {ex.Message}", ex);
+        }
+    }
+
+    private static HandheldCookedChunk _Slice(ReadOnlyMemory<byte> archive, HandheldChunkRegion region) =>
+        new(region.Tag, archive.Slice((int)region.Offset, (int)region.Bytes));
 
     private static HandheldGeometryInstance _Instance(HandheldCookedChunk instance)
     {

@@ -15,7 +15,7 @@ internal static class ImportCommands
     {
         [INSPECT_CCI, var card] => _Report(card, () => _InspectCard(card)),
         [READ_CCI, var card, var entry] => _Report(card, () => _ReadCard(card, entry)),
-        [INSPECT_HANDHELD_SCENE, var assets, var world] => _Report(world, () => _InspectHandheldScene(assets, world)),
+        [INSPECT_HANDHELD_SCENE, var assets, var world] => _InspectHandheldScene(assets, world),
         [(IMPORT_CCI or IMPORT_CCI_WAV) and var command, var card, var recipe, var directory] => _ImportCard(card, recipe, directory, waveOnly: command == IMPORT_CCI_WAV),
         [IMPORT_WUX, var image, var discKey, var commonKey, var recipe, var directory] =>
             _Report(recipe, () => WudMediaImport.Run(image, discKey, commonKey, recipe, directory)),
@@ -46,11 +46,19 @@ internal static class ImportCommands
         reader.CopyTo(entry, output);
     }
 
-    private static void _InspectHandheldScene(string assets, string world)
+    private static int _InspectHandheldScene(string assets, string world)
     {
-        var placed = HandheldSceneLayout.Read(File.ReadAllBytes(assets), File.ReadAllBytes(world));
-        var resolved = placed.Count(item => item.MeshId.HasValue);
-        Console.WriteLine($"Placed: {placed.Length}, mesh references: {resolved}, unresolved: {placed.Length - resolved}.");
+        byte[] assetBytes = [], worldBytes = [];
+        if (_Report(assets, () => assetBytes = File.ReadAllBytes(assets)) == FAILURE
+            || _Report(world, () => worldBytes = File.ReadAllBytes(world)) == FAILURE)
+            return FAILURE;
+
+        return _Report(INSPECT_HANDHELD_SCENE, () =>
+        {
+            var placed = HandheldSceneLayout.Read(assetBytes, worldBytes);
+            var resolved = placed.Count(item => item.MeshId.HasValue);
+            Console.WriteLine($"Placed: {placed.Length}, resolved mesh IDs: {resolved}, unresolved: {placed.Length - resolved}.");
+        });
     }
 
     private static int _ImportCard(string card, string recipe, string directory, bool waveOnly)

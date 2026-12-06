@@ -11,13 +11,15 @@ public sealed class HandheldSceneLayoutChecks
 {
     private const string FORM = "FORM", PROFILE = "PROF", GEOMETRY = "GEOB", GEO_HEADER = "GEOH", LOD = "GLOD";
     private const string INSTANCE = "GINS", INSTANCE_HEADER = "GINH", ASSET_ARCHIVE = "ASAN", DATABASE = "ASDB", WORLD_ARCHIVE = "ASWW";
-    private const int WORD = sizeof(uint), START = 0, SECOND = 1, GEO_ID = 25, LOD_MESH = 1;
+    private const int WORD = sizeof(uint), START = 0, SECOND = 1, FAILURE = 1, GEO_ID = 25, LOD_MESH = 1;
     private const int INSTANCE_SIZE = 94, RIGHT = 2, FORWARD_Z = 22, POSITION = 26, SCALE = 38, PLACED = 50, ID = 54, DEFINITION = 58;
     private const byte ENABLED = 1, DISABLED = 0;
     private const uint KNOWN = 7, MISSING = 9, ZERO_MESH = 0, OTHER_MESH = 2, FIRST_INSTANCE = 21, SECOND_INSTANCE = 22, TEMPLATE = 23;
     private const float UNIT = 1f, TRANSLATION = 3f;
     private const string APP = "Boom.AssetLinks.dll", COMMAND = "inspect-handheld-scene", ASSET_FILE = "assets.bin", WORLD_FILE = "world.bin";
-    private const string SUMMARY = "Placed: 2, mesh references: 1, unresolved: 1.";
+    private const string SUMMARY = "Placed: 2, resolved mesh IDs: 1, unresolved: 1.";
+    private const string BAD_ASSETS = "Invalid assets archive", BAD_WORLD = "Invalid world archive";
+    private const string ABSENT_FILE = "missing.bin";
 
     [TestMethod]
     [DataRow(false)]
@@ -62,6 +64,18 @@ public sealed class HandheldSceneLayoutChecks
             var result = CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP), COMMAND, assets, world);
             result.ExpectExit(START);
             Assert.Contains(SUMMARY, result.Output);
+            File.WriteAllBytes(world, []);
+            var badWorld = CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP), COMMAND, assets, world);
+            badWorld.ExpectExit(FAILURE);
+            Assert.Contains(BAD_WORLD, badWorld.Error);
+            File.WriteAllBytes(assets, []);
+            var badAssets = CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP), COMMAND, assets, world);
+            badAssets.ExpectExit(FAILURE);
+            Assert.Contains(BAD_ASSETS, badAssets.Error);
+            var absent = Path.Combine(directory.FullName, ABSENT_FILE);
+            var missing = CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP), COMMAND, absent, world);
+            missing.ExpectExit(FAILURE);
+            Assert.StartsWith(absent, missing.Error);
         }
         finally
         {
