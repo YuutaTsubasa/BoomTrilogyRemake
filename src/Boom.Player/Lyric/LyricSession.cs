@@ -14,7 +14,7 @@ public sealed class LyricSession
     private const float STILL = 1e-6f;
     private const int FIRST = 0;
     private readonly OpeningStage _stage;
-    private readonly ChaseCompanion _companion = ChaseCompanion.Following();
+    private readonly ChaseCompanion _companion = new();
     private int _clipStart;
     public OpeningRun Run { get; }
     public Vector3 Forward { get; private set; } = Vector3.UnitY;

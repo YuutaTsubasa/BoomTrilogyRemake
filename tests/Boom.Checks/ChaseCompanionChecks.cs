@@ -13,7 +13,7 @@ public sealed class ChaseCompanionChecks
     [TestMethod]
     public void TheCompanionRunsTheGapBehindAlongTheLeadersPathAndOneLaneRight()
     {
-        var companion = ChaseCompanion.Following();
+        var companion = new ChaseCompanion();
         Assert.IsNull(companion.Place(Vector3.UnitY));
         Array.ForEach(Enumerable.Range(FIRST, RUN).ToArray(), i => companion.Record(Vector3.UnitY * (i * STEP)));
         var place = companion.Place(Vector3.UnitY)!.Value;
@@ -26,7 +26,7 @@ public sealed class ChaseCompanionChecks
     [TestMethod]
     public void TheGapFollowsACornerAndExtendsBehindAShortTrail()
     {
-        var companion = ChaseCompanion.Following();
+        var companion = new ChaseCompanion();
         companion.Record(Vector3.Zero);
         var start = companion.Place(Vector3.UnitY)!.Value;
         Assert.AreEqual(-ChaseCompanion.GAP, start.Feet.Y, CLOSE);
@@ -41,7 +41,7 @@ public sealed class ChaseCompanionChecks
     [TestMethod]
     public void ATeleportRestartsTheTrailAndALongRunKeepsItShort()
     {
-        var companion = ChaseCompanion.Following();
+        var companion = new ChaseCompanion();
         companion.Record(Vector3.Zero);
         companion.Record(Vector3.UnitY);
         companion.Record(Vector3.UnitX * FAR);
@@ -53,6 +53,6 @@ public sealed class ChaseCompanionChecks
         Assert.AreEqual((MANY - LAST) * STEP - ChaseCompanion.GAP, companion.Place(Vector3.UnitY)!.Value.Feet.Y, CLOSE);
         companion.Reset();
         Assert.IsNull(companion.Place(Vector3.UnitY));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new ChaseCompanion(NONE, ChaseCompanion.LANE));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new ChaseCompanion(NONE));
     }
 }

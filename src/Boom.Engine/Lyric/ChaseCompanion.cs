@@ -14,9 +14,7 @@ public sealed class ChaseCompanion
     public float Gap { get; }
     public float Lane { get; }
 
-    public static ChaseCompanion Following() => new(GAP, LANE);
-
-    public ChaseCompanion(float gap, float lane)
+    public ChaseCompanion(float gap = GAP, float lane = LANE)
     {
         if (!float.IsFinite(gap) || gap <= NONE || !float.IsFinite(lane))
             throw new ArgumentOutOfRangeException(nameof(gap), "The companion needs a positive gap and a finite lane.");
