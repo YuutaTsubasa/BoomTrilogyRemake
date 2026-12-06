@@ -86,7 +86,7 @@ public static unsafe class LevelWindow
                 var instances = visuals.Frame(renderer, session);
                 var view = LyricCamera.Look(session.Camera, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
-                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.Travel.Rings, width, height));
+                hud?.Overlay(commands, target, width, height, LyricHud.Quads(hud.Font, session.Travel.Rings, width, height));
             });
             return false;
         }

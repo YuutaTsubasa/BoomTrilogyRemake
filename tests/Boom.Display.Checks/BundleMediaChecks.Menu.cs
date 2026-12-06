@@ -22,7 +22,7 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var bundle = new LocalBundleReader(_Bundle());
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         Assert.IsTrue(SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_GAMEPAD));
         try
         {

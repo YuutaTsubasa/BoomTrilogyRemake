@@ -22,7 +22,7 @@ public sealed class AppleMovieDecoderChecks
 
         var fixture = Path.Combine(AppContext.BaseDirectory, FIXTURES, PATTERN_MOVIE);
         double frameSeconds;
-        using (var video = AppleMovieDecoder.OpenVideo(fixture))
+        using (var video = AppleMovieDecoder.OpenVideo(fixture, TimeSpan.Zero))
         {
             var frames = new YuvMovieFrames(video.Output);
             frameSeconds = frames.Seconds;
@@ -92,7 +92,7 @@ public sealed class AppleMovieDecoderChecks
             File.WriteAllText(path, CORRUPT_BODY);
             Assert.ThrowsExactly<InvalidDataException>(() =>
             {
-                using var _ = AppleMovieDecoder.OpenVideo(path);
+                using var _ = AppleMovieDecoder.OpenVideo(path, TimeSpan.Zero);
             });
         }
         finally { File.Delete(path); }

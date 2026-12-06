@@ -24,7 +24,7 @@ public sealed unsafe partial class TrilogyPickerChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, ENABLED, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var other = new PlayWindow(TITLE, WIDTH, HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack());
         var saves = _directory.CreateSubdirectory(SAVES);
         var slot = new SaveSlotFiles(saves.FullName, KEY, FIRST_FILE);

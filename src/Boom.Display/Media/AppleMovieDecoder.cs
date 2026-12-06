@@ -85,7 +85,7 @@ public static unsafe class AppleMovieDecoder
 
     public static bool Supported => OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
 
-    public static AppleMovieVideo OpenVideo(string path, TimeSpan seek = default)
+    public static AppleMovieVideo OpenVideo(string path, TimeSpan seek)
     {
         if (!Supported)
             throw new PlatformNotSupportedException("AVFoundation movie decoding is only available on macOS and iOS.");

@@ -29,8 +29,8 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var reader = new LocalBundleReader(_Bundle());
-        using var window = new PlayWindow(PICTURE, WIDTH, HEIGHT);
-        using var other = new PlayWindow(STAGE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(PICTURE, WIDTH, HEIGHT);
+        using var other = PlayWindow.Resizable(STAGE, WIDTH, HEIGHT);
         Assert.IsTrue(SDL_SetWindowSize(window.Handle, LARGE_WIDTH, LARGE_HEIGHT));
         Assert.IsTrue(SDL_SyncWindow(window.Handle));
         var escape = new SDL_Event { key = new() { type = SDL_EventType.SDL_EVENT_KEY_DOWN,
@@ -69,8 +69,8 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var reader = new LocalBundleReader(_Bundle());
-        using var active = new PlayWindow(PICTURE, WIDTH, HEIGHT);
-        using var other = new PlayWindow(SOUND, WIDTH, HEIGHT);
+        using var active = PlayWindow.Resizable(PICTURE, WIDTH, HEIGHT);
+        using var other = PlayWindow.Resizable(SOUND, WIDTH, HEIGHT);
         var target = SDL_GetWindowID(ownsEvent ? active.Handle : other.Handle);
         var evt = new SDL_Event { window = new() { type = SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED, windowID = target } };
         Assert.IsTrue(SDL_PushEvent(&evt));

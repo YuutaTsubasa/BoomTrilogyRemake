@@ -66,7 +66,7 @@ if (args is [PLAY_LEVEL, var playBundle, var playLevel, .. var playPoint] && pla
     try
     {
         using var lyric = new LocalBundleReader(playBundle);
-        using var window = new PlayWindow(LYRIC_TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(LYRIC_TITLE, WIDTH, HEIGHT);
         var result = LevelWindow.Play(window, lyric, playLevel, arrival);
         Console.WriteLine($"Tick {result.Ticks}, {result.Level} after {result.LevelChanges} level changes, {result.Rings} rings: {result.End}.");
         return SUCCESS;
@@ -83,7 +83,7 @@ if (args is [PLAY_LYRIC, var lyricPath])
     try
     {
         using var lyric = new LocalBundleReader(lyricPath);
-        using var window = new PlayWindow(LYRIC_TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(LYRIC_TITLE, WIDTH, HEIGHT);
         var result = LyricWindow.Play(window, lyric);
         Console.WriteLine($"Tick {result.Ticks}, {result.Phase}: {result.End}. Music: {result.Music ?? NO_MUSIC}.");
         if (result.AudioError is string audio)
@@ -105,7 +105,7 @@ try
     if (args is [SOUND_EVENT, var eventPath, var eventPicture, var eventId])
     {
         using var assets = new LocalBundleReader(eventPath);
-        using var playerWindow = new PlayWindow(eventPicture, WIDTH, HEIGHT);
+        using var playerWindow = PlayWindow.Resizable(eventPicture, WIDTH, HEIGHT);
         var played = BundleMediaScreen.PlayEvent(playerWindow, assets, eventPicture, eventId);
         Console.WriteLine($"{eventId}: {played.QueuedFrames} PCM frames submitted. {played.End}.");
         return SUCCESS;
@@ -118,7 +118,7 @@ try
     }
 
     using var bundle = new LocalBundleReader(path);
-    using var window = new PlayWindow(pictureId, WIDTH, HEIGHT);
+    using var window = PlayWindow.Resizable(pictureId, WIDTH, HEIGHT);
     var result = BundleMediaScreen.Play(window, bundle, pictureId, soundId);
     Console.WriteLine($"{pictureId}: {result.Width}x{result.Height}. {soundId}: {result.QueuedFrames} PCM frames submitted. {result.End}.");
     return SUCCESS;

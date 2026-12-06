@@ -25,7 +25,7 @@ public sealed unsafe class VulkanDeviceChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, priority));
         try
         {
-            using var window = new PlayWindow(TITLE, INITIAL_WIDTH, INITIAL_HEIGHT);
+            using var window = PlayWindow.Resizable(TITLE, INITIAL_WIDTH, INITIAL_HEIGHT);
             var id = SDL_GetWindowID(window.Handle);
             Assert.IsTrue(SDL_SetWindowSize(window.Handle, WIDTH, HEIGHT));
             Assert.IsTrue(SDL_SyncWindow(window.Handle));

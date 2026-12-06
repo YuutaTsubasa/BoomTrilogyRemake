@@ -22,7 +22,7 @@ internal static class OpeningCommands
         if (args is [SHOW, var pack, var selected])
         {
             using var assets = new LocalBundleReader(pack);
-            using var window = new PlayWindow(title, width, height);
+            using var window = PlayWindow.Resizable(title, width, height);
             var playback = BundledOpeningMovie.Play(window, assets, selected) ?? throw new FileNotFoundException($"Missing opening movie for {selected}.");
             Report(selected, playback);
             return true;

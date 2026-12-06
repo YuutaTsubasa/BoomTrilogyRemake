@@ -126,8 +126,8 @@ public sealed class LyricSessionChecks
         Assert.AreEqual(sonic.Run.Feet, amy.Run.Feet);
 
         Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(), arena, LyricHero.Tails));
-        Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(SETTLE), late, LyricHero.Tails));
-        Assert.AreEqual(LyricHero.Tails, LyricCapture.Prepare(_Stage(SETTLE), late + NEXT, LyricHero.Tails).Hero);
+        Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Locked(SETTLE), late, LyricHero.Tails));
+        Assert.AreEqual(LyricHero.Tails, LyricCapture.Prepare(_Locked(SETTLE), late + NEXT, LyricHero.Tails).Hero);
         Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(), CHASE_TICKS, LyricHero.Amy));
         Assert.ThrowsExactly<InvalidDataException>(() => LyricCapture.Prepare(_Stage(), NEXT, LyricHero.Amy));
     }
@@ -141,7 +141,9 @@ public sealed class LyricSessionChecks
         _StepEach(session, ticks - NEXT);
     }
 
-    private static OpeningStage _Stage(int lockTicks = ZERO)
+    private static OpeningStage _Stage() => _Locked(ZERO);
+
+    private static OpeningStage _Locked(int lockTicks)
     {
         var opening = new ChaseOpening(INTRO, MUSIC, FIRST, Vector3.Zero);
         var pad = new ChaseLaunchPad(Vector3.UnitY * PAD_AT, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ,

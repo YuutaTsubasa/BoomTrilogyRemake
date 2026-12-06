@@ -44,7 +44,7 @@ public static unsafe class LevelCapture
             var pixels = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, texture, width, height) =>
             {
                 renderer.Render(commands, texture, width, height, view, instances);
-                hud?.Render(commands, texture, width, height, LyricHud.Quads(hud.Font, session.Travel.Rings, width, height));
+                hud?.Overlay(commands, texture, width, height, LyricHud.Quads(hud.Font, session.Travel.Rings, width, height));
             });
             SceneCapture.SavePng(pixels, (int)WIDTH, (int)HEIGHT, output);
             Console.WriteLine($"Tick {session.Ticks}, {session.Level} ({session.Travel.Trail.Length} level changes), {session.Player.Hero} ({session.Clip}): feet {session.Player.Feet}, {session.Travel.Rings} rings, {instances.Length} instances.");

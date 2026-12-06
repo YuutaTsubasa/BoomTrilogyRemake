@@ -40,7 +40,13 @@ public sealed unsafe class HudRenderer : IDisposable
         }
     }
 
-    public void Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, IReadOnlyList<HudQuad> quads, Vector4? clear = null)
+    public void Overlay(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, IReadOnlyList<HudQuad> quads) =>
+        _Render(commands, target, width, height, quads, null);
+
+    public void Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, IReadOnlyList<HudQuad> quads, Vector4 clear) =>
+        _Render(commands, target, width, height, quads, clear);
+
+    private void _Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, IReadOnlyList<HudQuad> quads, Vector4? clear)
     {
         ObjectDisposedException.ThrowIf(_gpu.Handle == null || _pipeline == null, this);
         var vertices = quads.SelectMany(_Corners).ToArray();

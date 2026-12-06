@@ -23,7 +23,7 @@ internal static class MenuCommands
     private static bool _Menu(string path, string[] rest, int width, int height)
     {
         using var library = new LocalBundleReader(path);
-        using var window = new PlayWindow(TITLE, width, height);
+        using var window = PlayWindow.Resizable(TITLE, width, height);
         var directory = _SaveDirectory(rest);
         var state = BundledTrilogyMenu.Run(window, library, directory);
         if (state.Page != MenuPage.Play)

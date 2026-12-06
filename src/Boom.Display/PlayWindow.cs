@@ -9,7 +9,9 @@ public sealed unsafe class PlayWindow : IDisposable
     public SDL_Window* Handle { get; private set; }
     public bool Closed { get; private set; }
 
-    public PlayWindow(string title, int width, int height, SDL_WindowFlags flags = SDL_WindowFlags.SDL_WINDOW_RESIZABLE)
+    public static PlayWindow Resizable(string title, int width, int height) => new(title, width, height, SDL_WindowFlags.SDL_WINDOW_RESIZABLE);
+
+    public PlayWindow(string title, int width, int height, SDL_WindowFlags flags)
     {
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO))
             throw new IOException(SDL_GetError());

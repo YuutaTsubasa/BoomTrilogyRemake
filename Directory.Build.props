@@ -4,8 +4,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ExplicitArgumentProjects>;Boom.Display;Boom.Display.Checks;</ExplicitArgumentProjects>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <IDisposableAnalyzersVersion>4.0.8</IDisposableAnalyzersVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="!$(ExplicitArgumentProjects.Contains(';$(MSBuildProjectName);'))">
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);YTS0024</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Boom.Analyzers'">
     <PackageReference Include="IDisposableAnalyzers" Version="[$(IDisposableAnalyzersVersion)]" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />

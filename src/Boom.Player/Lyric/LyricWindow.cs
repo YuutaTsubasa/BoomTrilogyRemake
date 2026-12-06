@@ -61,7 +61,7 @@ public static unsafe class LyricWindow
                 var instances = visuals.Frame(renderer, session);
                 var view = LyricCamera.Look(session.Camera, width / (float)height, visuals.Light);
                 renderer.Render(commands, target, width, height, view, instances);
-                hud?.Render(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, tips, session.Tip, prompts.Gamepad, width, height));
+                hud?.Overlay(commands, target, width, height, LyricHud.Quads(hud.Font, session.RingCount, tips, session.Tip, prompts.Gamepad, width, height));
             });
             return false;
         }

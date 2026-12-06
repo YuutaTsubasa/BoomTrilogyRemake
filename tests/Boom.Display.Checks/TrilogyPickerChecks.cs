@@ -31,7 +31,7 @@ public sealed unsafe partial class TrilogyPickerChecks
         const string CUE = """[{"startMilliseconds":0,"endMilliseconds":500,"speaker":"Narrator","text":"First line"}]""";
         const int VIDEO_FRAMES = 120, CUES = 1;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         var links = _directory.CreateSubdirectory(LINKS);
         Array.ForEach(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, OPENING), PATTERN),
             file => File.Copy(file, Path.Combine(links.FullName, Path.GetFileName(file))));
@@ -52,7 +52,7 @@ public sealed unsafe partial class TrilogyPickerChecks
     {
         const string GAME = "sc", TITLE = "Opening";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack());
         Assert.IsNull(BundledOpeningMovie.Play(window, bundle, GAME));
     }
@@ -64,9 +64,9 @@ public sealed unsafe partial class TrilogyPickerChecks
         const int CRYSTAL = 1, SECOND_FILE = 1;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         var saves = _directory.CreateSubdirectory(SAVES);
-        using var other = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var other = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         var existing = Path.Combine(saves.FullName, EXISTING);
         File.WriteAllText(existing, SAVE_CONTENT);
         using var bundle = new LocalBundleReader(_Pack());
@@ -98,7 +98,7 @@ public sealed unsafe partial class TrilogyPickerChecks
         string[] keys = [LYRIC, CRYSTAL, FIRE_ICE];
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack());
         var saves = _directory.CreateSubdirectory(SAVES);
         Array.ForEach(Enumerable.Range(FIRST, TrilogyMenu.GAMES).ToArray(), game =>
@@ -150,7 +150,7 @@ public sealed unsafe partial class TrilogyPickerChecks
     {
         const string UNAVAILABLE = "unavailable-test-driver", TITLE = "Trilogy";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
         using var bundle = new LocalBundleReader(_Pack());
         var previous = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, UNAVAILABLE, SDL_HintPriority.SDL_HINT_OVERRIDE));
@@ -193,8 +193,8 @@ public sealed unsafe partial class TrilogyPickerChecks
         const string TITLE = "Trilogy", START = "start.png", MOVED = "moved.png", LOOP = "loop.png";
         const int NEXT_FRAME_MS = 17, MID_MS = 1250, LOOP_MS = 2000;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
-        using var bundle = new LocalBundleReader(_Pack(motion: true));
+        using var window = PlayWindow.Resizable(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_MotionPack());
         var menu = new TrilogyMenu(game, new int[TrilogyMenu.GAMES], page);
         byte[] Preview(string file, int ms)
         {
@@ -209,7 +209,11 @@ public sealed unsafe partial class TrilogyPickerChecks
         CollectionAssert.AreEqual(first, Preview(LOOP, LOOP_MS));
     }
 
-    private string _Pack(bool motion = false)
+    private string _Pack() => _Bundle(false);
+
+    private string _MotionPack() => _Bundle(true);
+
+    private string _Bundle(bool motion)
     {
         var fixtures = Path.Combine(AppContext.BaseDirectory, MENU);
         var links = _directory.CreateSubdirectory(LINKS).FullName;
