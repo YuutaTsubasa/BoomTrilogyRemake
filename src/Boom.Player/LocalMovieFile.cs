@@ -1,6 +1,15 @@
 using Boom.Remake.Assets;
+using Boom.Remake.Display.Media;
 
 namespace Boom.Remake.Player;
+
+internal sealed class AppleMovieSource(string path, TimeSpan seek) : IMovieSource
+{
+    private readonly AppleMovieVideo _video = AppleMovieDecoder.OpenVideo(path, seek);
+    public Stream Output => _video.Output;
+    public void Finish() => _video.Finish();
+    public void Dispose() => _video.Dispose();
+}
 
 internal sealed class LocalMovieFile : IDisposable
 {
@@ -34,7 +43,9 @@ internal sealed class LocalMovieFile : IDisposable
         }
     }
 
-    public MoviePipe Video(TimeSpan seek = default) => new(FilePath, VIDEO, seek);
+    public IMovieSource Video(TimeSpan seek = default) => AppleMovieDecoder.Supported
+        ? new AppleMovieSource(FilePath, seek)
+        : new MoviePipe(FilePath, VIDEO, seek);
     public MoviePipe Decode(string[] options) => new(FilePath, options);
 
     public void Dispose()
