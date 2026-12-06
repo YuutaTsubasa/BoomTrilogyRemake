@@ -12,6 +12,7 @@ public sealed class CardTextureChecks
     private const string SOURCE = "level.asan.cooked", RECIPE = "texture.asset.json", RESULT = "sc.test.png", OUTPUT = "imported";
     private const string JSON = """{"version":1,"id":"sc.test","game":"sc","kind":"texture","source":"/level.asan.cooked","format":"png","parameters":{"selector":"Icon.tga"}}""";
     private const string ASAN = "ASAN", ASDB = "ASDB", TEXR = "TEXR", TXRH = "TXRH", T3DS = "T3DS", CTPK = "CTPK", SELECTOR = "Icon.tga", OTHER = "Other.tga";
+    private const string FORM = "FORM", PROFILE = "PROF";
     private const int ONE = 1, WORD = 4, CHUNK_HEADER = 8, NAME_OFFSET = 12, METADATA = 44;
     private const int VERSION = 4, COUNT = 6, DATA = 8, LENGTH = 12, ENTRY_LENGTH = 36, WIDTH = 48, HEIGHT = 50, MIPS = 52;
     private const int TEXTURE_HEADER = 64, EDGE = 8, AREA = EDGE * EDGE * WORD, SUCCESS = 0, FAILURE = 1;
@@ -23,7 +24,9 @@ public sealed class CardTextureChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
-    public void ImportsOnlyTheRequestedTextureAndPreservesPriorPngOnError()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ImportsOnlyTheRequestedTextureAndPreservesPriorPngOnError(bool standalone)
     {
         var path = Path.Combine(_directory.FullName, CARD);
         File.WriteAllText(Path.Combine(_directory.FullName, RECIPE), JSON);
@@ -47,7 +50,8 @@ public sealed class CardTextureChecks
         Run(CCI).ExpectExit(FAILURE);
         CollectionAssert.AreEqual(png, File.ReadAllBytes(destination));
 
-        void Card(byte[] data) => File.WriteAllBytes(path, CardFilesFixture.Image(SC, (SOURCE, _Tag(ASAN, _Tag(ASDB, data)))));
+        void Card(byte[] data) => File.WriteAllBytes(path, CardFilesFixture.Image(SC, (SOURCE,
+            standalone ? _Tag(FORM, _Tag(PROFILE, data)) : _Tag(ASAN, _Tag(ASDB, data)))));
         CheckProcess Run(string command) => CheckProcess.Dotnet(_directory.FullName, APP, command, CARD, RECIPE, OUTPUT);
     }
 
