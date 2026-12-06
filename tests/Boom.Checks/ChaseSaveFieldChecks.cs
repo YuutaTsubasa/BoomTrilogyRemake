@@ -48,6 +48,23 @@ public sealed class ChaseSaveFieldChecks
         Assert.IsTrue(loaded.Sequences.IsEmpty);
     }
 
+    [TestMethod]
+    public void AnExplicitlyNullRingHistoryIsRejected()
+    {
+        var save = _Json(ChaseStoryChecks.Stage().Begin().State.Write);
+        save[_Name(nameof(ChaseStoryState.Rings))] = null;
+        Assert.ThrowsExactly<InvalidDataException>(() => ChaseStoryState.Read(_Stream(save)));
+    }
+
+    [TestMethod]
+    public void ExplicitlyNullTipsOrSequencesAreRejected() =>
+        Array.ForEach([nameof(OpeningStage.Tips), nameof(OpeningStage.Sequences)], name =>
+        {
+            var save = _Json(ChaseStoryChecks.Stage().Write);
+            save[_Name(name)] = null;
+            Assert.ThrowsExactly<JsonException>(() => OpeningStage.Read(_Stream(save)));
+        });
+
     private static JsonObject _Json(Action<Stream> write)
     {
         using var file = new MemoryStream();

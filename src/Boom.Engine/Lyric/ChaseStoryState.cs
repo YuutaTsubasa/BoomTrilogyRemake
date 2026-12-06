@@ -42,6 +42,9 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     public static ChaseStoryState Read(Stream input)
     {
         var node = JsonNode.Parse(input) as JsonObject ?? throw new InvalidDataException("Missing opening story state.");
+        if (node.TryGetPropertyValue(JsonNamingPolicy.CamelCase.ConvertName(nameof(Rings)), out var rings) && rings == null)
+            throw new InvalidDataException("Opening story state has no ring history.");
+
         var state = node.Deserialize(LyricJsonContext.CONFIGURED.NullableChaseStoryState) ?? throw new InvalidDataException("Missing opening story state.");
         return node.ContainsKey(JsonNamingPolicy.CamelCase.ConvertName(nameof(RingCount))) ? state
             : state with { RingCount = STARTING_RINGS + state.Rings.Count };
