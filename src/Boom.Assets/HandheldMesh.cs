@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Boom.Remake.Assets;
 
-public sealed record HandheldMesh(uint Id, HandheldMeshPart[] Parts)
+public readonly record struct HandheldMesh(uint Id, HandheldMeshPart[] Parts)
 {
     private const string MESH = "MESH", INFO = "MSHH", SUBMESH = "SMSH";
     private const int ID = 17, WORD = sizeof(uint);
@@ -23,7 +23,7 @@ public sealed record HandheldMesh(uint Id, HandheldMeshPart[] Parts)
     }
 }
 
-public sealed record HandheldMeshPart(uint Material, HandheldVertex[] Vertices, ushort[] Indices)
+public readonly record struct HandheldMeshPart(uint Material, HandheldVertex[] Vertices, ushort[] Indices)
 {
     private const string INFO = "MHDR", VERTICES = "MVTX", INDICES = "MIDX";
     private const int VERTEX_COUNT = 1, INDEX_COUNT = 3, MATERIAL = 6, SCALE = 14, COLOR = 12, UV = 16, NORMAL = 24;
