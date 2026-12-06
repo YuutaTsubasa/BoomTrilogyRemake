@@ -23,11 +23,12 @@ public static class CryChaseFilmImporter
             var music = edges.Where(edge => edge.From == play.To && edge.Out == DONE && edge.In == MUSIC_START && CryFlowGraph.Kind(edge.To) == MUSIC)
                 .Select(edge => (string?)edge.To.Element(INPUTS)?.Attribute(CUE)).FirstOrDefault();
             var arrival = CryChaseArrival.Read(edges, play, scene);
+            var resume = CryChaseResume.Read(edges, play, scene);
             return _Signals(edges, play).Select(signal =>
             {
                 var entity = scene.Find((string?)signal.Trigger.Attribute(GUID));
                 var trigger = entity == null ? null : scene.Gate(entity);
-                return trigger == null ? null : new ChaseFilmCue(movie, music, trigger, signal.Delay, arrival);
+                return trigger == null ? null : new ChaseFilmCue(movie, music, trigger, signal.Delay, arrival, resume);
             }).OfType<ChaseFilmCue>();
         })).ToArray();
         return cues is [var cue] ? cue : throw new InvalidDataException($"Expected one opening chase trigger for {movie}.");
