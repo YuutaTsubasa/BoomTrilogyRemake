@@ -41,7 +41,7 @@ public sealed class ReviewStyleAnalyzer : DiagnosticAnalyzer
     {
         var property = (PropertyDeclarationSyntax)context.Node;
         if (property.Parent is not RecordDeclarationSyntax
-            || context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken) is not { IsStatic: false } symbol
+            || context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken) is not { IsStatic: false, GetMethod: not null } symbol
             || !_OpenWriter(symbol) || _Parameters(symbol.ContainingType) is not {} parameters)
             return;
 

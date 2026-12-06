@@ -19,11 +19,10 @@ public readonly record struct OpeningStage(int Version, ChaseOpening Opening, Ro
     public ImmutableArray<ChaseTip> Tips { get; init; } = Tips.IsDefault ? [] : Tips;
     public ImmutableArray<ChaseBoostPad> BoostPads { get; init; } = BoostPads.IsDefault ? [] : BoostPads;
     public ImmutableArray<ChaseSequence> Sequences { get; init; } = Sequences.IsDefault ? [] : Sequences;
-    private static readonly JsonSerializerOptions JSON = new(RoadDefinition.JSON) { RespectNullableAnnotations = true };
 
     public static OpeningStage Read(Stream input)
     {
-        var stage = JsonSerializer.Deserialize<OpeningStage>(input, JSON);
+        var stage = JsonSerializer.Deserialize(input, LyricJsonContext.STRICT.OpeningStage);
         if (stage.Version != SCHEMA || stage.Films.IsDefaultOrEmpty || stage.Films.Any(f => f == null) || stage.Tips.IsDefault
             || stage.Tips.Any(tip => !tip.Valid) || stage.Sequences.IsDefault || stage.Sequences.Any(sequence => !sequence.Valid))
             throw new InvalidDataException("Invalid Wii U opening stage or unsupported version.");
@@ -31,7 +30,7 @@ public readonly record struct OpeningStage(int Version, ChaseOpening Opening, Ro
         return stage;
     }
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.STRICT.OpeningStage);
 
     public ChaseStory Begin(ChaseStoryState? saved = null) => new(Opening,
         new(Opening, FirstRoad, LaunchPad, SecondRoad, saved?.Rider, BoostPads), Films, saved, Rings, Camera, Tips, Sequences);

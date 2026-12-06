@@ -26,8 +26,8 @@ public sealed class ChaseRings
     public ImmutableSortedSet<string> Collect(Vector3 feet, ImmutableSortedSet<string> collected) => collected.Union(
         Items.Where(ring => Vector3.DistanceSquared(ring.Position, feet) <= REACH * REACH).Select(ring => ring.Name));
 
-    public static ChaseRings Read(Stream input) => JsonSerializer.Deserialize<ChaseRings>(input, RoadDefinition.JSON)
+    public static ChaseRings Read(Stream input) => JsonSerializer.Deserialize(input, LyricJsonContext.CONFIGURED.ChaseRings)
         ?? throw new InvalidDataException("Missing chase ring layout.");
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ChaseRings);
 }

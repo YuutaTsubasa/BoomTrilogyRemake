@@ -1,14 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Boom.Remake.Engine;
 
 public readonly record struct SaveCardProgress(string? Level, int? Percent, bool ShowLocation = false)
 {
-    private readonly record struct Tokens(bool RingToken, bool TimeToken);
-    private readonly record struct Stage(string[]? Treasures);
+    internal readonly record struct Tokens(bool RingToken, bool TimeToken);
+    internal readonly record struct Stage(string[]? Treasures);
     private readonly record struct Item(string Level, string Name, string? Kind);
-    private sealed class Journal
+    internal sealed class Journal
     {
         public string? Current { get; init; }
         public string[]? Cleared { get; init; }
@@ -46,7 +47,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
     {
         try
         {
-            var journal = new SaveFile<Journal>(slot.Path).Read();
+            var journal = new SaveFile<Journal>(slot.Path, EngineSaveJsonContext.Default.SaveCardJournal).Read();
             if (journal is null)
                 return null;
 
@@ -69,10 +70,10 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
     private static SaveCardProgress _Progress(string game, Journal journal, Func<string, string, string?>? lookup, Func<string, FireIceLevelGoals?>? goals)
     {
         if (game == CRYSTAL && journal.CrystalCounts is {} crystal)
-            return new(journal.Current, _StoredOrCountedPercent(crystal, (CrystalCompletion counts) => counts.Percent));
+            return new(journal.Current, _StoredOrCountedPercent(crystal, EngineSaveJsonContext.Default.CrystalCompletion, counts => counts.Percent));
 
         if (game == FIRE_ICE && journal.FireIceCounts is {} fire)
-            return new(journal.Current, _StoredOrCountedPercent(fire, (FireIceCompletion counts) => counts.Percent));
+            return new(journal.Current, _StoredOrCountedPercent(fire, EngineSaveJsonContext.Default.FireIceCompletion, counts => counts.Percent));
 
         if (journal.Cleared is null || game is not (CRYSTAL or FIRE_ICE))
             return new(journal.Current, null);
@@ -84,14 +85,14 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
             : _Crystal(journal, items, cleared, lookup != null);
     }
 
-    private static int? _StoredOrCountedPercent<T>(JsonObject counts, Func<T, int> percent) where T : struct
+    private static int? _StoredOrCountedPercent<T>(JsonObject counts, JsonTypeInfo<T> typeInfo, Func<T, int> percent) where T : struct
     {
         if (counts[STORED_PERCENT] is JsonValue stored)
             return stored.TryGetValue<int>(out var value) && value is >= FIRST and <= COMPLETE ? value : null;
 
         try
         {
-            return percent(counts.Deserialize<T>());
+            return percent(counts.Deserialize(typeInfo));
         }
         catch (JsonException error)
         {

@@ -13,17 +13,17 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ImmutableArray<int> TipHides = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableSortedDictionary<string, int>? Sequences = null)
 {
-    private sealed class RingNames : JsonConverter<ImmutableSortedSet<string>>
+    internal sealed class RingNames : JsonConverter<ImmutableSortedSet<string>>
     {
         public override ImmutableSortedSet<string> Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
         {
-            var names = JsonSerializer.Deserialize<string[]>(ref reader, options);
+            var names = JsonSerializer.Deserialize(ref reader, LyricJsonContext.CONFIGURED.StringArray);
             return names != null && !names.Any(string.IsNullOrWhiteSpace) ? names.ToImmutableSortedSet(StringComparer.Ordinal)
                 : throw new JsonException("Expected named ring identifiers.");
         }
 
         public override void Write(Utf8JsonWriter writer, ImmutableSortedSet<string> value, JsonSerializerOptions options) =>
-            JsonSerializer.Serialize(writer, value.WithComparer(StringComparer.Ordinal).ToArray(), options);
+            JsonSerializer.Serialize(writer, value.WithComparer(StringComparer.Ordinal).ToArray(), LyricJsonContext.CONFIGURED.StringArray);
     }
 
     public const int STARTING_RINGS = 20, NO_RINGS = 0;
@@ -31,7 +31,7 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     [JsonConverter(typeof(RingNames))]
     public ImmutableSortedSet<string> Rings { get; init; } = Rings ?? ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
 
-    public void Write(Stream output) => JsonSerializer.Serialize(output, this, RoadDefinition.JSON);
+    public void Write(Stream output) => JsonSerializer.Serialize(output, this, LyricJsonContext.CONFIGURED.ChaseStoryState);
 
     public ChaseStoryState Collect(ImmutableSortedSet<string> rings) =>
         this with { Rings = rings, RingCount = checked(RingCount + rings.Except(Rings).Count) };
@@ -42,7 +42,7 @@ public readonly record struct ChaseStoryState(ChaseSegment Rider, int Tick, stri
     public static ChaseStoryState Read(Stream input)
     {
         var node = JsonNode.Parse(input) as JsonObject ?? throw new InvalidDataException("Missing opening story state.");
-        var state = node.Deserialize<ChaseStoryState?>(RoadDefinition.JSON) ?? throw new InvalidDataException("Missing opening story state.");
+        var state = node.Deserialize(LyricJsonContext.CONFIGURED.NullableChaseStoryState) ?? throw new InvalidDataException("Missing opening story state.");
         return node.ContainsKey(JsonNamingPolicy.CamelCase.ConvertName(nameof(RingCount))) ? state
             : state with { RingCount = STARTING_RINGS + state.Rings.Count };
     }

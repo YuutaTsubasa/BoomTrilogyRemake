@@ -101,7 +101,7 @@ internal static class LintExamples
         ("RecordWith", "public readonly record struct Item(bool Count); public static Item Make(Item item) => item with { Count = true };", null),
         ("RecordReadOnly", "public readonly record struct Item(int Count) { public int Twice => Count + Count; public string Name { get; } = nameof(Count); }", null),
         ("RecordNormalized", "public readonly record struct Item(int[] Counts) { public int[] Counts { get; init; } = Counts ?? []; }", null),
-        ("RecordPrivateInit", "public readonly record struct Item(int Count) { public int Peak { get; private init; } private int Spare { get; init; } bool Cache { get; init; } public static bool Enabled { get; set; } public Item Raise() => this with { Peak = Count, Spare = Count }; }", null),
+        ("RecordPrivateInit", "public readonly record struct Item(int Count) { public int Peak { get; private init; } private int Spare { get; init; } bool Cache { get; init; } public static bool Enabled { get; set; } internal int Legacy { init => Count = value; } public Item Raise() => this with { Peak = Count, Spare = Count }; }", null),
         ("RecordWithoutConstructor", "public readonly record struct Item { public bool Count { get; init; } } public static Item Make() => new() { Count = true };", null),
         ("ClassInitProperty", "public sealed class Item(bool count) { public bool Count { get; } = count; public bool Extra { get; init; } public static Item Make() => new(true) { Extra = true }; }", null),
         ("CrowdedBlock", """
