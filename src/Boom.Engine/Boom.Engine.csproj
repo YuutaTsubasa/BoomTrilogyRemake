@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Boom.SaveWorker" />
     <ProjectReference Include="../Boom.Analyzers/Boom.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

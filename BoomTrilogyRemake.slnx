@@ -10,7 +10,7 @@
     <Project Path="src/Boom.Images/Boom.Images.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Boom.Assets.AotChecks/Boom.Assets.AotChecks.csproj" />
+    <Project Path="tests/Boom.AotChecks/Boom.AotChecks.csproj" />
     <Project Path="tests/Boom.SaveWorker/Boom.SaveWorker.csproj" />
     <Project Path="tests/Boom.Checks/Boom.Checks.csproj" />
     <Project Path="tests/Boom.Display.Checks/Boom.Display.Checks.csproj" />

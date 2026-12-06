@@ -9,9 +9,9 @@ public readonly record struct LyricSaveCounters(uint Rings, uint TeamUpgradeLeve
 
 public static class LyricSaveCard
 {
-    private readonly record struct Counts(uint? Rings, uint? TeamUpgradeLevels);
-    private readonly record struct State(Counts? Completion, string[]? Stats);
-    private sealed class Journal
+    internal readonly record struct Counts(uint? Rings, uint? TeamUpgradeLevels);
+    internal readonly record struct State(Counts? Completion, string[]? Stats);
+    internal sealed class Journal
     {
         public string? Current { get; init; }
         public State? State { get; init; }
@@ -25,7 +25,7 @@ public static class LyricSaveCard
     {
         try
         {
-            var journal = new SaveFile<Journal>(slot.Path).Read();
+            var journal = new SaveFile<Journal>(slot.Path, EngineSaveJsonContext.Default.LyricJournal).Read();
             if (journal == null)
                 return null;
 

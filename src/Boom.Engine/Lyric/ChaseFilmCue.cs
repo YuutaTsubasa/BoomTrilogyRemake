@@ -31,8 +31,8 @@ public sealed class ChaseFilmCue
     public int? Enter(Vector3 before, Vector3 after, int tick) =>
         !Trigger.Contains(before) && Trigger.Contains(after) ? checked(tick + DelayTicks) : null;
 
-    public static ChaseFilmCue Read(Stream stream) => JsonSerializer.Deserialize<ChaseFilmCue>(stream, RoadDefinition.JSON)
+    public static ChaseFilmCue Read(Stream stream) => JsonSerializer.Deserialize(stream, LyricJsonContext.CONFIGURED.ChaseFilmCue)
         ?? throw new InvalidDataException("Expected a chase movie cue.");
 
-    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, RoadDefinition.JSON);
+    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, LyricJsonContext.CONFIGURED.ChaseFilmCue);
 }

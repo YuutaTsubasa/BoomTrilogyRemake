@@ -20,7 +20,7 @@ public readonly record struct ChaseCameraPlan(RoadCameraAim StartAim, float Star
 {
     public ImmutableArray<ChaseCameraCue> Cues { get; init; } = Cues.IsDefault ? [] : Cues;
 
-    public static ChaseCameraPlan Read(Stream stream) => JsonSerializer.Deserialize<ChaseCameraPlan>(stream, RoadDefinition.JSON);
+    public static ChaseCameraPlan Read(Stream stream) => JsonSerializer.Deserialize(stream, LyricJsonContext.CONFIGURED.ChaseCameraPlan);
 
-    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, RoadDefinition.JSON);
+    public void Write(Stream stream) => JsonSerializer.Serialize(stream, this, LyricJsonContext.CONFIGURED.ChaseCameraPlan);
 }
