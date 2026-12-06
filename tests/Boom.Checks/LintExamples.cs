@@ -53,6 +53,13 @@ internal static class LintExamples
         ("Early", "public void Run(bool b) { if (b) System.Console.WriteLine(); }", "YTS0012"),
         ("LongFile", new string('\n', OVER_LINE_LIMIT), "YTS0013"),
         ("Guard", "public static void Run() { throw new System.Exception(); }", "YTS0014"),
+        ("UnsupportedOverride", "public override string ToString() => throw new System.NotSupportedException();", null),
+        ("UnsupportedOverrideBlock", "public override int GetHashCode() { throw new System.NotSupportedException(); }", null),
+        ("UnsupportedAccessors", "private abstract class Source { public abstract long Position { get; set; } } "
+            + "private sealed class Reader : Source { public override long Position { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); } }", null),
+        ("UnsupportedMethod", "public void Run() => throw new System.NotSupportedException();", "YTS0014"),
+        ("OverrideOtherThrow", "public override string ToString() => throw new System.InvalidOperationException();", "YTS0014"),
+        ("UnsupportedAfterWork", "public override int GetHashCode() { System.Console.WriteLine(); throw new System.NotSupportedException(); }", "YTS0014"),
         ("MagicChar", "const char VALUE = 'a'; public static bool Match(char c) => c == 'x';", "YTS0015"),
         ("MagicString", """public static bool Match(string s) => s is "rol" or "fi";""", "YTS0015"),
         ("Interpolated", """public bool Match(string s) => s == $"rol";""", "YTS0015"),
