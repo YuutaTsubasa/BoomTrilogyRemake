@@ -54,10 +54,10 @@ public readonly record struct HandheldMeshPart(uint Material, HandheldVertex[] V
             var normal = _Vector(bytes[NORMAL..]);
             var uv = new Vector2(BinaryPrimitives.ReadSingleLittleEndian(bytes[UV..]), BinaryPrimitives.ReadSingleLittleEndian(bytes[(UV + WORD)..]));
             var color = new Vector4(bytes[COLOR], bytes[COLOR + GREEN], bytes[COLOR + BLUE], bytes[COLOR + ALPHA]) / byte.MaxValue;
-            if (!float.IsFinite(position.LengthSquared()) || !float.IsFinite(normal.LengthSquared()) || !float.IsFinite(uv.X) || !float.IsFinite(uv.Y))
+            if (!float.IsFinite(position.LengthSquared()) || !float.IsFinite(uv.X) || !float.IsFinite(uv.Y))
                 throw new InvalidDataException("Nonfinite handheld mesh vertex.");
 
-            return new HandheldVertex(position, normal.LengthSquared() > ZERO ? Vector3.Normalize(normal) : Vector3.UnitY, uv, color);
+            return new HandheldVertex(position, _Normal(normal), uv, color);
         }).ToArray();
         var indices = Enumerable.Range(ZERO, length).Select(i => BinaryPrimitives.ReadUInt16LittleEndian(triangles.Span[(i * INDEX_BYTES)..])).ToArray();
         if (indices.Any(index => index >= count))
@@ -67,6 +67,18 @@ public readonly record struct HandheldMeshPart(uint Material, HandheldVertex[] V
 
         ReadOnlyMemory<byte> _Section(string tag) => children[tag].ToArray() is [var part] ? part.Payload
             : throw new InvalidDataException($"Expected one {tag} section in the handheld mesh primitive.");
+    }
+
+    private static Vector3 _Normal(Vector3 normal)
+    {
+        if (float.IsNaN(normal.X) && float.IsNaN(normal.Y) && float.IsNaN(normal.Z))
+            return Vector3.UnitY;
+
+        var length = normal.LengthSquared();
+        if (!float.IsFinite(length))
+            throw new InvalidDataException("Nonfinite handheld mesh vertex.");
+
+        return length > ZERO ? Vector3.Normalize(normal) : Vector3.UnitY;
     }
 
     private static Vector3 _Vector(ReadOnlySpan<byte> bytes) => new(BinaryPrimitives.ReadSingleLittleEndian(bytes),
