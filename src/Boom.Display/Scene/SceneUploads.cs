@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Boom.Remake.Assets;
+using Boom.Remake.Images;
 using SDL;
 using static SDL.SDL3;
 
@@ -69,7 +70,7 @@ internal static unsafe class SceneUploads
     public static SDL_GPUTexture* Texture(VulkanDevice gpu, LyricDiffuseImage image)
     {
         if (!image.IsDds)
-            throw new InvalidDataException($"Expected a DDS level texture: {image.Name}.");
+            return _Png(gpu, image);
 
         var dds = DdsImage.Read(image.Bytes);
         var format = dds.Format switch
@@ -90,17 +91,41 @@ internal static unsafe class SceneUploads
         return texture;
     }
 
+    private static SDL_GPUTexture* _Png(VulkanDevice gpu, LyricDiffuseImage image)
+    {
+        RgbaImage decoded;
+        try
+        {
+            decoded = PngImage.Decode(image.Bytes.Span);
+        }
+        catch (IOException error)
+        {
+            throw new InvalidDataException($"Invalid PNG scene texture: {image.Name}.", error);
+        }
+
+        return Rgba(gpu, (uint)decoded.Width, (uint)decoded.Height, decoded.Rgba);
+    }
+
     public static SDL_GPUTexture* White(VulkanDevice gpu) => Rgba(gpu, WHITE_SIZE, WHITE_SIZE, WHITE);
 
     public static SDL_GPUTexture* Rgba(VulkanDevice gpu, uint width, uint height, ReadOnlySpan<byte> pixels)
     {
         var texture = _Create(gpu, SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, width, height, ONE);
-        _Submit(gpu, pixels, (copy, transfer) =>
+        try
         {
-            var source = new SDL_GPUTextureTransferInfo { transfer_buffer = transfer };
-            var region = new SDL_GPUTextureRegion { texture = texture, w = width, h = height, d = ONE };
-            SDL_UploadToGPUTexture(copy, &source, &region, false);
-        });
+            _Submit(gpu, pixels, (copy, transfer) =>
+            {
+                var source = new SDL_GPUTextureTransferInfo { transfer_buffer = transfer };
+                var region = new SDL_GPUTextureRegion { texture = texture, w = width, h = height, d = ONE };
+                SDL_UploadToGPUTexture(copy, &source, &region, false);
+            });
+        }
+        catch
+        {
+            SDL_ReleaseGPUTexture(gpu.Handle, texture);
+            throw;
+        }
+
         return texture;
     }
 

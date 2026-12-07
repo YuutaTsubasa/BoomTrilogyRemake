@@ -3,6 +3,7 @@ using System.Numerics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Scene;
+using Boom.Remake.Images;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static SDL.SDL3;
 
@@ -70,7 +71,9 @@ public sealed class SceneChecks
     }
 
     [TestMethod]
-    public unsafe void NearSurfaceWinsInEitherDrawOrderAndFollowsAPosedMesh()
+    [DataRow(false)]
+    [DataRow(true)]
+    public unsafe void NearSurfaceWinsInEitherDrawOrderAndFollowsAPosedMesh(bool png)
     {
         var driver = Environment.GetEnvironmentVariable(VULKAN);
         if (string.IsNullOrEmpty(driver))
@@ -83,8 +86,8 @@ public sealed class SceneChecks
         {
             using var gpu = new VulkanDevice(null);
             var geometry = new SceneGeometry();
-            var near = geometry.Add([_Quad(NEAR_DEPTH, RED)]);
-            var far = geometry.Add([_Quad(FAR_DEPTH, GREEN)]);
+            var near = geometry.Add([_Quad(NEAR_DEPTH, RED, png)]);
+            var far = geometry.Add([_Quad(FAR_DEPTH, GREEN, png)]);
             using var renderer = new SceneRenderer(gpu, geometry);
             var eye = -Vector3.UnitY * CAMERA;
             var light = new SceneLight(Vector3.One, -Vector3.UnitZ, Vector3.Zero, Vector3.Zero, FOG, FOG + FOG);
@@ -122,16 +125,26 @@ public sealed class SceneChecks
         Assert.IsTrue(pixel.Zip(expected).All(pair => Math.Abs(pair.First - pair.Second) <= TOLERANCE), string.Join(SEPARATOR, pixel.Prepend((byte)column)));
     }
 
-    private static CryPart _Quad(float depth, string texture)
+    private static CryPart _Quad(float depth, string texture, bool png = false)
     {
         Vector3[] corners = [new(-EDGE, depth, -EDGE), new(NEAR_DEPTH, depth, -EDGE), new(NEAR_DEPTH, depth, EDGE), new(-EDGE, depth, EDGE)];
         if (depth != NEAR_DEPTH)
             corners = Array.ConvertAll(corners, corner => corner with { X = corner.X == NEAR_DEPTH ? EDGE : corner.X });
         var normals = Array.ConvertAll(corners, _ => -Vector3.UnitY);
         var uv = Array.ConvertAll(corners, _ => Vector2.Zero);
-        var image = new LyricDiffuseImage(texture, true, _Block(texture == RED ? RED_565 : GREEN_565));
+        var image = _Image(texture, png);
         return new CryPart(texture, FIRST, corners, normals, uv, [FIRST, SECOND, THIRD, FIRST, THIRD, FOURTH],
             new LyricSurface(NEAR_DEPTH, Vector2.One, Vector2.Zero, null, NEAR_DEPTH, null, Lit: false), image);
+    }
+
+    private static LyricDiffuseImage _Image(string texture, bool png)
+    {
+        if (!png)
+            return new(texture, true, _Block(texture == RED ? RED_565 : GREEN_565));
+
+        const int PIXEL_SIDE = 1;
+        var rgba = texture == RED ? RED_PIXEL : GREEN_PIXEL;
+        return new(texture, false, PngImage.Encode(new(PIXEL_SIDE, PIXEL_SIDE, rgba)));
     }
 
     private static byte[] _Block(ushort color)
