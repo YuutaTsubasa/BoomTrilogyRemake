@@ -8,6 +8,11 @@ public readonly record struct StaticSceneNode(string Name, uint MeshId, Matrix4x
 
 public static class StaticSceneGlb
 {
+    private readonly record struct Mesh(Primitive[] Primitives, MeshExtras Extras);
+    private readonly record struct MeshExtras(uint SourceMeshId);
+    private readonly record struct Primitive(Dictionary<string, int> Attributes, int Indices, PrimitiveExtras Extras);
+    private readonly record struct PrimitiveExtras(uint SourceMaterialId);
+
     private const int FIRST = 0, TRIANGLE = 3, FLOAT = 5126, SHORT = 5123, VERTEX = 34962, INDEX = 34963;
     private const float AFFINE_W = 1f;
     private const double ORTHOGONAL_TOLERANCE = 1e-5;
@@ -42,7 +47,7 @@ public static class StaticSceneGlb
         GlbContainer.Write(output, json, binary);
     }
 
-    private static object _Mesh(IReadOnlyDictionary<uint, HandheldMesh> meshes, uint id, GlbBuffers buffers)
+    private static Mesh _Mesh(IReadOnlyDictionary<uint, HandheldMesh> meshes, uint id, GlbBuffers buffers)
     {
         if (!meshes.TryGetValue(id, out var mesh) || mesh.Id != id)
             throw new InvalidDataException($"Missing scene mesh {id}.");
@@ -51,10 +56,10 @@ public static class StaticSceneGlb
         if (primitives.Length == FIRST)
             throw new InvalidDataException($"Scene mesh {id} has no triangles.");
 
-        return new { primitives, extras = new { sourceMeshId = id } };
+        return new(primitives, new(id));
     }
 
-    private static object _Primitive(GlbBuffers buffers, HandheldMeshPart part)
+    private static Primitive _Primitive(GlbBuffers buffers, HandheldMeshPart part)
     {
         if (part.Indices.Length % TRIANGLE != FIRST || part.Indices.Any(index => index >= part.Vertices.Length || index == ushort.MaxValue))
             throw new InvalidDataException("Invalid scene triangle indices.");
@@ -72,7 +77,7 @@ public static class StaticSceneGlb
             [COLOR] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Color), VEC4, FLOAT, VERTEX)
         };
         var indices = buffers.Field(part.Indices, SCALAR, SHORT, INDEX);
-        return new { attributes, indices, extras = new { sourceMaterialId = part.Material } };
+        return new(attributes, indices, new(part.Material));
     }
 
     private static float[] _Components(Vector3 value) => [value.X, value.Y, value.Z];
