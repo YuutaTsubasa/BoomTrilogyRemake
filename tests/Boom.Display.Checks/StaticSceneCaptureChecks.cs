@@ -15,7 +15,7 @@ namespace Boom.Display.Checks;
 public sealed class StaticSceneCaptureChecks
 {
     private readonly record struct PreviewFace(byte Blend, byte Cull, byte Alpha, float Opacity,
-        bool Reverse = false, bool Mirror = false, bool SingleSided = false);
+        bool Reverse = false, bool Mirror = false, bool SingleSided = false, float Scale = FULL_FACTOR);
 
     private const string VIDEO = "BOOM_VULKAN_TEST_VIDEO", SDL_VIDEO = "SDL_VIDEO_DRIVER", SDL_AUDIO = "SDL_AUDIO_DRIVER";
     private const string ID = "sc.scene.fixture", BUNDLE = "fixture.boomassets", PNG = "capture.png";
@@ -26,7 +26,7 @@ public sealed class StaticSceneCaptureChecks
     private const string FOREGROUND = "The correct layer should show at the center.", BACKGROUND = "The exposed part of the background should be green.";
     private const byte BLEND_MODE = 0, CULL_MODE = 0, MASK_CULL_MODE = 1, ALPHA_BLEND = 2, ADDITIVE_BLEND = 3;
     private const byte ON = byte.MaxValue, OFF = byte.MinValue, HALF_ALPHA = 128;
-    private const float FULL_FACTOR = 1f, HALF_FACTOR = .5f, ZERO_FACTOR = 0f;
+    private const float FULL_FACTOR = 1f, HALF_FACTOR = .5f, ZERO_FACTOR = 0f, TINY_SCALE = 1e-16f;
     private const bool HIDDEN = false, LIT = false;
     private const uint NEAR = 1, FAR = 2;
     private const int FIRST = 0, SECOND = 1, THIRD = 2, HALF = 2, PIXEL = 1, RGBA = 4, SUCCESS = 0;
@@ -78,11 +78,13 @@ public sealed class StaticSceneCaptureChecks
     }
 
     [TestMethod]
-    public void SortsTransparentLayersBackToFront()
+    [DataRow(NO)]
+    [DataRow(YES)]
+    public void SortsTransparentLayersBackToFront(bool sameMesh)
     {
         var front = new PreviewFace(ALPHA_BLEND, CULL_MODE, ON, HALF_FACTOR);
-        var nearFirst = _Capture(front, front);
-        var farFirst = _Capture(front, front, reversePlacements: YES);
+        var nearFirst = _Capture(front, front, sameMesh: sameMesh);
+        var farFirst = _Capture(front, front, reversePlacements: YES, sameMesh: sameMesh);
         _CheckCenter(_CenterRow(nearFirst), HALF_CHANNEL, QUARTER_CHANNEL);
         CollectionAssert.AreEqual(nearFirst.Rgba, farFirst.Rgba);
     }
@@ -99,7 +101,14 @@ public sealed class StaticSceneCaptureChecks
         Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, winner, hidden), FOREGROUND);
     }
 
-    private RgbaImage _Capture(PreviewFace front, PreviewFace back, bool reversePlacements = false)
+    [TestMethod]
+    public void PreservesWindingWhenTheFloatDeterminantWouldUnderflow()
+    {
+        var row = _CenterRow(_Capture(BACK with { Mirror = YES, SingleSided = YES, Scale = TINY_SCALE }, BACK));
+        Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, RED, GREEN), FOREGROUND);
+    }
+
+    private RgbaImage _Capture(PreviewFace front, PreviewFace back, bool reversePlacements = false, bool sameMesh = false)
     {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
         if (string.IsNullOrEmpty(driver))
@@ -108,7 +117,7 @@ public sealed class StaticSceneCaptureChecks
         var path = _directory.FullName;
         var links = _directory.CreateSubdirectory(LINKS).FullName;
         File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
-        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX), front, back, reversePlacements);
+        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX), front, back, reversePlacements, sameMesh);
         var bundle = Path.Combine(path, BUNDLE);
         CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
         var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = path };
@@ -136,7 +145,7 @@ public sealed class StaticSceneCaptureChecks
         return pixel[bright] == byte.MaxValue && pixel[dark] == byte.MinValue && pixel[BLUE] == byte.MinValue && pixel[ALPHA] == byte.MaxValue;
     }
 
-    private static void _WriteScene(string path, PreviewFace front, PreviewFace back, bool reversePlacements)
+    private static void _WriteScene(string path, PreviewFace front, PreviewFace back, bool reversePlacements, bool sameMesh)
     {
         HandheldVertex[] vertices =
         [
@@ -147,7 +156,8 @@ public sealed class StaticSceneCaptureChecks
         ushort[] indices = [FIRST, SECOND, THIRD];
         var meshes = new Dictionary<uint, HandheldMesh>
         {
-            [NEAR] = new(NEAR, [new(NEAR, vertices, front.Reverse ? [FIRST, THIRD, SECOND] : indices)]),
+            [NEAR] = new(NEAR, [new(NEAR, Array.ConvertAll(vertices, vertex => vertex with { Position = vertex.Position / front.Scale }),
+                front.Reverse ? [FIRST, THIRD, SECOND] : indices)]),
             [FAR] = new(FAR, [new(FAR, vertices, indices)])
         };
         var materials = new Dictionary<uint, HandheldMaterialHeader>
@@ -160,16 +170,22 @@ public sealed class StaticSceneCaptureChecks
             [NEAR] = new(PIXEL, PIXEL, [ON, OFF, OFF, front.Alpha]),
             [FAR] = new(PIXEL, PIXEL, [OFF, ON, OFF, back.Alpha])
         };
-        var placement = Matrix4x4.CreateTranslation(-SHIFT, BASE, FRONT);
-        if (front.Mirror)
-            placement = Matrix4x4.CreateScale(-FULL_FACTOR, FULL_FACTOR, FULL_FACTOR) * placement;
-
-        StaticSceneNode[] nodes = [new(NEAR_NAME, NEAR, placement), new(FAR_NAME, FAR, Matrix4x4.CreateTranslation(SHIFT, BASE, BASE))];
-        if (reversePlacements)
-            Array.Reverse(nodes);
-
+        var nearShift = new Vector3(-SHIFT, BASE, FRONT);
+        var farShift = Vector3.UnitX * SHIFT;
         using var result = new MemoryStream();
-        StaticSceneGlb.Write(result, ID, meshes, nodes, materials, textures);
+        if (sameMesh)
+            _WriteSharedMesh(result, meshes, materials, textures, nearShift, farShift, reversePlacements);
+        else
+        {
+            var x = front.Mirror ? -front.Scale : front.Scale;
+            var placement = Matrix4x4.CreateScale(x, front.Scale, front.Scale) * Matrix4x4.CreateTranslation(nearShift);
+            StaticSceneNode[] nodes = [new(NEAR_NAME, NEAR, placement), new(FAR_NAME, FAR, Matrix4x4.CreateTranslation(farShift))];
+            if (reversePlacements)
+                Array.Reverse(nodes);
+
+            StaticSceneGlb.Write(result, ID, meshes, nodes, materials, textures);
+        }
+
         using var file = File.Create(path);
         if (!front.SingleSided)
         {
@@ -179,6 +195,19 @@ public sealed class StaticSceneCaptureChecks
 
         _SingleSided(file, result.ToArray());
     }
+
+    private static void _WriteSharedMesh(Stream output, Dictionary<uint, HandheldMesh> meshes,
+        Dictionary<uint, HandheldMaterialHeader> materials, Dictionary<uint, RgbaImage> textures,
+        Vector3 near, Vector3 far, bool reversed)
+    {
+        var first = _Shift(meshes[NEAR].Parts.Single(), near);
+        var second = _Shift(meshes[FAR].Parts.Single(), far);
+        meshes[NEAR] = new(NEAR, reversed ? [second, first] : [first, second]);
+        StaticSceneGlb.Write(output, ID, meshes, [new(NEAR_NAME, NEAR, Matrix4x4.Identity)], materials, textures);
+    }
+
+    private static HandheldMeshPart _Shift(HandheldMeshPart part, Vector3 offset) =>
+        part with { Vertices = Array.ConvertAll(part.Vertices, vertex => vertex with { Position = vertex.Position + offset }) };
 
     private static void _SingleSided(Stream output, byte[] original)
     {
