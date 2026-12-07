@@ -7,7 +7,9 @@ namespace Boom.Remake.Display.Scene;
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct SceneVertex(Vector3 Position, Vector3 Normal, Vector2 Uv);
 
-public readonly record struct SurfaceLook(float Cutout, bool Lit, bool Blend, float Opacity, Vector4 UvTransform)
+public enum SceneComposite { Opaque, Alpha, Additive }
+
+public readonly record struct SurfaceLook(float Cutout, bool Lit, SceneComposite Composite, float Opacity, Vector4 UvTransform, bool CullBack = false)
 {
     private const float NONE = 0f, OPAQUE = 1f;
 
@@ -16,11 +18,12 @@ public readonly record struct SurfaceLook(float Cutout, bool Lit, bool Blend, fl
         var look = surface ?? new(NONE, Vector2.One, Vector2.Zero, null, NONE, null);
         var blend = look.Glass.HasValue || look.Water != null || look.Beam > NONE;
         var opacity = look.Glass ?? OPAQUE;
-        return new(blend ? NONE : look.Cutout, look.Lit, blend, opacity, new(look.Scale, look.Offset.X, look.Offset.Y));
+        return new(blend ? NONE : look.Cutout, look.Lit, blend ? SceneComposite.Alpha : SceneComposite.Opaque, opacity,
+            new(look.Scale, look.Offset.X, look.Offset.Y));
     }
 }
 
-public readonly record struct ScenePart(int FirstIndex, int IndexCount, int VertexOffset, int Texture, SurfaceLook Look);
+public readonly record struct ScenePart(int FirstIndex, int IndexCount, int VertexOffset, int Texture, SurfaceLook Look, Vector3 Center);
 
 public readonly record struct SceneModel(ScenePart[] Parts, int VertexOffset, int VertexCount, Vector3 Center, float Radius);
 
@@ -35,7 +38,7 @@ public sealed class SceneGeometry
     public List<SceneModel> Models { get; } = [];
     public List<LyricDiffuseImage> Textures { get; } = [];
 
-    public int Add(IReadOnlyList<CryPart> parts)
+    public int Add(IReadOnlyList<CryPart> parts, Func<CryPart, SurfaceLook>? surface = null)
     {
         var start = Vertices.Count;
         var ranges = new Dictionary<(Vector3[] Positions, Vector3[] Normals, Vector2[] Uv), int>();
@@ -51,7 +54,9 @@ public sealed class SceneGeometry
 
             var first = Indices.Count;
             Indices.AddRange(part.Indices.Select(index => (uint)index));
-            return new ScenePart(first, part.Indices.Length, start + offset, _Texture(part.DiffuseImage), SurfaceLook.From(part.Surface));
+            var look = surface?.Invoke(part) ?? SurfaceLook.From(part.Surface);
+            var center = look.Composite != SceneComposite.Opaque ? _PartCenter(part) : Vector3.Zero;
+            return new ScenePart(first, part.Indices.Length, start + offset, _Texture(part.DiffuseImage), look, center);
         }).ToArray();
 
         var points = Vertices.Skip(start).Select(vertex => vertex.Position).ToArray();
@@ -60,6 +65,13 @@ public sealed class SceneGeometry
         var id = Models.Count;
         Models.Add(new(drawn, start, Vertices.Count - start, (low + high) * HALF, (high - low).Length() * HALF));
         return id;
+    }
+
+    private static Vector3 _PartCenter(CryPart part)
+    {
+        var bounds = part.Indices.Aggregate((Low: new Vector3(float.PositiveInfinity), High: new Vector3(float.NegativeInfinity)),
+            (box, index) => (Vector3.Min(box.Low, part.Vertices[index]), Vector3.Max(box.High, part.Vertices[index])));
+        return bounds.Low * HALF + bounds.High * HALF;
     }
 
     private int _Texture(LyricDiffuseImage? image)

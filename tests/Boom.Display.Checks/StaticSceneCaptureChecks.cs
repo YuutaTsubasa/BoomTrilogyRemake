@@ -1,7 +1,11 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Boom.Checks;
 using Boom.Remake.Assets;
+using Boom.Remake.Assets.Lyric;
 using Boom.Remake.Images;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -10,6 +14,9 @@ namespace Boom.Display.Checks;
 [TestClass]
 public sealed class StaticSceneCaptureChecks
 {
+    private readonly record struct PreviewFace(byte Blend, byte Cull, byte Alpha, float Opacity,
+        bool Reverse = false, bool Mirror = false, bool SingleSided = false, float Scale = FULL_FACTOR);
+
     private const string VIDEO = "BOOM_VULKAN_TEST_VIDEO", SDL_VIDEO = "SDL_VIDEO_DRIVER", SDL_AUDIO = "SDL_AUDIO_DRIVER";
     private const string ID = "sc.scene.fixture", BUNDLE = "fixture.boomassets", PNG = "capture.png";
     private const string LINKS = "links", LINK_SUFFIX = ".asset.json", SCENE_SUFFIX = ".glb";
@@ -17,9 +24,9 @@ public sealed class StaticSceneCaptureChecks
     private const string PACK = "pack-local", CAPTURE = "capture-static-scene", SILENT = "dummy", NEAR_NAME = "near", FAR_NAME = "far";
     private const string NO_DRIVER = "Set BOOM_VULKAN_TEST_VIDEO when a Vulkan driver is available for SDL GPU.";
     private const string FOREGROUND = "The correct layer should show at the center.", BACKGROUND = "The exposed part of the background should be green.";
-    private const byte BLEND_MODE = 0, CULL_MODE = 0, MASK_CULL_MODE = 1;
+    private const byte BLEND_MODE = 0, CULL_MODE = 0, MASK_CULL_MODE = 1, ALPHA_BLEND = 2, ADDITIVE_BLEND = 3;
     private const byte ON = byte.MaxValue, OFF = byte.MinValue, HALF_ALPHA = 128;
-    private const float FULL_FACTOR = 1f, HALF_FACTOR = .5f, ZERO_FACTOR = 0f;
+    private const float FULL_FACTOR = 1f, HALF_FACTOR = .5f, ZERO_FACTOR = 0f, TINY_SCALE = 1e-16f;
     private const bool HIDDEN = false, LIT = false;
     private const uint NEAR = 1, FAR = 2;
     private const int FIRST = 0, SECOND = 1, THIRD = 2, HALF = 2, PIXEL = 1, RGBA = 4, SUCCESS = 0;
@@ -27,6 +34,11 @@ public sealed class StaticSceneCaptureChecks
     private const float EDGE = .24f, SHIFT = .08f, FRONT = .4f, BASE = 0f;
     private const string RECIPE =
         """{"version":1,"id":"sc.scene.fixture","game":"sc","kind":"scene","source":"/Levels/Fixture/All_Combined.asan.cooked","format":"glb","parameters":{}}""";
+    private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128;
+    private const int GLB_JSON_LENGTH = 12, GLB_JSON = 20, GLB_CHUNK_HEADER = 8;
+    private const bool YES = true, NO = false;
+    private const string MATERIALS = "materials", DOUBLE_SIDED = "doubleSided";
+    private static readonly PreviewFace BACK = new(BLEND_MODE, CULL_MODE, ON, FULL_FACTOR);
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
     [TestCleanup]
@@ -42,6 +54,62 @@ public sealed class StaticSceneCaptureChecks
     [DataRow(MASK_CULL_MODE, ON, ZERO_FACTOR, GREEN, RED)]
     public void CaptureUsesEmbeddedPngsAndAppliesMaskBeforeDepth(byte cull, byte alpha, float factor, int winner, int hidden)
     {
+        var row = _CenterRow(_Capture(new(BLEND_MODE, cull, alpha, factor), BACK));
+        Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, winner, hidden), FOREGROUND);
+        Assert.IsTrue(Enumerable.Range(FIRST, row.Length / RGBA).Any(column => _IsColor(row.Span, column, GREEN, RED)), BACKGROUND);
+    }
+
+    [TestMethod]
+    [DataRow(ALPHA_BLEND, HALF_CHANNEL)]
+    [DataRow(ADDITIVE_BLEND, byte.MaxValue)]
+    public void BlendsForegroundWithoutWritingOpaqueColor(byte blend, int green)
+    {
+        var row = _CenterRow(_Capture(new(blend, CULL_MODE, ON, HALF_FACTOR), BACK));
+        _CheckCenter(row, HALF_CHANNEL, green);
+    }
+
+    [TestMethod]
+    [DataRow(ALPHA_BLEND)]
+    [DataRow(ADDITIVE_BLEND)]
+    public void OpaqueForegroundOccludesBothBlendModes(byte blend)
+    {
+        var row = _CenterRow(_Capture(BACK, BACK with { Blend = blend, Opacity = HALF_FACTOR }));
+        Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, RED, GREEN), FOREGROUND);
+    }
+
+    [TestMethod]
+    [DataRow(NO)]
+    [DataRow(YES)]
+    public void SortsTransparentLayersBackToFront(bool sameMesh)
+    {
+        var front = new PreviewFace(ALPHA_BLEND, CULL_MODE, ON, HALF_FACTOR);
+        var nearFirst = _Capture(front, front, sameMesh: sameMesh);
+        var farFirst = _Capture(front, front, reversePlacements: YES, sameMesh: sameMesh);
+        _CheckCenter(_CenterRow(nearFirst), HALF_CHANNEL, QUARTER_CHANNEL);
+        CollectionAssert.AreEqual(nearFirst.Rgba, farFirst.Rgba);
+    }
+
+    [TestMethod]
+    [DataRow(NO, NO, NO, RED, GREEN)]
+    [DataRow(NO, NO, YES, RED, GREEN)]
+    [DataRow(YES, NO, YES, GREEN, RED)]
+    [DataRow(YES, NO, NO, RED, GREEN)]
+    [DataRow(NO, YES, YES, RED, GREEN)]
+    public void CullsOnlyBackFacingSingleSidedGeometry(bool reverse, bool mirror, bool singleSided, int winner, int hidden)
+    {
+        var row = _CenterRow(_Capture(BACK with { Reverse = reverse, Mirror = mirror, SingleSided = singleSided }, BACK));
+        Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, winner, hidden), FOREGROUND);
+    }
+
+    [TestMethod]
+    public void PreservesWindingWhenTheFloatDeterminantWouldUnderflow()
+    {
+        var row = _CenterRow(_Capture(BACK with { Mirror = YES, SingleSided = YES, Scale = TINY_SCALE }, BACK));
+        Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, RED, GREEN), FOREGROUND);
+    }
+
+    private RgbaImage _Capture(PreviewFace front, PreviewFace back, bool reversePlacements = false, bool sameMesh = false)
+    {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
         if (string.IsNullOrEmpty(driver))
             Assert.Inconclusive(NO_DRIVER);
@@ -49,21 +117,26 @@ public sealed class StaticSceneCaptureChecks
         var path = _directory.FullName;
         var links = _directory.CreateSubdirectory(LINKS).FullName;
         File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
-        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX), cull, alpha, factor);
+        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX), front, back, reversePlacements, sameMesh);
         var bundle = Path.Combine(path, BUNDLE);
         CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
         var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = path };
         start.Environment[SDL_VIDEO] = driver;
         start.Environment[SDL_AUDIO] = SILENT;
         var output = Path.Combine(path, PNG);
-        CheckProcess.Run(start, Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, output)
-            .ExpectExit(SUCCESS);
+        CheckProcess.Run(start, Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, output).ExpectExit(SUCCESS);
+        return PngImage.Decode(File.ReadAllBytes(output));
+    }
 
-        var image = PngImage.Decode(File.ReadAllBytes(output));
-        var row = image.Rgba.AsMemory(image.Height / HALF * image.Width * RGBA, image.Width * RGBA);
-        Assert.IsTrue(_IsColor(row.Span, image.Width / HALF, winner, hidden), FOREGROUND);
-        Assert.IsTrue(Enumerable.Range(FIRST, image.Width).Any(column => _IsColor(row.Span, column, GREEN, RED)),
-            BACKGROUND);
+    private static ReadOnlyMemory<byte> _CenterRow(RgbaImage image) =>
+        image.Rgba.AsMemory(image.Height / HALF * image.Width * RGBA, image.Width * RGBA);
+
+    private static void _CheckCenter(ReadOnlyMemory<byte> row, int red, int green)
+    {
+        var center = row.Span.Slice(row.Length / RGBA / HALF * RGBA, RGBA);
+        Assert.AreEqual((double)red, center[RED], TOLERANCE);
+        Assert.AreEqual((double)green, center[GREEN], TOLERANCE);
+        Assert.AreEqual(OFF, center[BLUE]);
     }
 
     private static bool _IsColor(ReadOnlySpan<byte> row, int column, int bright, int dark)
@@ -72,7 +145,7 @@ public sealed class StaticSceneCaptureChecks
         return pixel[bright] == byte.MaxValue && pixel[dark] == byte.MinValue && pixel[BLUE] == byte.MinValue && pixel[ALPHA] == byte.MaxValue;
     }
 
-    private static void _WriteScene(string path, byte cull, byte alpha, float factor)
+    private static void _WriteScene(string path, PreviewFace front, PreviewFace back, bool reversePlacements, bool sameMesh)
     {
         HandheldVertex[] vertices =
         [
@@ -83,22 +156,68 @@ public sealed class StaticSceneCaptureChecks
         ushort[] indices = [FIRST, SECOND, THIRD];
         var meshes = new Dictionary<uint, HandheldMesh>
         {
-            [NEAR] = new(NEAR, [new(NEAR, vertices, indices)]),
+            [NEAR] = new(NEAR, [new(NEAR, Array.ConvertAll(vertices, vertex => vertex with { Position = vertex.Position / front.Scale }),
+                front.Reverse ? [FIRST, THIRD, SECOND] : indices)]),
             [FAR] = new(FAR, [new(FAR, vertices, indices)])
         };
         var materials = new Dictionary<uint, HandheldMaterialHeader>
         {
-            [NEAR] = new(NEAR, NEAR, new(Vector3.One, factor), Hidden: HIDDEN, Lit: LIT, BLEND_MODE, cull),
-            [FAR] = new(FAR, FAR, Vector4.One, Hidden: HIDDEN, Lit: LIT, BLEND_MODE, CULL_MODE)
+            [NEAR] = new(NEAR, NEAR, new(Vector3.One, front.Opacity), Hidden: HIDDEN, Lit: LIT, front.Blend, front.Cull),
+            [FAR] = new(FAR, FAR, new(Vector3.One, back.Opacity), Hidden: HIDDEN, Lit: LIT, back.Blend, back.Cull)
         };
         var textures = new Dictionary<uint, RgbaImage>
         {
-            [NEAR] = new(PIXEL, PIXEL, [ON, OFF, OFF, alpha]),
-            [FAR] = new(PIXEL, PIXEL, [OFF, ON, OFF, ON])
+            [NEAR] = new(PIXEL, PIXEL, [ON, OFF, OFF, front.Alpha]),
+            [FAR] = new(PIXEL, PIXEL, [OFF, ON, OFF, back.Alpha])
         };
+        var nearShift = new Vector3(-SHIFT, BASE, FRONT);
+        var farShift = Vector3.UnitX * SHIFT;
+        using var result = new MemoryStream();
+        if (sameMesh)
+            _WriteSharedMesh(result, meshes, materials, textures, nearShift, farShift, reversePlacements);
+        else
+        {
+            var x = front.Mirror ? -front.Scale : front.Scale;
+            var placement = Matrix4x4.CreateScale(x, front.Scale, front.Scale) * Matrix4x4.CreateTranslation(nearShift);
+            StaticSceneNode[] nodes = [new(NEAR_NAME, NEAR, placement), new(FAR_NAME, FAR, Matrix4x4.CreateTranslation(farShift))];
+            if (reversePlacements)
+                Array.Reverse(nodes);
+
+            StaticSceneGlb.Write(result, ID, meshes, nodes, materials, textures);
+        }
+
         using var file = File.Create(path);
-        StaticSceneGlb.Write(file, ID, meshes,
-            [new(NEAR_NAME, NEAR, Matrix4x4.CreateTranslation(-SHIFT, BASE, FRONT)), new(FAR_NAME, FAR, Matrix4x4.CreateTranslation(SHIFT, BASE, BASE))],
-            materials, textures);
+        if (!front.SingleSided)
+        {
+            result.WriteTo(file);
+            return;
+        }
+
+        _SingleSided(file, result.ToArray());
+    }
+
+    private static void _WriteSharedMesh(Stream output, Dictionary<uint, HandheldMesh> meshes,
+        Dictionary<uint, HandheldMaterialHeader> materials, Dictionary<uint, RgbaImage> textures,
+        Vector3 near, Vector3 far, bool reversed)
+    {
+        var first = _Shift(meshes[NEAR].Parts.Single(), near);
+        var second = _Shift(meshes[FAR].Parts.Single(), far);
+        meshes[NEAR] = new(NEAR, reversed ? [second, first] : [first, second]);
+        StaticSceneGlb.Write(output, ID, meshes, [new(NEAR_NAME, NEAR, Matrix4x4.Identity)], materials, textures);
+    }
+
+    private static HandheldMeshPart _Shift(HandheldMeshPart part, Vector3 offset) =>
+        part with { Vertices = Array.ConvertAll(part.Vertices, vertex => vertex with { Position = vertex.Position + offset }) };
+
+    private static void _SingleSided(Stream output, byte[] original)
+    {
+        var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(original.AsSpan(GLB_JSON_LENGTH));
+        var document = JsonNode.Parse(original.AsSpan(GLB_JSON, jsonLength))!;
+        document[MATERIALS]![FIRST]![DOUBLE_SIDED] = NO;
+        using var json = new MemoryStream();
+        JsonSerializer.Serialize(json, document);
+        using var binary = new MemoryStream();
+        binary.Write(original.AsSpan(GLB_JSON + jsonLength + GLB_CHUNK_HEADER));
+        GlbContainer.Write(output, json, binary);
     }
 }

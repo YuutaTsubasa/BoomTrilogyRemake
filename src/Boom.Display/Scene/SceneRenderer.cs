@@ -21,6 +21,8 @@ public sealed unsafe partial class SceneRenderer : IDisposable
     private readonly record struct FragmentUniforms(Vector4 UvTransform, Vector4 Material, Vector4 Ambient, Vector4 SunDirection,
         Vector4 SunColor, Vector4 FogColor, Vector4 Eye);
 
+    private readonly record struct DrawPart(int Instance, ScenePart Part);
+
     private static readonly uint VERTEX_BYTES = (uint)Marshal.SizeOf<VertexUniforms>(), FRAGMENT_BYTES = (uint)Marshal.SizeOf<FragmentUniforms>();
     private const int NONE = 0;
     private const nint NO_HANDLE = 0;
@@ -42,7 +44,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         _gpu = gpu;
         _geometry = geometry;
         _textures = new nint[geometry.Textures.Count];
-        _pipelines = new ScenePipelines(gpu);
+        _pipelines = new ScenePipelines(gpu, geometry.Models.SelectMany(model => model.Parts).Select(part => part.Look));
         try
         {
             var vertices = CollectionsMarshal.AsSpan(geometry.Vertices);
@@ -74,7 +76,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         _pending[model] = vertices;
     }
 
-    public void Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, SceneView view, IReadOnlyList<SceneInstance> instances)
+    public void Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, SceneView view, IReadOnlyList<SceneInstance> instances, bool sortTransparent = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _Flush(commands);
@@ -89,35 +91,84 @@ public sealed unsafe partial class SceneRenderer : IDisposable
             var indexBinding = new SDL_GPUBufferBinding { buffer = _indices };
             SDL_BindGPUVertexBuffers(pass, FIRST_SLOT, &vertexBinding, ONE);
             SDL_BindGPUIndexBuffer(pass, &indexBinding, SDL_GPUIndexElementSize.SDL_GPU_INDEXELEMENTSIZE_32BIT);
-            SDL_BindGPUGraphicsPipeline(pass, _pipelines.Opaque);
-            Array.ForEach(visible, instance => _Draw(commands, pass, instance, viewProjection, view, light, blended: false));
-            SDL_BindGPUGraphicsPipeline(pass, _pipelines.Blended);
-            Array.ForEach(visible, instance => _Draw(commands, pass, instance, viewProjection, view, light, blended: true));
+            Matrix4x4? boundWorld = null;
+            var boundPipeline = NO_HANDLE;
+            _Pass(visible, Draw, blended: false);
+            if (sortTransparent)
+                Array.ForEach(_Sorted(visible, view.View), draw => Draw(visible[draw.Instance], draw.Part));
+            else
+                _Pass(visible, Draw, blended: true);
+
+            void Draw(SceneInstance instance, ScenePart part)
+            {
+                if (boundWorld != instance.World)
+                {
+                    _PushTransform(commands, instance.World, viewProjection);
+                    boundWorld = instance.World;
+                }
+
+                var look = part.Look;
+                var pipeline = _pipelines.Get(look.Composite, _Winding(look, instance.World));
+                if (boundPipeline != (nint)pipeline)
+                {
+                    SDL_BindGPUGraphicsPipeline(pass, pipeline);
+                    boundPipeline = (nint)pipeline;
+                }
+
+                _Draw(commands, pass, part, view, light);
+            }
         });
     }
 
-    private void _Draw(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, SceneInstance instance, Matrix4x4 viewProjection,
-        SceneView view, SceneLight light, bool blended)
-    {
-        var model = _geometry.Models[instance.Model];
-        var parts = model.Parts.Where(part => part.Look.Blend == blended).ToArray();
-        if (parts.Length == NONE)
-            return;
-
-        var transform = new VertexUniforms(viewProjection, instance.World, NormalMatrix(instance.World));
-        SDL_PushGPUVertexUniformData(commands, FIRST_SLOT, (nint)(&transform), VERTEX_BYTES);
-        Array.ForEach(parts, part =>
+    private void _Pass(SceneInstance[] instances, Action<SceneInstance, ScenePart> draw, bool blended) =>
+        Array.ForEach(instances, instance => Array.ForEach(_geometry.Models[instance.Model].Parts, part =>
         {
-            var texture = part.Texture == SceneGeometry.NO_TEXTURE ? _white : (SDL_GPUTexture*)_textures[part.Texture];
-            var binding = new SDL_GPUTextureSamplerBinding { texture = texture, sampler = _sampler };
-            SDL_BindGPUFragmentSamplers(pass, FIRST_SLOT, &binding, ONE);
-            var look = part.Look;
-            var surface = new FragmentUniforms(look.UvTransform, new(look.Cutout, look.Lit ? ON : OFF, look.Blend ? ON : OFF, look.Opacity),
-                new(light.Ambient, ON), new(Vector3.Normalize(light.SunDirection), OFF), new(light.SunColor, ON),
-                new(light.FogColor, light.FogStart), new(view.Eye, light.FogEnd));
-            SDL_PushGPUFragmentUniformData(commands, FIRST_SLOT, (nint)(&surface), FRAGMENT_BYTES);
-            SDL_DrawGPUIndexedPrimitives(pass, (uint)part.IndexCount, ONE, (uint)part.FirstIndex, part.VertexOffset, FIRST_INSTANCE);
-        });
+            if (_Blended(part) == blended)
+                draw(instance, part);
+        }));
+
+    private DrawPart[] _Sorted(SceneInstance[] instances, Matrix4x4 view) =>
+        Enumerable.Range(NONE, instances.Length)
+            .SelectMany(index => _geometry.Models[instances[index].Model].Parts.Where(_Blended).Select(part => new DrawPart(index, part)))
+            .OrderBy(draw => Vector3.Transform(Vector3.Transform(draw.Part.Center, instances[draw.Instance].World), view).Z)
+            .ToArray();
+
+    private static bool _Blended(ScenePart part) => part.Look.Composite != SceneComposite.Opaque;
+
+    private static SceneWinding _Winding(SurfaceLook look, Matrix4x4 world)
+    {
+        if (!look.CullBack)
+            return SceneWinding.Both;
+
+        return _Orientation(world) < OFF ? SceneWinding.Clockwise : SceneWinding.CounterClockwise;
+    }
+
+    private static double _Orientation(Matrix4x4 world)
+    {
+        var x = (double)world.M22 * world.M33 - (double)world.M23 * world.M32;
+        var y = (double)world.M21 * world.M33 - (double)world.M23 * world.M31;
+        var z = (double)world.M21 * world.M32 - (double)world.M22 * world.M31;
+        return world.M11 * x - world.M12 * y + world.M13 * z;
+    }
+
+    private static void _PushTransform(SDL_GPUCommandBuffer* commands, Matrix4x4 world, Matrix4x4 viewProjection)
+    {
+        var transform = new VertexUniforms(viewProjection, world, NormalMatrix(world));
+        SDL_PushGPUVertexUniformData(commands, FIRST_SLOT, (nint)(&transform), VERTEX_BYTES);
+    }
+
+    private void _Draw(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, ScenePart part, SceneView view, SceneLight light)
+    {
+        var texture = part.Texture == SceneGeometry.NO_TEXTURE ? _white : (SDL_GPUTexture*)_textures[part.Texture];
+        var binding = new SDL_GPUTextureSamplerBinding { texture = texture, sampler = _sampler };
+        SDL_BindGPUFragmentSamplers(pass, FIRST_SLOT, &binding, ONE);
+        var look = part.Look;
+        var blended = _Blended(part);
+        var surface = new FragmentUniforms(look.UvTransform, new(look.Cutout, look.Lit ? ON : OFF, blended ? ON : OFF, look.Opacity),
+            new(light.Ambient, ON), new(Vector3.Normalize(light.SunDirection), OFF), new(light.SunColor, ON),
+            new(light.FogColor, light.FogStart), new(view.Eye, light.FogEnd));
+        SDL_PushGPUFragmentUniformData(commands, FIRST_SLOT, (nint)(&surface), FRAGMENT_BYTES);
+        SDL_DrawGPUIndexedPrimitives(pass, (uint)part.IndexCount, ONE, (uint)part.FirstIndex, part.VertexOffset, FIRST_INSTANCE);
     }
 
     private void _Flush(SDL_GPUCommandBuffer* commands)
