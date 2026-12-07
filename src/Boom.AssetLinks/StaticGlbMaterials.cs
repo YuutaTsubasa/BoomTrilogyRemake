@@ -1,9 +1,10 @@
 using System.Numerics;
+using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets;
 
 internal sealed class StaticGlbMaterials(GlbBuffers buffers, IReadOnlyDictionary<uint, HandheldMaterialHeader> headers,
-    IReadOnlyDictionary<uint, ReadOnlyMemory<byte>> pngTextures)
+    IReadOnlyDictionary<uint, RgbaImage> diffuseTextures)
 {
     internal readonly record struct Material(Pbr PbrMetallicRoughness, string AlphaMode, bool DoubleSided,
         Dictionary<string, UnlitExtension>? Extensions, SourceFlags Extras);
@@ -15,9 +16,9 @@ internal sealed class StaticGlbMaterials(GlbBuffers buffers, IReadOnlyDictionary
     internal readonly record struct Texture(int Source);
 
     private const uint NO_TEXTURE = 0;
+    private const int EMPTY = 0, RGBA = 4;
     private const float NONMETALLIC = 0f, FULL_ROUGHNESS = 1f;
     private const string OPAQUE = "OPAQUE", BLEND = "BLEND", MASK = "MASK", UNLIT = "KHR_materials_unlit", PNG = "image/png";
-    private static readonly byte[] PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     private readonly Dictionary<uint, int> _materials = [], _textures = [];
     public List<Material> Materials { get; } = [];
     public List<Image> Images { get; } = [];
@@ -53,15 +54,17 @@ internal sealed class StaticGlbMaterials(GlbBuffers buffers, IReadOnlyDictionary
         if (_textures.TryGetValue(id, out var known))
             return new(known);
 
-        if (!pngTextures.TryGetValue(id, out var png))
+        if (!diffuseTextures.TryGetValue(id, out var image))
             throw new InvalidDataException($"Missing static scene diffuse texture {id}.");
 
-        if (!png.Span.StartsWith(PNG_SIGNATURE))
-            throw new InvalidDataException($"Static scene diffuse texture {id} is not a PNG.");
+        if (image.Width <= EMPTY || image.Height <= EMPTY || image.Rgba.Length % RGBA != EMPTY
+            || (long)image.Width * image.Height != image.Rgba.Length / RGBA)
+            throw new InvalidDataException($"Invalid RGBA dimensions for static scene diffuse texture {id}.");
 
+        var png = PngImage.Encode(image);
         var index = Textures.Count;
         Textures.Add(new(Images.Count));
-        Images.Add(new(buffers.View(png.Span, null), PNG));
+        Images.Add(new(buffers.View(png, null), PNG));
         _textures.Add(id, index);
         return new(index);
     }

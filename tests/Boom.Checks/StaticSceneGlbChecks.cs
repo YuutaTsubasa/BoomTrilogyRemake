@@ -24,6 +24,7 @@ public sealed class StaticSceneGlbChecks
     private const string IMAGES = "images", TEXTURES = "textures", MATERIALS = "materials", MATERIAL_SLOT = "material", ALPHA = "alphaMode";
     private const string BLEND = "BLEND", EXTENSIONS = "extensions", UNLIT = "KHR_materials_unlit", CULL_MODE = "cullMode", BLEND_MODE = "blendMode";
     private const string PBR = "pbrMetallicRoughness", BASE_TEXTURE = "baseColorTexture", INDEX = "index", TARGET = "target";
+    private const float VERTEX_ALPHA = .5f;
 
     [TestMethod]
     public void WritesOneMeshWithTwoNodeTransformsAndPackedAttributes()
@@ -91,6 +92,8 @@ public sealed class StaticSceneGlbChecks
     {
         using var output = new MemoryStream();
         var source = _Mesh([FIRST, SECOND, THIRD]).Parts.Single();
+        var tint = new Vector4(Vector3.UnitX, VERTEX_ALPHA);
+        source.Vertices[FIRST] = source.Vertices[FIRST] with { Color = tint };
         var meshes = new Dictionary<uint, HandheldMesh>
         {
             [MESH_ID] = new(MESH_ID, [source, source with { Material = SECOND_MATERIAL }, source with { Material = HIDDEN_MATERIAL }]),
@@ -102,8 +105,9 @@ public sealed class StaticSceneGlbChecks
             [SECOND_MATERIAL] = new(SECOND_MATERIAL, DIFFUSE, Vector4.One, Hidden: false, Lit: true, FIRST, FIRST),
             [HIDDEN_MATERIAL] = new(HIDDEN_MATERIAL, MISSING, Vector4.One, Hidden: true, Lit: true, FIRST, FIRST)
         };
-        var png = PngImage.Encode(new(SECOND, SECOND, [byte.MaxValue, byte.MinValue, byte.MinValue, byte.MaxValue]));
-        var textures = new Dictionary<uint, ReadOnlyMemory<byte>> { [DIFFUSE] = png };
+        var rgba = new RgbaImage(SECOND, SECOND, [byte.MaxValue, byte.MinValue, byte.MinValue, byte.MaxValue]);
+        var png = PngImage.Encode(rgba);
+        var textures = new Dictionary<uint, RgbaImage> { [DIFFUSE] = rgba };
         StaticSceneNode[] nodes = [new(LEFT, MESH_ID, Matrix4x4.Identity), new(RIGHT, MISSING, Matrix4x4.Identity)];
         StaticSceneGlb.Write(output, SCENE, meshes, nodes, headers, textures);
         var encoded = output.ToArray();
@@ -132,6 +136,14 @@ public sealed class StaticSceneGlbChecks
         Assert.IsFalse(image.TryGetProperty(TARGET, out _));
         var start = JSON_AT + jsonLength + CHUNK_HEADER + image.GetProperty(OFFSET).GetInt32();
         CollectionAssert.AreEqual(png, encoded.AsSpan(start, image.GetProperty(LENGTH).GetInt32()).ToArray());
+        var decoded = StaticGlbScene.Read(SCENE, encoded).Meshes.Single();
+        Assert.AreEqual(tint, decoded[FIRST].Vertices[FIRST].Color);
+        Assert.AreEqual(new Vector4(Vector3.One, VERTEX_ALPHA), decoded[SECOND].Vertices[FIRST].Color);
+
+        using var invalid = new MemoryStream();
+        textures[DIFFUSE] = new(SECOND, SECOND, []);
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(invalid, SCENE, meshes, nodes, headers, textures));
+        Assert.AreEqual((long)FIRST, invalid.Length);
     }
 
     private static HandheldMesh _Mesh(ushort[] indices)

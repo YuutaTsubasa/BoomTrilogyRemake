@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using Boom.Remake.Assets.Lyric;
+using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets;
 
@@ -23,8 +24,8 @@ public static class StaticSceneGlb
         => _Write(output, name, meshes, placements, null);
 
     public static void Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements,
-        IReadOnlyDictionary<uint, HandheldMaterialHeader> materials, IReadOnlyDictionary<uint, ReadOnlyMemory<byte>> pngTextures)
-        => _Write(output, name, meshes, placements, buffers => new(buffers, materials, pngTextures));
+        IReadOnlyDictionary<uint, HandheldMaterialHeader> materials, IReadOnlyDictionary<uint, RgbaImage> diffuseTextures)
+        => _Write(output, name, meshes, placements, buffers => new(buffers, materials, diffuseTextures));
 
     private static void _Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements,
         Func<GlbBuffers, StaticGlbMaterials>? buildMaterials)
@@ -87,16 +88,19 @@ public static class StaticSceneGlb
             throw new InvalidDataException("Nonfinite scene vertex.");
 
         var positions = Array.ConvertAll(part.Vertices, vertex => vertex.Position);
+        var header = materials?.Header(part.Material);
+        var lit = header is { Lit: true };
         var attributes = new Dictionary<string, int>
         {
             [POSITION] = buffers.Field(positions, VEC3, FLOAT, VERTEX, min: _Components(positions.Aggregate(Vector3.Min)),
                 max: _Components(positions.Aggregate(Vector3.Max))),
             [NORMAL] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Normal), VEC3, FLOAT, VERTEX),
             [UV] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), VEC2, FLOAT, VERTEX),
-            [COLOR] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Color), VEC4, FLOAT, VERTEX)
+            [COLOR] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => lit ? new Vector4(Vector3.One, vertex.Color.W) : vertex.Color),
+                VEC4, FLOAT, VERTEX)
         };
         var indices = buffers.Field(part.Indices, SCALAR, SHORT, INDEX);
-        var material = materials?.Add(materials.Header(part.Material));
+        var material = materials?.Add(header.GetValueOrDefault());
         return new(attributes, indices, material, new(part.Material));
     }
 
