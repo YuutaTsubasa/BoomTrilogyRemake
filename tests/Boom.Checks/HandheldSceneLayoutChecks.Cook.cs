@@ -57,8 +57,10 @@ public sealed partial class HandheldSceneLayoutChecks
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(MATERIAL_DIFFUSE), DIFFUSE);
         header[MATERIAL_FLAGS] = COLOR_WRITE;
         header.AsSpan(MATERIAL_COLOR, PIXEL_BYTES).Fill(byte.MaxValue);
+        var unused = new byte[HandheldMaterialHeader.ID_BYTES];
+        BinaryPrimitives.WriteUInt32LittleEndian(unused.AsSpan(MATERIAL_ID), UNUSED);
         byte[] assets = [.. _Definition(KNOWN, HandheldMeshChecks.MESH_ID), .. _Chunk(mesh.Tag, mesh.Payload.ToArray()),
-            .. _Chunk(MATERIAL, _Chunk(MATERIAL_HEADER, header)), .. textures.SelectMany(bytes => bytes)];
+            .. _Chunk(MATERIAL, _Chunk(MATERIAL_HEADER, header)), .. _Chunk(MATERIAL, _Chunk(MATERIAL_HEADER, unused)), .. textures.SelectMany(bytes => bytes)];
         return wrapped ? _Chunk(ASSET_ARCHIVE, _Chunk(DATABASE, assets)) : _Chunk(FORM, _Chunk(PROFILE, assets));
     }
 

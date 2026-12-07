@@ -20,9 +20,9 @@ internal readonly record struct AsanSceneMaterials(
 
         var directory = new HandheldArchiveDirectory(source, length);
         var blocks = directory.Assets().ToLookup(region => region.Tag);
-        var materials = blocks[MATERIAL].Select(block => _Material(source, directory.Child(block, MATERIAL_INFO)))
-            .Where(header => ids.Contains(header.Id)).ToLookup(header => header.Id);
-        var headers = ids.ToDictionary(id => id, id => _Unique(materials[id], MATERIAL, id));
+        var materials = blocks[MATERIAL].Select(block => directory.Child(block, MATERIAL_INFO))
+            .ToLookup(region => _MaterialId(source, region));
+        var headers = ids.ToDictionary(id => id, id => _Material(source, _Unique(materials[id], MATERIAL, id)));
         var textures = _Textures(source, directory, blocks[TEXTURE], headers.Values);
         return new(headers, textures);
     }
@@ -43,6 +43,13 @@ internal readonly record struct AsanSceneMaterials(
             source.Position = image.Offset;
             return CtpkTexture.Decode(source, image.Bytes);
         });
+    }
+
+    private static uint _MaterialId(Stream source, HandheldChunkRegion region)
+    {
+        Span<byte> bytes = stackalloc byte[HandheldMaterialHeader.ID_BYTES];
+        _Read(source, region, EMPTY, bytes);
+        return HandheldMaterialHeader.ReadId(bytes);
     }
 
     private static HandheldMaterialHeader _Material(Stream source, HandheldChunkRegion region)
