@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Boom.Checks" />
+    <InternalsVisibleTo Include="Boom.Display.Checks" />
     <ProjectReference Include="../Boom.Assets/Boom.Assets.csproj" />
     <ProjectReference Include="../Boom.Images/Boom.Images.csproj" />
     <ProjectReference Include="../Boom.Engine/Boom.Engine.csproj" />
