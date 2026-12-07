@@ -11,13 +11,15 @@ public sealed class HandheldSceneLayoutChecks
 {
     private const string FORM = "FORM", PROFILE = "PROF", GEOMETRY = "GEOB", GEO_HEADER = "GEOH", LOD = "GLOD";
     private const string INSTANCE = "GINS", INSTANCE_HEADER = "GINH", ASSET_ARCHIVE = "ASAN", DATABASE = "ASDB", WORLD_ARCHIVE = "ASWW";
+    private const string MESH = "MESH", MESH_HEADER = "MSHH", SUBMESH = "SMSH";
     private const int WORD = sizeof(uint), START = 0, SECOND = 1, FAILURE = 1, GEO_ID = 25, LOD_MESH = 1;
     private const int INSTANCE_SIZE = 94, RIGHT = 2, FORWARD_Z = 22, POSITION = 26, SCALE = 38, PLACED = 50, ID = 54, DEFINITION = 58;
+    private const int MESH_ID_OFFSET = 17;
     private const byte ENABLED = 1, DISABLED = 0;
     private const uint KNOWN = 7, MISSING = 9, ZERO_MESH = 0, OTHER_MESH = 2, FIRST_INSTANCE = 21, SECOND_INSTANCE = 22, TEMPLATE = 23;
     private const float UNIT = 1f, TRANSLATION = 3f;
     private const string APP = "Boom.AssetLinks.dll", COMMAND = "inspect-handheld-scene", ASSET_FILE = "assets.bin", WORLD_FILE = "world.bin";
-    private const string SUMMARY = "Placed: 2, resolved mesh IDs: 1, unresolved: 1.";
+    private const string SUMMARY = "Placed: 2, resolved mesh IDs: 1, unresolved: 1, decoded meshes: 1.";
     private const string BAD_ASSETS = "Invalid assets archive", BAD_WORLD = "Invalid world archive";
     private const string ABSENT_FILE = "missing.bin";
 
@@ -51,6 +53,20 @@ public sealed class HandheldSceneLayoutChecks
     }
 
     [TestMethod]
+    public void DecodesOnlyReferencedMeshesAndRejectsMissingOrDuplicatePayloads()
+    {
+        HandheldPlacedGeometry[] placed = [new(default, ZERO_MESH), new(default, ZERO_MESH), new(default, null)];
+        var mesh = _Mesh(ZERO_MESH);
+        var assets = _Chunk(FORM, _Chunk(PROFILE, [.. mesh, .. _Mesh(OTHER_MESH, broken: true)]));
+        var decoded = HandheldSceneLayout.ReadMeshes(assets, placed);
+        CollectionAssert.AreEqual(new[] { ZERO_MESH }, decoded.Keys.ToArray());
+        Assert.AreEqual(ZERO_MESH, decoded[ZERO_MESH].Id);
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldSceneLayout.ReadMeshes(assets, [new(default, OTHER_MESH)]));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldSceneLayout.ReadMeshes(assets, [new(default, MISSING)]));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldSceneLayout.ReadMeshes(_Chunk(FORM, _Chunk(PROFILE, [.. mesh, .. mesh])), placed));
+    }
+
+    [TestMethod]
     public void ReportsResolvedAndUnresolvedReferencesThroughTheCommand()
     {
         var directory = Directory.CreateTempSubdirectory();
@@ -58,7 +74,7 @@ public sealed class HandheldSceneLayoutChecks
         {
             var assets = Path.Combine(directory.FullName, ASSET_FILE);
             var world = Path.Combine(directory.FullName, WORLD_FILE);
-            File.WriteAllBytes(assets, _Chunk(FORM, _Chunk(PROFILE, _Definition(KNOWN, ZERO_MESH))));
+            File.WriteAllBytes(assets, _Chunk(FORM, _Chunk(PROFILE, [.. _Definition(KNOWN, ZERO_MESH), .. _Mesh(ZERO_MESH)])));
             byte[] instances = [.. _Instance(FIRST_INSTANCE, KNOWN, ENABLED), .. _Instance(SECOND_INSTANCE, MISSING, ENABLED)];
             File.WriteAllBytes(world, _Chunk(FORM, _Chunk(PROFILE, instances)));
             var result = CheckProcess.Dotnet(directory.FullName, Path.Combine(AppContext.BaseDirectory, APP), COMMAND, assets, world);
@@ -90,6 +106,14 @@ public sealed class HandheldSceneLayoutChecks
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(GEO_ID), id);
         BinaryPrimitives.WriteUInt32LittleEndian(lod.AsSpan(LOD_MESH), mesh);
         return _Chunk(GEOMETRY, [.. _Chunk(GEO_HEADER, header), .. _Chunk(LOD, lod)]);
+    }
+
+    private static byte[] _Mesh(uint id, bool broken = false)
+    {
+        var header = new byte[MESH_ID_OFFSET + WORD];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(MESH_ID_OFFSET), id);
+        var info = _Chunk(MESH_HEADER, header);
+        return _Chunk(MESH, broken ? [.. info, .. _Chunk(SUBMESH, [])] : info);
     }
 
     private static byte[] _Instance(uint id, uint geometry, byte placed)
