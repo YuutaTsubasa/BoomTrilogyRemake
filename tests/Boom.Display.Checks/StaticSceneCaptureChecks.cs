@@ -16,8 +16,10 @@ public sealed class StaticSceneCaptureChecks
     private const string DOTNET = "dotnet", PACKER = "Boom.AssetLinks.dll", PLAYER = "Boom.Player.dll";
     private const string PACK = "pack-local", CAPTURE = "capture-static-scene", SILENT = "dummy", NEAR_NAME = "near", FAR_NAME = "far";
     private const string NO_DRIVER = "Set BOOM_VULKAN_TEST_VIDEO when a Vulkan driver is available for SDL GPU.";
-    private const string FOREGROUND = "Foreground red should win at the center.", BACKGROUND = "The exposed part of the background should be green.";
-    private const byte BLEND_MODE = 0, CULL_MODE = 0;
+    private const string FOREGROUND = "The correct layer should show at the center.", BACKGROUND = "The exposed part of the background should be green.";
+    private const byte BLEND_MODE = 0, CULL_MODE = 0, MASK_CULL_MODE = 1;
+    private const byte ON = byte.MaxValue, OFF = byte.MinValue, HALF_ALPHA = 128;
+    private const float FULL_FACTOR = 1f, HALF_FACTOR = .5f, ZERO_FACTOR = 0f;
     private const bool HIDDEN = false, LIT = false;
     private const uint NEAR = 1, FAR = 2;
     private const int FIRST = 0, SECOND = 1, THIRD = 2, HALF = 2, PIXEL = 1, RGBA = 4, SUCCESS = 0;
@@ -31,7 +33,14 @@ public sealed class StaticSceneCaptureChecks
     public void CleanUp() => _directory.Delete(recursive: true);
 
     [TestMethod]
-    public void CaptureUsesEmbeddedPngsAtDifferentDepths()
+    [DataRow(CULL_MODE, ON, FULL_FACTOR, RED, GREEN)]
+    [DataRow(CULL_MODE, OFF, FULL_FACTOR, RED, GREEN)]
+    [DataRow(MASK_CULL_MODE, ON, FULL_FACTOR, RED, GREEN)]
+    [DataRow(MASK_CULL_MODE, ON, HALF_FACTOR, RED, GREEN)]
+    [DataRow(MASK_CULL_MODE, OFF, FULL_FACTOR, GREEN, RED)]
+    [DataRow(MASK_CULL_MODE, HALF_ALPHA, HALF_FACTOR, GREEN, RED)]
+    [DataRow(MASK_CULL_MODE, ON, ZERO_FACTOR, GREEN, RED)]
+    public void CaptureUsesEmbeddedPngsAndAppliesMaskBeforeDepth(byte cull, byte alpha, float factor, int winner, int hidden)
     {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
         if (string.IsNullOrEmpty(driver))
@@ -40,7 +49,7 @@ public sealed class StaticSceneCaptureChecks
         var path = _directory.FullName;
         var links = _directory.CreateSubdirectory(LINKS).FullName;
         File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
-        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX));
+        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX), cull, alpha, factor);
         var bundle = Path.Combine(path, BUNDLE);
         CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
         var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = path };
@@ -52,7 +61,7 @@ public sealed class StaticSceneCaptureChecks
 
         var image = PngImage.Decode(File.ReadAllBytes(output));
         var row = image.Rgba.AsMemory(image.Height / HALF * image.Width * RGBA, image.Width * RGBA);
-        Assert.IsTrue(_IsColor(row.Span, image.Width / HALF, RED, GREEN), FOREGROUND);
+        Assert.IsTrue(_IsColor(row.Span, image.Width / HALF, winner, hidden), FOREGROUND);
         Assert.IsTrue(Enumerable.Range(FIRST, image.Width).Any(column => _IsColor(row.Span, column, GREEN, RED)),
             BACKGROUND);
     }
@@ -63,7 +72,7 @@ public sealed class StaticSceneCaptureChecks
         return pixel[bright] == byte.MaxValue && pixel[dark] == byte.MinValue && pixel[BLUE] == byte.MinValue && pixel[ALPHA] == byte.MaxValue;
     }
 
-    private static void _WriteScene(string path)
+    private static void _WriteScene(string path, byte cull, byte alpha, float factor)
     {
         HandheldVertex[] vertices =
         [
@@ -79,13 +88,12 @@ public sealed class StaticSceneCaptureChecks
         };
         var materials = new Dictionary<uint, HandheldMaterialHeader>
         {
-            [NEAR] = new(NEAR, NEAR, Vector4.One, Hidden: HIDDEN, Lit: LIT, BLEND_MODE, CULL_MODE),
+            [NEAR] = new(NEAR, NEAR, new(Vector3.One, factor), Hidden: HIDDEN, Lit: LIT, BLEND_MODE, cull),
             [FAR] = new(FAR, FAR, Vector4.One, Hidden: HIDDEN, Lit: LIT, BLEND_MODE, CULL_MODE)
         };
-        const byte ON = byte.MaxValue, OFF = byte.MinValue;
         var textures = new Dictionary<uint, RgbaImage>
         {
-            [NEAR] = new(PIXEL, PIXEL, [ON, OFF, OFF, ON]),
+            [NEAR] = new(PIXEL, PIXEL, [ON, OFF, OFF, alpha]),
             [FAR] = new(PIXEL, PIXEL, [OFF, ON, OFF, ON])
         };
         using var file = File.Create(path);

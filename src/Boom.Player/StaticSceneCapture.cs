@@ -13,7 +13,7 @@ internal static unsafe class StaticSceneCapture
     private const uint WIDTH = 1280, HEIGHT = 720;
     private const int FIRST = 0;
     private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, CAMERA_DISTANCE = 3f, FAR_DEPTH = 5f, MIN_DEPTH = .01f;
-    private const float ELEVATION = .25f;
+    private const float ELEVATION = .25f, NO_CUTOUT = 0f, DISCARD_ALL = 2f;
     private const bool IS_DDS = false;
     private const string MATERIAL = "geometry", TEXTURE_PREFIX = "static-texture-";
     private static readonly LyricSurface UNLIT = new(FIRST, Vector2.One, Vector2.Zero, null, FIRST, null, Lit: false);
@@ -25,7 +25,7 @@ internal static unsafe class StaticSceneCapture
         var view = _View(scene);
         var geometry = new SceneGeometry();
         var textures = _Textures(scene.Materials);
-        var models = scene.Meshes.Select(mesh => geometry.Add(mesh.Select(part => _Part(part, textures)).ToArray())).ToArray();
+        var models = scene.Meshes.Select(mesh => geometry.Add(mesh.Select(part => _Part(part, scene.Materials, textures)).ToArray())).ToArray();
         var instances = scene.Placements.Select(node => new SceneInstance(models[node.Mesh], node.Transform)).ToArray();
 
         if (!SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO))
@@ -55,10 +55,22 @@ internal static unsafe class StaticSceneCapture
         return materials.Select(material => material.DiffusePng is { } png ? images[png] : null).ToArray();
     }
 
-    private static CryPart _Part(StaticGlbPrimitive part, LyricDiffuseImage?[] textures) =>
-        new(MATERIAL, FIRST, Array.ConvertAll(part.Vertices, vertex => vertex.Position), Array.ConvertAll(part.Vertices, vertex => vertex.Normal),
-            Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), part.Indices, UNLIT,
-            part.Material is { } material ? textures[material] : null);
+    private static CryPart _Part(StaticGlbPrimitive part, StaticGlbMaterial[] materials, LyricDiffuseImage?[] textures)
+    {
+        var (surface, image) = part.Material is { } slot ? (_Surface(materials[slot]), textures[slot]) : (UNLIT, null);
+        return new(MATERIAL, FIRST, Array.ConvertAll(part.Vertices, vertex => vertex.Position), Array.ConvertAll(part.Vertices, vertex => vertex.Normal),
+            Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), part.Indices, surface, image);
+    }
+
+    private static LyricSurface _Surface(StaticGlbMaterial material)
+    {
+        if (material.AlphaMode != StaticGlbAlphaMode.Mask || material.AlphaCutoff == NO_CUTOUT)
+            return UNLIT;
+
+        var factor = material.Tint.W;
+        var cutoff = material.AlphaCutoff > factor ? DISCARD_ALL : material.AlphaCutoff / factor;
+        return UNLIT with { Cutout = cutoff };
+    }
 
     private static SceneView _View(StaticGlbScene scene)
     {
