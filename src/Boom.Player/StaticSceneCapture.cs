@@ -50,8 +50,9 @@ internal static unsafe class StaticSceneCapture
 
     private static SceneView _View(StaticGlbScene scene)
     {
-        var bounds = scene.Placements.SelectMany(node => scene.Meshes[node.Mesh].SelectMany(part => part.Vertices)
-                .Select(vertex => Vector3.Transform(vertex.Position, node.Transform)))
+        var points = scene.Meshes.Select(mesh => mesh.SelectMany(part => part.Indices.Distinct()
+            .Select(index => part.Vertices[index].Position)).ToArray()).ToArray();
+        var bounds = scene.Placements.SelectMany(node => points[node.Mesh].Select(point => Vector3.Transform(point, node.Transform)))
             .Aggregate((Min: new Vector3(float.PositiveInfinity), Max: new Vector3(float.NegativeInfinity)),
                 (box, point) => (Vector3.Min(box.Min, point), Vector3.Max(box.Max, point)));
         var center = bounds.Min * HALF + bounds.Max * HALF;

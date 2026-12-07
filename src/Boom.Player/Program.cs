@@ -101,7 +101,8 @@ try
 {
     if (args is [StaticSceneCapture.COMMAND, ..])
     {
-        if (args is not [_, var staticBundle, var staticId, var staticPicture])
+        if (args is not [_, var staticBundle, var staticId, var staticPicture]
+            || string.IsNullOrWhiteSpace(staticBundle) || string.IsNullOrWhiteSpace(staticId) || string.IsNullOrWhiteSpace(staticPicture))
         {
             Console.Error.WriteLine(StaticSceneCapture.USAGE);
             return FAILURE;
