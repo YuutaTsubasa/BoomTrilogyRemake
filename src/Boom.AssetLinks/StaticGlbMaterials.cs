@@ -57,8 +57,8 @@ internal sealed class StaticGlbMaterials(GlbBuffers buffers, IReadOnlyDictionary
         if (!diffuseTextures.TryGetValue(id, out var image))
             throw new InvalidDataException($"Missing static scene diffuse texture {id}.");
 
-        if (image.Width <= EMPTY || image.Height <= EMPTY || image.Rgba.Length % RGBA != EMPTY
-            || (long)image.Width * image.Height != image.Rgba.Length / RGBA)
+        if (image?.Rgba is not { } rgba || image.Width <= EMPTY || image.Height <= EMPTY || rgba.Length % RGBA != EMPTY
+            || (long)image.Width * image.Height != rgba.Length / RGBA)
             throw new InvalidDataException($"Invalid RGBA dimensions for static scene diffuse texture {id}.");
 
         var png = PngImage.Encode(image);

@@ -143,6 +143,8 @@ public sealed class StaticSceneGlbChecks
         using var invalid = new MemoryStream();
         textures[DIFFUSE] = new(SECOND, SECOND, []);
         Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(invalid, SCENE, meshes, nodes, headers, textures));
+        textures[DIFFUSE] = new(SECOND, SECOND, null!);
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(invalid, SCENE, meshes, nodes, headers, textures));
         Assert.AreEqual((long)FIRST, invalid.Length);
     }
 
