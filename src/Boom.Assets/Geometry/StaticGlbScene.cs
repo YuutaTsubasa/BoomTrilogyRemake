@@ -1,0 +1,84 @@
+using System.Numerics;
+using System.Text.Json;
+
+namespace Boom.Remake.Assets;
+
+public readonly record struct StaticGlbPlacement(int Mesh, Matrix4x4 Transform);
+public readonly record struct StaticGlbPrimitive(HandheldVertex[] Vertices, int[] Indices, uint? SourceMaterialId);
+
+public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, StaticGlbPlacement[] Placements)
+{
+    private const string SCENES = "scenes", ACTIVE = "scene", NODES = "nodes", MESHES = "meshes", MESH = "mesh", MATRIX = "matrix";
+    private const string CHILDREN = "children", SKIN = "skin", TRANSLATION = "translation", ROTATION = "rotation", SCALE = "scale";
+    private const string PRIMITIVES = "primitives", MODE = "mode", ATTRIBUTES = "attributes", POSITION = "POSITION", NORMAL = "NORMAL";
+    private const string UV = "TEXCOORD_0", COLOR = "COLOR_0", INDICES = "indices", EXTRAS = "extras", SOURCE_MATERIAL = "sourceMaterialId";
+    private const string VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4";
+    private const int FIRST = 0, TRIANGLE = 3, TRIANGLES = 4;
+    private const float AFFINE_W = 1f;
+
+    public static StaticGlbScene Read(string name, ReadOnlyMemory<byte> bytes) => GlbData.Open(name, bytes, _Read);
+
+    private static StaticGlbScene _Read(GlbData data)
+    {
+        var root = data.Root;
+        var meshes = root.GetProperty(MESHES).Items()
+            .Select(mesh => mesh.GetProperty(PRIMITIVES).Items().Select(part => _Primitive(data, part)).ToArray()).ToArray();
+        var nodes = root.GetProperty(NODES).Items();
+        var scene = root.GetProperty(SCENES)[root.GetProperty(ACTIVE).GetInt32()];
+        var roots = scene.GetProperty(NODES).Items().Select(node => node.GetInt32()).ToArray();
+        if (roots.Distinct().Count() != roots.Length)
+            throw new InvalidDataException("Duplicate static GLB scene node.");
+
+        var placements = roots.Select(index => _Placement(nodes[index], meshes.Length)).ToArray();
+        return new(meshes, placements);
+    }
+
+    private static StaticGlbPlacement _Placement(JsonElement node, int meshCount)
+    {
+        if (node.TryGetProperty(CHILDREN, out _) || node.TryGetProperty(SKIN, out _))
+            throw new InvalidDataException("Expected a flat static GLB node.");
+
+        if (node.TryGetProperty(TRANSLATION, out _) || node.TryGetProperty(ROTATION, out _) || node.TryGetProperty(SCALE, out _))
+            throw new InvalidDataException("Static GLB nodes require a matrix or the default transform.");
+
+        var mesh = node.GetProperty(MESH).GetInt32();
+        if (mesh < FIRST || mesh >= meshCount)
+            throw new InvalidDataException("Static GLB node refers to a nonexistent mesh.");
+
+        var transform = node.TryGetProperty(MATRIX, out var value) ? GlbData.Packed<Matrix4x4>(value) : Matrix4x4.Identity;
+        if (transform.M14 != FIRST || transform.M24 != FIRST || transform.M34 != FIRST || transform.M44 != AFFINE_W)
+            throw new InvalidDataException("Static GLB node transform must be affine.");
+
+        return new(mesh, transform);
+    }
+
+    private static StaticGlbPrimitive _Primitive(GlbData data, JsonElement part)
+    {
+        var indices = part.GetProperty(INDICES);
+        var indexCount = data.Count(indices);
+        if (part.TryGetProperty(MODE, out var mode) && mode.GetInt32() != TRIANGLES || indexCount < TRIANGLE || indexCount % TRIANGLE != FIRST)
+            throw new InvalidDataException("Expected indexed static triangles.");
+
+        var attributes = part.GetProperty(ATTRIBUTES);
+        var position = attributes.GetProperty(POSITION);
+        var count = data.Count(position);
+        var positions = data.Read<Vector3>(position, VEC3, GlbData.FLOAT, count);
+        var normals = data.Read<Vector3>(attributes.GetProperty(NORMAL), VEC3, GlbData.FLOAT, count);
+        var uv = data.Read<Vector2>(attributes.GetProperty(UV), VEC2, GlbData.FLOAT, count);
+        var colors = attributes.TryGetProperty(COLOR, out var color) ? data.Read<Vector4>(color, VEC4, GlbData.FLOAT, count) : null;
+        var vertices = positions.Select((point, i) => new HandheldVertex(point, normals[i], uv[i], colors?[i] ?? Vector4.One)).ToArray();
+        if (vertices.Any(vertex => !_Finite(vertex)))
+            throw new InvalidDataException("Nonfinite static GLB vertex.");
+
+        return new(vertices, data.Indices(indices, indexCount, count), _SourceMaterial(part));
+    }
+
+    private static uint? _SourceMaterial(JsonElement part) =>
+        part.TryGetProperty(EXTRAS, out var extras) && extras.TryGetProperty(SOURCE_MATERIAL, out var material) ? material.GetUInt32() : null;
+
+    private static bool _Finite(HandheldVertex vertex) =>
+        float.IsFinite(vertex.Position.LengthSquared()) && float.IsFinite(vertex.Normal.LengthSquared())
+        && _FiniteUv(vertex.TexCoord) && float.IsFinite(vertex.Color.LengthSquared());
+
+    private static bool _FiniteUv(Vector2 uv) => float.IsFinite(uv.X) && float.IsFinite(uv.Y);
+}
