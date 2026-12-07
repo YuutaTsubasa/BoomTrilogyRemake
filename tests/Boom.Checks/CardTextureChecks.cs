@@ -30,7 +30,7 @@ public sealed class CardTextureChecks
     {
         var path = Path.Combine(_directory.FullName, CARD);
         File.WriteAllText(Path.Combine(_directory.FullName, RECIPE), JSON);
-        var image = _Texture();
+        var image = TextureFixture();
         byte[] other = [.. _Tag(TXRH, _Info(OTHER)), .. _Tag(T3DS, [])];
         byte[] selected = [.. _Tag(T3DS, image), .. _Tag(TXRH, _Info(SELECTOR))];
         Card([.. _Tag(TEXR, other), .. _Tag(TEXR, selected)]);
@@ -71,7 +71,7 @@ public sealed class CardTextureChecks
         return bytes;
     }
 
-    private static byte[] _Texture()
+    internal static byte[] TextureFixture()
     {
         var bytes = new byte[TEXTURE_HEADER + AREA];
         Encoding.ASCII.GetBytes(CTPK, bytes);

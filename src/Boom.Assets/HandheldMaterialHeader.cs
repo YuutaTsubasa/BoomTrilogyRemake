@@ -17,13 +17,15 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
     private const int NOT_FOUND = -1;
     private const string INVISIBLE = "Invis", MISSPELLED_INVISIBLE = "Invsible", NODES = "Nodes";
 
+    public const int BYTES = ALPHA + 1;
+
     public bool UsesOpaquePass => BlendMode == UNBLENDED && CullMode == DEFAULT_CULL;
     public bool Additive => BlendMode == ADDITIVE;
     public bool AlphaBlend => BlendMode is TRANSLUCENT or ADDITIVE;
 
     public static HandheldMaterialHeader Read(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length <= ALPHA)
+        if (bytes.Length < BYTES)
             throw new InvalidDataException("Truncated handheld material header.");
 
         var id = BinaryPrimitives.ReadUInt32LittleEndian(bytes[MATERIAL_ID..]);

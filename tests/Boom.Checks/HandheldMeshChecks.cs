@@ -12,14 +12,14 @@ public sealed class HandheldMeshChecks
     private const int ZERO = 0, COUNT = 3, HEADER = 18, STRIDE = 36, COLOR = 12, UV = 16, FLAGS = 1;
     private const int INDICES = 3, PART = 6, SCALE = 14, ID = 17, WORD = sizeof(uint), SHORT = sizeof(ushort);
     private const int INDEX_ONE = 1, INDEX_TWO = 2, RED = 255, BAD = 4, NORMAL = 24;
-    private const uint MESH_ID = 18, MATERIAL = 24;
+    internal const uint MESH_ID = 18, MATERIAL = 24;
     private const float ONE = 1f, DOUBLE = 2f, HALF = .5f;
     private const string MESH = "MESH", INFO = "MSHH", SUB = "SMSH", PRIMITIVE = "MHDR", DATA = "MVTX", ELEMENTS = "MIDX";
 
     [TestMethod]
     public void DecodesScaledPositionsNormalsUvColorAndMaterial()
     {
-        var mesh = HandheldMesh.Read(_Mesh());
+        var mesh = HandheldMesh.Read(Fixture());
         var part = mesh.Parts.Single();
         Assert.AreEqual(MESH_ID, mesh.Id);
         Assert.AreEqual(MATERIAL, part.Material);
@@ -30,30 +30,30 @@ public sealed class HandheldMeshChecks
     [TestMethod]
     public void RejectsTruncatedDataInvalidIndicesAndNonfiniteVertices()
     {
-        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(shorter: true)));
-        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(last: BAD)));
-        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(x: float.NaN)));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(Fixture(shorter: true)));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(Fixture(last: BAD)));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(Fixture(x: float.NaN)));
     }
 
     [TestMethod]
     public void UsesUpForANormalWhoseSquaredLengthUnderflows()
     {
-        var part = HandheldMesh.Read(_Mesh(normal: Vector3.UnitX * float.Epsilon)).Parts.Single();
+        var part = HandheldMesh.Read(Fixture(normal: Vector3.UnitX * float.Epsilon)).Parts.Single();
         Assert.AreEqual(Vector3.UnitY, part.Vertices[ZERO].Normal);
-        Assert.AreEqual(Vector3.UnitX, HandheldMesh.Read(_Mesh(normal: Vector3.UnitX * DOUBLE)).Parts.Single().Vertices[ZERO].Normal);
+        Assert.AreEqual(Vector3.UnitX, HandheldMesh.Read(Fixture(normal: Vector3.UnitX * DOUBLE)).Parts.Single().Vertices[ZERO].Normal);
     }
 
     [TestMethod]
     public void UsesUpForAnAllNanNormalButRejectsPartialNansAndInfinity()
     {
         var missing = new Vector3(float.NaN);
-        var part = HandheldMesh.Read(_Mesh(normal: missing)).Parts.Single();
+        var part = HandheldMesh.Read(Fixture(normal: missing)).Parts.Single();
         Assert.AreEqual(Vector3.UnitY, part.Vertices[ZERO].Normal);
-        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(normal: new Vector3(float.NaN, ONE, ZERO))));
-        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(_Mesh(normal: new Vector3(float.PositiveInfinity))));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(Fixture(normal: new Vector3(float.NaN, ONE, ZERO))));
+        Assert.ThrowsExactly<InvalidDataException>(() => HandheldMesh.Read(Fixture(normal: new Vector3(float.PositiveInfinity))));
     }
 
-    private static HandheldCookedChunk _Mesh(bool shorter = false, ushort last = INDEX_TWO, float x = ONE, Vector3 normal = default)
+    internal static HandheldCookedChunk Fixture(bool shorter = false, ushort last = INDEX_TWO, float x = ONE, Vector3 normal = default)
     {
         var header = new byte[ID + WORD];
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(ID), MESH_ID);
