@@ -13,9 +13,13 @@ dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci "Sh
 
 ## 匯出一般關卡的靜態預覽
 
-在 repo 根目錄執行以下 PowerShell 7 指令。先把最後兩行的卡匣檔路徑換成自己的檔案。Shattered Crystal 使用 Beach01，Fire & Ice 使用 Kodiak01 Zone A。兩份配方各產生一個 GLB、一個本機 bundle，以及一張 1280×720 的 Vulkan 離屏截圖。
+在 repo 根目錄執行以下 PowerShell 7.4 以上版本的指令。先把最後兩行的卡匣檔路徑換成自己的檔案。Shattered Crystal 使用 Beach01，Fire & Ice 使用 Kodiak01 Zone A。兩份配方各產生一個 GLB、一個本機 bundle，以及一張 1280×720 的 Vulkan 離屏截圖。
 
 ```powershell
+if ($PSVersionTable.PSVersion -lt [version]'7.4') {
+    throw 'Run the preview workflow in PowerShell 7.4 or later.'
+}
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $env:SDL_AUDIO_DRIVER = 'dummy'
