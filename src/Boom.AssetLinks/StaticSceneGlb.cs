@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using Boom.Remake.Assets.Lyric;
+using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets;
 
@@ -10,7 +11,7 @@ public static class StaticSceneGlb
 {
     private readonly record struct Mesh(Primitive[] Primitives, MeshExtras Extras);
     private readonly record struct MeshExtras(uint SourceMeshId);
-    private readonly record struct Primitive(Dictionary<string, int> Attributes, int Indices, PrimitiveExtras Extras);
+    private readonly record struct Primitive(Dictionary<string, int> Attributes, int Indices, int? Material, PrimitiveExtras Extras);
     private readonly record struct PrimitiveExtras(uint SourceMaterialId);
 
     private const int FIRST = 0, TRIANGLE = 3, FLOAT = 5126, SHORT = 5123, VERTEX = 34962, INDEX = 34963;
@@ -20,6 +21,14 @@ public static class StaticSceneGlb
     private const string POSITION = "POSITION", NORMAL = "NORMAL", UV = "TEXCOORD_0", COLOR = "COLOR_0";
 
     public static void Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements)
+        => _Write(output, name, meshes, placements, null);
+
+    public static void Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements,
+        IReadOnlyDictionary<uint, HandheldMaterialHeader> materials, IReadOnlyDictionary<uint, RgbaImage> diffuseTextures)
+        => _Write(output, name, meshes, placements, buffers => new(buffers, materials, diffuseTextures));
+
+    private static void _Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements,
+        Func<GlbBuffers, StaticGlbMaterials>? buildMaterials)
     {
         if (placements.Count == FIRST)
             throw new InvalidDataException("A static scene needs at least one placement.");
@@ -27,10 +36,16 @@ public static class StaticSceneGlb
         using var binary = new MemoryStream();
         using var json = new MemoryStream();
         var buffers = new GlbBuffers(binary);
+        var materials = buildMaterials?.Invoke(buffers);
         var ids = placements.Select(node => node.MeshId).Distinct().ToArray();
-        var slots = ids.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
-        var geometry = ids.Select(id => _Mesh(meshes, id, buffers)).ToArray();
-        var nodes = placements.Select(node => new { name = node.Name, mesh = slots[node.MeshId], matrix = _Matrix(node.Transform) }).ToArray();
+        var written = ids.Select(id => (Id: id, Mesh: _Mesh(meshes, id, buffers, materials))).Where(item => item.Mesh.HasValue).ToArray();
+        if (written.Length == FIRST)
+            throw new InvalidDataException("A static scene needs at least one visible mesh.");
+
+        var slots = written.Select((item, index) => (item.Id, index)).ToDictionary(pair => pair.Id, pair => pair.index);
+        var geometry = written.Select(item => item.Mesh.GetValueOrDefault()).ToArray();
+        var nodes = placements.Where(node => slots.ContainsKey(node.MeshId))
+            .Select(node => new { name = node.Name, mesh = slots[node.MeshId], matrix = _Matrix(node.Transform) }).ToArray();
         var roots = Enumerable.Range(FIRST, nodes.Length).ToArray();
         var document = new
         {
@@ -39,6 +54,10 @@ public static class StaticSceneGlb
             scenes = new[] { new { name, nodes = roots } },
             nodes,
             meshes = geometry,
+            materials = materials?.Materials,
+            images = materials is { Images.Count: > FIRST } ? materials.Images : null,
+            textures = materials is { Textures.Count: > FIRST } ? materials.Textures : null,
+            extensionsUsed = materials?.ExtensionsUsed,
             buffers = new[] { new { byteLength = binary.Length } },
             bufferViews = buffers.Views,
             accessors = buffers.Accessors
@@ -47,19 +66,20 @@ public static class StaticSceneGlb
         GlbContainer.Write(output, json, binary);
     }
 
-    private static Mesh _Mesh(IReadOnlyDictionary<uint, HandheldMesh> meshes, uint id, GlbBuffers buffers)
+    private static Mesh? _Mesh(IReadOnlyDictionary<uint, HandheldMesh> meshes, uint id, GlbBuffers buffers, StaticGlbMaterials? materials)
     {
         if (!meshes.TryGetValue(id, out var mesh) || mesh.Id != id)
             throw new InvalidDataException($"Missing scene mesh {id}.");
 
-        var primitives = mesh.Parts.Where(part => part.Indices.Length > FIRST).Select(part => _Primitive(buffers, part)).ToArray();
-        if (primitives.Length == FIRST)
+        var primitives = mesh.Parts.Where(part => part.Indices.Length > FIRST && materials?.Header(part.Material).Hidden != true)
+            .Select(part => _Primitive(buffers, part, materials)).ToArray();
+        if (primitives.Length == FIRST && materials == null)
             throw new InvalidDataException($"Scene mesh {id} has no triangles.");
 
-        return new(primitives, new(id));
+        return primitives.Length != FIRST ? new Mesh(primitives, new(id)) : null;
     }
 
-    private static Primitive _Primitive(GlbBuffers buffers, HandheldMeshPart part)
+    private static Primitive _Primitive(GlbBuffers buffers, HandheldMeshPart part, StaticGlbMaterials? materials)
     {
         if (part.Indices.Length % TRIANGLE != FIRST || part.Indices.Any(index => index >= part.Vertices.Length || index == ushort.MaxValue))
             throw new InvalidDataException("Invalid scene triangle indices.");
@@ -68,16 +88,20 @@ public static class StaticSceneGlb
             throw new InvalidDataException("Nonfinite scene vertex.");
 
         var positions = Array.ConvertAll(part.Vertices, vertex => vertex.Position);
+        var header = materials?.Header(part.Material);
+        var lit = header is { Lit: true };
         var attributes = new Dictionary<string, int>
         {
             [POSITION] = buffers.Field(positions, VEC3, FLOAT, VERTEX, min: _Components(positions.Aggregate(Vector3.Min)),
                 max: _Components(positions.Aggregate(Vector3.Max))),
             [NORMAL] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Normal), VEC3, FLOAT, VERTEX),
             [UV] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), VEC2, FLOAT, VERTEX),
-            [COLOR] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Color), VEC4, FLOAT, VERTEX)
+            [COLOR] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => lit ? new Vector4(Vector3.One, vertex.Color.W) : vertex.Color),
+                VEC4, FLOAT, VERTEX)
         };
         var indices = buffers.Field(part.Indices, SCALAR, SHORT, INDEX);
-        return new(attributes, indices, new(part.Material));
+        var material = materials?.Add(header.GetValueOrDefault());
+        return new(attributes, indices, material, new(part.Material));
     }
 
     private static float[] _Components(Vector3 value) => [value.X, value.Y, value.Z];
