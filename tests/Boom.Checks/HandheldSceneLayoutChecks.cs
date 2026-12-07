@@ -64,6 +64,7 @@ public sealed class HandheldSceneLayoutChecks
         Assert.ThrowsExactly<InvalidDataException>(() => HandheldSceneLayout.ReadMeshes(assets, [new(default, OTHER_MESH)]));
         Assert.ThrowsExactly<InvalidDataException>(() => HandheldSceneLayout.ReadMeshes(assets, [new(default, MISSING)]));
         Assert.ThrowsExactly<InvalidDataException>(() => HandheldSceneLayout.ReadMeshes(_Chunk(FORM, _Chunk(PROFILE, [.. mesh, .. mesh])), placed));
+        Assert.IsEmpty(HandheldSceneLayout.ReadMeshes(_Chunk(FORM, _Chunk(PROFILE, _Chunk(MESH, []))), [new(default, null)]));
     }
 
     [TestMethod]

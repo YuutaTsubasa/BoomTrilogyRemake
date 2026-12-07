@@ -4,6 +4,7 @@ public readonly record struct HandheldPlacedGeometry(HandheldGeometryInstance In
 
 public static class HandheldSceneLayout
 {
+    private const int EMPTY = 0;
     private const string GEOMETRY = "GEOB", INSTANCE = "GINS", INSTANCE_HEADER = "GINH", MESH = "MESH";
 
     public static HandheldPlacedGeometry[] Read(ReadOnlyMemory<byte> assets, ReadOnlyMemory<byte> world)
@@ -17,6 +18,9 @@ public static class HandheldSceneLayout
     public static Dictionary<uint, HandheldMesh> ReadMeshes(ReadOnlyMemory<byte> assets, IEnumerable<HandheldPlacedGeometry> placed)
     {
         var requested = placed.Select(instance => instance.MeshId).OfType<uint>().Distinct().ToArray();
+        if (requested.Length == EMPTY)
+            return [];
+
         var chunks = new HandheldArchiveDirectory(assets).Assets().Where(region => region.Tag == MESH)
             .Select(region => _Slice(assets, region)).ToLookup(HandheldMesh.ReadId);
         return requested.ToDictionary(id => id, id =>
