@@ -13,8 +13,8 @@ internal sealed class LyricSceneGlb
     private readonly Func<string, ReadOnlyMemory<byte>?> _readTexture;
     private readonly Action<string>? _missing;
     private readonly Dictionary<string, int?> _meshIds = new(StringComparer.OrdinalIgnoreCase);
-    public List<object> Accessors => _buffers.Accessors;
-    public List<object> Views => _buffers.Views;
+    public IReadOnlyList<GlbBuffers.Accessor> Accessors => _buffers.Accessors;
+    public IReadOnlyList<GlbBuffers.BufferView> Views => _buffers.Views;
     public List<object> Meshes { get; } = [];
     public BindRigMaterials Materials { get; }
 
