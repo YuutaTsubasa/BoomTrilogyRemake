@@ -67,11 +67,7 @@ internal static class ImportCommands
     private static void _CookHandheldScene(string assets, string world, string name)
     {
         using var output = Console.OpenStandardOutput();
-        var unresolved = AsanSceneCook.Write(output, name, File.ReadAllBytes(assets), File.ReadAllBytes(world));
-        if (unresolved == SUCCESS)
-            return;
-
-        Console.Error.WriteLine($"{name}: skipped {unresolved} unresolved placements.");
+        AsanSceneCook.WriteWithDiagnostics(output, name, File.ReadAllBytes(assets), File.ReadAllBytes(world));
     }
 
     private static int _ImportCard(string card, string recipe, string directory, bool waveOnly)

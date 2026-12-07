@@ -2,6 +2,17 @@ namespace Boom.Remake.Assets.Handheld;
 
 internal static class AsanSceneCook
 {
+    private const int NONE = 0;
+
+    public static void WriteWithDiagnostics(Stream output, string name, byte[] assets, byte[] world)
+    {
+        var unresolved = Write(output, name, assets, world);
+        if (unresolved == NONE)
+            return;
+
+        Console.Error.WriteLine($"{name}: skipped {unresolved} unresolved placements.");
+    }
+
     public static int Write(Stream output, string name, byte[] assets, byte[] world)
     {
         var placed = HandheldSceneLayout.Read(assets, world);

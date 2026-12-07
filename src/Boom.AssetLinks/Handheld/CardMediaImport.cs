@@ -7,6 +7,7 @@ internal static class CardMediaImport
 {
     private const string FSB = ".fsb", FEV = ".fev", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
     private const string CARD_METADATA = "Card metadata exceeds the maximum .NET array length.";
+    private const string SCENE_ARCHIVE = "Card scene archive exceeds the maximum .NET array length.";
     private const string FEV_METADATA = "FEV metadata exceeds the maximum .NET array length.";
     private const char SLASH = '/';
     private const int REGION_LENGTH = 1, AFTER_SEPARATOR = 1;
@@ -17,7 +18,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind == AssetKind.LevelIndex)
+        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.Scene)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -39,6 +40,12 @@ internal static class CardMediaImport
         {
             var texture = card.Read(link.Source, (source, length) => AsanTexture.Read(source, length, link.Parameters.Selector!));
             return destination => destination.Write(PngImage.Encode(texture));
+        }
+
+        if (link.Kind == AssetKind.Scene)
+        {
+            var archive = card.Read(link.Source, (source, length) => _Metadata(source, length, SCENE_ARCHIVE));
+            return output => AsanSceneCook.WriteWithDiagnostics(output, link.Id, archive, archive);
         }
 
         if (link.Kind == AssetKind.LevelIndex)
