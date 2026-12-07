@@ -10,16 +10,27 @@ public readonly record struct HandheldMesh(uint Id, HandheldMeshPart[] Parts)
 
     public static HandheldMesh Read(HandheldCookedChunk chunk)
     {
+        var children = _Children(chunk).ToArray();
+        return new(_ReadId(children), children.Where(c => c.Tag == SUBMESH).Select(HandheldMeshPart.Read).ToArray());
+    }
+
+    internal static uint ReadId(HandheldCookedChunk chunk) => _ReadId(_Children(chunk));
+
+    private static IEnumerable<HandheldCookedChunk> _Children(HandheldCookedChunk chunk)
+    {
         if (chunk.Tag != MESH)
             throw new InvalidDataException("Expected a handheld mesh.");
 
-        var children = chunk.Children().ToArray();
+        return chunk.Children();
+    }
+
+    private static uint _ReadId(IEnumerable<HandheldCookedChunk> children)
+    {
         var info = children.Where(c => c.Tag == INFO).ToArray();
         if (info is not [var header] || header.Payload.Length < ID + WORD)
             throw new InvalidDataException("Missing or incomplete handheld mesh header.");
 
-        var id = BinaryPrimitives.ReadUInt32LittleEndian(header.Payload.Span[ID..]);
-        return new(id, children.Where(c => c.Tag == SUBMESH).Select(HandheldMeshPart.Read).ToArray());
+        return BinaryPrimitives.ReadUInt32LittleEndian(header.Payload.Span[ID..]);
     }
 }
 

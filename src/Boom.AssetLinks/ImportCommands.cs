@@ -57,7 +57,8 @@ internal static class ImportCommands
         {
             var placed = HandheldSceneLayout.Read(assetBytes, worldBytes);
             var resolved = placed.Count(item => item.MeshId.HasValue);
-            Console.WriteLine($"Placed: {placed.Length}, resolved mesh IDs: {resolved}, unresolved: {placed.Length - resolved}.");
+            var meshes = HandheldSceneLayout.ReadMeshes(assetBytes, placed);
+            Console.WriteLine($"Placed: {placed.Length}, resolved mesh IDs: {resolved}, unresolved: {placed.Length - resolved}, decoded meshes: {meshes.Count}.");
         });
     }
 
