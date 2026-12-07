@@ -1,0 +1,74 @@
+using System.Numerics;
+using Boom.Remake.Assets;
+using Boom.Remake.Display;
+using Boom.Remake.Display.Scene;
+using static SDL.SDL3;
+
+namespace Boom.Remake.Player;
+
+internal static unsafe class StaticSceneCapture
+{
+    public const string COMMAND = "capture-static-scene";
+    public const string USAGE = "capture-static-scene <local.boomassets> <scene asset ID> <out.png>";
+    private const uint WIDTH = 1280, HEIGHT = 720;
+    private const int FIRST = 0;
+    private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, CAMERA_DISTANCE = 3f, FAR_DEPTH = 5f, MIN_DEPTH = .01f;
+    private const float ELEVATION = .25f;
+    private const string MATERIAL = "geometry";
+    private static readonly LyricSurface UNLIT = new(FIRST, Vector2.One, Vector2.Zero, null, FIRST, null, Lit: false);
+
+    public static void Run(string path, string id, string output)
+    {
+        using var bundle = new LocalBundleReader(path);
+        var scene = StaticGlbScene.Read(id, bundle.Read(id));
+        var view = _View(scene);
+        var geometry = new SceneGeometry();
+        var models = scene.Meshes.Select(mesh => geometry.Add(mesh.Select(_Part).ToArray())).ToArray();
+        var instances = scene.Placements.Select(node => new SceneInstance(models[node.Mesh], node.Transform)).ToArray();
+
+        if (!SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO))
+            throw new IOException(SDL_GetError());
+
+        try
+        {
+            using var gpu = new VulkanDevice(null);
+            using var renderer = new SceneRenderer(gpu, geometry);
+            var rgba = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, target, width, height) =>
+                renderer.Render(commands, target, width, height, view, instances));
+            SceneCapture.SavePng(rgba, (int)WIDTH, (int)HEIGHT, output);
+            Console.WriteLine($"{id}: {instances.Length} placements, {models.Length} meshes, {WIDTH}x{HEIGHT}.");
+        }
+        finally
+        {
+            SDL_QuitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO);
+        }
+    }
+
+    private static CryPart _Part(StaticGlbPrimitive part) =>
+        new(MATERIAL, FIRST, Array.ConvertAll(part.Vertices, vertex => vertex.Position), Array.ConvertAll(part.Vertices, vertex => vertex.Normal),
+            Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), part.Indices, UNLIT);
+
+    private static SceneView _View(StaticGlbScene scene)
+    {
+        var bounds = scene.Placements.SelectMany(node => scene.Meshes[node.Mesh].SelectMany(part => part.Vertices)
+                .Select(vertex => Vector3.Transform(vertex.Position, node.Transform)))
+            .Aggregate((Min: new Vector3(float.PositiveInfinity), Max: new Vector3(float.NegativeInfinity)),
+                (box, point) => (Vector3.Min(box.Min, point), Vector3.Max(box.Max, point)));
+        var center = bounds.Min * HALF + bounds.Max * HALF;
+        var radius = MathF.Max(MIN_RADIUS, (bounds.Max * HALF - bounds.Min * HALF).Length());
+        if (!_Finite(center) || !float.IsFinite(radius * FAR_DEPTH))
+            throw new InvalidDataException("Static scene has no finite bounds.");
+
+        var eye = center + Vector3.Normalize(Vector3.UnitZ + Vector3.UnitY * ELEVATION) * (radius * CAMERA_DISTANCE);
+        if (!_Finite(eye) || eye == center)
+            throw new InvalidDataException("Static scene camera cannot frame the geometry.");
+
+        var far = radius * FAR_DEPTH;
+        var view = Matrix4x4.CreateLookAt(eye, center, Vector3.UnitY);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FIELD, WIDTH / (float)HEIGHT, radius * MIN_DEPTH, far);
+        var light = new SceneLight(Vector3.One, Vector3.UnitZ, Vector3.Zero, Vector3.Zero, far, far + far);
+        return new(view, projection, eye, light, Vector4.UnitW);
+    }
+
+    private static bool _Finite(Vector3 vector) => float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
+}

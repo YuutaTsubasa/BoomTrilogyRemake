@@ -99,6 +99,18 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
+    if (args is [StaticSceneCapture.COMMAND, ..])
+    {
+        if (args is not [_, var staticBundle, var staticId, var staticPicture])
+        {
+            Console.Error.WriteLine(StaticSceneCapture.USAGE);
+            return FAILURE;
+        }
+
+        StaticSceneCapture.Run(staticBundle, staticId, staticPicture);
+        return SUCCESS;
+    }
+
     if (MenuCommands.Run(args, WIDTH, HEIGHT))
         return SUCCESS;
 
@@ -113,7 +125,7 @@ try
 
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine($"Usage: Boom.Player {MenuCommands.USAGE} | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
+        Console.Error.WriteLine($"Usage: Boom.Player {MenuCommands.USAGE} | {StaticSceneCapture.USAGE} | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
         return FAILURE;
     }
 
