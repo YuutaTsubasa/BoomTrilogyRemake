@@ -14,7 +14,8 @@ internal static unsafe class StaticSceneCapture
     private const int FIRST = 0;
     private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, CAMERA_DISTANCE = 3f, FAR_DEPTH = 5f, MIN_DEPTH = .01f;
     private const float ELEVATION = .25f;
-    private const string MATERIAL = "geometry";
+    private const bool IS_DDS = false;
+    private const string MATERIAL = "geometry", TEXTURE_PREFIX = "static-texture-";
     private static readonly LyricSurface UNLIT = new(FIRST, Vector2.One, Vector2.Zero, null, FIRST, null, Lit: false);
 
     public static void Run(string path, string id, string output)
@@ -23,7 +24,8 @@ internal static unsafe class StaticSceneCapture
         var scene = StaticGlbScene.Read(id, bundle.Read(id));
         var view = _View(scene);
         var geometry = new SceneGeometry();
-        var models = scene.Meshes.Select(mesh => geometry.Add(mesh.Select(_Part).ToArray())).ToArray();
+        var textures = _Textures(scene.Materials);
+        var models = scene.Meshes.Select(mesh => geometry.Add(mesh.Select(part => _Part(part, textures)).ToArray())).ToArray();
         var instances = scene.Placements.Select(node => new SceneInstance(models[node.Mesh], node.Transform)).ToArray();
 
         if (!SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO))
@@ -44,9 +46,19 @@ internal static unsafe class StaticSceneCapture
         }
     }
 
-    private static CryPart _Part(StaticGlbPrimitive part) =>
+    private static LyricDiffuseImage?[] _Textures(StaticGlbMaterial[] materials)
+    {
+        var images = materials.Where(material => material.DiffusePng.HasValue)
+            .Select(material => material.DiffusePng.GetValueOrDefault()).Distinct()
+            .Select((png, index) => new LyricDiffuseImage($"{TEXTURE_PREFIX}{index}", IS_DDS, png))
+            .ToDictionary(image => image.Bytes);
+        return materials.Select(material => material.DiffusePng is { } png ? images[png] : null).ToArray();
+    }
+
+    private static CryPart _Part(StaticGlbPrimitive part, LyricDiffuseImage?[] textures) =>
         new(MATERIAL, FIRST, Array.ConvertAll(part.Vertices, vertex => vertex.Position), Array.ConvertAll(part.Vertices, vertex => vertex.Normal),
-            Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), part.Indices, UNLIT);
+            Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), part.Indices, UNLIT,
+            part.Material is { } material ? textures[material] : null);
 
     private static SceneView _View(StaticGlbScene scene)
     {
