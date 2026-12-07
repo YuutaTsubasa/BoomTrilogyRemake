@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fi.scene.kodiak01-zone-a",
+  "game": "fi",
+  "kind": "scene",
+  "source": "/Levels/Kodiak01/ZoneA/All_Combined.asan.cooked",
+  "format": "glb",
+  "parameters": {}
+}
