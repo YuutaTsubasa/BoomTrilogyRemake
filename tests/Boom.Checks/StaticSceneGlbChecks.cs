@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
 using Boom.Remake.Assets;
+using Boom.Remake.Images;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Checks;
@@ -18,6 +19,11 @@ public sealed class StaticSceneGlbChecks
     private const int INDEX_BYTES = sizeof(ushort);
     private const uint MESH_ID = 7, MATERIAL_ID = 11, MISSING = 19;
     private const float SHIFT = 4f, WIDE_UV = 1e20f, SMALL_SCALE = 5e-5f, ROTATION = 1f;
+    private const uint SECOND_MATERIAL = 12, HIDDEN_MATERIAL = 13, DIFFUSE = 21;
+    private const byte ADDITIVE = 3, CULL = 2;
+    private const string IMAGES = "images", TEXTURES = "textures", MATERIALS = "materials", MATERIAL_SLOT = "material", ALPHA = "alphaMode";
+    private const string BLEND = "BLEND", EXTENSIONS = "extensions", UNLIT = "KHR_materials_unlit", CULL_MODE = "cullMode", BLEND_MODE = "blendMode";
+    private const string PBR = "pbrMetallicRoughness", BASE_TEXTURE = "baseColorTexture", INDEX = "index", TARGET = "target";
 
     [TestMethod]
     public void WritesOneMeshWithTwoNodeTransformsAndPackedAttributes()
@@ -78,6 +84,54 @@ public sealed class StaticSceneGlbChecks
         Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(output, SCENE, meshes, [new(LEFT, MESH_ID, shear)]));
         Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(output, SCENE, meshes, [new(LEFT, MESH_ID, perspective)]));
         Assert.AreEqual((long)FIRST, output.Length);
+    }
+
+    [TestMethod]
+    public void WritesSharedPngAndRetainsDistinctMaterialStates()
+    {
+        using var output = new MemoryStream();
+        var source = _Mesh([FIRST, SECOND, THIRD]).Parts.Single();
+        var meshes = new Dictionary<uint, HandheldMesh>
+        {
+            [MESH_ID] = new(MESH_ID, [source, source with { Material = SECOND_MATERIAL }, source with { Material = HIDDEN_MATERIAL }]),
+            [MISSING] = new(MISSING, [source with { Material = HIDDEN_MATERIAL }])
+        };
+        var headers = new Dictionary<uint, HandheldMaterialHeader>
+        {
+            [MATERIAL_ID] = new(MATERIAL_ID, DIFFUSE, Vector4.One, Hidden: false, Lit: false, ADDITIVE, CULL),
+            [SECOND_MATERIAL] = new(SECOND_MATERIAL, DIFFUSE, Vector4.One, Hidden: false, Lit: true, FIRST, FIRST),
+            [HIDDEN_MATERIAL] = new(HIDDEN_MATERIAL, MISSING, Vector4.One, Hidden: true, Lit: true, FIRST, FIRST)
+        };
+        var png = PngImage.Encode(new(SECOND, SECOND, [byte.MaxValue, byte.MinValue, byte.MinValue, byte.MaxValue]));
+        var textures = new Dictionary<uint, ReadOnlyMemory<byte>> { [DIFFUSE] = png };
+        StaticSceneNode[] nodes = [new(LEFT, MESH_ID, Matrix4x4.Identity), new(RIGHT, MISSING, Matrix4x4.Identity)];
+        StaticSceneGlb.Write(output, SCENE, meshes, nodes, headers, textures);
+        var encoded = output.ToArray();
+        var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(encoded.AsSpan(JSON_LENGTH_AT));
+        using var json = JsonDocument.Parse(encoded.AsMemory(JSON_AT, jsonLength));
+        var root = json.RootElement;
+        Assert.AreEqual(SECOND, root.GetProperty(NODES).GetArrayLength());
+        Assert.AreEqual(SECOND, root.GetProperty(MESHES).GetArrayLength());
+        var materials = root.GetProperty(MATERIALS);
+        Assert.AreEqual(THIRD, materials.GetArrayLength());
+        var additive = materials[FIRST];
+        Assert.AreEqual(BLEND, additive.GetProperty(ALPHA).GetString());
+        Assert.IsTrue(additive.GetProperty(EXTENSIONS).TryGetProperty(UNLIT, out _));
+        Assert.AreEqual(CULL, additive.GetProperty(EXTRAS).GetProperty(CULL_MODE).GetByte());
+        Assert.AreEqual(ADDITIVE, additive.GetProperty(EXTRAS).GetProperty(BLEND_MODE).GetByte());
+        Assert.AreEqual(FIRST, additive.GetProperty(PBR).GetProperty(BASE_TEXTURE).GetProperty(INDEX).GetInt32());
+        Assert.AreEqual(FIRST, materials[SECOND].GetProperty(PBR).GetProperty(BASE_TEXTURE).GetProperty(INDEX).GetInt32());
+        Assert.AreEqual(SECOND, root.GetProperty(TEXTURES).GetArrayLength());
+        var primitives = root.GetProperty(MESHES)[FIRST].GetProperty(PRIMITIVES);
+        Assert.AreEqual(THIRD, primitives.GetArrayLength());
+        Assert.AreEqual(SECOND, primitives[SECOND].GetProperty(MATERIAL_SLOT).GetInt32());
+
+        var images = root.GetProperty(IMAGES);
+        Assert.AreEqual(SECOND, images.GetArrayLength());
+        var image = root.GetProperty(VIEWS)[images[FIRST].GetProperty(VIEW_INDEX).GetInt32()];
+        Assert.IsFalse(image.TryGetProperty(TARGET, out _));
+        var start = JSON_AT + jsonLength + CHUNK_HEADER + image.GetProperty(OFFSET).GetInt32();
+        CollectionAssert.AreEqual(png, encoded.AsSpan(start, image.GetProperty(LENGTH).GetInt32()).ToArray());
     }
 
     private static HandheldMesh _Mesh(ushort[] indices)
