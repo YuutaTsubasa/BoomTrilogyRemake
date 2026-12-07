@@ -21,6 +21,17 @@ public sealed partial class LyricGeometryChecks
     private const string STATIC_ORIGINAL_LENGTH = "\"byteLength\":102", COLOR_LENGTH = "\"byteLength\":152", SEPARATOR = ",";
     private const int COLOR_OFFSET = 104, WITH_COLORS = 152;
     private const float HALF_ALPHA = .5f;
+    private const string FIXTURE_MATERIAL = "\"name\":\"objects/arch.cgf/stone/trim/7\"";
+
+    [TestMethod]
+    public void RetainsAlphaCutoffAboveOneForFullyTransparentMask()
+    {
+        const string MASK = "\"alphaMode\":\"MASK\",\"alphaCutoff\":2";
+        var scene = StaticGlbScene.Read(LEVEL, _File(DOCUMENT.Replace(FIXTURE_MATERIAL, MASK, StringComparison.Ordinal)));
+        var material = scene.Materials.Single();
+        Assert.AreEqual(StaticGlbAlphaMode.Mask, material.AlphaMode);
+        Assert.AreEqual((float)THIRD, material.AlphaCutoff);
+    }
 
     [TestMethod]
     public void ReadsFlatStaticNodesWithSharedMeshAndOptionalData()
@@ -67,8 +78,10 @@ public sealed partial class LyricGeometryChecks
 
     [TestMethod]
     [DataRow("\"material\":0", "\"material\":9")]
-    [DataRow("\"name\":\"objects/arch.cgf/stone/trim/7\"", "\"alphaMode\":\"unknown\"")]
-    [DataRow("\"name\":\"objects/arch.cgf/stone/trim/7\"", "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1}}")]
+    [DataRow(FIXTURE_MATERIAL, "\"alphaMode\":\"unknown\"")]
+    [DataRow(FIXTURE_MATERIAL, "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1}}")]
+    [DataRow(FIXTURE_MATERIAL, "\"extensions\":{\"KHR_materials_unlit\":false}")]
+    [DataRow(FIXTURE_MATERIAL, "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1}}")]
     public void RejectsInvalidStaticMaterialReferencesAndModes(string before, string after)
     {
         var json = DOCUMENT.Replace(before, after, StringComparison.Ordinal);
