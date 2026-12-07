@@ -4,14 +4,17 @@ using System.Text.Json;
 namespace Boom.Remake.Assets;
 
 public readonly record struct StaticGlbPlacement(int Mesh, Matrix4x4 Transform);
-public readonly record struct StaticGlbPrimitive(HandheldVertex[] Vertices, int[] Indices, uint? SourceMaterialId);
+public readonly record struct StaticGlbPrimitive(HandheldVertex[] Vertices, int[] Indices, uint? SourceMaterialId, int? Material = null);
 
-public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, StaticGlbPlacement[] Placements)
+public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, StaticGlbPlacement[] Placements, StaticGlbMaterial[] Materials)
 {
+    public StaticGlbScene(StaticGlbPrimitive[][] meshes, StaticGlbPlacement[] placements) : this(meshes, placements, []) { }
+
     private const string SCENES = "scenes", ACTIVE = "scene", NODES = "nodes", MESHES = "meshes", MESH = "mesh", MATRIX = "matrix";
     private const string CHILDREN = "children", SKIN = "skin", TRANSLATION = "translation", ROTATION = "rotation", SCALE = "scale";
     private const string PRIMITIVES = "primitives", MODE = "mode", ATTRIBUTES = "attributes", POSITION = "POSITION", NORMAL = "NORMAL";
     private const string UV = "TEXCOORD_0", COLOR = "COLOR_0", INDICES = "indices", EXTRAS = "extras", SOURCE_MATERIAL = "sourceMaterialId";
+    private const string MATERIAL = "material";
     private const string VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4";
     private const int FIRST = 0, TRIANGLE = 3, TRIANGLES = 4;
     private const float AFFINE_W = 1f;
@@ -22,8 +25,9 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
     private static StaticGlbScene _Read(GlbData data)
     {
         var root = data.Root;
+        var materials = StaticGlbMaterial.Read(data);
         var meshes = root.GetProperty(MESHES).Items()
-            .Select(mesh => mesh.GetProperty(PRIMITIVES).Items().Select(part => _Primitive(data, part)).ToArray()).ToArray();
+            .Select(mesh => mesh.GetProperty(PRIMITIVES).Items().Select(part => _Primitive(data, part, materials.Length)).ToArray()).ToArray();
         var nodes = root.GetProperty(NODES).Items();
         var scene = root.GetProperty(SCENES)[root.GetProperty(ACTIVE).GetInt32()];
         var roots = scene.GetProperty(NODES).Items().Select(node => node.GetInt32()).ToArray();
@@ -31,7 +35,7 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
             throw new InvalidDataException("Duplicate static GLB scene node.");
 
         var placements = roots.Select(index => _Placement(nodes[index], meshes.Length)).ToArray();
-        return new(meshes, placements);
+        return new(meshes, placements, materials);
     }
 
     private static StaticGlbPlacement _Placement(JsonElement node, int meshCount)
@@ -67,7 +71,7 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
 
     private static double _Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
 
-    private static StaticGlbPrimitive _Primitive(GlbData data, JsonElement part)
+    private static StaticGlbPrimitive _Primitive(GlbData data, JsonElement part, int materialCount)
     {
         var indices = part.GetProperty(INDICES);
         var indexCount = data.Count(indices);
@@ -85,7 +89,19 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
         if (vertices.Any(vertex => !_Finite(vertex)))
             throw new InvalidDataException("Nonfinite static GLB vertex.");
 
-        return new(vertices, data.Indices(indices, indexCount, count), _SourceMaterial(part));
+        return new(vertices, data.Indices(indices, indexCount, count), _SourceMaterial(part), _MaterialIndex(part, materialCount));
+    }
+
+    private static int? _MaterialIndex(JsonElement part, int materialCount)
+    {
+        if (!part.TryGetProperty(MATERIAL, out var material))
+            return null;
+
+        var index = material.GetInt32();
+        if (index < FIRST || index >= materialCount)
+            throw new InvalidDataException("Static GLB primitive refers to a nonexistent material.");
+
+        return index;
     }
 
     private static uint? _SourceMaterial(JsonElement part) =>

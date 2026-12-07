@@ -21,6 +21,17 @@ public sealed partial class LyricGeometryChecks
     private const string STATIC_ORIGINAL_LENGTH = "\"byteLength\":102", COLOR_LENGTH = "\"byteLength\":152", SEPARATOR = ",";
     private const int COLOR_OFFSET = 104, WITH_COLORS = 152;
     private const float HALF_ALPHA = .5f;
+    private const string FIXTURE_MATERIAL = "\"name\":\"objects/arch.cgf/stone/trim/7\"";
+
+    [TestMethod]
+    public void RetainsAlphaCutoffAboveOneForFullyTransparentMask()
+    {
+        const string MASK = "\"alphaMode\":\"MASK\",\"alphaCutoff\":2";
+        var scene = StaticGlbScene.Read(LEVEL, _File(DOCUMENT.Replace(FIXTURE_MATERIAL, MASK, StringComparison.Ordinal)));
+        var material = scene.Materials.Single();
+        Assert.AreEqual(StaticGlbAlphaMode.Mask, material.AlphaMode);
+        Assert.AreEqual((float)THIRD, material.AlphaCutoff);
+    }
 
     [TestMethod]
     public void ReadsFlatStaticNodesWithSharedMeshAndOptionalData()
@@ -63,5 +74,26 @@ public sealed partial class LyricGeometryChecks
     {
         var json = DOCUMENT.Replace(ORIGINAL_NODE, nodes, StringComparison.Ordinal);
         Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
+    }
+
+    [TestMethod]
+    [DataRow("\"material\":0", "\"material\":9")]
+    [DataRow(FIXTURE_MATERIAL, "\"alphaMode\":\"unknown\"")]
+    [DataRow(FIXTURE_MATERIAL, "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1}}")]
+    [DataRow(FIXTURE_MATERIAL, "\"extensions\":{\"KHR_materials_unlit\":false}")]
+    public void RejectsInvalidStaticMaterialReferencesAndModes(string before, string after)
+    {
+        var json = DOCUMENT.Replace(before, after, StringComparison.Ordinal);
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
+    }
+
+    [TestMethod]
+    public void ReportsUnsupportedUvChannelBeforeLoadingTheTexture()
+    {
+        const string SECOND_UV = "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1}}";
+        const string EXPECTED = "Static GLB diffuse textures require TEXCOORD_0.";
+        var json = DOCUMENT.Replace(FIXTURE_MATERIAL, SECOND_UV, StringComparison.Ordinal);
+        var exception = Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
+        Assert.Contains(EXPECTED, exception.Message);
     }
 }
