@@ -9,6 +9,7 @@ public readonly record struct StaticSceneNode(string Name, uint MeshId, Matrix4x
 public static class StaticSceneGlb
 {
     private const int FIRST = 0, TRIANGLE = 3, FLOAT = 5126, SHORT = 5123, VERTEX = 34962, INDEX = 34963;
+    private const float AFFINE_W = 1f, TRANSFORM_TOLERANCE = 1e-5f;
     private const string VERSION = "2.0", VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4", SCALAR = "SCALAR";
     private const string POSITION = "POSITION", NORMAL = "NORMAL", UV = "TEXCOORD_0", COLOR = "COLOR_0";
 
@@ -77,15 +78,30 @@ public static class StaticSceneGlb
 
     private static float[] _Matrix(Matrix4x4 value)
     {
-        float[] matrix = [value.M11, value.M12, value.M13, value.M14, value.M21, value.M22, value.M23, value.M24,
-            value.M31, value.M32, value.M33, value.M34, value.M41, value.M42, value.M43, value.M44];
+        var matrix = _Components(value);
         if (!matrix.All(float.IsFinite))
             throw new InvalidDataException("Nonfinite scene transform.");
+
+        if (value.M14 != FIRST || value.M24 != FIRST || value.M34 != FIRST || value.M44 != AFFINE_W)
+            throw new InvalidDataException("Scene transform must be affine.");
+
+        if (!Matrix4x4.Decompose(value, out var scale, out var rotation, out var translation))
+            throw new InvalidDataException("Scene transform cannot be decomposed into TRS.");
+
+        var rebuilt = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
+        if (!matrix.Zip(_Components(rebuilt)).All(pair =>
+            MathF.Abs(pair.First - pair.Second) <= TRANSFORM_TOLERANCE * MathF.Max(AFFINE_W, MathF.Abs(pair.First))))
+            throw new InvalidDataException("Scene transform cannot be decomposed into TRS.");
 
         return matrix;
     }
 
+    private static float[] _Components(Matrix4x4 value) => [value.M11, value.M12, value.M13, value.M14, value.M21, value.M22, value.M23, value.M24,
+        value.M31, value.M32, value.M33, value.M34, value.M41, value.M42, value.M43, value.M44];
+
     private static bool _Finite(HandheldVertex vertex) =>
         float.IsFinite(vertex.Position.LengthSquared()) && float.IsFinite(vertex.Normal.LengthSquared())
-        && float.IsFinite(vertex.TexCoord.LengthSquared()) && float.IsFinite(vertex.Color.LengthSquared());
+        && _FiniteUv(vertex.TexCoord) && float.IsFinite(vertex.Color.LengthSquared());
+
+    private static bool _FiniteUv(Vector2 uv) => float.IsFinite(uv.X) && float.IsFinite(uv.Y);
 }

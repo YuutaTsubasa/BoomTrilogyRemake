@@ -17,7 +17,7 @@ public sealed class StaticSceneGlbChecks
     private const int FIRST = 0, SECOND = 1, THIRD = 2, TRIANGLE = 3, FIELDS = 5, JSON_LENGTH_AT = 12, JSON_AT = 20, CHUNK_HEADER = 8, TRANSLATION_X = 12;
     private const int INDEX_BYTES = sizeof(ushort);
     private const uint MESH_ID = 7, MATERIAL_ID = 11, MISSING = 19;
-    private const float SHIFT = 4f;
+    private const float SHIFT = 4f, WIDE_UV = 1e20f;
 
     [TestMethod]
     public void WritesOneMeshWithTwoNodeTransformsAndPackedAttributes()
@@ -66,12 +66,24 @@ public sealed class StaticSceneGlbChecks
         Assert.AreEqual((long)FIRST, output.Length);
     }
 
+    [TestMethod]
+    public void RejectsShearAndPerspectiveWithoutWriting()
+    {
+        using var output = new MemoryStream();
+        var meshes = new Dictionary<uint, HandheldMesh> { [MESH_ID] = _Mesh([FIRST, SECOND, THIRD]) };
+        var shear = Matrix4x4.Identity with { M12 = SHIFT };
+        var perspective = Matrix4x4.Identity with { M14 = SHIFT };
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(output, SCENE, meshes, [new(LEFT, MESH_ID, shear)]));
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneGlb.Write(output, SCENE, meshes, [new(LEFT, MESH_ID, perspective)]));
+        Assert.AreEqual((long)FIRST, output.Length);
+    }
+
     private static HandheldMesh _Mesh(ushort[] indices)
     {
         HandheldVertex[] vertices =
         [
             new(Vector3.Zero, Vector3.UnitZ, Vector2.Zero, Vector4.One),
-            new(Vector3.UnitX, Vector3.UnitZ, Vector2.UnitX, Vector4.One),
+            new(Vector3.UnitX, Vector3.UnitZ, Vector2.UnitX * WIDE_UV, Vector4.One),
             new(Vector3.UnitY, Vector3.UnitZ, Vector2.UnitY, Vector4.One)
         ];
         return new(MESH_ID, [new(MATERIAL_ID, vertices, indices)]);
