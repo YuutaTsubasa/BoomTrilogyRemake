@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Boom.Remake.Assets;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -12,6 +13,14 @@ public sealed partial class LyricGeometryChecks
         "nodes":[{"mesh":0,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1]},{"mesh":0}]
         """;
     private const string STATIC_MATERIAL = "\"material\":0", STATIC_SOURCE = "\"extras\":{\"sourceMaterialId\":0}";
+    private const string STATIC_UV = "\"TEXCOORD_0\":2", STATIC_COLOR = "\"COLOR_0\":4";
+    private const string INDEX_VIEW = """{"buffer":0,"byteOffset":96,"byteLength":6}""";
+    private const string COLOR_VIEW = """{"buffer":0,"byteOffset":104,"byteLength":48}""";
+    private const string INDEX_ACCESSOR = """{"bufferView":3,"componentType":5123,"count":3,"type":"SCALAR"}""";
+    private const string COLOR_ACCESSOR = """{"bufferView":4,"componentType":5126,"count":3,"type":"VEC4"}""";
+    private const string STATIC_ORIGINAL_LENGTH = "\"byteLength\":102", COLOR_LENGTH = "\"byteLength\":152", SEPARATOR = ",";
+    private const int COLOR_OFFSET = 104, WITH_COLORS = 152;
+    private const float HALF_ALPHA = .5f;
 
     [TestMethod]
     public void ReadsFlatStaticNodesWithSharedMeshAndOptionalData()
@@ -33,9 +42,23 @@ public sealed partial class LyricGeometryChecks
     }
 
     [TestMethod]
+    public void PreservesExplicitPackedVertexColors()
+    {
+        var json = DOCUMENT.Replace(STATIC_UV, STATIC_UV + SEPARATOR + STATIC_COLOR, StringComparison.Ordinal)
+            .Replace(INDEX_VIEW, INDEX_VIEW + SEPARATOR + COLOR_VIEW, StringComparison.Ordinal)
+            .Replace(INDEX_ACCESSOR, INDEX_ACCESSOR + SEPARATOR + COLOR_ACCESSOR, StringComparison.Ordinal)
+            .Replace(STATIC_ORIGINAL_LENGTH, COLOR_LENGTH, StringComparison.Ordinal);
+        Vector4[] colors = [new(Vector3.UnitX, HALF_ALPHA), Vector4.Zero, Vector4.One];
+        var bytes = _File(json, WITH_COLORS, binary => MemoryMarshal.AsBytes(colors.AsSpan()).CopyTo(binary.AsSpan(COLOR_OFFSET)));
+        var primitive = StaticGlbScene.Read(LEVEL, bytes).Meshes[FIRST][FIRST];
+        CollectionAssert.AreEqual(colors, primitive.Vertices.Select(vertex => vertex.Color).ToArray());
+    }
+
+    [TestMethod]
     [DataRow("\"nodes\":[{\"mesh\":9}]")]
     [DataRow("\"nodes\":[{\"mesh\":0,\"children\":[1]},{\"mesh\":0}]")]
     [DataRow("\"nodes\":[{\"mesh\":0,\"matrix\":[1,0,0,1,0,1,0,0,0,0,1,0,0,0,0,1]}]")]
+    [DataRow("\"nodes\":[{\"mesh\":0,\"matrix\":[1,1,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]")]
     public void RejectsInvalidStaticPlacements(string nodes)
     {
         var json = DOCUMENT.Replace(ORIGINAL_NODE, nodes, StringComparison.Ordinal);

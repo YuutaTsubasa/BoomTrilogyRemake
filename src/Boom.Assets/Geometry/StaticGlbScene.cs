@@ -15,6 +15,7 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
     private const string VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4";
     private const int FIRST = 0, TRIANGLE = 3, TRIANGLES = 4;
     private const float AFFINE_W = 1f;
+    private const double ORTHOGONAL_TOLERANCE = 1e-5;
 
     public static StaticGlbScene Read(string name, ReadOnlyMemory<byte> bytes) => GlbData.Open(name, bytes, _Read);
 
@@ -49,8 +50,22 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
         if (transform.M14 != FIRST || transform.M24 != FIRST || transform.M34 != FIRST || transform.M44 != AFFINE_W)
             throw new InvalidDataException("Static GLB node transform must be affine.");
 
+        var x = new Vector3(transform.M11, transform.M12, transform.M13);
+        var y = new Vector3(transform.M21, transform.M22, transform.M23);
+        var z = new Vector3(transform.M31, transform.M32, transform.M33);
+        if (!_Orthogonal(x, y) || !_Orthogonal(y, z) || !_Orthogonal(z, x))
+            throw new InvalidDataException("Static GLB node transform cannot be decomposed into TRS.");
+
         return new(mesh, transform);
     }
+
+    private static bool _Orthogonal(Vector3 a, Vector3 b)
+    {
+        var dot = _Dot(a, b);
+        return dot * dot <= ORTHOGONAL_TOLERANCE * ORTHOGONAL_TOLERANCE * _Dot(a, a) * _Dot(b, b);
+    }
+
+    private static double _Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
 
     private static StaticGlbPrimitive _Primitive(GlbData data, JsonElement part)
     {
