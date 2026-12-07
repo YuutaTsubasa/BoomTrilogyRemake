@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Boom.Checks;
 
 [TestClass]
-public sealed class HandheldSceneLayoutChecks
+public sealed partial class HandheldSceneLayoutChecks
 {
     private const string FORM = "FORM", PROFILE = "PROF", GEOMETRY = "GEOB", GEO_HEADER = "GEOH", LOD = "GLOD";
     private const string INSTANCE = "GINS", INSTANCE_HEADER = "GINH", ASSET_ARCHIVE = "ASAN", DATABASE = "ASDB", WORLD_ARCHIVE = "ASWW";

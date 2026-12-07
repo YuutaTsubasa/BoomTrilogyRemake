@@ -9,18 +9,19 @@ internal static class ImportCommands
     private const int SUCCESS = 0, FAILURE = 1;
     private const string INSPECT_CCI = "inspect-cci", READ_CCI = "read-cci", IMPORT_CCI = "import-cci", IMPORT_CCI_WAV = "import-cci-wav";
     private const string IMPORT_WUX = "import-wux";
-    private const string INSPECT_HANDHELD_SCENE = "inspect-handheld-scene";
+    private const string INSPECT_HANDHELD_SCENE = "inspect-handheld-scene", COOK_HANDHELD_SCENE = "cook-handheld-scene";
 
     public static int? Run(string[] args) => args switch
     {
         [INSPECT_CCI, var card] => _Report(card, () => _InspectCard(card)),
         [READ_CCI, var card, var entry] => _Report(card, () => _ReadCard(card, entry)),
         [INSPECT_HANDHELD_SCENE, var assets, var world] => _InspectHandheldScene(assets, world),
+        [COOK_HANDHELD_SCENE, var assets, var world, var name] => _Report(COOK_HANDHELD_SCENE, () => _CookHandheldScene(assets, world, name)),
         [(IMPORT_CCI or IMPORT_CCI_WAV) and var command, var card, var recipe, var directory] => _ImportCard(card, recipe, directory, waveOnly: command == IMPORT_CCI_WAV),
         [IMPORT_WUX, var image, var discKey, var commonKey, var recipe, var directory] =>
             _Report(recipe, () => WudMediaImport.Run(image, discKey, commonKey, recipe, directory)),
         [AcbCommand.LIST, var path] => _Report(path, () => AcbCommand.List(path)),
-        [INSPECT_CCI or READ_CCI or IMPORT_CCI or IMPORT_CCI_WAV or IMPORT_WUX or INSPECT_HANDHELD_SCENE, ..] => Usage(),
+        [INSPECT_CCI or READ_CCI or IMPORT_CCI or IMPORT_CCI_WAV or IMPORT_WUX or INSPECT_HANDHELD_SCENE or COOK_HANDHELD_SCENE, ..] => Usage(),
         _ => null
     };
 
@@ -28,6 +29,7 @@ internal static class ImportCommands
     {
         Console.Error.WriteLine("3DS card: inspect-cci <image> | read-cci <image> <asset path> | import-cci[-wav] <image> <recipe> <output directory>");
         Console.Error.WriteLine("Scene references: inspect-handheld-scene <assets archive> <world archive>");
+        Console.Error.WriteLine("Scene bake: cook-handheld-scene <assets archive> <world archive> <scene name> (writes GLB to stdout)");
         Console.Error.WriteLine("Wii U media import: import-wux <image> <disc key file> <common key file> <texture, music or campaign metadata recipe> <output directory>");
         return FAILURE;
     }
@@ -60,6 +62,16 @@ internal static class ImportCommands
             var meshes = HandheldSceneLayout.ReadMeshes(assetBytes, placed);
             Console.WriteLine($"Placed: {placed.Length}, resolved mesh IDs: {resolved}, unresolved: {placed.Length - resolved}, decoded meshes: {meshes.Count}.");
         });
+    }
+
+    private static void _CookHandheldScene(string assets, string world, string name)
+    {
+        using var output = Console.OpenStandardOutput();
+        var unresolved = AsanSceneCook.Write(output, name, File.ReadAllBytes(assets), File.ReadAllBytes(world));
+        if (unresolved == SUCCESS)
+            return;
+
+        Console.Error.WriteLine($"{name}: skipped {unresolved} unresolved placements.");
     }
 
     private static int _ImportCard(string card, string recipe, string directory, bool waveOnly)
