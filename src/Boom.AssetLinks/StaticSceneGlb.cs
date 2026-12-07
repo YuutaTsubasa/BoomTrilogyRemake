@@ -9,7 +9,8 @@ public readonly record struct StaticSceneNode(string Name, uint MeshId, Matrix4x
 public static class StaticSceneGlb
 {
     private const int FIRST = 0, TRIANGLE = 3, FLOAT = 5126, SHORT = 5123, VERTEX = 34962, INDEX = 34963;
-    private const float AFFINE_W = 1f, TRANSFORM_TOLERANCE = 1e-5f;
+    private const float AFFINE_W = 1f;
+    private const double ORTHOGONAL_TOLERANCE = 1e-5;
     private const string VERSION = "2.0", VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4", SCALAR = "SCALAR";
     private const string POSITION = "POSITION", NORMAL = "NORMAL", UV = "TEXCOORD_0", COLOR = "COLOR_0";
 
@@ -85,12 +86,10 @@ public static class StaticSceneGlb
         if (value.M14 != FIRST || value.M24 != FIRST || value.M34 != FIRST || value.M44 != AFFINE_W)
             throw new InvalidDataException("Scene transform must be affine.");
 
-        if (!Matrix4x4.Decompose(value, out var scale, out var rotation, out var translation))
-            throw new InvalidDataException("Scene transform cannot be decomposed into TRS.");
-
-        var rebuilt = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
-        if (!matrix.Zip(_Components(rebuilt)).All(pair =>
-            MathF.Abs(pair.First - pair.Second) <= TRANSFORM_TOLERANCE * MathF.Max(AFFINE_W, MathF.Abs(pair.First))))
+        var x = new Vector3(value.M11, value.M12, value.M13);
+        var y = new Vector3(value.M21, value.M22, value.M23);
+        var z = new Vector3(value.M31, value.M32, value.M33);
+        if (!_Orthogonal(x, y) || !_Orthogonal(y, z) || !_Orthogonal(z, x))
             throw new InvalidDataException("Scene transform cannot be decomposed into TRS.");
 
         return matrix;
@@ -98,6 +97,14 @@ public static class StaticSceneGlb
 
     private static float[] _Components(Matrix4x4 value) => [value.M11, value.M12, value.M13, value.M14, value.M21, value.M22, value.M23, value.M24,
         value.M31, value.M32, value.M33, value.M34, value.M41, value.M42, value.M43, value.M44];
+
+    private static bool _Orthogonal(Vector3 a, Vector3 b)
+    {
+        var dot = _Dot(a, b);
+        return dot * dot <= ORTHOGONAL_TOLERANCE * ORTHOGONAL_TOLERANCE * _Dot(a, a) * _Dot(b, b);
+    }
+
+    private static double _Dot(Vector3 a, Vector3 b) => (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
 
     private static bool _Finite(HandheldVertex vertex) =>
         float.IsFinite(vertex.Position.LengthSquared()) && float.IsFinite(vertex.Normal.LengthSquared())

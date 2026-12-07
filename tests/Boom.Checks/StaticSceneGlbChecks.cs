@@ -17,15 +17,16 @@ public sealed class StaticSceneGlbChecks
     private const int FIRST = 0, SECOND = 1, THIRD = 2, TRIANGLE = 3, FIELDS = 5, JSON_LENGTH_AT = 12, JSON_AT = 20, CHUNK_HEADER = 8, TRANSLATION_X = 12;
     private const int INDEX_BYTES = sizeof(ushort);
     private const uint MESH_ID = 7, MATERIAL_ID = 11, MISSING = 19;
-    private const float SHIFT = 4f, WIDE_UV = 1e20f;
+    private const float SHIFT = 4f, WIDE_UV = 1e20f, SMALL_SCALE = 5e-5f, ROTATION = 1f;
 
     [TestMethod]
     public void WritesOneMeshWithTwoNodeTransformsAndPackedAttributes()
     {
         using var output = new MemoryStream();
         var mesh = _Mesh([FIRST, SECOND, THIRD]);
+        var transform = Matrix4x4.CreateScale(SMALL_SCALE) * Matrix4x4.CreateRotationZ(ROTATION) * Matrix4x4.CreateTranslation(Vector3.UnitX * SHIFT);
         StaticSceneGlb.Write(output, SCENE, new Dictionary<uint, HandheldMesh> { [MESH_ID] = mesh },
-            [new(LEFT, MESH_ID, Matrix4x4.Identity), new(RIGHT, MESH_ID, Matrix4x4.CreateTranslation(Vector3.UnitX * SHIFT))]);
+            [new(LEFT, MESH_ID, Matrix4x4.Identity), new(RIGHT, MESH_ID, transform)]);
         var encoded = output.ToArray();
         var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(encoded.AsSpan(JSON_LENGTH_AT));
         using var json = JsonDocument.Parse(encoded.AsMemory(JSON_AT, jsonLength));
@@ -37,6 +38,7 @@ public sealed class StaticSceneGlbChecks
         CollectionAssert.AreEqual(new[] { FIRST, SECOND }, roots.Select(i => i.GetInt32()).ToArray());
         Assert.AreEqual(FIRST, nodes[FIRST].GetProperty(MESH).GetInt32());
         Assert.AreEqual(FIRST, nodes[SECOND].GetProperty(MESH).GetInt32());
+        Assert.AreEqual(transform.M12, nodes[SECOND].GetProperty(MATRIX)[SECOND].GetSingle());
         Assert.AreEqual(SHIFT, nodes[SECOND].GetProperty(MATRIX)[TRANSLATION_X].GetSingle());
 
         var primitive = root.GetProperty(MESHES)[FIRST].GetProperty(PRIMITIVES)[FIRST];
