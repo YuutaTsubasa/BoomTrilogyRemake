@@ -1,0 +1,91 @@
+using System.Numerics;
+using System.Text.Json;
+using Boom.Remake.Assets.Lyric;
+
+namespace Boom.Remake.Assets;
+
+public readonly record struct StaticSceneNode(string Name, uint MeshId, Matrix4x4 Transform);
+
+public static class StaticSceneGlb
+{
+    private const int FIRST = 0, TRIANGLE = 3, FLOAT = 5126, SHORT = 5123, VERTEX = 34962, INDEX = 34963;
+    private const string VERSION = "2.0", VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4", SCALAR = "SCALAR";
+    private const string POSITION = "POSITION", NORMAL = "NORMAL", UV = "TEXCOORD_0", COLOR = "COLOR_0";
+
+    public static void Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements)
+    {
+        if (placements.Count == FIRST)
+            throw new InvalidDataException("A static scene needs at least one placement.");
+
+        using var binary = new MemoryStream();
+        using var json = new MemoryStream();
+        var buffers = new GlbBuffers(binary);
+        var ids = placements.Select(node => node.MeshId).Distinct().ToArray();
+        var slots = ids.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
+        var geometry = ids.Select(id => _Mesh(meshes, id, buffers)).ToArray();
+        var nodes = placements.Select(node => new { name = node.Name, mesh = slots[node.MeshId], matrix = _Matrix(node.Transform) }).ToArray();
+        var roots = Enumerable.Range(FIRST, nodes.Length).ToArray();
+        var document = new
+        {
+            asset = new { version = VERSION },
+            scene = FIRST,
+            scenes = new[] { new { name, nodes = roots } },
+            nodes,
+            meshes = geometry,
+            buffers = new[] { new { byteLength = binary.Length } },
+            bufferViews = buffers.Views,
+            accessors = buffers.Accessors
+        };
+        JsonSerializer.Serialize(json, document, AssetLink.JSON);
+        GlbContainer.Write(output, json, binary);
+    }
+
+    private static object _Mesh(IReadOnlyDictionary<uint, HandheldMesh> meshes, uint id, GlbBuffers buffers)
+    {
+        if (!meshes.TryGetValue(id, out var mesh) || mesh.Id != id)
+            throw new InvalidDataException($"Missing scene mesh {id}.");
+
+        var primitives = mesh.Parts.Where(part => part.Indices.Length > FIRST).Select(part => _Primitive(buffers, part)).ToArray();
+        if (primitives.Length == FIRST)
+            throw new InvalidDataException($"Scene mesh {id} has no triangles.");
+
+        return new { primitives, extras = new { sourceMeshId = id } };
+    }
+
+    private static object _Primitive(GlbBuffers buffers, HandheldMeshPart part)
+    {
+        if (part.Indices.Length % TRIANGLE != FIRST || part.Indices.Any(index => index >= part.Vertices.Length || index == ushort.MaxValue))
+            throw new InvalidDataException("Invalid scene triangle indices.");
+
+        if (part.Vertices.Any(vertex => !_Finite(vertex)))
+            throw new InvalidDataException("Nonfinite scene vertex.");
+
+        var positions = Array.ConvertAll(part.Vertices, vertex => vertex.Position);
+        var attributes = new Dictionary<string, int>
+        {
+            [POSITION] = buffers.Field(positions, VEC3, FLOAT, VERTEX, min: _Components(positions.Aggregate(Vector3.Min)),
+                max: _Components(positions.Aggregate(Vector3.Max))),
+            [NORMAL] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Normal), VEC3, FLOAT, VERTEX),
+            [UV] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord), VEC2, FLOAT, VERTEX),
+            [COLOR] = buffers.Field(Array.ConvertAll(part.Vertices, vertex => vertex.Color), VEC4, FLOAT, VERTEX)
+        };
+        var indices = buffers.Field(part.Indices, SCALAR, SHORT, INDEX);
+        return new { attributes, indices, extras = new { sourceMaterialId = part.Material } };
+    }
+
+    private static float[] _Components(Vector3 value) => [value.X, value.Y, value.Z];
+
+    private static float[] _Matrix(Matrix4x4 value)
+    {
+        float[] matrix = [value.M11, value.M12, value.M13, value.M14, value.M21, value.M22, value.M23, value.M24,
+            value.M31, value.M32, value.M33, value.M34, value.M41, value.M42, value.M43, value.M44];
+        if (!matrix.All(float.IsFinite))
+            throw new InvalidDataException("Nonfinite scene transform.");
+
+        return matrix;
+    }
+
+    private static bool _Finite(HandheldVertex vertex) =>
+        float.IsFinite(vertex.Position.LengthSquared()) && float.IsFinite(vertex.Normal.LengthSquared())
+        && float.IsFinite(vertex.TexCoord.LengthSquared()) && float.IsFinite(vertex.Color.LengthSquared());
+}
