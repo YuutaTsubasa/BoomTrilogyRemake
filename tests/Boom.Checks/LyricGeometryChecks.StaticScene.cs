@@ -81,10 +81,19 @@ public sealed partial class LyricGeometryChecks
     [DataRow(FIXTURE_MATERIAL, "\"alphaMode\":\"unknown\"")]
     [DataRow(FIXTURE_MATERIAL, "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1}}")]
     [DataRow(FIXTURE_MATERIAL, "\"extensions\":{\"KHR_materials_unlit\":false}")]
-    [DataRow(FIXTURE_MATERIAL, "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1}}")]
     public void RejectsInvalidStaticMaterialReferencesAndModes(string before, string after)
     {
         var json = DOCUMENT.Replace(before, after, StringComparison.Ordinal);
         Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
+    }
+
+    [TestMethod]
+    public void ReportsUnsupportedUvChannelBeforeLoadingTheTexture()
+    {
+        const string SECOND_UV = "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1}}";
+        const string EXPECTED = "Static GLB diffuse textures require TEXCOORD_0.";
+        var json = DOCUMENT.Replace(FIXTURE_MATERIAL, SECOND_UV, StringComparison.Ordinal);
+        var exception = Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
+        Assert.Contains(EXPECTED, exception.Message);
     }
 }

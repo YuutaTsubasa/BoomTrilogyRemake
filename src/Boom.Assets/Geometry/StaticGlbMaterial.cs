@@ -40,7 +40,7 @@ public readonly record struct StaticGlbMaterial(Vector4 Tint, ReadOnlyMemory<byt
             throw new InvalidDataException("Invalid static GLB tint.");
 
         if (!float.IsFinite(cutoff) || cutoff < MIN)
-            throw new InvalidDataException("Invalid static GLB tint or alpha cutoff.");
+            throw new InvalidDataException("Invalid static GLB alpha cutoff.");
 
         var unlit = _Unlit(material);
         var doubleSided = material.TryGetProperty(DOUBLE_SIDED, out var sided) && sided.GetBoolean();
