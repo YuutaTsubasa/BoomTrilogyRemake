@@ -64,4 +64,14 @@ public sealed partial class LyricGeometryChecks
         var json = DOCUMENT.Replace(ORIGINAL_NODE, nodes, StringComparison.Ordinal);
         Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
     }
+
+    [TestMethod]
+    [DataRow("\"material\":0", "\"material\":9")]
+    [DataRow("\"name\":\"objects/arch.cgf/stone/trim/7\"", "\"alphaMode\":\"unknown\"")]
+    [DataRow("\"name\":\"objects/arch.cgf/stone/trim/7\"", "\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1}}")]
+    public void RejectsInvalidStaticMaterialReferencesAndModes(string before, string after)
+    {
+        var json = DOCUMENT.Replace(before, after, StringComparison.Ordinal);
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticGlbScene.Read(LEVEL, _File(json)));
+    }
 }

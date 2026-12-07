@@ -136,9 +136,25 @@ public sealed class StaticSceneGlbChecks
         Assert.IsFalse(image.TryGetProperty(TARGET, out _));
         var start = JSON_AT + jsonLength + CHUNK_HEADER + image.GetProperty(OFFSET).GetInt32();
         CollectionAssert.AreEqual(png, encoded.AsSpan(start, image.GetProperty(LENGTH).GetInt32()).ToArray());
-        var decoded = StaticGlbScene.Read(SCENE, encoded).Meshes.Single();
+        var scene = StaticGlbScene.Read(SCENE, encoded);
+        var decoded = scene.Meshes.Single();
         Assert.AreEqual(tint, decoded[FIRST].Vertices[FIRST].Color);
         Assert.AreEqual(new Vector4(Vector3.One, VERTEX_ALPHA), decoded[SECOND].Vertices[FIRST].Color);
+        Assert.AreEqual<int?>(FIRST, decoded[FIRST].Material);
+        Assert.AreEqual<int?>(SECOND, decoded[SECOND].Material);
+        var nearMaterial = scene.Materials[FIRST];
+        Assert.AreEqual(StaticGlbAlphaMode.Blend, nearMaterial.AlphaMode);
+        Assert.IsTrue(nearMaterial.Unlit);
+        Assert.IsTrue(nearMaterial.DoubleSided);
+        Assert.AreEqual(Vector4.One, nearMaterial.Tint);
+        Assert.AreEqual<byte?>(ADDITIVE, nearMaterial.SourceBlendMode);
+        Assert.AreEqual<byte?>(CULL, nearMaterial.SourceCullMode);
+        Assert.AreEqual<uint?>(MATERIAL_ID, nearMaterial.SourceMaterialId);
+        var nearPng = nearMaterial.DiffusePng.GetValueOrDefault();
+        CollectionAssert.AreEqual(png, nearPng.ToArray());
+        Assert.AreEqual(nearPng, scene.Materials[SECOND].DiffusePng.GetValueOrDefault());
+        Assert.AreEqual(StaticGlbAlphaMode.Opaque, scene.Materials[SECOND].AlphaMode);
+        Assert.IsFalse(scene.Materials[SECOND].Unlit);
 
         using var invalid = new MemoryStream();
         textures[DIFFUSE] = new(SECOND, SECOND, []);
