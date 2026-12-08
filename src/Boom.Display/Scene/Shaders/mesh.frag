@@ -15,10 +15,12 @@ layout(set = 3, binding = 0) uniform Surface {
     vec4 eye;
 };
 layout(location = 0) out vec4 color;
+const float MASK_ROUNDING = 0.0000005;
 void main() {
     vec4 texel = texture(diffuse, texcoord * uvTransform.xy + uvTransform.zw) * materialTint * tint;
     float alpha = clamp(texel.a, 0.0, 1.0);
-    if (alpha < material.x)
+    float cutoff = material.x;
+    if (cutoff > 1.0 || alpha < cutoff * (1.0 - MASK_ROUNDING))
         discard;
     vec3 n = normalize(worldNormal);
     float sun = max(dot(n, -sunDirection.xyz), 0.0);

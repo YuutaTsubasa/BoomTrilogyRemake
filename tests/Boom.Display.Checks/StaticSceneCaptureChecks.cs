@@ -35,6 +35,8 @@ public sealed class StaticSceneCaptureChecks
     private const float EDGE = .24f, SHIFT = .08f, FRONT = .4f, BASE = 0f;
     private const string RECIPE =
         """{"version":1,"id":"sc.scene.fixture","game":"sc","kind":"scene","source":"/Levels/Fixture/All_Combined.asan.cooked","format":"glb","parameters":{}}""";
+    private const int FOURTH_CORNER = 3;
+    private const float SHORT_EDGE = .05f, LONG_EDGE = 5f, OUTLIER = 1000f, MIN_FRAME = .8f, MAX_FRAME = .95f;
     private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128, THREE_QUARTERS = 191;
     private const int GLB_JSON_LENGTH = 12, GLB_JSON = 20, GLB_CHUNK_HEADER = 8;
     private const bool YES = true, NO = false;
@@ -135,7 +137,26 @@ public sealed class StaticSceneCaptureChecks
         _CheckCenter(_CenterRow(_Capture(face, BACK)), QUARTER_CHANNEL, THREE_QUARTERS);
     }
 
-    private RgbaImage _Capture(PreviewFace front, PreviewFace back, bool reversePlacements = false, bool sameMesh = false)
+    [TestMethod]
+    [DataRow(YES)]
+    [DataRow(NO)]
+    public void FitsTheLimitingViewportAxisAndIgnoresUnindexedVertices(bool wide)
+    {
+        var image = _Capture(path => _WriteFramingScene(path, wide));
+        var axis = wide ? image.Width : image.Height;
+        var actual = Enumerable.Range(FIRST, axis).Count(index =>
+        {
+            var x = wide ? index : image.Width / HALF;
+            var y = wide ? image.Height / HALF : index;
+            return image.Rgba[(y * image.Width + x) * RGBA + RED] == ON;
+        });
+        Assert.IsTrue(actual >= axis * MIN_FRAME && actual <= axis * MAX_FRAME);
+    }
+
+    private RgbaImage _Capture(PreviewFace front, PreviewFace back, bool reversePlacements = false, bool sameMesh = false) =>
+        _Capture(path => _WriteScene(path, front, back, reversePlacements, sameMesh));
+
+    private RgbaImage _Capture(Action<string> write)
     {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
         if (string.IsNullOrEmpty(driver))
@@ -144,7 +165,7 @@ public sealed class StaticSceneCaptureChecks
         var path = _directory.FullName;
         var links = _directory.CreateSubdirectory(LINKS).FullName;
         File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
-        _WriteScene(Path.Combine(path, ID + SCENE_SUFFIX), front, back, reversePlacements, sameMesh);
+        write(Path.Combine(path, ID + SCENE_SUFFIX));
         var bundle = Path.Combine(path, BUNDLE);
         CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
         var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = path };
@@ -170,6 +191,26 @@ public sealed class StaticSceneCaptureChecks
     {
         var pixel = row.Slice(column * RGBA, RGBA);
         return pixel[bright] == byte.MaxValue && pixel[dark] == byte.MinValue && pixel[BLUE] == byte.MinValue && pixel[ALPHA] == byte.MaxValue;
+    }
+
+    private static void _WriteFramingScene(string path, bool wide)
+    {
+        var x = wide ? LONG_EDGE : SHORT_EDGE;
+        var y = wide ? SHORT_EDGE : LONG_EDGE;
+        HandheldVertex[] vertices =
+        [
+            new(new(-x, -y, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),
+            new(new(x, -y, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),
+            new(new(x, y, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),
+            new(new(-x, y, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),
+            new(new(OUTLIER), Vector3.UnitZ, Vector2.Zero, Vector4.One)
+        ];
+        var meshes = new Dictionary<uint, HandheldMesh>
+        {
+            [NEAR] = new(NEAR, [new(NEAR, vertices, [FIRST, SECOND, THIRD, FIRST, THIRD, FOURTH_CORNER])])
+        };
+        using var file = File.Create(path);
+        StaticSceneGlb.Write(file, ID, meshes, [new(NEAR_NAME, NEAR, Matrix4x4.Identity)]);
     }
 
     private static void _WriteScene(string path, PreviewFace front, PreviewFace back, bool reversePlacements, bool sameMesh)
