@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using System.Text.Json.Nodes;
 
 namespace Boom.Remake.Engine;
 
@@ -9,5 +8,4 @@ namespace Boom.Remake.Engine;
 [JsonSerializable(typeof(CrystalCompletion))]
 [JsonSerializable(typeof(FireIceCompletion))]
 [JsonSerializable(typeof(CrystalAdventureRecord))]
-[JsonSerializable(typeof(JsonObject))]
 internal sealed partial class EngineSaveJsonContext : JsonSerializerContext;

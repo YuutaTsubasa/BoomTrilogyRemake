@@ -20,7 +20,7 @@ public sealed class CrystalAdventureJournalChecks
     [TestMethod]
     public void PreservesLegacyTokensAndMergesTheRecordsWithoutDuplicatingClears()
     {
-        const string LEGACY = """{"Version":1,"State":{"Cleared":[],"AdventureRecords":{"example":{"TimeToken":true,"Unknown":"keep"}},"Unknown":"keep"}}""";
+        const string LEGACY = """{"Version":1,"Unknown":"keep","State":{"Cleared":[],"AdventureRecords":{"example":{"TimeToken":true,"Unknown":"keep"}},"Unknown":"keep"}}""";
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST);
         File.WriteAllText(slot.Path, LEGACY);
 
@@ -31,12 +31,38 @@ public sealed class CrystalAdventureJournalChecks
         Assert.AreEqual(new CrystalCompletion(FIRST, FIRST, TOKENS, BADGES, FIRST).Percent, SaveCardProgress.Read(slot)?.Percent);
 
         using var journal = JsonDocument.Parse(File.ReadAllText(slot.Path));
+        Assert.AreEqual(RETAINED, journal.RootElement.GetProperty(UNRELATED).GetString());
         var state = journal.RootElement.GetProperty(STATE);
         var cleared = state.GetProperty(CLEARED);
         Assert.AreEqual(BADGES, cleared.GetArrayLength());
         Assert.AreEqual(LEVEL, cleared[FIRST].GetString());
         Assert.AreEqual(RETAINED, state.GetProperty(UNRELATED).GetString());
         Assert.AreEqual(RETAINED, state.GetProperty(RECORDS).GetProperty(LEVEL).GetProperty(UNRELATED).GetString());
+    }
+
+    [TestMethod]
+    public void UpdatesStoredCountsOncePerTokenAndStageBadge()
+    {
+        const string COUNTS = "CrystalCounts", ZONE_A = "example/ZoneA", ZONE_B = "example/ZoneB";
+        const int BLUEPRINTS = 10;
+        const string LEGACY = """
+            {"Version":1,"State":{"Cleared":[],"CrystalCounts":{"Blueprints":10,"RingAndTimeTokens":0,"Badges":0,"Percent":3,"Unknown":"keep"}}}
+            """;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST);
+        File.WriteAllText(slot.Path, LEGACY);
+
+        CrystalAdventureJournal.RecordClear(slot, ZONE_A, BEST_RINGS, FAST, TARGET_RINGS, TARGET_TICKS);
+        CrystalAdventureJournal.RecordClear(slot, ZONE_A, BEST_RINGS, FAST, TARGET_RINGS, TARGET_TICKS);
+        CrystalAdventureJournal.RecordClear(slot, ZONE_B, FEWER_RINGS, SLOW, TARGET_RINGS, TARGET_TICKS);
+
+        var expected = new CrystalCompletion(BLUEPRINTS, FIRST, TOKENS, BADGES, FIRST);
+        Assert.AreEqual(expected.Percent, SaveCardProgress.Read(slot)?.Percent);
+        using var journal = JsonDocument.Parse(File.ReadAllText(slot.Path));
+        var counts = journal.RootElement.GetProperty(STATE).GetProperty(COUNTS);
+        Assert.AreEqual(BLUEPRINTS, counts.GetProperty(nameof(CrystalCompletion.Blueprints)).GetInt32());
+        Assert.AreEqual(TOKENS, counts.GetProperty(nameof(CrystalCompletion.RingAndTimeTokens)).GetInt32());
+        Assert.AreEqual(BADGES, counts.GetProperty(nameof(CrystalCompletion.Badges)).GetInt32());
+        Assert.AreEqual(RETAINED, counts.GetProperty(UNRELATED).GetString());
     }
 
     [TestMethod]
