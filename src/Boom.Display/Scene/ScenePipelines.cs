@@ -9,7 +9,7 @@ internal enum SceneWinding { Both, CounterClockwise, Clockwise }
 internal sealed unsafe class ScenePipelines : IDisposable
 {
     private const string VERTEX = "mesh.vert.spv", FRAGMENT = "mesh.frag.spv";
-    private const uint ONE = 1, NONE = 0, FIRST = 0, POSITION_AT = 0, NORMAL_AT = 12, UV_AT = 24, NORMAL_LOCATION = 1, UV_LOCATION = 2;
+    private const uint ONE = 1, NONE = 0, FIRST = 0, POSITION_AT = 0, NORMAL_AT = 12, UV_AT = 24, COLOR_AT = 32, NORMAL_LOCATION = 1, UV_LOCATION = 2, COLOR_LOCATION = 3;
     private static readonly SceneWinding[] SINGLE_SIDED = [SceneWinding.CounterClockwise, SceneWinding.Clockwise], DOUBLE_SIDED = [SceneWinding.Both];
     private static readonly uint STRIDE = (uint)Marshal.SizeOf<SceneVertex>();
     private static readonly byte[] ENTRY = "main\0"u8.ToArray();
@@ -51,9 +51,10 @@ internal sealed unsafe class ScenePipelines : IDisposable
         {
             new() { location = FIRST, buffer_slot = FIRST, format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offset = POSITION_AT },
             new() { location = NORMAL_LOCATION, buffer_slot = FIRST, format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offset = NORMAL_AT },
-            new() { location = UV_LOCATION, buffer_slot = FIRST, format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offset = UV_AT }
+            new() { location = UV_LOCATION, buffer_slot = FIRST, format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offset = UV_AT },
+            new() { location = COLOR_LOCATION, buffer_slot = FIRST, format = SDL_GPUVertexElementFormat.SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offset = COLOR_AT }
         };
-        const uint ATTRIBUTES = 3;
+        const uint ATTRIBUTES = 4;
         var color = new SDL_GPUColorTargetDescription { format = _gpu.ColorFormat };
         if (composite != SceneComposite.Opaque)
             color.blend_state = new SDL_GPUColorTargetBlendState
