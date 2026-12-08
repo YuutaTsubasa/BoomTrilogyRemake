@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Hud;
 using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine;
 using Boom.Remake.Engine.Lyric;
 using SDL;
 using static SDL.SDL3;
@@ -14,8 +16,7 @@ public readonly record struct LyricPlayback(int Ticks, OpeningPhase Phase, Lyric
 public static unsafe class LyricWindow
 {
     private enum Poll { Empty, Quit, More }
-    private const ulong STEP_NS = 1_000_000_000UL / RoadChase.HERTZ, MOST_STEPS = 5, NO_LAG = 0;
-    private const int FIRST_FRAME = 0, NEXT_FRAME = 1, FIRST_STEP = 0;
+    private const int FIRST_FRAME = 0, NEXT_FRAME = 1, MOST_STEPS = 5;
 
     public static LyricPlayback Play(PlayWindow window, LocalBundleReader bundle)
     {
@@ -32,8 +33,8 @@ public static unsafe class LyricWindow
         var controls = new LyricControls(pad, keys);
         var prompts = new LyricPromptDevice(pad.Connected);
         var end = LyricEnd.Left;
-        var clock = SDL_GetTicksNS();
-        var lag = NO_LAG;
+        var clock = Stopwatch.GetTimestamp();
+        var simulation = new FixedStepClock();
         Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).First(_ => Frame());
         return new(session.Ticks, session.Run.Phase, end, music.Playing, music.DeviceError);
 
@@ -46,15 +47,14 @@ public static unsafe class LyricWindow
                 return true;
             }
 
-            var now = SDL_GetTicksNS();
-            lag = Math.Min(lag + now - clock, STEP_NS * MOST_STEPS);
+            var now = Stopwatch.GetTimestamp();
+            simulation.AddFrame(Stopwatch.GetElapsedTime(clock, now), MOST_STEPS);
             clock = now;
-            Array.ForEach(Enumerable.Range(FIRST_STEP, (int)(lag / STEP_NS)).ToArray(), _ =>
+            Array.ForEach(Enumerable.Range(FIRST_FRAME, simulation.TakePendingSteps()).ToArray(), _ =>
             {
                 session.Step(controls.Chase(), controls.Arena());
                 controls.FinishStep();
             });
-            lag %= STEP_NS;
             music.Update(session.Run.Music);
             gpu.Present((commands, target, width, height) =>
             {

@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Hud;
 using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine;
 using Boom.Remake.Engine.Lyric;
 using SDL;
 using static SDL.SDL3;
@@ -14,8 +16,7 @@ public readonly record struct LevelPlayback(int Ticks, string Level, int Rings, 
 public static unsafe class LevelWindow
 {
     private enum Poll { Empty, Quit, More }
-    private const ulong STEP_NS = 1_000_000_000UL / RoadChase.HERTZ, MOST_STEPS = 5, NO_LAG = 0;
-    private const int FIRST_FRAME = 0, NEXT_FRAME = 1, FIRST_STEP = 0;
+    private const int FIRST_FRAME = 0, NEXT_FRAME = 1, MOST_STEPS = 5;
 
     public static LevelStage Load(LocalBundleReader bundle, string level)
     {
@@ -38,8 +39,8 @@ public static unsafe class LevelWindow
         var visuals = LevelSession.Visuals(bundle.Read, shown);
         var renderer = new SceneRenderer(gpu, visuals.Geometry);
         var end = LyricEnd.Left;
-        var clock = SDL_GetTicksNS();
-        var lag = NO_LAG;
+        var clock = Stopwatch.GetTimestamp();
+        var simulation = new FixedStepClock();
         try
         {
             Enumerable.InfiniteSequence(FIRST_FRAME, NEXT_FRAME).First(_ => Frame());
@@ -60,15 +61,14 @@ public static unsafe class LevelWindow
                 return true;
             }
 
-            var now = SDL_GetTicksNS();
-            lag = Math.Min(lag + now - clock, STEP_NS * MOST_STEPS);
+            var now = Stopwatch.GetTimestamp();
+            simulation.AddFrame(Stopwatch.GetElapsedTime(clock, now), MOST_STEPS);
             clock = now;
-            Array.ForEach(Enumerable.Range(FIRST_STEP, (int)(lag / STEP_NS)).ToArray(), _ =>
+            Array.ForEach(Enumerable.Range(FIRST_FRAME, simulation.TakePendingSteps()).ToArray(), _ =>
             {
                 session.Step(controls.Arena());
                 controls.FinishStep();
             });
-            lag %= STEP_NS;
             if (!string.Equals(shown, session.Level, StringComparison.OrdinalIgnoreCase))
             {
                 var next = LevelSession.Visuals(bundle.Read, session.Level);
@@ -77,8 +77,8 @@ public static unsafe class LevelWindow
                 replaced.Dispose();
                 shown = session.Level;
                 visuals = next;
-                clock = SDL_GetTicksNS();
-                lag = NO_LAG;
+                clock = Stopwatch.GetTimestamp();
+                simulation.Reset();
             }
 
             gpu.Present((commands, target, width, height) =>

@@ -5,7 +5,7 @@ namespace Boom.Remake.Engine.Lyric;
 
 public sealed class RoadChase : Simulation<ChaseRide, ChaseInput>
 {
-    public const int HERTZ = 60;
+    public const int HERTZ = FixedStepClock.STEPS_PER_SECOND;
     private const float REST = 0, FULL = 1, STEP = FULL / HERTZ;
     private const float SPEED = 23, STEER = 10, JUMP = 9, GRAVITY = 25, PAD_REACH = 3;
     private readonly RoadDefinition _road;
