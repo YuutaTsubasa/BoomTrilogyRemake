@@ -13,6 +13,8 @@ dotnet run --no-build -c Release --project src/Boom.AssetLinks -- import-cci "Sh
 
 ## 匯出一般關卡的靜態預覽
 
+3DS 場景配方可用 `parameters.hiddenTranslucentVolumes` 指定要從靜態預覽略過的材質名稱。匯入器只略過名稱相符且標為半透明體積的材質，名稱比對忽略大小寫。Beach01 用這個參數隱藏覆在沙地上的紅色體積。
+
 在 repo 根目錄執行以下 PowerShell 7.4 以上版本的指令。先把最後兩行的卡匣檔路徑換成自己的檔案。Shattered Crystal 使用 Beach01，Fire & Ice 使用 Kodiak01 Zone A。兩份配方各產生一個 GLB、一個本機 bundle，以及一張 1280×720 的 Vulkan 離屏截圖。
 
 ```powershell
