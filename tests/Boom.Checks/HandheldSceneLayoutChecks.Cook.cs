@@ -19,6 +19,7 @@ public sealed partial class HandheldSceneLayoutChecks
     private const uint INHERITED_MASK = 0x40, DIRECT_MASK = 0x3, LIGHT_ID = 99;
     private const int LIGHT_TYPE = 1, LIGHT_RED = 7, LIGHT_POWER = 11, LIGHT_ID_OFFSET = 27;
     private const byte DIRECTIONAL = 1, AMBIENT = 0, UNSUPPORTED = 2;
+    private const float ZERO_SCALE = 0f, NEGATIVE_SCALE = -1f;
 
     [TestMethod]
     [DataRow(false)]
@@ -42,13 +43,17 @@ public sealed partial class HandheldSceneLayoutChecks
     }
 
     [TestMethod]
-    public void CooksEffectivePlacementMasksAndSupportedLights()
+    [DataRow(ZERO_SCALE)]
+    [DataRow(NEGATIVE_SCALE)]
+    public void CooksEffectivePlacementMasksAndUnscaledLightDirections(float forwardScale)
     {
         var assets = _SceneAssets(false, _Diffuse(DIFFUSE, CardTextureChecks.TextureFixture()));
         byte[] profile = [.. _Instance(KNOWN, KNOWN, DISABLED, INHERITED_MASK),
+            .. _Instance(MISSING, MISSING, DISABLED, INHERITED_MASK),
+            .. _Instance(MISSING, MISSING, DISABLED, DIRECT_MASK),
             .. _Instance(FIRST_INSTANCE, KNOWN, ENABLED, lightMask: START),
             .. _Instance(SECOND_INSTANCE, KNOWN, ENABLED, DIRECT_MASK),
-            .. _Lighting(DIRECTIONAL, LIGHT_ID, DIRECT_MASK),
+            .. _Lighting(DIRECTIONAL, LIGHT_ID, DIRECT_MASK, forwardScale),
             .. _Lighting(AMBIENT, LIGHT_ID + SECOND, INHERITED_MASK),
             .. _Lighting(UNSUPPORTED, LIGHT_ID - SECOND, DIRECT_MASK)];
         using var output = new MemoryStream();
@@ -103,7 +108,7 @@ public sealed partial class HandheldSceneLayoutChecks
         return _Chunk(TEXTURE, [.. _Chunk(TEXTURE_HEADER, header), .. _Chunk(IMAGE, ctpk)]);
     }
 
-    private static byte[] _Lighting(byte type, uint id, uint mask)
+    private static byte[] _Lighting(byte type, uint id, uint mask, float forwardScale = UNIT)
     {
         var header = new byte[LIGHT_ID_OFFSET + WORD];
         header[LIGHT_TYPE] = type;
@@ -111,6 +116,6 @@ public sealed partial class HandheldSceneLayoutChecks
         BinaryPrimitives.WriteSingleLittleEndian(header.AsSpan(LIGHT_POWER), UNIT);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(LIGHT_ID_OFFSET), id);
         return [.. _Chunk(LIGHT, _Chunk(LIGHT_HEADER, header)),
-            .. _Chunk(LIGHT_INSTANCE, _Chunk(LIGHT_INSTANCE_HEADER, _InstanceHeader(FIRST_INSTANCE, id, ENABLED, mask)))];
+            .. _Chunk(LIGHT_INSTANCE, _Chunk(LIGHT_INSTANCE_HEADER, _InstanceHeader(FIRST_INSTANCE, id, ENABLED, mask, forwardScale)))];
     }
 }

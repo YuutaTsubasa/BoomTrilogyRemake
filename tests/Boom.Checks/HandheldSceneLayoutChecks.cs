@@ -121,7 +121,7 @@ public sealed partial class HandheldSceneLayoutChecks
     private static byte[] _Instance(uint id, uint geometry, byte placed, uint? lightMask = null)
         => _Chunk(INSTANCE, _Chunk(INSTANCE_HEADER, _InstanceHeader(id, geometry, placed, lightMask)));
 
-    private static byte[] _InstanceHeader(uint id, uint geometry, byte placed, uint? lightMask = null)
+    private static byte[] _InstanceHeader(uint id, uint geometry, byte placed, uint? lightMask = null, float forwardScale = UNIT)
     {
         var data = new byte[lightMask.HasValue ? LIGHT_MASK_OFFSET + WORD : INSTANCE_SIZE];
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(RIGHT), UNIT);
@@ -129,7 +129,7 @@ public sealed partial class HandheldSceneLayoutChecks
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(POSITION), TRANSLATION);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(SCALE), UNIT);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(SCALE + WORD), UNIT);
-        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(SCALE + WORD + WORD), UNIT);
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(SCALE + WORD + WORD), forwardScale);
         data[PLACED] = placed;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(ID), id);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(DEFINITION), geometry);

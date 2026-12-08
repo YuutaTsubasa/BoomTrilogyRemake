@@ -31,7 +31,7 @@ public static class HandheldSceneLights
         if (definitions[instance.Definition].ToArray() is not [var light])
             throw new InvalidDataException($"Expected one light definition for ID {instance.Definition}.");
 
-        var forward = new Vector3(instance.Local.M31, instance.Local.M32, instance.Local.M33);
+        var forward = HandheldGeometryInstance.ReadForward(data);
         return light.Sample(forward) is { } sample ? new(mask, sample.Color, sample.Direction) : null;
     }
 

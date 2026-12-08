@@ -13,16 +13,19 @@ public static class HandheldSceneLayout
         var definitions = _ReadAssets(assets);
         var placements = _ReadWorld(world);
         var templates = placements.Where(item => item.Instance.Id == item.Instance.Definition && item.Mask != EMPTY)
-            .GroupBy(item => item.Instance.Id, item => item.Mask)
-            .ToDictionary(group => group.Key, group => _TemplateMask(group));
+            .ToLookup(item => item.Instance.Id, item => item.Mask);
         return placements.Where(item => item.Instance.Placed)
             .Select(item => new HandheldPlacedGeometry(item.Instance, _MeshId(definitions[item.Instance.Definition], item.Instance.Definition),
-                item.Mask != EMPTY ? item.Mask : templates.GetValueOrDefault(item.Instance.Definition)))
+                item.Mask != EMPTY ? item.Mask : _TemplateMask(templates[item.Instance.Definition], item.Instance.Definition)))
             .ToArray();
     }
 
-    private static uint _TemplateMask(IGrouping<uint, uint> group) =>
-        group.Distinct().ToArray() is [var mask] ? mask : throw new InvalidDataException($"Conflicting light masks for geometry template {group.Key}.");
+    private static uint _TemplateMask(IEnumerable<uint> masks, uint definition) => masks.Distinct().ToArray() switch
+    {
+        [] => StaticSceneLight.NO_MASK,
+        [var mask] => mask,
+        _ => throw new InvalidDataException($"Conflicting light masks for geometry template {definition}.")
+    };
 
     public static Dictionary<uint, HandheldMesh> ReadMeshes(ReadOnlyMemory<byte> assets, IEnumerable<HandheldPlacedGeometry> placed)
     {

@@ -38,13 +38,15 @@ public readonly record struct HandheldGeometryInstance(string Name, uint Id, uin
     internal static uint ReadLightMask(ReadOnlySpan<byte> data) =>
         data.Length >= LIGHT_MASK + MASK_BYTES ? BinaryPrimitives.ReadUInt32LittleEndian(data[LIGHT_MASK..]) : ZERO;
 
+    internal static Vector3 ReadForward(ReadOnlySpan<byte> data) => _Vector(data[FORWARD..]);
+
     public static HandheldGeometryInstance Read(ReadOnlySpan<byte> data)
     {
         if (data.Length < NAME + NAME_BYTES)
             throw new InvalidDataException("Incomplete handheld geometry instance.");
 
         var right = _Vector(data[RIGHT..]);
-        var forward = _Vector(data[FORWARD..]);
+        var forward = ReadForward(data);
         var position = _Vector(data[POSITION..]);
         var scale = _Vector(data[SCALE..]);
         var up = Vector3.Cross(forward, right) * scale.Y;
