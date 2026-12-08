@@ -37,7 +37,7 @@ public sealed class StaticSceneCaptureChecks
         """{"version":1,"id":"sc.scene.fixture","game":"sc","kind":"scene","source":"/Levels/Fixture/All_Combined.asan.cooked","format":"glb","parameters":{}}""";
     private const int FOURTH_CORNER = 3;
     private const float SHORT_EDGE = .05f, LONG_EDGE = 5f, OUTLIER = 1000f, MIN_FRAME = .8f, MAX_FRAME = .95f;
-    private const float DISTANT_Z = 1e9f;
+    private const float DISTANT_Z = 1e9f, CLIPPED_Z = 1e8f, CLIPPED_WIDTH = 11f;
     private const string UNFRAMEABLE = "Static scene camera cannot frame the geometry.";
     private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128, THREE_QUARTERS = 191;
     private const int GLB_JSON_LENGTH = 12, GLB_JSON = 20, GLB_CHUNK_HEADER = 8;
@@ -144,7 +144,7 @@ public sealed class StaticSceneCaptureChecks
     [DataRow(NO)]
     public void FitsTheLimitingViewportAxisAndIgnoresUnindexedVertices(bool wide)
     {
-        var image = _Capture(path => _WriteFramingScene(path, wide));
+        var image = _Capture(path => _WriteFramingScene(path, wide ? LONG_EDGE : SHORT_EDGE, wide ? SHORT_EDGE : LONG_EDGE));
         var axis = wide ? image.Width : image.Height;
         var actual = Enumerable.Range(FIRST, axis).Count(index =>
         {
@@ -156,9 +156,11 @@ public sealed class StaticSceneCaptureChecks
     }
 
     [TestMethod]
-    public void ReportsWhenPlacementPrecisionMakesTheViewInvalid()
+    [DataRow(DISTANT_Z, LONG_EDGE, SHORT_EDGE)]
+    [DataRow(CLIPPED_Z, CLIPPED_WIDTH, FULL_FACTOR)]
+    public void ReportsWhenPlacementPrecisionMakesTheViewInvalid(float z, float x, float y)
     {
-        var result = _CaptureResult(path => _WriteFramingScene(path, YES, DISTANT_Z), out var output);
+        var result = _CaptureResult(path => _WriteFramingScene(path, x, y, z), out var output);
         result.ExpectExit(FAILURE);
         Assert.Contains(UNFRAMEABLE, result.Error);
         Assert.IsFalse(File.Exists(output));
@@ -209,10 +211,8 @@ public sealed class StaticSceneCaptureChecks
         return pixel[bright] == byte.MaxValue && pixel[dark] == byte.MinValue && pixel[BLUE] == byte.MinValue && pixel[ALPHA] == byte.MaxValue;
     }
 
-    private static void _WriteFramingScene(string path, bool wide, float z = BASE)
+    private static void _WriteFramingScene(string path, float x, float y, float z = BASE)
     {
-        var x = wide ? LONG_EDGE : SHORT_EDGE;
-        var y = wide ? SHORT_EDGE : LONG_EDGE;
         HandheldVertex[] vertices =
         [
             new(new(-x, -y, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),

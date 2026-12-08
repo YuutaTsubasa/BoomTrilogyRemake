@@ -106,6 +106,10 @@ internal static unsafe class StaticSceneCapture
             throw new InvalidDataException(UNFRAMEABLE);
 
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FIELD, ASPECT, near, far);
+        var viewProjection = view * projection;
+        if (world.Any(point => !_InFrame(Vector4.Transform(point, viewProjection))))
+            throw new InvalidDataException(UNFRAMEABLE);
+
         var light = new SceneLight(Vector3.One, Vector3.UnitZ, Vector3.Zero, Vector3.Zero, far, far + far);
         return new(view, projection, eye, light, Vector4.UnitW);
     }
@@ -116,6 +120,10 @@ internal static unsafe class StaticSceneCapture
         var vertical = MathF.Abs(Vector3.Dot(offset, UP)) / FRAMED_TANGENT;
         return Vector3.Dot(offset, BACK) + MathF.Max(near + near, MathF.Max(horizontal, vertical));
     }
+
+    private static bool _InFrame(Vector4 clip) =>
+        clip.W is > FIRST and < float.PositiveInfinity
+        && MathF.Abs(clip.X) <= clip.W && MathF.Abs(clip.Y) <= clip.W && clip.Z >= FIRST && clip.Z <= clip.W;
 
     private static bool _Finite(Vector3 vector) => float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
 }
