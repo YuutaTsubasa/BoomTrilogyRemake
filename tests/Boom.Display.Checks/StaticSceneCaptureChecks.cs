@@ -15,7 +15,8 @@ namespace Boom.Display.Checks;
 public sealed class StaticSceneCaptureChecks
 {
     private readonly record struct PreviewFace(byte Blend, byte Cull, byte Alpha, float Opacity,
-        bool Reverse = false, bool Mirror = false, bool SingleSided = false, float Scale = FULL_FACTOR);
+        bool Reverse = false, bool Mirror = false, bool SingleSided = false, float Scale = FULL_FACTOR,
+        Vector3? Tint = null, Vector4? VertexColor = null, bool WithoutTexture = false);
 
     private const string VIDEO = "BOOM_VULKAN_TEST_VIDEO", SDL_VIDEO = "SDL_VIDEO_DRIVER", SDL_AUDIO = "SDL_AUDIO_DRIVER";
     private const string ID = "sc.scene.fixture", BUNDLE = "fixture.boomassets", PNG = "capture.png";
@@ -28,13 +29,13 @@ public sealed class StaticSceneCaptureChecks
     private const byte ON = byte.MaxValue, OFF = byte.MinValue, HALF_ALPHA = 128;
     private const float FULL_FACTOR = 1f, HALF_FACTOR = .5f, ZERO_FACTOR = 0f, TINY_SCALE = 1e-16f;
     private const bool HIDDEN = false, LIT = false;
-    private const uint NEAR = 1, FAR = 2;
+    private const uint NEAR = 1, FAR = 2, NO_TEXTURE = 0;
     private const int FIRST = 0, SECOND = 1, THIRD = 2, HALF = 2, PIXEL = 1, RGBA = 4, SUCCESS = 0;
     private const int RED = 0, GREEN = 1, BLUE = 2, ALPHA = 3;
     private const float EDGE = .24f, SHIFT = .08f, FRONT = .4f, BASE = 0f;
     private const string RECIPE =
         """{"version":1,"id":"sc.scene.fixture","game":"sc","kind":"scene","source":"/Levels/Fixture/All_Combined.asan.cooked","format":"glb","parameters":{}}""";
-    private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128;
+    private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128, THREE_QUARTERS = 191;
     private const int GLB_JSON_LENGTH = 12, GLB_JSON = 20, GLB_CHUNK_HEADER = 8;
     private const bool YES = true, NO = false;
     private const string MATERIALS = "materials", DOUBLE_SIDED = "doubleSided";
@@ -108,6 +109,32 @@ public sealed class StaticSceneCaptureChecks
         Assert.IsTrue(_IsColor(row.Span, row.Length / RGBA / HALF, RED, GREEN), FOREGROUND);
     }
 
+    [TestMethod]
+    [DataRow(HALF_FACTOR, FULL_FACTOR, NO, HALF_CHANNEL)]
+    [DataRow(FULL_FACTOR, HALF_FACTOR, NO, HALF_CHANNEL)]
+    [DataRow(HALF_FACTOR, HALF_FACTOR, NO, QUARTER_CHANNEL)]
+    [DataRow(HALF_FACTOR, HALF_FACTOR, YES, QUARTER_CHANNEL)]
+    public void MultipliesMaterialAndVertexColors(float tint, float vertex, bool withoutTexture, int expected)
+    {
+        var face = BACK with { Tint = Vector3.UnitX * tint, VertexColor = new(new Vector3(vertex), FULL_FACTOR), WithoutTexture = withoutTexture };
+        _CheckCenter(_CenterRow(_Capture(face, BACK)), expected, OFF);
+    }
+
+    [TestMethod]
+    public void UsesVertexAlphaForMask()
+    {
+        var face = BACK with { Opacity = HALF_FACTOR, VertexColor = new(Vector3.One, HALF_FACTOR) };
+        var masked = _CenterRow(_Capture(face with { Cull = MASK_CULL_MODE }, BACK));
+        Assert.IsTrue(_IsColor(masked.Span, masked.Length / RGBA / HALF, GREEN, RED), FOREGROUND);
+    }
+
+    [TestMethod]
+    public void MultipliesVertexAndMaterialAlphaBeforeBlending()
+    {
+        var face = BACK with { Blend = ALPHA_BLEND, Opacity = HALF_FACTOR, VertexColor = new(Vector3.One, HALF_FACTOR) };
+        _CheckCenter(_CenterRow(_Capture(face, BACK)), QUARTER_CHANNEL, THREE_QUARTERS);
+    }
+
     private RgbaImage _Capture(PreviewFace front, PreviewFace back, bool reversePlacements = false, bool sameMesh = false)
     {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
@@ -156,13 +183,13 @@ public sealed class StaticSceneCaptureChecks
         ushort[] indices = [FIRST, SECOND, THIRD];
         var meshes = new Dictionary<uint, HandheldMesh>
         {
-            [NEAR] = new(NEAR, [new(NEAR, Array.ConvertAll(vertices, vertex => vertex with { Position = vertex.Position / front.Scale }),
+            [NEAR] = new(NEAR, [new(NEAR, Array.ConvertAll(vertices, vertex => vertex with { Position = vertex.Position / front.Scale, Color = front.VertexColor ?? vertex.Color }),
                 front.Reverse ? [FIRST, THIRD, SECOND] : indices)]),
             [FAR] = new(FAR, [new(FAR, vertices, indices)])
         };
         var materials = new Dictionary<uint, HandheldMaterialHeader>
         {
-            [NEAR] = new(NEAR, NEAR, new(Vector3.One, front.Opacity), Hidden: HIDDEN, Lit: LIT, front.Blend, front.Cull),
+            [NEAR] = new(NEAR, front.WithoutTexture ? NO_TEXTURE : NEAR, new(front.Tint ?? Vector3.One, front.Opacity), Hidden: HIDDEN, Lit: LIT, front.Blend, front.Cull),
             [FAR] = new(FAR, FAR, new(Vector3.One, back.Opacity), Hidden: HIDDEN, Lit: LIT, back.Blend, back.Cull)
         };
         var textures = new Dictionary<uint, RgbaImage>

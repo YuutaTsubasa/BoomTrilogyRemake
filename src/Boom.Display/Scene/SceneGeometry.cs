@@ -5,11 +5,14 @@ using Boom.Remake.Assets;
 namespace Boom.Remake.Display.Scene;
 
 [StructLayout(LayoutKind.Sequential)]
-public readonly record struct SceneVertex(Vector3 Position, Vector3 Normal, Vector2 Uv);
+public readonly record struct SceneVertex(Vector3 Position, Vector3 Normal, Vector2 Uv, Vector4 Color)
+{
+    public SceneVertex(Vector3 position, Vector3 normal, Vector2 uv) : this(position, normal, uv, Vector4.One) { }
+}
 
 public enum SceneComposite { Opaque, Alpha, Additive }
 
-public readonly record struct SurfaceLook(float Cutout, bool Lit, SceneComposite Composite, float Opacity, Vector4 UvTransform, bool CullBack = false)
+public readonly record struct SurfaceLook(float Cutout, bool Lit, SceneComposite Composite, Vector4 Tint, Vector4 UvTransform, bool CullBack = false)
 {
     private const float NONE = 0f, OPAQUE = 1f;
 
@@ -18,7 +21,7 @@ public readonly record struct SurfaceLook(float Cutout, bool Lit, SceneComposite
         var look = surface ?? new(NONE, Vector2.One, Vector2.Zero, null, NONE, null);
         var blend = look.Glass.HasValue || look.Water != null || look.Beam > NONE;
         var opacity = look.Glass ?? OPAQUE;
-        return new(blend ? NONE : look.Cutout, look.Lit, blend ? SceneComposite.Alpha : SceneComposite.Opaque, opacity,
+        return new(blend ? NONE : look.Cutout, look.Lit, blend ? SceneComposite.Alpha : SceneComposite.Opaque, new(Vector3.One, opacity),
             new(look.Scale, look.Offset.X, look.Offset.Y));
     }
 }
@@ -41,15 +44,15 @@ public sealed class SceneGeometry
     public int Add(IReadOnlyList<CryPart> parts, Func<CryPart, SurfaceLook>? surface = null)
     {
         var start = Vertices.Count;
-        var ranges = new Dictionary<(Vector3[] Positions, Vector3[] Normals, Vector2[] Uv), int>();
+        var ranges = new Dictionary<(Vector3[] Positions, Vector3[] Normals, Vector2[] Uv, Vector4[]? Colors), int>();
         var drawn = parts.Where(part => part.Indices.Length > EMPTY).Select(part =>
         {
-            var key = (part.Vertices, part.Normals, part.Uv);
+            var key = (part.Vertices, part.Normals, part.Uv, part.Colors);
             if (!ranges.TryGetValue(key, out var offset))
             {
                 offset = Vertices.Count - start;
                 ranges.Add(key, offset);
-                Vertices.AddRange(part.Vertices.Select((position, i) => new SceneVertex(position, part.Normals[i], part.Uv[i])));
+                Vertices.AddRange(part.Vertices.Select((position, i) => new SceneVertex(position, part.Normals[i], part.Uv[i], part.Colors?[i] ?? Vector4.One)));
             }
 
             var first = Indices.Count;

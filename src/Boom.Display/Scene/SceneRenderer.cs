@@ -18,7 +18,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
     private readonly record struct VertexUniforms(Matrix4x4 ViewProjection, Matrix4x4 Model, Matrix4x4 Normal);
 
     [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct FragmentUniforms(Vector4 UvTransform, Vector4 Material, Vector4 Ambient, Vector4 SunDirection,
+    private readonly record struct FragmentUniforms(Vector4 UvTransform, Vector4 Material, Vector4 Tint, Vector4 Ambient, Vector4 SunDirection,
         Vector4 SunColor, Vector4 FogColor, Vector4 Eye);
 
     private readonly record struct DrawPart(int Instance, ScenePart Part);
@@ -164,7 +164,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         SDL_BindGPUFragmentSamplers(pass, FIRST_SLOT, &binding, ONE);
         var look = part.Look;
         var blended = _Blended(part);
-        var surface = new FragmentUniforms(look.UvTransform, new(look.Cutout, look.Lit ? ON : OFF, blended ? ON : OFF, look.Opacity),
+        var surface = new FragmentUniforms(look.UvTransform, new(look.Cutout, look.Lit ? ON : OFF, blended ? ON : OFF, OFF), look.Tint,
             new(light.Ambient, ON), new(Vector3.Normalize(light.SunDirection), OFF), new(light.SunColor, ON),
             new(light.FogColor, light.FogStart), new(view.Eye, light.FogEnd));
         SDL_PushGPUFragmentUniformData(commands, FIRST_SLOT, (nint)(&surface), FRAGMENT_BYTES);

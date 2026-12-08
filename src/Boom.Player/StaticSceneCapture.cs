@@ -14,10 +14,10 @@ internal static unsafe class StaticSceneCapture
     private const int FIRST = 0, NO_MATERIAL = -1;
     private const byte ADDITIVE = 3;
     private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, CAMERA_DISTANCE = 3f, FAR_DEPTH = 5f, MIN_DEPTH = .01f;
-    private const float ELEVATION = .25f, NO_CUTOUT = 0f, DISCARD_ALL = 2f, OPAQUE = 1f;
+    private const float ELEVATION = .25f, NO_CUTOUT = 0f;
     private const bool IS_DDS = false;
     private const string MATERIAL = "geometry", TEXTURE_PREFIX = "static-texture-";
-    private static readonly SurfaceLook UNLIT = new(NO_CUTOUT, Lit: false, SceneComposite.Opaque, OPAQUE, new(Vector2.One, NO_CUTOUT, NO_CUTOUT));
+    private static readonly SurfaceLook UNLIT = new(NO_CUTOUT, Lit: false, SceneComposite.Opaque, Vector4.One, new(Vector2.One, NO_CUTOUT, NO_CUTOUT));
 
     public static void Run(string path, string id, string output)
     {
@@ -61,29 +61,22 @@ internal static unsafe class StaticSceneCapture
     private static CryPart _Part(StaticGlbPrimitive part, LyricDiffuseImage?[] textures) =>
         new(MATERIAL, part.Material ?? NO_MATERIAL, Array.ConvertAll(part.Vertices, vertex => vertex.Position),
             Array.ConvertAll(part.Vertices, vertex => vertex.Normal), Array.ConvertAll(part.Vertices, vertex => vertex.TexCoord),
-            part.Indices, DiffuseImage: part.Material is { } slot ? textures[slot] : null);
+            part.Indices, DiffuseImage: part.Material is { } slot ? textures[slot] : null,
+            Colors: Array.ConvertAll(part.Vertices, vertex => vertex.Color));
 
     private static SurfaceLook _Surface(StaticGlbMaterial material)
     {
-        var preview = UNLIT with { CullBack = !material.DoubleSided };
+        var preview = UNLIT with { CullBack = !material.DoubleSided, Tint = material.Tint };
         return material.AlphaMode switch
         {
-            StaticGlbAlphaMode.Mask => preview with { Cutout = _Cutout(material.AlphaCutoff, material.Tint.W) },
-            StaticGlbAlphaMode.Blend => preview with { Composite = _Composite(material), Opacity = material.Tint.W },
+            StaticGlbAlphaMode.Mask => preview with { Cutout = material.AlphaCutoff },
+            StaticGlbAlphaMode.Blend => preview with { Composite = _Composite(material) },
             _ => preview
         };
     }
 
     private static SceneComposite _Composite(StaticGlbMaterial material) =>
         material.SourceBlendMode == ADDITIVE ? SceneComposite.Additive : SceneComposite.Alpha;
-
-    private static float _Cutout(float cutoff, float factor)
-    {
-        if (cutoff == NO_CUTOUT)
-            return NO_CUTOUT;
-
-        return cutoff > factor ? DISCARD_ALL : cutoff / factor;
-    }
 
     private static SceneView _View(StaticGlbScene scene)
     {
