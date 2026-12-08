@@ -10,7 +10,7 @@ public readonly record struct SceneLight(Vector3 Ambient, Vector3 SunDirection, 
 
 public readonly record struct SceneView(Matrix4x4 View, Matrix4x4 Projection, Vector3 Eye, SceneLight Light, Vector4 Clear);
 
-public readonly record struct SceneInstance(int Model, Matrix4x4 World);
+public readonly record struct SceneInstance(int Model, Matrix4x4 World, SceneIllumination? Lighting = null);
 
 public sealed unsafe partial class SceneRenderer : IDisposable
 {
@@ -18,8 +18,8 @@ public sealed unsafe partial class SceneRenderer : IDisposable
     private readonly record struct VertexUniforms(Matrix4x4 ViewProjection, Matrix4x4 Model, Matrix4x4 Normal);
 
     [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct FragmentUniforms(Vector4 UvTransform, Vector4 Material, Vector4 Tint, Vector4 Ambient, Vector4 SunDirection,
-        Vector4 SunColor, Vector4 FogColor, Vector4 Eye);
+    private readonly record struct FragmentUniforms(Vector4 UvTransform, Vector4 Material, Vector4 Tint, SceneIllumination Lighting,
+        Vector4 FogColor, Vector4 Eye);
 
     private readonly record struct DrawPart(int Instance, ScenePart Part);
 
@@ -84,6 +84,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         var frustum = SceneFrustum.From(viewProjection);
         var visible = instances.Where(instance => frustum.Contains(_geometry.Models[instance.Model], instance.World)).ToArray();
         var light = view.Light;
+        var lighting = new SceneIllumination(light.Ambient, [new(light.SunDirection, light.SunColor)]);
         var clear = new SDL_FColor { r = view.Clear.X, g = view.Clear.Y, b = view.Clear.Z, a = view.Clear.W };
         _gpu.RenderDepth(commands, target, width, height, clear, pass =>
         {
@@ -115,7 +116,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
                     boundPipeline = (nint)pipeline;
                 }
 
-                _Draw(commands, pass, part, view, light);
+                _Draw(commands, pass, part, view, instance.Lighting ?? lighting);
             }
         });
     }
@@ -157,7 +158,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         SDL_PushGPUVertexUniformData(commands, FIRST_SLOT, (nint)(&transform), VERTEX_BYTES);
     }
 
-    private void _Draw(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, ScenePart part, SceneView view, SceneLight light)
+    private void _Draw(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, ScenePart part, SceneView view, SceneIllumination lighting)
     {
         var texture = part.Texture == SceneGeometry.NO_TEXTURE ? _white : (SDL_GPUTexture*)_textures[part.Texture];
         var binding = new SDL_GPUTextureSamplerBinding { texture = texture, sampler = _sampler };
@@ -165,8 +166,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         var look = part.Look;
         var blended = _Blended(part);
         var surface = new FragmentUniforms(look.UvTransform, new(look.Cutout, look.Lit ? ON : OFF, blended ? ON : OFF, OFF), look.Tint,
-            new(light.Ambient, ON), new(Vector3.Normalize(light.SunDirection), OFF), new(light.SunColor, ON),
-            new(light.FogColor, light.FogStart), new(view.Eye, light.FogEnd));
+            lighting, new(view.Light.FogColor, view.Light.FogStart), new(view.Eye, view.Light.FogEnd));
         SDL_PushGPUFragmentUniformData(commands, FIRST_SLOT, (nint)(&surface), FRAGMENT_BYTES);
         SDL_DrawGPUIndexedPrimitives(pass, (uint)part.IndexCount, ONE, (uint)part.FirstIndex, part.VertexOffset, FIRST_INSTANCE);
     }

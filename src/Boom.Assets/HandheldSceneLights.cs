@@ -1,10 +1,13 @@
 using System.Numerics;
+using Boom.Remake.IO;
 
 namespace Boom.Remake.Assets;
 
 public readonly record struct StaticSceneLight(uint Mask, Vector3 Color, Vector3 Direction)
 {
     public const uint NO_MASK = 0;
+
+    public bool Matches(uint mask) => BitHelper.Overlaps(Mask, mask);
 }
 
 public static class HandheldSceneLights
