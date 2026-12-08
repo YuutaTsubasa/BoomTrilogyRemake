@@ -4,7 +4,7 @@ namespace Boom.Remake.Engine;
 
 internal static class SegmentBox
 {
-    private const float START = 0f, END = 1f, PARALLEL = .00001f;
+    private const float START = 0f, END = 1f, NO_MOVEMENT = 0f;
     public static float Entry(Vector3 a, Vector3 b, Vector3 min, Vector3 max)
     {
         var delta = b - a;
@@ -15,7 +15,7 @@ internal static class SegmentBox
 
         bool Slab(float origin, float step, float lo, float hi)
         {
-            if (Math.Abs(step) < PARALLEL)
+            if (step == NO_MOVEMENT)
                 return origin >= lo && origin <= hi;
 
             var start = (lo - origin) / step;

@@ -25,6 +25,18 @@ public sealed class HandheldHazardBoundsChecks
     }
 
     [TestMethod]
+    public void ShortMovementCanEnterThroughEitherFace()
+    {
+        const float SHORT_STEP = .000002f;
+        var hazard = new HandheldHazardBounds(CUBE, Matrix4x4.Identity);
+        var inner = Vector3.UnitX * (EXTENT + HALF_WIDTH - SHORT_STEP);
+        var outer = Vector3.UnitX * (EXTENT + HALF_WIDTH + SHORT_STEP);
+        Assert.IsFalse(hazard.Touches(outer, outer));
+        Assert.IsTrue(hazard.Touches(outer, inner));
+        Assert.IsTrue(hazard.Touches(-outer, -inner));
+    }
+
+    [TestMethod]
     public void TransformedNarrowVolumeFollowsItsAuthoredOrientationAndScale()
     {
         var local = new HandheldObstacleBounds(new(-LONG, -EXTENT, -EXTENT), new(LONG, EXTENT, EXTENT));
