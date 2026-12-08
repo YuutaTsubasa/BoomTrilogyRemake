@@ -16,6 +16,7 @@ internal static unsafe class StaticSceneCapture
     private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, MIN_DEPTH = .01f, FRAME_FRACTION = .9f;
     private const float ELEVATION = .25f, NO_CUTOUT = 0f, ASPECT = WIDTH / (float)HEIGHT;
     private const bool IS_DDS = false;
+    private const string UNFRAMEABLE = "Static scene camera cannot frame the geometry.";
     private const string MATERIAL = "geometry", TEXTURE_PREFIX = "static-texture-";
     private static readonly Vector3 BACK = Vector3.Normalize(Vector3.UnitZ + Vector3.UnitY * ELEVATION), UP = Vector3.Cross(BACK, Vector3.UnitX);
     private static readonly float FRAMED_TANGENT = MathF.Tan(FIELD * HALF) * FRAME_FRACTION;
@@ -97,9 +98,13 @@ internal static unsafe class StaticSceneCapture
         var eye = center + BACK * distance;
         var far = distance + radius + radius;
         if (!_Finite(eye) || eye == center || !float.IsFinite(far + far))
-            throw new InvalidDataException("Static scene camera cannot frame the geometry.");
+            throw new InvalidDataException(UNFRAMEABLE);
 
         var view = Matrix4x4.CreateLookAt(eye, center, Vector3.UnitY);
+        var target = Vector3.Transform(center, view);
+        if (!_Finite(target) || target.Z >= -near || target.Z <= -far)
+            throw new InvalidDataException(UNFRAMEABLE);
+
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FIELD, ASPECT, near, far);
         var light = new SceneLight(Vector3.One, Vector3.UnitZ, Vector3.Zero, Vector3.Zero, far, far + far);
         return new(view, projection, eye, light, Vector4.UnitW);
