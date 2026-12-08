@@ -13,10 +13,13 @@ internal static unsafe class StaticSceneCapture
     private const uint WIDTH = 1280, HEIGHT = 720;
     private const int FIRST = 0, NO_MATERIAL = -1;
     private const byte ADDITIVE = 3;
-    private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, CAMERA_DISTANCE = 3f, FAR_DEPTH = 5f, MIN_DEPTH = .01f;
-    private const float ELEVATION = .25f, NO_CUTOUT = 0f;
+    private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, MIN_DEPTH = .01f, FRAME_FRACTION = .9f;
+    private const float ELEVATION = .25f, NO_CUTOUT = 0f, ASPECT = WIDTH / (float)HEIGHT;
     private const bool IS_DDS = false;
+    private const string UNFRAMEABLE = "Static scene camera cannot frame the geometry.";
     private const string MATERIAL = "geometry", TEXTURE_PREFIX = "static-texture-";
+    private static readonly Vector3 BACK = Vector3.Normalize(Vector3.UnitZ + Vector3.UnitY * ELEVATION), UP = Vector3.Cross(BACK, Vector3.UnitX);
+    private static readonly float FRAMED_TANGENT = MathF.Tan(FIELD * HALF) * FRAME_FRACTION;
     private static readonly SurfaceLook UNLIT = new(NO_CUTOUT, Lit: false, SceneComposite.Opaque, Vector4.One, new(Vector2.One, NO_CUTOUT, NO_CUTOUT));
 
     public static void Run(string path, string id, string output)
@@ -82,24 +85,45 @@ internal static unsafe class StaticSceneCapture
     {
         var points = scene.Meshes.Select(mesh => mesh.SelectMany(part => part.Indices.Distinct()
             .Select(index => part.Vertices[index].Position)).ToArray()).ToArray();
-        var bounds = scene.Placements.SelectMany(node => points[node.Mesh].Select(point => Vector3.Transform(point, node.Transform)))
-            .Aggregate((Min: new Vector3(float.PositiveInfinity), Max: new Vector3(float.NegativeInfinity)),
-                (box, point) => (Vector3.Min(box.Min, point), Vector3.Max(box.Max, point)));
+        var world = scene.Placements.SelectMany(node => points[node.Mesh].Select(point => Vector3.Transform(point, node.Transform)));
+        var bounds = world.Aggregate((Min: new Vector3(float.PositiveInfinity), Max: new Vector3(float.NegativeInfinity)),
+            (box, point) => (Vector3.Min(box.Min, point), Vector3.Max(box.Max, point)));
         var center = bounds.Min * HALF + bounds.Max * HALF;
         var radius = MathF.Max(MIN_RADIUS, (bounds.Max * HALF - bounds.Min * HALF).Length());
-        if (!_Finite(center) || !float.IsFinite(radius * FAR_DEPTH))
+        if (!_Finite(center) || !float.IsFinite(radius))
             throw new InvalidDataException("Static scene has no finite bounds.");
 
-        var eye = center + Vector3.Normalize(Vector3.UnitZ + Vector3.UnitY * ELEVATION) * (radius * CAMERA_DISTANCE);
-        if (!_Finite(eye) || eye == center)
-            throw new InvalidDataException("Static scene camera cannot frame the geometry.");
+        var near = radius * MIN_DEPTH;
+        var distance = world.Max(point => _Distance(point - center, near));
+        var eye = center + BACK * distance;
+        var far = distance + radius + radius;
+        if (!_Finite(eye) || eye == center || !float.IsFinite(far + far))
+            throw new InvalidDataException(UNFRAMEABLE);
 
-        var far = radius * FAR_DEPTH;
         var view = Matrix4x4.CreateLookAt(eye, center, Vector3.UnitY);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FIELD, WIDTH / (float)HEIGHT, radius * MIN_DEPTH, far);
+        var target = Vector3.Transform(center, view);
+        if (!_Finite(target) || target.Z >= -near || target.Z <= -far)
+            throw new InvalidDataException(UNFRAMEABLE);
+
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FIELD, ASPECT, near, far);
+        var viewProjection = view * projection;
+        if (world.Any(point => !_InFrame(Vector4.Transform(point, viewProjection))))
+            throw new InvalidDataException(UNFRAMEABLE);
+
         var light = new SceneLight(Vector3.One, Vector3.UnitZ, Vector3.Zero, Vector3.Zero, far, far + far);
         return new(view, projection, eye, light, Vector4.UnitW);
     }
+
+    private static float _Distance(Vector3 offset, float near)
+    {
+        var horizontal = MathF.Abs(offset.X) / (FRAMED_TANGENT * ASPECT);
+        var vertical = MathF.Abs(Vector3.Dot(offset, UP)) / FRAMED_TANGENT;
+        return Vector3.Dot(offset, BACK) + MathF.Max(near + near, MathF.Max(horizontal, vertical));
+    }
+
+    private static bool _InFrame(Vector4 clip) =>
+        clip.W is > FIRST and < float.PositiveInfinity
+        && MathF.Abs(clip.X) <= clip.W && MathF.Abs(clip.Y) <= clip.W && clip.Z >= FIRST && clip.Z <= clip.W;
 
     private static bool _Finite(Vector3 vector) => float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
 }
