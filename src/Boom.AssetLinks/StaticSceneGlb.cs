@@ -5,7 +5,7 @@ using Boom.Remake.Images;
 
 namespace Boom.Remake.Assets;
 
-public readonly record struct StaticSceneNode(string Name, uint MeshId, Matrix4x4 Transform);
+public readonly record struct StaticSceneNode(string Name, uint MeshId, Matrix4x4 Transform, uint LightMask = StaticSceneLight.NO_MASK);
 
 public static class StaticSceneGlb
 {
@@ -13,6 +13,7 @@ public static class StaticSceneGlb
     private readonly record struct MeshExtras(uint SourceMeshId);
     private readonly record struct Primitive(Dictionary<string, int> Attributes, int Indices, int? Material, PrimitiveExtras Extras);
     private readonly record struct PrimitiveExtras(uint SourceMaterialId);
+    private readonly record struct NodeExtras(uint LightMask);
 
     private const int FIRST = 0, TRIANGLE = 3, FLOAT = 5126, SHORT = 5123, VERTEX = 34962, INDEX = 34963;
     private const float AFFINE_W = 1f;
@@ -21,14 +22,15 @@ public static class StaticSceneGlb
     private const string POSITION = "POSITION", NORMAL = "NORMAL", UV = "TEXCOORD_0", COLOR = "COLOR_0";
 
     public static void Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements)
-        => _Write(output, name, meshes, placements, null);
+        => _Write(output, name, meshes, placements, null, null);
 
     public static void Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements,
-        IReadOnlyDictionary<uint, HandheldMaterialHeader> materials, IReadOnlyDictionary<uint, RgbaImage> diffuseTextures)
-        => _Write(output, name, meshes, placements, buffers => new(buffers, materials, diffuseTextures));
+        IReadOnlyDictionary<uint, HandheldMaterialHeader> materials, IReadOnlyDictionary<uint, RgbaImage> diffuseTextures,
+        IReadOnlyList<StaticSceneLight>? lights = null)
+        => _Write(output, name, meshes, placements, buffers => new(buffers, materials, diffuseTextures), lights);
 
     private static void _Write(Stream output, string name, IReadOnlyDictionary<uint, HandheldMesh> meshes, IReadOnlyList<StaticSceneNode> placements,
-        Func<GlbBuffers, StaticGlbMaterials>? buildMaterials)
+        Func<GlbBuffers, StaticGlbMaterials>? buildMaterials, IReadOnlyList<StaticSceneLight>? lights)
     {
         if (placements.Count == FIRST)
             throw new InvalidDataException("A static scene needs at least one placement.");
@@ -45,13 +47,22 @@ public static class StaticSceneGlb
         var slots = written.Select((item, index) => (item.Id, index)).ToDictionary(pair => pair.Id, pair => pair.index);
         var geometry = written.Select(item => item.Mesh.GetValueOrDefault()).ToArray();
         var nodes = placements.Where(node => slots.ContainsKey(node.MeshId))
-            .Select(node => new { name = node.Name, mesh = slots[node.MeshId], matrix = _Matrix(node.Transform) }).ToArray();
+            .Select(node => new
+            {
+                name = node.Name,
+                mesh = slots[node.MeshId],
+                matrix = _Matrix(node.Transform),
+                extras = node.LightMask == FIRST ? (NodeExtras?)null : new(node.LightMask)
+            }).ToArray();
         var roots = Enumerable.Range(FIRST, nodes.Length).ToArray();
+        var extras = lights is { Count: > FIRST }
+            ? new { handheldLights = lights.Select(light => new { light.Mask, color = _Components(light.Color), direction = _Components(light.Direction) }).ToArray() }
+            : null;
         var document = new
         {
             asset = new { version = VERSION },
             scene = FIRST,
-            scenes = new[] { new { name, nodes = roots } },
+            scenes = new[] { new { name, nodes = roots, extras } },
             nodes,
             meshes = geometry,
             materials = materials?.Materials,

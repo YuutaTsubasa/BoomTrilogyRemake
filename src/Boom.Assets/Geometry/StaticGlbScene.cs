@@ -3,18 +3,22 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public readonly record struct StaticGlbPlacement(int Mesh, Matrix4x4 Transform);
+public readonly record struct StaticGlbPlacement(int Mesh, Matrix4x4 Transform, uint LightMask = StaticSceneLight.NO_MASK);
 public readonly record struct StaticGlbPrimitive(HandheldVertex[] Vertices, int[] Indices, uint? SourceMaterialId, int? Material = null);
 
-public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, StaticGlbPlacement[] Placements, StaticGlbMaterial[] Materials)
+public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, StaticGlbPlacement[] Placements, StaticGlbMaterial[] Materials,
+    StaticSceneLight[] Lights)
 {
-    public StaticGlbScene(StaticGlbPrimitive[][] meshes, StaticGlbPlacement[] placements) : this(meshes, placements, []) { }
+    public StaticGlbScene(StaticGlbPrimitive[][] meshes, StaticGlbPlacement[] placements) : this(meshes, placements, [], []) { }
+    public StaticGlbScene(StaticGlbPrimitive[][] meshes, StaticGlbPlacement[] placements, StaticGlbMaterial[] materials)
+        : this(meshes, placements, materials, []) { }
 
     private const string SCENES = "scenes", ACTIVE = "scene", NODES = "nodes", MESHES = "meshes", MESH = "mesh", MATRIX = "matrix";
     private const string CHILDREN = "children", SKIN = "skin", TRANSLATION = "translation", ROTATION = "rotation", SCALE = "scale";
     private const string PRIMITIVES = "primitives", MODE = "mode", ATTRIBUTES = "attributes", POSITION = "POSITION", NORMAL = "NORMAL";
     private const string UV = "TEXCOORD_0", COLOR = "COLOR_0", INDICES = "indices", EXTRAS = "extras", SOURCE_MATERIAL = "sourceMaterialId";
     private const string MATERIAL = "material";
+    private const string LIGHTS = "handheldLights", LIGHT_MASK = "lightMask", MASK = "mask", LIGHT_COLOR = "color", DIRECTION = "direction";
     private const string VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4";
     private const int FIRST = 0, TRIANGLE = 3, TRIANGLES = 4;
     private const float AFFINE_W = 1f;
@@ -35,7 +39,7 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
             throw new InvalidDataException("Duplicate static GLB scene node.");
 
         var placements = roots.Select(index => _Placement(nodes[index], meshes.Length)).ToArray();
-        return new(meshes, placements, materials);
+        return new(meshes, placements, materials, _Lights(scene));
     }
 
     private static StaticGlbPlacement _Placement(JsonElement node, int meshCount)
@@ -60,7 +64,27 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
         if (!_Orthogonal(x, y) || !_Orthogonal(y, z) || !_Orthogonal(z, x))
             throw new InvalidDataException("Static GLB node transform cannot be decomposed into TRS.");
 
-        return new(mesh, transform);
+        var mask = _ObjectExtras(node) is { } extras && extras.TryGetProperty(LIGHT_MASK, out var valueMask)
+            ? valueMask.GetUInt32() : FIRST;
+        return new(mesh, transform, mask);
+    }
+
+    private static StaticSceneLight[] _Lights(JsonElement scene) =>
+        _ObjectExtras(scene) is { } extras && extras.TryGetProperty(LIGHTS, out var lights)
+            ? lights.Items().Select(_Light).ToArray() : [];
+
+    private static JsonElement? _ObjectExtras(JsonElement owner) =>
+        owner.TryGetProperty(EXTRAS, out var extras) && extras.ValueKind == JsonValueKind.Object ? extras : null;
+
+    private static StaticSceneLight _Light(JsonElement light)
+    {
+        var mask = light.GetProperty(MASK).GetUInt32();
+        var color = GlbData.Packed<Vector3>(light.GetProperty(LIGHT_COLOR));
+        var direction = GlbData.Packed<Vector3>(light.GetProperty(DIRECTION));
+        if (mask == FIRST || !float.IsFinite(color.LengthSquared()) || !float.IsFinite(direction.LengthSquared()))
+            throw new InvalidDataException("Invalid static GLB light.");
+
+        return new(mask, color, direction);
     }
 
     private static bool _Orthogonal(Vector3 a, Vector3 b)

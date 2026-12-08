@@ -17,12 +17,12 @@ internal static class AsanSceneCook
     {
         var placed = HandheldSceneLayout.Read(assets, world);
         var nodes = placed.Where(item => item.MeshId.HasValue)
-            .Select(item => new StaticSceneNode(item.Instance.Name, item.MeshId.GetValueOrDefault(), item.Instance.Local)).ToArray();
+            .Select(item => new StaticSceneNode(item.Instance.Name, item.MeshId.GetValueOrDefault(), item.Instance.Local, item.LightMask)).ToArray();
         var meshes = HandheldSceneLayout.ReadMeshes(assets, placed);
         using var source = new MemoryStream(assets);
         var hiddenVolumes = hiddenTranslucentVolumes?.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var materials = AsanSceneMaterials.Read(source, source.Length, meshes.Values, hiddenVolumes);
-        StaticSceneGlb.Write(output, name, meshes, nodes, materials.Headers, materials.Textures);
+        StaticSceneGlb.Write(output, name, meshes, nodes, materials.Headers, materials.Textures, HandheldSceneLights.Read(world));
         return placed.Length - nodes.Length;
     }
 }

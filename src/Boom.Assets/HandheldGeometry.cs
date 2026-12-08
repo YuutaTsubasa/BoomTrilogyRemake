@@ -29,10 +29,16 @@ public readonly record struct HandheldGeometry(uint Id, uint Mesh)
 
 public readonly record struct HandheldGeometryInstance(string Name, uint Id, uint Definition, bool Placed, Matrix4x4 Local)
 {
+    private const int LIGHT_MASK = 110, MASK_BYTES = sizeof(uint);
     private const int RIGHT = 2, FORWARD = 14, POSITION = 26, SCALE = 38, FLAGS = 50, ID = 54, DEFINITION = 58, NAME = 62, NAME_BYTES = 32;
     private const int WORD = sizeof(float), ZERO = 0, PLACED_BIT = 0;
     private const float AFFINE = 1f;
     private const byte TERMINATOR = 0;
+
+    internal static uint ReadLightMask(ReadOnlySpan<byte> data) =>
+        data.Length >= LIGHT_MASK + MASK_BYTES ? BinaryPrimitives.ReadUInt32LittleEndian(data[LIGHT_MASK..]) : ZERO;
+
+    internal static Vector3 ReadForward(ReadOnlySpan<byte> data) => _Vector(data[FORWARD..]);
 
     public static HandheldGeometryInstance Read(ReadOnlySpan<byte> data)
     {
@@ -40,7 +46,7 @@ public readonly record struct HandheldGeometryInstance(string Name, uint Id, uin
             throw new InvalidDataException("Incomplete handheld geometry instance.");
 
         var right = _Vector(data[RIGHT..]);
-        var forward = _Vector(data[FORWARD..]);
+        var forward = ReadForward(data);
         var position = _Vector(data[POSITION..]);
         var scale = _Vector(data[SCALE..]);
         var up = Vector3.Cross(forward, right) * scale.Y;
