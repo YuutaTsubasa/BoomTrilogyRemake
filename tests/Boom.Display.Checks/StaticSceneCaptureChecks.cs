@@ -40,6 +40,7 @@ public sealed class StaticSceneCaptureChecks
     private const float DISTANT_Z = 1e9f, CLIPPED_Z = 1e8f, CLIPPED_WIDTH = 11f;
     private const string UNFRAMEABLE = "Static scene camera cannot frame the geometry.";
     private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128, THREE_QUARTERS = 191;
+    private const int HALF_LINEAR_CHANNEL = 188;
     private const int GLB_JSON_LENGTH = 12, GLB_JSON = 20, GLB_CHUNK_HEADER = 8;
     private const bool YES = true, NO = false;
     private const string MATERIALS = "materials", DOUBLE_SIDED = "doubleSided";
@@ -139,8 +140,8 @@ public sealed class StaticSceneCaptureChecks
     {
         var row = _CenterRow(_Capture(path => _WriteLightingScene(path, directionScale)));
         var columns = Enumerable.Range(FIRST, row.Length / RGBA).ToArray();
-        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, HALF_CHANNEL, HALF_CHANNEL, OFF)));
-        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, OFF, OFF, HALF_CHANNEL)));
+        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, HALF_LINEAR_CHANNEL, HALF_LINEAR_CHANNEL, OFF)));
+        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, OFF, OFF, HALF_LINEAR_CHANNEL)));
     }
 
     private static bool _HasRgb(ReadOnlySpan<byte> row, int column, int red, int green, int blue)
@@ -262,8 +263,8 @@ public sealed class StaticSceneCaptureChecks
         };
         StaticSceneNode[] nodes = [new(NEAR_NAME, NEAR, Matrix4x4.CreateTranslation(-EDGE * HALF, BASE, BASE), NEAR),
             new(FAR_NAME, NEAR, Matrix4x4.CreateTranslation(EDGE * HALF, BASE, BASE), FAR)];
-        StaticSceneLight[] lights = [new(NEAR, Vector3.UnitX * HALF_FACTOR, -Vector3.UnitZ * directionScale),
-            new(NEAR, Vector3.UnitY * HALF_FACTOR, -Vector3.UnitZ), new(FAR, Vector3.UnitZ * HALF_FACTOR, Vector3.Zero)];
+        StaticSceneLight[] lights = [new(NEAR, Vector3.UnitX * HALF_FACTOR, Vector3.UnitZ * directionScale),
+            new(NEAR, Vector3.UnitY * HALF_FACTOR, Vector3.UnitZ), new(FAR, Vector3.UnitZ * HALF_FACTOR, Vector3.Zero)];
         using var file = File.Create(path);
         StaticSceneGlb.Write(file, ID, meshes, nodes, materials, new Dictionary<uint, RgbaImage>(), lights);
     }
