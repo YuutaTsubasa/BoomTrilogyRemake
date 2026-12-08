@@ -1,19 +1,28 @@
 namespace Boom.Remake.Assets;
 
-public readonly record struct HandheldPlacedGeometry(HandheldGeometryInstance Instance, uint? MeshId);
+public readonly record struct HandheldPlacedGeometry(HandheldGeometryInstance Instance, uint? MeshId, uint LightMask = StaticSceneLight.NO_MASK);
 
 public static class HandheldSceneLayout
 {
+    private readonly record struct Placement(HandheldGeometryInstance Instance, uint Mask);
     private const int EMPTY = 0;
     private const string GEOMETRY = "GEOB", INSTANCE = "GINS", INSTANCE_HEADER = "GINH", MESH = "MESH";
 
     public static HandheldPlacedGeometry[] Read(ReadOnlyMemory<byte> assets, ReadOnlyMemory<byte> world)
     {
         var definitions = _ReadAssets(assets);
-        return _ReadWorld(world).Where(instance => instance.Placed)
-            .Select(instance => new HandheldPlacedGeometry(instance, _MeshId(definitions[instance.Definition], instance.Definition)))
+        var placements = _ReadWorld(world);
+        var templates = placements.Where(item => item.Instance.Id == item.Instance.Definition && item.Mask != EMPTY)
+            .GroupBy(item => item.Instance.Id, item => item.Mask)
+            .ToDictionary(group => group.Key, group => _TemplateMask(group));
+        return placements.Where(item => item.Instance.Placed)
+            .Select(item => new HandheldPlacedGeometry(item.Instance, _MeshId(definitions[item.Instance.Definition], item.Instance.Definition),
+                item.Mask != EMPTY ? item.Mask : templates.GetValueOrDefault(item.Instance.Definition)))
             .ToArray();
     }
+
+    private static uint _TemplateMask(IGrouping<uint, uint> group) =>
+        group.Distinct().ToArray() is [var mask] ? mask : throw new InvalidDataException($"Conflicting light masks for geometry template {group.Key}.");
 
     public static Dictionary<uint, HandheldMesh> ReadMeshes(ReadOnlyMemory<byte> assets, IEnumerable<HandheldPlacedGeometry> placed)
     {
@@ -46,7 +55,7 @@ public static class HandheldSceneLayout
         }
     }
 
-    private static HandheldGeometryInstance[] _ReadWorld(ReadOnlyMemory<byte> world)
+    private static Placement[] _ReadWorld(ReadOnlyMemory<byte> world)
     {
         try
         {
@@ -62,12 +71,13 @@ public static class HandheldSceneLayout
     private static HandheldCookedChunk _Slice(ReadOnlyMemory<byte> archive, HandheldChunkRegion region) =>
         new(region.Tag, archive.Slice((int)region.Offset, (int)region.Bytes));
 
-    private static HandheldGeometryInstance _Instance(HandheldCookedChunk instance)
+    private static Placement _Instance(HandheldCookedChunk instance)
     {
         if (instance.Children().Where(chunk => chunk.Tag == INSTANCE_HEADER).ToArray() is not [var header])
             throw new InvalidDataException("Expected one geometry instance header.");
 
-        return HandheldGeometryInstance.Read(header.Payload.Span);
+        var data = header.Payload.Span;
+        return new(HandheldGeometryInstance.Read(data), HandheldGeometryInstance.ReadLightMask(data));
     }
 
     private static uint? _MeshId(IEnumerable<HandheldGeometry> matches, uint id) => matches.ToArray() switch

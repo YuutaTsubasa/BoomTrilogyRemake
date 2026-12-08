@@ -15,6 +15,10 @@ public sealed partial class HandheldSceneLayoutChecks
     private const string MATERIAL = "MATL", MATERIAL_HEADER = "MTLH", TEXTURE = "TEXR", TEXTURE_HEADER = "TXRH", IMAGE = "T3DS";
     private const string SCENE = "fixture", MISSING_DIFFUSE = "TEXR with ID 81";
     private static readonly byte[] PIXEL_RGBA = [15, 255, 110, 20];
+    private const string LIGHT = "LITB", LIGHT_HEADER = "LITH", LIGHT_INSTANCE = "LINS", LIGHT_INSTANCE_HEADER = "LINH";
+    private const uint INHERITED_MASK = 0x40, DIRECT_MASK = 0x3, LIGHT_ID = 99;
+    private const int LIGHT_TYPE = 1, LIGHT_RED = 7, LIGHT_POWER = 11, LIGHT_ID_OFFSET = 27;
+    private const byte DIRECTIONAL = 1, AMBIENT = 0, UNSUPPORTED = 2;
 
     [TestMethod]
     [DataRow(false)]
@@ -34,6 +38,26 @@ public sealed partial class HandheldSceneLayoutChecks
         var material = scene.Materials.Single();
         Assert.IsNotNull(material.DiffusePng);
         CollectionAssert.AreEqual(PIXEL_RGBA, PngImage.Decode(material.DiffusePng.Value.Span).Rgba[..PIXEL_BYTES]);
+        Assert.IsEmpty(scene.Lights);
+    }
+
+    [TestMethod]
+    public void CooksEffectivePlacementMasksAndSupportedLights()
+    {
+        var assets = _SceneAssets(false, _Diffuse(DIFFUSE, CardTextureChecks.TextureFixture()));
+        byte[] profile = [.. _Instance(KNOWN, KNOWN, DISABLED, INHERITED_MASK),
+            .. _Instance(FIRST_INSTANCE, KNOWN, ENABLED, lightMask: START),
+            .. _Instance(SECOND_INSTANCE, KNOWN, ENABLED, DIRECT_MASK),
+            .. _Lighting(DIRECTIONAL, LIGHT_ID, DIRECT_MASK),
+            .. _Lighting(AMBIENT, LIGHT_ID + SECOND, INHERITED_MASK),
+            .. _Lighting(UNSUPPORTED, LIGHT_ID - SECOND, DIRECT_MASK)];
+        using var output = new MemoryStream();
+        AsanSceneCook.Write(output, SCENE, assets, _Chunk(FORM, _Chunk(PROFILE, profile)));
+        var scene = StaticGlbScene.Read(SCENE, output.ToArray());
+
+        CollectionAssert.AreEqual(new[] { INHERITED_MASK, DIRECT_MASK }, scene.Placements.Select(node => node.LightMask).ToArray());
+        CollectionAssert.AreEqual(new[] { new StaticSceneLight(DIRECT_MASK, Vector3.UnitX, Vector3.UnitZ),
+            new StaticSceneLight(INHERITED_MASK, Vector3.UnitX, Vector3.Zero) }, scene.Lights);
     }
 
     [TestMethod]
@@ -77,5 +101,16 @@ public sealed partial class HandheldSceneLayoutChecks
         var header = new byte[TEXTURE_ID + WORD];
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(TEXTURE_ID), id);
         return _Chunk(TEXTURE, [.. _Chunk(TEXTURE_HEADER, header), .. _Chunk(IMAGE, ctpk)]);
+    }
+
+    private static byte[] _Lighting(byte type, uint id, uint mask)
+    {
+        var header = new byte[LIGHT_ID_OFFSET + WORD];
+        header[LIGHT_TYPE] = type;
+        header[LIGHT_RED] = byte.MaxValue;
+        BinaryPrimitives.WriteSingleLittleEndian(header.AsSpan(LIGHT_POWER), UNIT);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(LIGHT_ID_OFFSET), id);
+        return [.. _Chunk(LIGHT, _Chunk(LIGHT_HEADER, header)),
+            .. _Chunk(LIGHT_INSTANCE, _Chunk(LIGHT_INSTANCE_HEADER, _InstanceHeader(FIRST_INSTANCE, id, ENABLED, mask)))];
     }
 }

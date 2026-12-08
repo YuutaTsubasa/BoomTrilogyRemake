@@ -14,6 +14,7 @@ public sealed partial class HandheldSceneLayoutChecks
     private const string MESH = "MESH", MESH_HEADER = "MSHH", SUBMESH = "SMSH";
     private const int WORD = sizeof(uint), START = 0, SECOND = 1, FAILURE = 1, GEO_ID = 25, LOD_MESH = 1;
     private const int INSTANCE_SIZE = 94, RIGHT = 2, FORWARD_Z = 22, POSITION = 26, SCALE = 38, PLACED = 50, ID = 54, DEFINITION = 58;
+    private const int LIGHT_MASK_OFFSET = 110;
     private const int MESH_ID_OFFSET = 17;
     private const byte ENABLED = 1, DISABLED = 0;
     private const uint KNOWN = 7, MISSING = 9, ZERO_MESH = 0, OTHER_MESH = 2, FIRST_INSTANCE = 21, SECOND_INSTANCE = 22, TEMPLATE = 23;
@@ -117,9 +118,12 @@ public sealed partial class HandheldSceneLayoutChecks
         return _Chunk(MESH, broken ? [.. info, .. _Chunk(SUBMESH, [])] : info);
     }
 
-    private static byte[] _Instance(uint id, uint geometry, byte placed)
+    private static byte[] _Instance(uint id, uint geometry, byte placed, uint? lightMask = null)
+        => _Chunk(INSTANCE, _Chunk(INSTANCE_HEADER, _InstanceHeader(id, geometry, placed, lightMask)));
+
+    private static byte[] _InstanceHeader(uint id, uint geometry, byte placed, uint? lightMask = null)
     {
-        var data = new byte[INSTANCE_SIZE];
+        var data = new byte[lightMask.HasValue ? LIGHT_MASK_OFFSET + WORD : INSTANCE_SIZE];
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(RIGHT), UNIT);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(FORWARD_Z), UNIT);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(POSITION), TRANSLATION);
@@ -129,7 +133,10 @@ public sealed partial class HandheldSceneLayoutChecks
         data[PLACED] = placed;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(ID), id);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(DEFINITION), geometry);
-        return _Chunk(INSTANCE, _Chunk(INSTANCE_HEADER, data));
+        if (lightMask is { } mask)
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(LIGHT_MASK_OFFSET), mask);
+
+        return data;
     }
 
     private static byte[] _Chunk(string tag, byte[] payload)
