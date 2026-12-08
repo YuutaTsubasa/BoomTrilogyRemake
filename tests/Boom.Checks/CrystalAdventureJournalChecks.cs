@@ -66,6 +66,21 @@ public sealed class CrystalAdventureJournalChecks
     }
 
     [TestMethod]
+    [DataRow("""{"Version":1,"State":{"CrystalCounts":{"Percent":50}}}""", 52)]
+    [DataRow("""{"Version":1,"State":{"CrystalCounts":{"Percent":99}}}""", 100)]
+    [DataRow("""{"Version":1,"State":{"CrystalCounts":{"Percent":100}}}""", 100)]
+    public void RetainsStoredProgressWhenOlderSavesOnlyHaveAPercent(string legacy, int expectedPercent)
+    {
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST);
+        File.WriteAllText(slot.Path, legacy);
+
+        CrystalAdventureJournal.RecordClear(slot, LEVEL, BEST_RINGS, FAST, TARGET_RINGS, TARGET_TICKS);
+        CrystalAdventureJournal.RecordClear(slot, LEVEL, BEST_RINGS, FAST, TARGET_RINGS, TARGET_TICKS);
+
+        Assert.AreEqual(expectedPercent, SaveCardProgress.Read(slot)?.Percent);
+    }
+
+    [TestMethod]
     public void SimultaneousClearsKeepBothPersonalBests()
     {
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST);

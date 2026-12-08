@@ -9,7 +9,7 @@ public static class CrystalAdventureJournal
 {
     private const string CRYSTAL = "crystal", RECORDS = "AdventureRecords", CLEARED = "Cleared";
     private const string COUNTS = "CrystalCounts";
-    private const int NO_TOKENS = 0;
+    private const int NO_TOKENS = 0, MAX_PERCENT = 100;
 
     public static CrystalAdventureRecord RecordClear(SaveSlotFiles slot, string stageId, int rings, long elapsedTicks, int targetRings, long targetTicks)
     {
@@ -71,7 +71,8 @@ public static class CrystalAdventureJournal
         if (counts[SaveCardProgress.STORED_PERCENT] is not JsonValue stored || !stored.TryGetValue<int>(out var percent))
             return;
 
-        counts[SaveCardProgress.STORED_PERCENT] = JsonValue.Create(Math.Max(percent, updated.Percent));
+        var baseline = Math.Clamp(percent, current.Percent, MAX_PERCENT);
+        counts[SaveCardProgress.STORED_PERCENT] = JsonValue.Create(Math.Min(MAX_PERCENT, baseline + (updated.Percent - current.Percent)));
     }
 
     private static CrystalAdventureRecord? _Prior(JsonNode? record, EngineSaveJsonContext json)
