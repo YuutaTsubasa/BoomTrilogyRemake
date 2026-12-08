@@ -6,7 +6,6 @@ namespace Boom.Remake.Engine;
 
 public readonly record struct SaveCardProgress(string? Level, int? Percent, bool ShowLocation = false)
 {
-    internal readonly record struct Tokens(bool RingToken, bool TimeToken);
     internal readonly record struct Stage(string[]? Treasures);
     private readonly record struct Item(string Level, string Name, string? Kind);
     internal sealed class Journal
@@ -16,7 +15,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
         public string[]? CollectionBadges { get; init; }
         public Dictionary<string, string[]>? Treasures { get; init; }
         public Dictionary<string, Stage>? Stages { get; init; }
-        public Dictionary<string, Tokens>? AdventureRecords { get; init; }
+        public Dictionary<string, CrystalAdventureRecord>? AdventureRecords { get; init; }
         public JsonObject? CrystalCounts { get; init; }
         public JsonObject? FireIceCounts { get; init; }
         public string[]? TradingCards { get; init; }
@@ -133,7 +132,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
 
     private static SaveCardProgress _Crystal(Journal journal, Item[] items, HashSet<string> cleared, bool indexed)
     {
-        var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<Tokens>();
+        var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<CrystalAdventureRecord>();
         var tokens = records.Count(record => record.RingToken) + records.Count(record => record.TimeToken);
         var badges = cleared.Select(_Entry).Distinct().Count() + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
         var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges,
