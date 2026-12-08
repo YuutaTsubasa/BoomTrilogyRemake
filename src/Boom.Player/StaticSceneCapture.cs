@@ -29,10 +29,13 @@ internal static unsafe class StaticSceneCapture
         var view = _View(scene);
         var geometry = new SceneGeometry();
         var textures = _Textures(scene.Materials);
-        var surfaces = Array.ConvertAll(scene.Materials, _Surface);
+        var lighting = scene.Placements.Select(node => node.LightMask).Distinct()
+            .ToDictionary(mask => mask, mask => _Lighting(scene.Lights, mask));
+        var hasLights = lighting.Values.Any(light => light.HasValue);
+        var surfaces = Array.ConvertAll(scene.Materials, material => _Surface(material, hasLights));
         var models = scene.Meshes.Select(mesh => geometry.Add(mesh.Select(part => _Part(part, textures)).ToArray(),
             part => part.Slot == NO_MATERIAL ? UNLIT : surfaces[part.Slot])).ToArray();
-        var instances = scene.Placements.Select(node => new SceneInstance(models[node.Mesh], node.Transform)).ToArray();
+        var instances = scene.Placements.Select(node => new SceneInstance(models[node.Mesh], node.Transform, lighting[node.LightMask])).ToArray();
 
         if (!SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO))
             throw new IOException(SDL_GetError());
@@ -67,9 +70,22 @@ internal static unsafe class StaticSceneCapture
             part.Indices, DiffuseImage: part.Material is { } slot ? textures[slot] : null,
             Colors: Array.ConvertAll(part.Vertices, vertex => vertex.Color));
 
-    private static SurfaceLook _Surface(StaticGlbMaterial material)
+    private static SceneIllumination? _Lighting(StaticSceneLight[] lights, uint mask)
     {
-        var preview = UNLIT with { CullBack = !material.DoubleSided, Tint = material.Tint };
+        var selected = lights.Where(light => light.Matches(mask)).ToArray();
+        if (selected.Length == FIRST)
+            return null;
+
+        var ambient = selected.Where(light => light.Direction == Vector3.Zero)
+            .Aggregate(Vector3.Zero, (sum, light) => sum + light.Color);
+        var directions = selected.Where(light => light.Direction != Vector3.Zero)
+            .Select(light => new SceneDirectionalLight(light.Direction, light.Color)).ToArray();
+        return new SceneIllumination(ambient, directions);
+    }
+
+    private static SurfaceLook _Surface(StaticGlbMaterial material, bool hasLights)
+    {
+        var preview = UNLIT with { CullBack = !material.DoubleSided, Tint = material.Tint, Lit = hasLights && !material.Unlit };
         return material.AlphaMode switch
         {
             StaticGlbAlphaMode.Mask => preview with { Cutout = material.AlphaCutoff },

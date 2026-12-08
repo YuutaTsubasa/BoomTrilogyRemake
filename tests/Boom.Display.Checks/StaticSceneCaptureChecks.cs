@@ -133,6 +133,22 @@ public sealed class StaticSceneCaptureChecks
     }
 
     [TestMethod]
+    public void AppliesBothDirectionalLightsOnlyToTheMatchingPlacement()
+    {
+        var row = _CenterRow(_Capture(_WriteLightingScene));
+        var columns = Enumerable.Range(FIRST, row.Length / RGBA).ToArray();
+        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, HALF_CHANNEL, HALF_CHANNEL, OFF)));
+        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, OFF, OFF, HALF_CHANNEL)));
+    }
+
+    private static bool _HasRgb(ReadOnlySpan<byte> row, int column, int red, int green, int blue)
+    {
+        var pixel = row.Slice(column * RGBA, RGBA);
+        return Math.Abs(pixel[RED] - red) <= TOLERANCE && Math.Abs(pixel[GREEN] - green) <= TOLERANCE
+            && Math.Abs(pixel[BLUE] - blue) <= TOLERANCE;
+    }
+
+    [TestMethod]
     public void MultipliesVertexAndMaterialAlphaBeforeBlending()
     {
         var face = BACK with { Blend = ALPHA_BLEND, Opacity = HALF_FACTOR, VertexColor = new(Vector3.One, HALF_FACTOR) };
@@ -227,6 +243,27 @@ public sealed class StaticSceneCaptureChecks
         };
         using var file = File.Create(path);
         StaticSceneGlb.Write(file, ID, meshes, [new(NEAR_NAME, NEAR, Matrix4x4.CreateTranslation(BASE, BASE, z))]);
+    }
+
+    private static void _WriteLightingScene(string path)
+    {
+        HandheldVertex[] vertices =
+        [
+            new(new(-EDGE, -EDGE, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),
+            new(new(EDGE, -EDGE, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One),
+            new(new(BASE, EDGE, BASE), Vector3.UnitZ, Vector2.Zero, Vector4.One)
+        ];
+        var meshes = new Dictionary<uint, HandheldMesh> { [NEAR] = new(NEAR, [new(NEAR, vertices, [FIRST, SECOND, THIRD])]) };
+        var materials = new Dictionary<uint, HandheldMaterialHeader>
+        {
+            [NEAR] = new(NEAR, NO_TEXTURE, Vector4.One, Hidden: HIDDEN, Lit: YES, BLEND_MODE, CULL_MODE)
+        };
+        StaticSceneNode[] nodes = [new(NEAR_NAME, NEAR, Matrix4x4.CreateTranslation(-EDGE * HALF, BASE, BASE), NEAR),
+            new(FAR_NAME, NEAR, Matrix4x4.CreateTranslation(EDGE * HALF, BASE, BASE), FAR)];
+        StaticSceneLight[] lights = [new(NEAR, Vector3.UnitX * HALF_FACTOR, -Vector3.UnitZ),
+            new(NEAR, Vector3.UnitY * HALF_FACTOR, -Vector3.UnitZ), new(FAR, Vector3.UnitZ * HALF_FACTOR, Vector3.Zero)];
+        using var file = File.Create(path);
+        StaticSceneGlb.Write(file, ID, meshes, nodes, materials, new Dictionary<uint, RgbaImage>(), lights);
     }
 
     private static void _WriteScene(string path, PreviewFace front, PreviewFace back, bool reversePlacements, bool sameMesh)
