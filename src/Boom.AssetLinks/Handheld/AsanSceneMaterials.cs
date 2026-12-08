@@ -11,7 +11,7 @@ internal readonly record struct AsanSceneMaterials(
     private const int EMPTY = 0, MATCH_LIMIT = 2, TEXTURE_ID_OFFSET = 1, ID_BYTES = sizeof(uint);
     private const uint NO_TEXTURE = 0;
 
-    public static AsanSceneMaterials Read(Stream source, long length, IEnumerable<HandheldMesh> meshes)
+    public static AsanSceneMaterials Read(Stream source, long length, IEnumerable<HandheldMesh> meshes, IReadOnlySet<string>? hiddenTranslucentVolumes)
     {
         var ids = meshes.SelectMany(mesh => mesh.Parts).Where(part => part.Indices.Length > EMPTY)
             .Select(part => part.Material).ToHashSet();
@@ -22,7 +22,7 @@ internal readonly record struct AsanSceneMaterials(
         var blocks = directory.Assets().ToLookup(region => region.Tag);
         var materials = blocks[MATERIAL].Select(block => directory.Child(block, MATERIAL_INFO))
             .ToLookup(region => _MaterialId(source, region));
-        var headers = ids.ToDictionary(id => id, id => _Material(source, _Unique(materials[id], MATERIAL, id)));
+        var headers = ids.ToDictionary(id => id, id => _Material(source, _Unique(materials[id], MATERIAL, id), hiddenTranslucentVolumes));
         var textures = _Textures(source, directory, blocks[TEXTURE], headers.Values);
         return new(headers, textures);
     }
@@ -52,11 +52,11 @@ internal readonly record struct AsanSceneMaterials(
         return HandheldMaterialHeader.ReadId(bytes);
     }
 
-    private static HandheldMaterialHeader _Material(Stream source, HandheldChunkRegion region)
+    private static HandheldMaterialHeader _Material(Stream source, HandheldChunkRegion region, IReadOnlySet<string>? hiddenTranslucentVolumes)
     {
         Span<byte> bytes = stackalloc byte[HandheldMaterialHeader.BYTES];
         _Read(source, region, EMPTY, bytes);
-        return HandheldMaterialHeader.Read(bytes);
+        return HandheldMaterialHeader.Read(bytes, hiddenTranslucentVolumes);
     }
 
     private static uint _TextureId(Stream source, HandheldChunkRegion region)

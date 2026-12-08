@@ -35,6 +35,7 @@ internal static class ConversionRules
     public static void Validate(AssetLink link)
     {
         var options = link.Parameters;
+        _ValidateHiddenTranslucentVolumes(link);
         if (link.Kind != AssetKind.SoundEvent && options.WaveId != null)
             throw new InvalidDataException("waveId is only supported by sound-event.");
 
@@ -80,6 +81,18 @@ internal static class ConversionRules
             case AssetKind.AdventurePerformance: _AdventurePerformer(link); break;
             default: throw new InvalidDataException($"Unsupported asset kind: {link.Kind}.");
         }
+    }
+
+    private static void _ValidateHiddenTranslucentVolumes(AssetLink link)
+    {
+        if (link.Parameters.HiddenTranslucentVolumes is not { } names)
+            return;
+
+        if (link.Kind != AssetKind.Scene || link.Game == Game.Rol)
+            throw new InvalidDataException("hiddenTranslucentVolumes is only supported by 3DS scene recipes.");
+
+        if (!names.All(HandheldMaterialHeader.IsValidName) || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length)
+            throw new InvalidDataException("hiddenTranslucentVolumes must contain unique material names from the 3DS material header.");
     }
 
     private static void _CampaignText(AssetLink link)

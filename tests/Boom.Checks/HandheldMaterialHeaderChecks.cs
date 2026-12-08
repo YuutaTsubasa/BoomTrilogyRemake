@@ -15,8 +15,7 @@ public sealed class HandheldMaterialHeaderChecks
     private const byte NO_WRITES = 0, VOLUME = 1, VISIBLE = 2, LIT = 18, RED = 255, GREEN = 64, BLUE = 128, ALPHA = 192;
     private const byte OPAQUE = 0, GLASS = 2, GLOW = 3, DEFAULT_CULL = 0, ALTERNATE_CULL = 2;
     private const string SAMPLE = "Sample", HELPER = "Sample_INVIS", TYPO = "Sample_Invsible", NODES = "Sample_nOdes";
-    private const string SAND = "Mat_SandA", PADDED_SAND = "mat_sanda\0Other";
-    private const byte SAND_VOLUME_FLAGS = 0x1D;
+    private const string OVERRIDE = "PreviewVolume", PADDED_OVERRIDE = "previewvolume\0Other";
     private const string PADDED_VISIBLE = "Sample\0Invisible", PADDED_NODES = "Sample_Nodes\0Other";
 
     [TestMethod]
@@ -55,13 +54,15 @@ public sealed class HandheldMaterialHeaderChecks
     }
 
     [TestMethod]
-    public void HidesTheTranslucentSandVolumeWithoutHidingOrdinarySand()
+    public void HidesOnlyConfiguredTranslucentVolumes()
     {
-        Assert.IsTrue(HandheldMaterialHeader.Read(_Header(SAND, SAND_VOLUME_FLAGS, GLASS, TEXTURE)).Hidden);
-        Assert.IsTrue(HandheldMaterialHeader.Read(_Header(PADDED_SAND, SAND_VOLUME_FLAGS, GLASS, TEXTURE)).Hidden);
-        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(SAND, SAND_VOLUME_FLAGS, OPAQUE, TEXTURE)).Hidden);
-        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(SAND, VISIBLE, GLASS, TEXTURE)).Hidden);
-        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(SAMPLE, SAND_VOLUME_FLAGS, GLASS, TEXTURE)).Hidden);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { OVERRIDE };
+        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(OVERRIDE, VOLUME, GLASS, TEXTURE)).Hidden);
+        Assert.IsTrue(HandheldMaterialHeader.Read(_Header(OVERRIDE, VOLUME, GLASS, TEXTURE), names).Hidden);
+        Assert.IsTrue(HandheldMaterialHeader.Read(_Header(PADDED_OVERRIDE, VOLUME, GLASS, TEXTURE), names).Hidden);
+        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(OVERRIDE, VOLUME, OPAQUE, TEXTURE), names).Hidden);
+        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(OVERRIDE, VISIBLE, GLASS, TEXTURE), names).Hidden);
+        Assert.IsFalse(HandheldMaterialHeader.Read(_Header(SAMPLE, VOLUME, GLASS, TEXTURE), names).Hidden);
     }
 
     [TestMethod]

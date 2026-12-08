@@ -5,5 +5,7 @@
   "kind": "scene",
   "source": "/Levels/Coast/Beach01/All_Combined.asan.cooked",
   "format": "glb",
-  "parameters": {}
+  "parameters": {
+    "hiddenTranslucentVolumes": ["Mat_SandA"]
+  }
 }

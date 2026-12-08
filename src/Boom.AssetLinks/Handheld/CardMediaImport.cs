@@ -45,7 +45,7 @@ internal static class CardMediaImport
         if (link.Kind == AssetKind.Scene)
         {
             var archive = card.Read(link.Source, (source, length) => _Metadata(source, length, SCENE_ARCHIVE));
-            return output => AsanSceneCook.WriteWithDiagnostics(output, link.Id, archive, archive);
+            return output => AsanSceneCook.WriteWithDiagnostics(output, link.Id, archive, archive, link.Parameters.HiddenTranslucentVolumes);
         }
 
         if (link.Kind == AssetKind.LevelIndex)

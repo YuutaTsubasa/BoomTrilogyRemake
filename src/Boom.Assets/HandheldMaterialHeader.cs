@@ -15,7 +15,7 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
     private const uint NO_TEXTURE = 0;
     private const byte NAME_TERMINATOR = 0;
     private const int NOT_FOUND = -1;
-    private const string INVISIBLE = "Invis", MISSPELLED_INVISIBLE = "Invsible", NODES = "Nodes", SAND_VOLUME = "Mat_SandA";
+    private const string INVISIBLE = "Invis", MISSPELLED_INVISIBLE = "Invsible", NODES = "Nodes";
 
     public const int ID_BYTES = MATERIAL_ID + sizeof(uint), BYTES = ALPHA + 1;
 
@@ -31,7 +31,11 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
         return BinaryPrimitives.ReadUInt32LittleEndian(bytes[MATERIAL_ID..]);
     }
 
-    public static HandheldMaterialHeader Read(ReadOnlySpan<byte> bytes)
+    internal static bool IsValidName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= NAME_BYTES && name == name.Trim()
+        && name.All(char.IsAscii) && !name.Any(char.IsControl);
+
+    public static HandheldMaterialHeader Read(ReadOnlySpan<byte> bytes, IReadOnlySet<string>? hiddenTranslucentVolumes = null)
     {
         if (bytes.Length < BYTES)
             throw new InvalidDataException("Truncated handheld material header.");
@@ -44,14 +48,14 @@ public readonly record struct HandheldMaterialHeader(uint Id, uint DiffuseId, Ve
         var end = field.IndexOf(NAME_TERMINATOR);
         var name = Encoding.ASCII.GetString(end == NOT_FOUND ? field : field[..end]);
         var blend = bytes[BLEND];
-        var hidden = write == NO_WRITE || write == VOLUME_WRITE && _HiddenVolume(name, blend)
+        var hidden = write == NO_WRITE || write == VOLUME_WRITE && _HiddenVolume(name, blend, hiddenTranslucentVolumes)
             || diffuse == NO_TEXTURE && name.EndsWith(NODES, StringComparison.OrdinalIgnoreCase);
         var tint = new Vector4(bytes[RED], bytes[GREEN], bytes[BLUE], bytes[ALPHA]) / byte.MaxValue;
         return new(id, diffuse, tint, hidden, BitHelper.GetBit(flags, LIGHTING_BIT), blend, bytes[CULL]);
     }
 
-    private static bool _HiddenVolume(string name, byte blend) =>
+    private static bool _HiddenVolume(string name, byte blend, IReadOnlySet<string>? hiddenTranslucentVolumes) =>
         name.Contains(INVISIBLE, StringComparison.OrdinalIgnoreCase)
         || name.Contains(MISSPELLED_INVISIBLE, StringComparison.OrdinalIgnoreCase)
-        || blend == TRANSLUCENT && name.Equals(SAND_VOLUME, StringComparison.OrdinalIgnoreCase);
+        || blend == TRANSLUCENT && hiddenTranslucentVolumes?.Contains(name) == true;
 }
