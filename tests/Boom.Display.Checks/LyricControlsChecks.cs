@@ -24,7 +24,7 @@ public sealed unsafe class LyricControlsChecks
     private const string TITLE = "Lyric controls", DUMMY = "dummy", ENABLED = "1";
 
     [TestMethod]
-    public void PlanarAttackAndSwitchUseEdgesFromKeyboardAndGamepad()
+    public void PlanarActionsUseEdgesFromKeyboardAndGamepad()
     {
         _Run((window, keys, _, pad, pump) =>
         {
@@ -34,19 +34,24 @@ public sealed unsafe class LyricControlsChecks
             _Key(window, keys, SDL_SCANCODE_X, false);
             _Key(window, keys, SDL_SCANCODE_TAB, true);
             _Key(window, keys, SDL_SCANCODE_TAB, false);
+            _Key(window, keys, SDL_SCANCODE_E, true);
+            _Key(window, keys, SDL_SCANCODE_E, false);
             var pressed = controls.TakeStep();
             Assert.IsTrue(pressed.AttackPressed);
             Assert.IsTrue(pressed.SwitchPressed);
+            Assert.IsTrue(pressed.InteractPressed);
             Assert.AreEqual(default, controls.TakeStep());
 
             using var player = new LevelGamepadChecks.VirtualPad();
             pump();
             player.Button(SDL_GAMEPAD_BUTTON_WEST, true);
             player.Button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
+            player.Button(SDL_GAMEPAD_BUTTON_NORTH, true);
             pump();
             pressed = controls.TakeStep();
             Assert.IsTrue(pressed.AttackPressed);
             Assert.IsTrue(pressed.SwitchPressed);
+            Assert.IsTrue(pressed.InteractPressed);
             Assert.AreEqual(default, controls.TakeStep());
         });
     }
