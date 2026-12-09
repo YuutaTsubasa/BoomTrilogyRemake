@@ -86,5 +86,19 @@ public sealed class CrystalAdventureRunChecks
         Assert.IsNotNull(run.Clear);
     }
 
+    [TestMethod]
+    public void AVerticalPickupJustPastAnExitDoesNotEarnCredit()
+    {
+        const float EXIT_Y = .05f, LATER_Y = .050000004f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var goal = GOAL with { Exit = new(new(-FULL, EXIT_Y), new(FULL, EXIT_Y)) };
+        var after = new PlanarTriggerBounds(new(-FULL, LATER_Y), new(FULL, LATER_Y));
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, goal, [after]);
+
+        run.Step(new(ZERO, true));
+        Assert.AreEqual(FIRST, run.Rings);
+        Assert.AreEqual(new CrystalAdventureRecord(FIRST, FIRST_TICK, false, true), run.Clear);
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }

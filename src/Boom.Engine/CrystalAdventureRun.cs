@@ -6,17 +6,26 @@ namespace Boom.Remake.Engine;
 public readonly record struct PlanarTriggerBounds(Vector2 Min, Vector2 Max)
 {
     private const float PLANE = 0f;
-    private const float SECOND_SEGMENT = 1f;
 
-    internal float Entry(Vector2 previous, Vector2 resolved)
+    internal PlanarTriggerHit? Entry(Vector2 previous, Vector2 resolved)
     {
         var corner = new Vector2(resolved.X, previous.Y);
         var horizontal = _Entry(previous, corner);
-        return float.IsFinite(horizontal) ? horizontal : SECOND_SEGMENT + _Entry(corner, resolved);
+        if (double.IsFinite(horizontal))
+            return new(false, horizontal);
+
+        var vertical = _Entry(corner, resolved);
+        return double.IsFinite(vertical) ? new(true, vertical) : null;
     }
 
-    private float _Entry(Vector2 start, Vector2 end) =>
+    private double _Entry(Vector2 start, Vector2 end) =>
         SegmentBox.Entry(new(start, PLANE), new(end, PLANE), new(Min, PLANE), new(Max, PLANE));
+}
+
+internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction)
+{
+    public bool AtOrBefore(PlanarTriggerHit other) =>
+        Vertical == other.Vertical ? Fraction <= other.Fraction : !Vertical;
 }
 
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
@@ -42,7 +51,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         var exit = goal.Exit.Entry(Motion.Feet, next.Feet);
         var collected = _collected.Union(Enumerable.Range(FIRST, pickups.Length)
             .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(Motion.Feet, next.Feet), exit)));
-        if (float.IsFinite(exit))
+        if (exit.HasValue)
             Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, collected.Count, tick, goal.TargetRings, goal.TargetTicks);
 
         _collected = collected;
@@ -50,5 +59,6 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         Ticks = tick;
     }
 
-    private static bool _Reached(float pickup, float exit) => float.IsFinite(pickup) && pickup <= exit;
+    private static bool _Reached(PlanarTriggerHit? pickup, PlanarTriggerHit? exit) =>
+        pickup is {} hit && (exit is not {} finish || hit.AtOrBefore(finish));
 }
