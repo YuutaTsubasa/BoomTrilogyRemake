@@ -6,7 +6,10 @@ namespace Boom.Remake.Engine;
 [method: JsonConstructor]
 public readonly record struct PlanarMotionTuning(float Speed, float Acceleration, float Gravity, float TerminalSpeed, float JumpSpeed);
 
-public readonly record struct PlanarMotionInput(float Horizontal, bool JumpPressed, bool AttackPressed = false);
+[method: JsonConstructor]
+public readonly record struct PlanarActor(string Name, PlanarMotionTuning Tuning, bool CanHome = true);
+
+public readonly record struct PlanarMotionInput(float Horizontal, bool JumpPressed, bool AttackPressed = false, bool SwitchPressed = false);
 
 public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool Grounded)
 {
