@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json.Serialization;
 
@@ -7,6 +8,13 @@ namespace Boom.Remake.Engine;
 public readonly record struct PlanarTerrainEdge(Vector2 Start, Vector2 End, Vector2 Normal);
 
 [method: JsonConstructor]
+public readonly record struct PlanarCollisionLayer(Vector2 Min, Vector2 Max, float MinDepth, float MaxDepth, ImmutableArray<PlanarTerrainEdge> Edges)
+{
+    internal double Distance(Vector2 point, float depth) => Math.Abs((double)point.X - Math.Clamp(point.X, Min.X, Max.X))
+        + Math.Abs((double)point.Y - Math.Clamp(point.Y, Min.Y, Max.Y)) + Math.Abs((double)depth - Math.Clamp(depth, MinDepth, MaxDepth));
+}
+
+[method: JsonConstructor]
 public readonly record struct PlanarBody(float Radius, float Height, float GroundSnap, float WalkableNormal);
 
 public readonly record struct PlanarTerrainContact(Vector2 Feet, bool Grounded, bool HitWall, bool HitCeiling);
@@ -14,7 +22,23 @@ public readonly record struct PlanarTerrainContact(Vector2 Feet, bool Grounded, 
 public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 {
     private const float STATIONARY = 0f;
-    private readonly PlanarTerrainEdge[] _edges = edges.ToArray();
+    private readonly ImmutableArray<PlanarTerrainEdge> _edges = [.. edges];
+    private readonly ImmutableArray<PlanarCollisionLayer> _layers;
+    private readonly float _depth;
+
+    public PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges, ImmutableArray<PlanarCollisionLayer> layers, float depth) : this(edges)
+    {
+        _layers = layers;
+        _depth = depth;
+    }
+
+    public ImmutableArray<PlanarTerrainEdge> EdgesAt(Vector2 position)
+    {
+        if (_layers.IsDefaultOrEmpty)
+            return _edges;
+
+        return _layers.MinBy(layer => layer.Distance(position, _depth)).Edges;
+    }
 
     public PlanarTerrainContact Move(Vector2 previous, Vector2 proposed, PlanarBody body, bool grounded)
     {
@@ -37,14 +61,30 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         if (movement == STATIONARY)
             return null;
 
-        var top = previous.Y + body.Height;
-        var rightward = movement > STATIONARY;
-        return _edges.Where(edge => MathF.Abs(edge.Normal.Y) < body.WalkableNormal && edge.Normal.X * movement < STATIONARY)
-            .Select(edge => _WallContact(edge, previous.Y, top, body.Radius, rightward)).OfType<float>()
-            .Where(x => _Between(x, previous.X, proposed.X)).OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
+        var hits = _layers.IsDefaultOrEmpty ? _WallHits(_edges, previous, proposed, body)
+            : _layers.SelectMany(layer => _WallHits(layer.Edges, previous, proposed, body)
+                .Where(hit => _Nearest(layer, hit.Surface)));
+        return hits.Select(hit => hit.Stop).OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
     }
 
-    private static float? _WallContact(PlanarTerrainEdge edge, float bottom, float top, float radius, bool rightward)
+    private bool _Nearest(PlanarCollisionLayer layer, Vector2 point)
+    {
+        var distance = layer.Distance(point, _depth);
+        return _layers.All(candidate => candidate.Distance(point, _depth) >= distance);
+    }
+
+    private static IEnumerable<(float Stop, Vector2 Surface)> _WallHits(ImmutableArray<PlanarTerrainEdge> active, Vector2 previous, Vector2 proposed, PlanarBody body)
+    {
+        var movement = proposed.X - previous.X;
+        var top = previous.Y + body.Height;
+        var rightward = movement > STATIONARY;
+        return active.Where(edge => MathF.Abs(edge.Normal.Y) < body.WalkableNormal && edge.Normal.X * movement < STATIONARY)
+            .Select(edge => _WallSurface(edge, previous.Y, top, rightward)).OfType<Vector2>()
+            .Select(surface => (Stop: rightward ? surface.X - body.Radius : surface.X + body.Radius, Surface: surface))
+            .Where(hit => _Between(hit.Stop, previous.X, proposed.X));
+    }
+
+    private static Vector2? _WallSurface(PlanarTerrainEdge edge, float bottom, float top, bool rightward)
     {
         var low = MathF.Max(bottom, MathF.Min(edge.Start.Y, edge.End.Y));
         var high = MathF.Min(top, MathF.Max(edge.Start.Y, edge.End.Y));
@@ -53,15 +93,23 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 
         var a = _Interpolate(low, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);
         var b = _Interpolate(high, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);
-        return rightward ? MathF.Min(a, b) - radius : MathF.Max(a, b) + radius;
+        var useLow = rightward ? a <= b : a >= b;
+        return useLow ? new(a, low) : new(b, high);
     }
 
-    private float? _Floor(float x, float low, float high, float walkable) => _Heights(x, low, high, edge => edge.Normal.Y >= walkable).Max();
+    private float? _Floor(float x, float low, float high, float walkable) =>
+        _VerticalHits(x, low, high, edge => edge.Normal.Y >= walkable).Max();
 
-    private float? _Ceiling(float x, float low, float high, float walkable) => _Heights(x, low, high, edge => edge.Normal.Y <= -walkable).Min();
+    private float? _Ceiling(float x, float low, float high, float walkable) =>
+        _VerticalHits(x, low, high, edge => edge.Normal.Y <= -walkable).Min();
 
-    private IEnumerable<float?> _Heights(float x, float low, float high, Func<PlanarTerrainEdge, bool> facesProbe) =>
-        _edges.Where(facesProbe).Where(edge => edge.Start.X != edge.End.X && _Between(x, edge.Start.X, edge.End.X))
+    private IEnumerable<float?> _VerticalHits(float x, float low, float high, Func<PlanarTerrainEdge, bool> facesProbe) =>
+        _layers.IsDefaultOrEmpty ? _Heights(_edges, x, low, high, facesProbe)
+            : _layers.SelectMany(layer => _Heights(layer.Edges, x, low, high, facesProbe)
+                .Where(y => _Nearest(layer, new(x, y.GetValueOrDefault()))));
+
+    private static IEnumerable<float?> _Heights(ImmutableArray<PlanarTerrainEdge> active, float x, float low, float high, Func<PlanarTerrainEdge, bool> facesProbe) =>
+        active.Where(facesProbe).Where(edge => edge.Start.X != edge.End.X && _Between(x, edge.Start.X, edge.End.X))
             .Select(edge => _Interpolate(x, edge.Start.X, edge.End.X, edge.Start.Y, edge.End.Y))
             .Where(y => y >= low && y <= high).Cast<float?>();
 

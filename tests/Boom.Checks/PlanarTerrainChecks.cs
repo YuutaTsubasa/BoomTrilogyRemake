@@ -13,6 +13,81 @@ public sealed class PlanarTerrainChecks
     private static readonly PlanarBody BODY = new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE);
 
     [TestMethod]
+    public void AWallCanTouchTheBodyAboveItsFeetLayer()
+    {
+        const float SEAM = .5f, WALL_BOTTOM = .6f, WALL = .08f, PROPOSED = .1f, RADIUS_OVERRIDE = .01f, STOP = .07f, CONTACT_TOLERANCE = .00001f;
+        var edge = new PlanarTerrainEdge(new(WALL, WALL_BOTTOM), new(WALL, HIGH), -Vector2.UnitX);
+        var terrain = new PlanarTerrain([], [
+            new(new(LEFT, ORIGIN), new(RIGHT, SEAM), ORIGIN, ORIGIN, [_Horizontal(ORIGIN, Vector2.UnitY)]),
+            new(new(LEFT, SEAM), new(RIGHT, ROOF), ORIGIN, ORIGIN, [edge])
+        ], ORIGIN);
+
+        var result = terrain.Move(Vector2.Zero, new(PROPOSED, -GAP), new(RADIUS_OVERRIDE, BODY_HEIGHT, SNAP, WALKABLE), grounded: true);
+
+        Assert.AreEqual(STOP, result.Feet.X, CONTACT_TOLERANCE);
+        Assert.IsTrue(result.HitWall);
+        Assert.IsTrue(result.Grounded);
+    }
+
+    [TestMethod]
+    public void FallingAcrossAVerticalLayerBoundaryStillFindsTheLowerFloor()
+    {
+        const float SEAM = .005f, SPAWN = .01f;
+        var terrain = new PlanarTerrain([], [
+            new(new(LEFT, SEAM), new(RIGHT, ROOF), ORIGIN, ORIGIN, [_Horizontal(ROOF, -Vector2.UnitY)]),
+            new(new(LEFT, BELOW), new(RIGHT, SEAM), ORIGIN, ORIGIN, [_Horizontal(ORIGIN, Vector2.UnitY)])
+        ], ORIGIN);
+
+        var result = terrain.Move(new(ORIGIN, SPAWN), new(ORIGIN, -GAP), new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE), grounded: false);
+
+        Assert.AreEqual(Vector2.Zero, result.Feet);
+        Assert.IsTrue(result.Grounded);
+    }
+
+    [TestMethod]
+    [DataRow(false, .08f, .1f)]
+    [DataRow(true, .08f, .07f)]
+    [DataRow(true, .05f, .04f)]
+    public void ALayerBoundaryKeepsGroundSupportAndNextLayerWalls(bool wall, float wallX, float expectedX)
+    {
+        const float SEAM = .05f, PROPOSED = .1f, RADIUS_OVERRIDE = .01f, CONTACT_TOLERANCE = .00001f;
+        var lower = new PlanarTerrainEdge(new(LEFT, ORIGIN), new(SEAM, ORIGIN), Vector2.UnitY);
+        var upper = new PlanarTerrainEdge(new(SEAM, ORIGIN), new(RIGHT, ORIGIN), Vector2.UnitY);
+        var barrier = new PlanarTerrainEdge(new(wallX, ORIGIN), new(wallX, HIGH), -Vector2.UnitX);
+        var terrain = new PlanarTerrain([], [
+            new(new(LEFT, ORIGIN), new(SEAM, ROOF), ORIGIN, ORIGIN, [lower]),
+            new(new(SEAM, ORIGIN), new(RIGHT, ROOF), ORIGIN, ORIGIN, wall ? [upper, barrier] : [upper]),
+            new(new(SEAM, ORIGIN), new(RIGHT, ROOF), HIGH, HIGH, [upper, barrier])
+        ], ORIGIN);
+
+        var result = terrain.Move(Vector2.Zero, new(PROPOSED, -GAP), new(RADIUS_OVERRIDE, BODY_HEIGHT, SNAP, WALKABLE), grounded: true);
+
+        Assert.AreEqual(expectedX, result.Feet.X, CONTACT_TOLERANCE);
+        Assert.AreEqual(ORIGIN, result.Feet.Y);
+        Assert.IsTrue(result.Grounded);
+        Assert.AreEqual(wall, result.HitWall);
+    }
+
+    [TestMethod]
+    [DataRow(0f, 0f)]
+    [DataRow(5f, 1f)]
+    public void OverlappingLayersUseTheClosestDepth(float depth, float expectedHeight)
+    {
+        const float NEAR = 0f, FAR = 5f, LOWER = 0f, UPPER = 1f, TOP = 3f;
+        var min = new Vector2(-GAP, -GAP);
+        var max = new Vector2(GAP, TOP);
+        var terrain = new PlanarTerrain([], [
+            new(min, max, NEAR, NEAR, [_Horizontal(LOWER, Vector2.UnitY)]),
+            new(min, max, FAR, FAR, [_Horizontal(UPPER, Vector2.UnitY)])
+        ], depth);
+
+        var hit = terrain.Move(new(ORIGIN, TOP), new(ORIGIN, LOWER), new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE), grounded: false);
+
+        Assert.IsTrue(hit.Grounded);
+        Assert.AreEqual(expectedHeight, hit.Feet.Y);
+    }
+
+    [TestMethod]
     public void LandingStopsAtTheHighestCrossedFloor()
     {
         var terrain = new PlanarTerrain([_Horizontal(LOW, Vector2.UnitY), _Horizontal(HIGH, Vector2.UnitY)]);

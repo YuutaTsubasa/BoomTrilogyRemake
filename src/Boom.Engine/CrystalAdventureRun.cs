@@ -87,6 +87,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public long Ticks { get; private set; }
     public int Rings { get; private set; }
     public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;
+    public ImmutableArray<PlanarTerrainEdge> ActiveTerrain => terrain.EdgesAt(Motion.Feet);
     public int TreasuresCollected => _collectedTreasures.Count;
     public int? HomingTarget => _homing?.Index;
     public int ActorIndex { get; private set; }

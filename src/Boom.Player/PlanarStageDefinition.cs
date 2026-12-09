@@ -18,7 +18,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null,
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
     ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default,
-    ImmutableArray<PlanarLaunchPad> LaunchPads = default)
+    ImmutableArray<PlanarLaunchPad> LaunchPads = default, ImmutableArray<PlanarCollisionLayer> CollisionLayers = default,
+    float? CollisionDepth = null)
 {
     private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -63,7 +64,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     public CrystalAdventureRun Start(SaveSlotFiles slot)
     {
-        var terrain = new PlanarTerrain(Terrain);
+        var terrain = new PlanarTerrain(Terrain, CollisionLayers, CollisionDepth.GetValueOrDefault());
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
         return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
             Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads)
@@ -79,9 +80,21 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!_Bounds(View) || !_Finite(size) || size.X <= MINIMUM || size.Y <= MINIMUM)
             return false;
 
-        return Terrain.All(edge => _Finite(edge.Start) && _Finite(edge.End) && _Finite(edge.Normal)) && Pickups.All(_Bounds) && _ValidCamera()
+        return Terrain.All(_ValidEdge) && Pickups.All(_Bounds) && _ValidCamera() && _ValidCollisionLayers()
             && (SceneAsset is null || !string.IsNullOrWhiteSpace(SceneAsset));
     }
+
+    private bool _ValidCollisionLayers() => CollisionLayers.IsDefaultOrEmpty ? CollisionDepth is null
+        : CollisionDepth is {} depth && float.IsFinite(depth) && CollisionLayers.All(_ValidCollisionLayer);
+
+    private static bool _ValidCollisionLayer(PlanarCollisionLayer layer) =>
+        _Bounds(new(layer.Min, layer.Max)) && float.IsFinite(layer.MinDepth) && float.IsFinite(layer.MaxDepth)
+        && layer.MinDepth <= layer.MaxDepth && _ValidLayerEdges(layer.Edges);
+
+    private static bool _ValidLayerEdges(ImmutableArray<PlanarTerrainEdge> edges) =>
+        !edges.IsDefaultOrEmpty && edges.All(_ValidEdge);
+
+    private static bool _ValidEdge(PlanarTerrainEdge edge) => _Finite(edge.Start) && _Finite(edge.End) && _Finite(edge.Normal);
 
     private bool _ValidCamera() => CameraHeight is not {} height
         || (_Positive(height) && PlanarPreviewCamera.Create(View, height).Valid);
