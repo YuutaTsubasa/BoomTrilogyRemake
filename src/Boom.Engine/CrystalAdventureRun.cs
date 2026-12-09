@@ -153,7 +153,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target) _Travel(PlanarMotionInput input, int actor)
     {
         if (_Passage(input.InteractPressed) is {} link)
-            return (link.Destination, new(link.Destination, Vector2.Zero, false), null);
+            return (link.Destination, new(link.Destination, Vector2.Zero, _Supported(link.Destination)), null);
 
         var (next, target) = _Move(input, actor);
         return (Motion.Feet, next, target);
@@ -176,13 +176,13 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return (Motion.Step(input, movement, terrain, body), null);
 
         var target = actor == ActorIndex ? _homing : null;
-        if (!target.HasValue && input.AttackPressed && !_Supported())
+        if (!target.HasValue && input.AttackPressed && !Motion.Grounded && !_Supported(Motion.Feet))
             target = PlanarHoming.Acquire(Motion.Feet, rules);
 
         return target is {} current ? current.Step(Motion, rules, terrain, body) : (Motion.Step(input, movement, terrain, body), null);
     }
 
-    private bool _Supported() => Motion.Grounded || terrain.Move(Motion.Feet, Motion.Feet, body, grounded: false).Grounded;
+    private bool _Supported(Vector2 feet) => terrain.Move(feet, feet, body, grounded: false).Grounded;
 
     private PlanarTriggerHit? _Hazard(Vector2 before, Vector2 after, long tick)
     {
@@ -218,7 +218,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         rings = FIRST;
         var feet = hit.Position(before, next.Feet);
-        var grounded = !hit.Vertical && terrain.Move(feet, feet, body, grounded: false).Grounded;
+        var grounded = !hit.Vertical && _Supported(feet);
         return new(feet, Vector2.Zero, grounded);
     }
 

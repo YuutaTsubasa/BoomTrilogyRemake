@@ -342,12 +342,14 @@ public sealed class CrystalAdventureRunChecks
     }
 
     [TestMethod]
-    public void APassageChecksItsDestinationWithoutSweepingTheGap()
+    [DataRow(ZERO, true)]
+    [DataRow(FULL, false)]
+    public void APassageChecksItsDestinationWithoutSweepingTheGap(float height, bool supported)
     {
         const float ARRIVAL = 2f, ARRIVAL_END = 3f;
         const int NO_CHECKPOINT = -1, LANDING_PICKUP = 1;
         var landing = _Bounds(ARRIVAL, ARRIVAL_END);
-        var link = new PlanarPassage(_Bounds(ZERO, PICKUP_START), new(ARRIVAL, ZERO));
+        var link = new PlanarPassage(_Bounds(ZERO, PICKUP_START), new(ARRIVAL, height));
         var between = new PlanarCheckpoint(EARLY, new(PICKUP_START, ZERO));
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL,
@@ -359,11 +361,15 @@ public sealed class CrystalAdventureRunChecks
 
         Assert.AreEqual(link.Destination, run.Motion.Feet);
         Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
+        Assert.AreEqual(supported, run.Motion.Grounded);
         Assert.IsNull(run.Clear);
         Assert.AreEqual(NO_CHECKPOINT, run.ActiveCheckpoint);
         Assert.IsFalse(run.CollectedPickup(FIRST));
         Assert.IsTrue(run.CollectedPickup(LANDING_PICKUP));
         Assert.IsFalse(slot.Occupied);
+
+        run.Step(new(ZERO, true));
+        Assert.AreEqual(supported, run.Motion.Feet.Y > height);
     }
 
     [TestMethod]
