@@ -49,12 +49,15 @@ public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBoun
 public readonly record struct PlanarCheckpoint(PlanarTriggerBounds Trigger, Vector2 Spawn);
 
 [method: JsonConstructor]
+public readonly record struct PlanarPassage(PlanarTriggerBounds Entrance, Vector2 Destination);
+
+[method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
     ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
-    ImmutableArray<PlanarActor> actors = default)
+    ImmutableArray<PlanarActor> actors = default, ImmutableArray<PlanarPassage> passages = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -114,22 +117,22 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return;
 
         var actor = input.SwitchPressed && !actors.IsDefaultOrEmpty ? (ActorIndex + NEXT_ACTOR) % actors.Length : ActorIndex;
-        var (next, homingTarget) = _Move(input, actor);
+        var (before, next, homingTarget) = _Travel(input, actor);
         var tick = checked(Ticks + NEXT_TICK);
-        var hit = _Hazard(Motion.Feet, next.Feet, tick);
-        var fall = _Fall(Motion.Feet.Y, next.Feet.Y);
-        var exit = goal.Exit.Entry(Motion.Feet, next.Feet);
+        var hit = _Hazard(before, next.Feet, tick);
+        var fall = _Fall(before.Y, next.Feet.Y);
+        var exit = goal.Exit.Entry(before, next.Feet);
         var first = _Earlier(exit, _Earlier(hit, fall));
-        var checkpoint = _Checkpoint(next.Feet, first);
+        var checkpoint = _Checkpoint(before, next.Feet, first);
         var collected = _collected.Union(Enumerable.Range(FIRST, pickups.Length)
-            .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(Motion.Feet, next.Feet), first)));
+            .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(before, next.Feet), first)));
         var rings = checked(Rings + (collected.Count - _collected.Count));
         var fell = fall.HasValue && fall == first;
         var hurt = hit.HasValue && hit == first;
         if (fell)
             next = _Respawn(checkpoint, ref rings);
         else if (hurt)
-            next = _Hurt(hit.GetValueOrDefault(), next, checkpoint, ref rings);
+            next = _Hurt(hit.GetValueOrDefault(), before, next, checkpoint, ref rings);
         else if (exit.HasValue)
             Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks, checkpointLayout);
 
@@ -145,6 +148,24 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         _collected = collected;
         Motion = next;
         Ticks = tick;
+    }
+
+    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target) _Travel(PlanarMotionInput input, int actor)
+    {
+        if (_Passage(input.InteractPressed) is {} link)
+            return (link.Destination, new(link.Destination, Vector2.Zero, false), null);
+
+        var (next, target) = _Move(input, actor);
+        return (Motion.Feet, next, target);
+    }
+
+    private PlanarPassage? _Passage(bool pressed)
+    {
+        if (!pressed || passages.IsDefaultOrEmpty)
+            return null;
+
+        var feet = Motion.Feet;
+        return passages.Where(link => link.Entrance.Entry(feet, feet).HasValue).Cast<PlanarPassage?>().FirstOrDefault();
     }
 
     private (PlanarMotion Motion, PlanarHoming? Target) _Move(PlanarMotionInput input, int actor)
@@ -180,23 +201,23 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         return new(true, fraction);
     }
 
-    private int _Checkpoint(Vector2 after, PlanarTriggerHit? cutoff)
+    private int _Checkpoint(Vector2 before, Vector2 after, PlanarTriggerHit? cutoff)
     {
         if (checkpoints.IsDefaultOrEmpty)
             return ActiveCheckpoint;
 
         return Enumerable.Range(FIRST, checkpoints.Length)
-            .Where(index => index > ActiveCheckpoint && _Reached(checkpoints[index].Trigger.Entry(Motion.Feet, after), cutoff))
+            .Where(index => index > ActiveCheckpoint && _Reached(checkpoints[index].Trigger.Entry(before, after), cutoff))
             .LastOrDefault(ActiveCheckpoint);
     }
 
-    private PlanarMotion _Hurt(PlanarTriggerHit hit, PlanarMotion next, int checkpoint, ref int rings)
+    private PlanarMotion _Hurt(PlanarTriggerHit hit, Vector2 before, PlanarMotion next, int checkpoint, ref int rings)
     {
         if (rings == FIRST)
             return _Respawn(checkpoint, ref rings);
 
         rings = FIRST;
-        var feet = hit.Position(Motion.Feet, next.Feet);
+        var feet = hit.Position(before, next.Feet);
         var grounded = !hit.Vertical && terrain.Move(feet, feet, body, grounded: false).Grounded;
         return new(feet, Vector2.Zero, grounded);
     }

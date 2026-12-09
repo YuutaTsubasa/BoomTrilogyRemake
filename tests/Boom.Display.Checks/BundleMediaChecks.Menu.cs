@@ -108,6 +108,31 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void ADecodedPassageCanFinishAnAuthoredStage()
+    {
+        const string GAME = "crystal", PICKUPS = "\"pickups\":";
+        const string PASSAGES_AND_PICKUPS = """
+            "passages": [{"entrance": {"min": {"x": 2, "y": 0}, "max": {"x": 3, "y": 1}}, "destination": {"x": 0, "y": 0}}],
+            "pickups":
+            """;
+        const string ORIGINAL_SPAWN = """"spawn": {"x": 0, "y": 0}"""";
+        const string OTHER_SPAWN = """"spawn": {"x": 2, "y": 0}"""";
+        const int FIRST = 0, EXPECTED_PERCENT = 2;
+        var text = AUTHORED_STAGE.Replace(PICKUPS, PASSAGES_AND_PICKUPS, StringComparison.Ordinal)
+            .Replace(ORIGINAL_SPAWN, OTHER_SPAWN, StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        var slot = new SaveSlotFiles(_directory.FullName, GAME, FIRST);
+        var run = PlanarStageDefinition.Read(data).Start(slot);
+
+        run.Step(default);
+        Assert.IsNull(run.Clear);
+        run.Step(default(PlanarMotionInput) with { InteractPressed = true });
+
+        Assert.AreEqual(Vector2.Zero, run.Motion.Feet);
+        Assert.AreEqual(EXPECTED_PERCENT, SaveCardProgress.Read(slot)?.Percent);
+    }
+
+    [TestMethod]
     public void ADefinitionWithAUtf8ByteOrderMarkStillLoads()
     {
         var encoding = System.Text.Encoding.UTF8;

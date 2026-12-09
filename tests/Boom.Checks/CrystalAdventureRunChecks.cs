@@ -341,5 +341,47 @@ public sealed class CrystalAdventureRunChecks
         Assert.AreEqual(FIRST, run.HomingTarget);
     }
 
+    [TestMethod]
+    public void APassageChecksItsDestinationWithoutSweepingTheGap()
+    {
+        const float ARRIVAL = 2f, ARRIVAL_END = 3f;
+        const int NO_CHECKPOINT = -1, LANDING_PICKUP = 1;
+        var landing = _Bounds(ARRIVAL, ARRIVAL_END);
+        var link = new PlanarPassage(_Bounds(ZERO, PICKUP_START), new(ARRIVAL, ZERO));
+        var between = new PlanarCheckpoint(EARLY, new(PICKUP_START, ZERO));
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL,
+            [EARLY, landing], checkpoints: [between], passages: [link]);
+
+        run.Step(default);
+        Assert.AreEqual(START, run.Motion);
+        run.Step(new(FULL, true, InteractPressed: true));
+
+        Assert.AreEqual(link.Destination, run.Motion.Feet);
+        Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
+        Assert.IsNull(run.Clear);
+        Assert.AreEqual(NO_CHECKPOINT, run.ActiveCheckpoint);
+        Assert.IsFalse(run.CollectedPickup(FIRST));
+        Assert.IsTrue(run.CollectedPickup(LANDING_PICKUP));
+        Assert.IsFalse(slot.Occupied);
+    }
+
+    [TestMethod]
+    public void APassageCanReachTheExitAndSaveTheSelectedSlot()
+    {
+        const float ARRIVAL = 2f, ARRIVAL_END = 3f;
+        var landing = _Bounds(ARRIVAL, ARRIVAL_END);
+        var link = new PlanarPassage(_Bounds(ZERO, PICKUP_START), new(ARRIVAL, ZERO));
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL with { Exit = landing }, [landing],
+            passages: [link]);
+
+        run.Step(new(ZERO, false, InteractPressed: true));
+
+        Assert.AreEqual(new CrystalAdventureRecord(ONE_RING, FIRST_TICK, true, true), run.Clear);
+        Assert.IsTrue(slot.Occupied);
+        Assert.IsFalse(new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST).Occupied);
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }
