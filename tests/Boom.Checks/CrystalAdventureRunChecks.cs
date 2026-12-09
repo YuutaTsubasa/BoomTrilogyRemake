@@ -9,16 +9,18 @@ namespace Boom.Checks;
 public sealed class CrystalAdventureRunChecks
 {
     private const string CRYSTAL = "crystal", STAGE = "test-stage", STATE = "State", CLEARED = "Cleared";
-    private const int FIRST = 0, SELECTED = 1, ONE_CLEAR = 1, RINGS = 4, TARGET_RINGS = 3, FRAME_LIMIT = 3;
+    private const int FIRST = 0, SELECTED = 1, ONE_CLEAR = 1, ONE_RING = 1, FRAME_LIMIT = 3;
     private const long NO_TICKS = 0, FIRST_TICK = 1;
     private const float ZERO = 0f, FULL = 1f, EDGE = 4f, EXIT_START = .2f, EXIT_END = .3f, WALL = .15f;
+    private const float PICKUP_START = .05f, PICKUP_END = .08f, AFTER_EXIT_START = .4f, AFTER_EXIT_END = .45f;
     private const float SPEED = 30f, ACCELERATION = 1800f, GRAVITY = 60f, TERMINAL = 8f, JUMP = 12f;
     private const float RADIUS = .025f, SNAP = .05f, WALKABLE = .5f;
     private static readonly PlanarBody BODY = new(RADIUS, FULL, SNAP, WALKABLE);
     private static readonly PlanarMotionTuning TUNING = new(SPEED, ACCELERATION, GRAVITY, TERMINAL, JUMP);
     private static readonly PlanarTerrainEdge FLOOR = new(new(-EDGE, ZERO), new(EDGE, ZERO), Vector2.UnitY);
     private static readonly PlanarMotion START = new(Vector2.Zero, Vector2.Zero, true);
-    private static readonly AdventureClearGoal GOAL = new(STAGE, new(new(EXIT_START, -FULL), new(EXIT_END, FULL)), TARGET_RINGS, FRAME_LIMIT);
+    private static readonly AdventureClearGoal GOAL = new(STAGE, _Bounds(EXIT_START, EXIT_END), ONE_RING, FRAME_LIMIT);
+    private static readonly PlanarTriggerBounds EARLY = _Bounds(PICKUP_START, PICKUP_END), LATE = _Bounds(AFTER_EXIT_START, AFTER_EXIT_END);
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
     [TestCleanup]
@@ -28,13 +30,14 @@ public sealed class CrystalAdventureRunChecks
     public void CrossingTheExitRecordsTheSelectedSlotAndStopsTheRun()
     {
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
-        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL);
-        run.Step(new(FULL, false), RINGS);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [LATE, EARLY]);
+        run.Step(new(FULL, false));
         Assert.IsGreaterThan(EXIT_END, run.Motion.Feet.X);
-        Assert.AreEqual(new CrystalAdventureRecord(RINGS, FIRST_TICK, true, true), run.Clear);
+        Assert.AreEqual(ONE_RING, run.Rings);
+        Assert.AreEqual(new CrystalAdventureRecord(ONE_RING, FIRST_TICK, true, true), run.Clear);
         var firstWrite = File.ReadAllText(slot.Path);
 
-        run.Step(new(-FULL, true), TARGET_RINGS);
+        run.Step(new(-FULL, true));
         Assert.AreEqual(FIRST_TICK, run.Ticks);
         Assert.AreEqual(firstWrite, File.ReadAllText(slot.Path));
         Assert.IsFalse(new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST).Occupied);
@@ -49,10 +52,13 @@ public sealed class CrystalAdventureRunChecks
     {
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var wall = new PlanarTerrainEdge(new(WALL, ZERO), new(WALL, EDGE), -Vector2.UnitX);
-        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR, wall]), BODY, slot, GOAL);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR, wall]), BODY, slot, GOAL, [LATE, EARLY]);
 
-        run.Step(new(FULL, false), RINGS);
+        run.Step(new(FULL, false));
         Assert.AreEqual(WALL - RADIUS, run.Motion.Feet.X);
+        Assert.AreEqual(ONE_RING, run.Rings);
+        run.Step(new(-FULL, false));
+        Assert.AreEqual(ONE_RING, run.Rings);
         Assert.IsNull(run.Clear);
         Assert.IsFalse(slot.Occupied);
     }
@@ -62,19 +68,37 @@ public sealed class CrystalAdventureRunChecks
     {
         const string UNSUPPORTED = """{"Version":0,"State":{}}""", SUPPORTED = """{"Version":1,"State":{}}""";
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
-        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [EARLY]);
         var move = new PlanarMotionInput(FULL, false);
         File.WriteAllText(slot.Path, UNSUPPORTED);
 
-        Assert.ThrowsExactly<InvalidDataException>(() => run.Step(move, RINGS));
+        Assert.ThrowsExactly<InvalidDataException>(() => run.Step(move));
         Assert.AreEqual(START, run.Motion);
         Assert.AreEqual(NO_TICKS, run.Ticks);
+        Assert.AreEqual(FIRST, run.Rings);
         Assert.IsNull(run.Clear);
         Assert.AreEqual(UNSUPPORTED, File.ReadAllText(slot.Path));
 
         File.WriteAllText(slot.Path, SUPPORTED);
-        run.Step(move, RINGS);
+        run.Step(move);
         Assert.AreEqual(FIRST_TICK, run.Ticks);
+        Assert.AreEqual(ONE_RING, run.Rings);
         Assert.IsNotNull(run.Clear);
     }
+
+    [TestMethod]
+    public void AVerticalPickupJustPastAnExitDoesNotEarnCredit()
+    {
+        const float EXIT_Y = .05f, LATER_Y = .050000004f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var goal = GOAL with { Exit = new(new(-FULL, EXIT_Y), new(FULL, EXIT_Y)) };
+        var after = new PlanarTriggerBounds(new(-FULL, LATER_Y), new(FULL, LATER_Y));
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, goal, [after]);
+
+        run.Step(new(ZERO, true));
+        Assert.AreEqual(FIRST, run.Rings);
+        Assert.AreEqual(new CrystalAdventureRecord(FIRST, FIRST_TICK, false, true), run.Clear);
+    }
+
+    private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }
