@@ -6,7 +6,6 @@ namespace Boom.Remake.Engine;
 
 public readonly record struct SaveCardProgress(string? Level, int? Percent, bool ShowLocation = false)
 {
-    internal readonly record struct Tokens(bool RingToken, bool TimeToken);
     internal readonly record struct Stage(string[]? Treasures);
     private readonly record struct Item(string Level, string Name, string? Kind);
     internal sealed class Journal
@@ -16,7 +15,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
         public string[]? CollectionBadges { get; init; }
         public Dictionary<string, string[]>? Treasures { get; init; }
         public Dictionary<string, Stage>? Stages { get; init; }
-        public Dictionary<string, Tokens>? AdventureRecords { get; init; }
+        public Dictionary<string, CrystalAdventureRecord>? AdventureRecords { get; init; }
         public JsonObject? CrystalCounts { get; init; }
         public JsonObject? FireIceCounts { get; init; }
         public string[]? TradingCards { get; init; }
@@ -28,7 +27,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
     private const string CRYSTAL = "crystal", FIRE_ICE = "fire-ice", BLUEPRINT = "INST_BlueprintBox", SHARD = "INST_CrystalShardBox";
     private const string ZONE = "/Zone", FIRST_ZONE = "/ZoneA";
     private const int FIRST = 0, INITIAL_HAMMERS = 10, COMPLETE = 100;
-    private const string STORED_PERCENT = "Percent";
+    internal const string STORED_PERCENT = "Percent";
     private const string BLUEPRINT_PREFAB = "BlueprintBoxA", SHARD_PREFAB = "CrystalShardBoxA", HAMMER = "HammerItemPod", JUNK = "JunkItemPod", PAINTING = "PaintingItemPod";
     private const string PERCENT = "%", RANGE = "–", DETAIL_GAP = "  ";
     public int? MaximumPercent { get; private init; }
@@ -133,9 +132,9 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
 
     private static SaveCardProgress _Crystal(Journal journal, Item[] items, HashSet<string> cleared, bool indexed)
     {
-        var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<Tokens>();
+        var records = journal.AdventureRecords?.Values ?? Enumerable.Empty<CrystalAdventureRecord>();
         var tokens = records.Count(record => record.RingToken) + records.Count(record => record.TimeToken);
-        var badges = cleared.Select(_Entry).Distinct().Count() + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
+        var badges = cleared.Select(CrystalEntry).Distinct().Count() + (journal.CollectionBadges?.Distinct().Count() ?? FIRST);
         var counted = new CrystalCompletion(Count(BLUEPRINT, BLUEPRINT_PREFAB), Count(SHARD, SHARD_PREFAB), tokens, badges,
             journal.ToyWallet?.CompletionCount ?? FIRST);
         return new(journal.Current, counted.Percent);
@@ -143,7 +142,7 @@ public readonly record struct SaveCardProgress(string? Level, int? Percent, bool
         int Count(string prefix, string prefab) => items.Count(item => indexed ? item.Kind == prefab : item.Name.StartsWith(prefix, StringComparison.Ordinal));
     }
 
-    private static string _Entry(string path)
+    internal static string CrystalEntry(string path)
     {
         var at = path.IndexOf(ZONE, StringComparison.OrdinalIgnoreCase);
         return at < FIRST ? path : path[..at] + FIRST_ZONE;

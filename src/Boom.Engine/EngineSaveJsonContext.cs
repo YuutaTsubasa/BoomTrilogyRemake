@@ -7,4 +7,5 @@ namespace Boom.Remake.Engine;
 [JsonSerializable(typeof(SaveCardProgress.Journal), TypeInfoPropertyName = "SaveCardJournal")]
 [JsonSerializable(typeof(CrystalCompletion))]
 [JsonSerializable(typeof(FireIceCompletion))]
+[JsonSerializable(typeof(CrystalAdventureRecord))]
 internal sealed partial class EngineSaveJsonContext : JsonSerializerContext;

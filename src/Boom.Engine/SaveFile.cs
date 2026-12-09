@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Boom.Remake.IO;
 
@@ -35,6 +36,44 @@ public sealed class SaveFile<T> where T : class
     }
 
     public T? Read() => AtomicFile.Read(Path, _read);
+
+    internal static TResult UpdateObject<TResult>(string path, Func<JsonObject, TResult> change)
+    {
+        path = System.IO.Path.GetFullPath(path);
+        using var publication = AtomicFile.Publication.Acquire();
+        var envelope = AtomicFile.Read(path, _ReadEnvelope) ?? _NewEnvelope();
+        var state = (JsonObject)envelope[STATE_PROPERTY]!;
+        var result = change(state);
+        AtomicFile.Write(path, stream =>
+        {
+            using var writer = new Utf8JsonWriter(stream);
+            envelope.WriteTo(writer);
+            writer.Flush();
+            stream.Flush(flushToDisk: true);
+        });
+        return result;
+    }
+
+    private static JsonObject _NewEnvelope() => new() { [VERSION_PROPERTY] = VERSION, [STATE_PROPERTY] = new JsonObject() };
+
+    private static JsonObject _ReadEnvelope(Stream stream)
+    {
+        try
+        {
+            if (JsonNode.Parse(stream) is not JsonObject envelope || envelope[VERSION_PROPERTY] is not JsonValue version
+                || !version.TryGetValue<int>(out var number) || number != VERSION)
+                throw new InvalidDataException("Unsupported Boom save file.");
+
+            if (envelope[STATE_PROPERTY] is not JsonObject)
+                throw new InvalidDataException("Unsupported Boom save file.");
+
+            return envelope;
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("Could not read the Boom save file.", error);
+        }
+    }
 
     public void Write(T state)
     {
