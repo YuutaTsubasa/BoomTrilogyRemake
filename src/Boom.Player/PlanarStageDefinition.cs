@@ -10,7 +10,7 @@ namespace Boom.Remake.Player;
 [method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
-    PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default)
+    PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -32,6 +32,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!stage.Checkpoints.IsDefault && !stage.Checkpoints.All(stage._ValidCheckpoint))
             throw new InvalidDataException("Invalid planar checkpoints.");
 
+        if (stage.Homing is {} homing && !_ValidHoming(homing))
+            throw new InvalidDataException("Invalid planar homing rules.");
+
         var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
         return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
     }
@@ -40,7 +43,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
-        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints, CheckpointLayout)
+        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints, CheckpointLayout, Homing)
             .RestoreCheckpoint();
     }
 
@@ -72,6 +75,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         && float.IsFinite(rules.FallBelow) && rules.FallBelow <= spawnY && rules.GraceTicks >= MINIMUM_TICKS;
     private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
         && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
+    private static bool _ValidHoming(PlanarHomingRules homing) => !homing.Targets.IsDefault && homing.Targets.All(_Bounds)
+        && _Positive(homing.Range, homing.Speed, homing.Rebound) && homing.LimitTicks > MINIMUM_TICKS;
     private static bool _Bounds(PlanarTriggerBounds bounds) =>
         _Finite(bounds.Min) && _Finite(bounds.Max) && bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y;
 }

@@ -24,6 +24,27 @@ public sealed unsafe class LyricControlsChecks
     private const string TITLE = "Lyric controls", DUMMY = "dummy", ENABLED = "1";
 
     [TestMethod]
+    public void PlanarAttackUsesAnEdgeFromKeyboardAndGamepad()
+    {
+        _Run((window, keys, _, pad, pump) =>
+        {
+            _Focus(window, true, keys.Handle, pad.Handle);
+            var controls = new PlanarControls(pad, keys);
+            _Key(window, keys, SDL_SCANCODE_X, true);
+            _Key(window, keys, SDL_SCANCODE_X, false);
+            Assert.IsTrue(controls.TakeStep().AttackPressed);
+            Assert.IsFalse(controls.TakeStep().AttackPressed);
+
+            using var player = new LevelGamepadChecks.VirtualPad();
+            pump();
+            player.Button(SDL_GAMEPAD_BUTTON_WEST, true);
+            pump();
+            Assert.IsTrue(controls.TakeStep().AttackPressed);
+            Assert.IsFalse(controls.TakeStep().AttackPressed);
+        });
+    }
+
+    [TestMethod]
     public void PlanarMovementConsumesAShortKeyTapAndAHeldGamepadButtonOnce()
     {
         const float SPAN = 4f, ACCEL = 60f, GRAVITY = 60f, JUMP = 10f, MAX_FALL = 8f, SPEED = 6f;

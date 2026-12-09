@@ -21,8 +21,9 @@ internal sealed class PlanarControls(LevelGamepad pad, LevelKeyboard keys)
         var left = keys.Held(SDL_SCANCODE_A) || pad.Held(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
         var axis = pad.Axis(SDL_GAMEPAD_AXIS_LEFTX) + (right ? FULL : CENTER) - (left ? FULL : CENTER);
         var jump = keys.Pressed(SDL_SCANCODE_SPACE) || pad.Pressed(SDL_GAMEPAD_BUTTON_SOUTH);
+        var attack = keys.Pressed(SDL_SCANCODE_X) || pad.Pressed(SDL_GAMEPAD_BUTTON_WEST);
         keys.FinishStep();
         pad.FinishStep();
-        return new(axis, jump);
+        return new(axis, jump, attack);
     }
 }

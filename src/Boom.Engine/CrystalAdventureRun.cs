@@ -53,7 +53,7 @@ public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBo
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
-    ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null)
+    ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -63,10 +63,12 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private readonly PlanarMotion _spawn = initial;
     private ImmutableHashSet<int> _collected = [];
     private long _protectedThrough;
+    private PlanarHoming? _homing;
     public PlanarMotion Motion { get; private set; } = initial;
     public long Ticks { get; private set; }
     public int Rings { get; private set; }
     public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;
+    public int? HomingTarget => _homing?.Index;
     public bool Protected => Ticks < _protectedThrough;
     public CrystalAdventureRecord? Clear { get; private set; }
 
@@ -102,7 +104,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         if (Clear.HasValue)
             return;
 
-        var next = Motion.Step(input, tuning, terrain, body);
+        var (next, homingTarget) = _Move(input);
         var tick = checked(Ticks + NEXT_TICK);
         var hit = _Hazard(Motion.Feet, next.Feet, tick);
         var fall = _Fall(Motion.Feet.Y, next.Feet.Y);
@@ -126,12 +128,27 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         if (fell || hurt)
             _Protect(tick);
+        _homing = fell || hurt || Clear.HasValue ? null : homingTarget;
         Rings = rings;
         ActiveCheckpoint = checkpoint;
         _collected = collected;
         Motion = next;
         Ticks = tick;
     }
+
+    private (PlanarMotion Motion, PlanarHoming? Target) _Move(PlanarMotionInput input)
+    {
+        if (homing is not {} rules)
+            return (Motion.Step(input, tuning, terrain, body), null);
+
+        var target = _homing;
+        if (!target.HasValue && input.AttackPressed && !_Supported())
+            target = PlanarHoming.Acquire(Motion.Feet, rules);
+
+        return target is {} current ? current.Step(Motion, rules, terrain, body) : (Motion.Step(input, tuning, terrain, body), null);
+    }
+
+    private bool _Supported() => Motion.Grounded || terrain.Move(Motion.Feet, Motion.Feet, body, grounded: false).Grounded;
 
     private PlanarTriggerHit? _Hazard(Vector2 before, Vector2 after, long tick)
     {
