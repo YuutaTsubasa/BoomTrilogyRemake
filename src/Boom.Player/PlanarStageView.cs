@@ -24,6 +24,7 @@ internal static unsafe class PlanarStageView
     internal static readonly SDL_Color LOCKED_PASSAGE = new() { r = 122, g = 133, b = 145, a = 255 };
     internal static readonly SDL_Color PASSAGE = new() { r = 75, g = 201, b = 209, a = 255 };
     internal static readonly SDL_Color SHIELD = new() { r = 96, g = 235, b = 151, a = 255 };
+    internal static readonly SDL_Color LAUNCH = new() { r = 242, g = 117, b = 58, a = 255 };
     internal static readonly SDL_Color TARGET = new() { r = 237, g = 140, b = 72, a = 255 };
 
     public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot, LocalBundleReader library) =>
@@ -41,6 +42,7 @@ internal static unsafe class PlanarStageView
             var checkpointIndices = Enumerable.Range(FIRST, checkpoints.Length).ToArray();
             var targets = stage.Homing?.Targets ?? [];
             var targetIndices = Enumerable.Range(FIRST, targets.Length).ToArray();
+            var launchPads = stage.LaunchPads.IsDefault ? [] : stage.LaunchPads.ToArray();
             var passages = stage.PassageEntrances();
             var shields = stage.Shields.IsDefault ? [] : stage.Shields.ToArray();
             var shieldIndices = Enumerable.Range(FIRST, shields.Length).ToArray();
@@ -57,6 +59,7 @@ internal static unsafe class PlanarStageView
                 _SetWorldClip(renderer, clip, stage.CameraHeight.HasValue);
                 _DrawBox(renderer, stage.Goal.Exit, EXIT);
                 Array.ForEach(hazards, hazard => _DrawBox(renderer, hazard, HAZARD));
+                Array.ForEach(launchPads, pad => _DrawBox(renderer, pad.Trigger, LAUNCH));
                 Array.ForEach(passages, entrance => _DrawBox(renderer, entrance.Bounds, _PassageColor(entrance, current.ActorName)));
                 Array.ForEach(checkpointIndices, index =>
                     _DrawBox(renderer, checkpoints[index].Trigger, index == current.ActiveCheckpoint ? PROTECTED : CHECKPOINT));

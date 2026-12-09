@@ -21,7 +21,7 @@ public sealed partial class StaticSceneCaptureChecks
     {
         const string GAME = "crystal", TITLE = "Planar Vulkan stage";
         const string ROUTE_ACTOR_TOKEN = "SECOND_ROUTE_ACTOR", WALKER = "Walker", RUNNER = "Runner", UNLISTED = "Unlisted";
-        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63, TREASURE_OFFSET = 99;
+        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63, OUTER_MARKER_OFFSET = 99;
         const int HUD_COLUMN = 8, HUD_ROW = 37, HUD_CELL = 8, HUD_EM = 10, HUD_COLUMNS = 1, HUD_ADVANCE = 4;
         const string REPLACEMENT = "?";
         const string JSON = """
@@ -38,6 +38,7 @@ public sealed partial class StaticSceneCaptureChecks
                 "destination": {"x": 2, "y": 0}, "requiredActor": "Runner", "useAbility": true},
                 {"entrance": {"min": {"x": 0.6, "y": 0.4}, "max": {"x": 0.8, "y": 0.6}},
                  "destination": {"x": 3, "y": 0}, "requiredActor": "SECOND_ROUTE_ACTOR", "useAbility": true}],
+              "launchPads": [{"trigger": {"min": {"x": -1.2, "y": 0.4}, "max": {"x": -1.05, "y": 0.6}}, "velocity": {"x": 0, "y": 6}}],
               "treasures": [{"id": "fixture-chest", "bounds": {"min": {"x": 1.05, "y": 0.4}, "max": {"x": 1.2, "y": 0.6}}}],
               "pickups": [{"min": {"x": -0.8, "y": 0.4}, "max": {"x": -0.6, "y": 0.6}}]
             }
@@ -75,6 +76,7 @@ public sealed partial class StaticSceneCaptureChecks
             var avatar = PlanarStageView.PLAYER;
             var ring = PlanarStageView.PICKUP;
             var treasure = PlanarStageView.TREASURE;
+            var launch = PlanarStageView.LAUNCH;
             var entrance = stage.PassageEntrances().Single();
             Assert.IsTrue(entrance.Allows(RUNNER));
             Assert.IsFalse(entrance.Allows(UNLISTED));
@@ -82,8 +84,9 @@ public sealed partial class StaticSceneCaptureChecks
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF, avatar.r, avatar.g, avatar.b));
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - MARKER_OFFSET, ring.r, ring.g, ring.b));
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + MARKER_OFFSET, passage.r, passage.g, passage.b));
-            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + TREASURE_OFFSET, treasure.r, treasure.g, treasure.b));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + OUTER_MARKER_OFFSET, treasure.r, treasure.g, treasure.b));
             Assert.IsTrue(_HasRgb(pixels.AsSpan(FIRST, WIDTH * RGBA), WIDTH / HALF, OFF, OFF, OFF));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - OUTER_MARKER_OFFSET, launch.r, launch.g, launch.b));
             var hudRow = pixels.AsSpan(HUD_ROW * WIDTH * RGBA, WIDTH * RGBA);
             Assert.IsTrue(_HasRgb(hudRow, HUD_COLUMN, byte.MaxValue, byte.MaxValue, byte.MaxValue));
 

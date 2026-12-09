@@ -55,6 +55,9 @@ public readonly record struct PlanarPassage(PlanarTriggerBounds Entrance, Vector
 }
 
 [method: JsonConstructor]
+public readonly record struct PlanarLaunchPad(PlanarTriggerBounds Trigger, Vector2 Velocity);
+
+[method: JsonConstructor]
 public readonly record struct PlanarTreasure(string Id, PlanarTriggerBounds Bounds);
 
 [method: JsonConstructor]
@@ -64,7 +67,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
     ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
     ImmutableArray<PlanarActor> actors = default, ImmutableArray<PlanarPassage> passages = default,
-    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default)
+    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default, ImmutableArray<PlanarLaunchPad> launchPads = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -202,7 +205,20 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return (link.Destination, new(link.Destination, Vector2.Zero, _Supported(link.Destination)), null);
 
         var (next, target) = _Move(input, actor);
-        return (Motion.Feet, next, target);
+        return _Launch(next) is {} launched ? (Motion.Feet, launched, null) : (Motion.Feet, next, target);
+    }
+
+    private PlanarMotion? _Launch(PlanarMotion next)
+    {
+        if (launchPads.IsDefaultOrEmpty)
+            return null;
+
+        var before = Motion.Feet;
+        return launchPads.Where(pad => Motion.Grounded || !pad.Trigger.Entry(before, before).HasValue)
+            .Select(pad => (pad.Velocity, Hit: pad.Trigger.Entry(before, next.Feet)))
+            .Where(contact => contact.Hit.HasValue).OrderBy(contact => contact.Hit)
+            .Select(contact => (PlanarMotion?)new PlanarMotion(contact.Hit.GetValueOrDefault().Position(before, next.Feet), contact.Velocity, Grounded: false))
+            .FirstOrDefault();
     }
 
     private PlanarPassage? _Passage(PlanarMotionInput input, int actor)
