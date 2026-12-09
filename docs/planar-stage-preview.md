@@ -14,7 +14,8 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | --- | --- |
 | `version` | 固定為 `1` |
 | `spawn` | 腳底座標 `{x, y}` |
-| `view` | 可見範圍 `{min, max}`，兩點採用 `{x, y}` |
+| `view` | 鏡頭可用的關卡範圍 `{min, max}`，兩點採用 `{x, y}` |
+| `cameraHeight` | 選填。跟隨鏡頭的可視高度，以關卡座標為單位。鏡頭會跟隨角色並受 `view` 限制。省略時維持原本的全景 |
 | `body` | `radius`、`height`、`groundSnap`、`walkableNormal` |
 | `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
