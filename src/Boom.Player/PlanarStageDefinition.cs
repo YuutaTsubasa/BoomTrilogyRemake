@@ -7,6 +7,11 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Player;
 
+internal readonly record struct PlanarPassageEntrance(PlanarTriggerBounds Bounds, ImmutableArray<PlanarPassage> Links)
+{
+    public bool Allows(string? actor) => Links.Any(link => link.Allows(actor));
+}
+
 [method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
@@ -18,6 +23,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
     private const float MINIMUM = 0f, UNIT = 1f;
     [JsonIgnore] public string? CheckpointLayout { get; private init; }
+
+    internal PlanarPassageEntrance[] PassageEntrances() => Passages.IsDefaultOrEmpty ? [] : Passages
+        .GroupBy(link => link.Entrance).Select(group => new PlanarPassageEntrance(group.Key, [.. group])).ToArray();
 
     public static PlanarStageDefinition Read(Stream source)
     {
@@ -104,7 +112,10 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
         && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
     private bool _ValidPassage(PlanarPassage link) => _Finite(link.Destination) && _Bounds(link.Entrance)
-        && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);
+        && _ValidPassageActor(link.RequiredActor) && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);
+
+    private bool _ValidPassageActor(string? name) => name is null
+        || (!Actors.IsDefaultOrEmpty && Actors.Any(actor => string.Equals(actor.Name, name, StringComparison.Ordinal)));
 
     private static bool _ValidHoming(PlanarHomingRules homing) => !homing.Targets.IsDefault && homing.Targets.All(_Bounds)
         && _Positive(homing.Range, homing.Speed, homing.Rebound) && homing.LimitTicks > MINIMUM_TICKS;

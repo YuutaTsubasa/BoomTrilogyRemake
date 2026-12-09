@@ -26,7 +26,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |
 | `checkpoints` | 選填。依關卡順序排列的 `{trigger, spawn}` 陣列。觸發範圍採 `{min, max}`，重生點採 `{x, y}` |
 | `homing` | 選填。`range` 是鎖定距離，`speed` 是追蹤速度，`rebound` 是命中後的向上速度，`limitTicks` 是追蹤步數上限。`targets` 是 `{min, max}` 陣列 |
-| `passages` | 選填。通道陣列，每項提供 `entrance` 範圍與 `destination` 座標。站在入口內按 E 或手把北側按鈕可前往指定位置，目的地上的觸發區會照常生效 |
+| `passages` | 選填。通道陣列，每項提供 `entrance` 範圍與 `destination` 座標。站在入口內按 E 或手把北側按鈕可前往指定位置，目的地上的觸發區會照常生效。選填 `requiredActor` 可限制使用角色，未符合時入口為灰色。設 `useAbility: true` 時，改用 X 或手把西側按鈕啟動 |
 | `actors` | 選填。依切換順序排列的角色陣列，每個角色有唯一的 `name`、自己的 `tuning`、選填的 `canHome`（預設為 `true`）和選填的 `glide`。按 Tab 或手把右肩鍵切換 |
 
 支援 `glide` 的角色在下降時可按住 X 或手把西側按鈕減緩下落。使用 `gravityScale` 指定大於 0 且最多為 1 的重力倍率，並以 `fallSpeed` 指定大於 0 且不超過該角色 `terminalSpeed` 的下落速度上限。追蹤期間優先執行追蹤，放開按鈕後恢復一般重力。

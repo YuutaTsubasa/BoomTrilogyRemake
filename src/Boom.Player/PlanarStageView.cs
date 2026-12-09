@@ -19,6 +19,7 @@ internal static unsafe class PlanarStageView
     internal static readonly SDL_Color PROTECTED = new() { r = 185, g = 218, b = 252, a = 255 };
     internal static readonly SDL_Color HAZARD = new() { r = 229, g = 90, b = 103, a = 255 };
     internal static readonly SDL_Color CHECKPOINT = new() { r = 148, g = 114, b = 222, a = 255 };
+    internal static readonly SDL_Color LOCKED_PASSAGE = new() { r = 122, g = 133, b = 145, a = 255 };
     internal static readonly SDL_Color PASSAGE = new() { r = 75, g = 201, b = 209, a = 255 };
     internal static readonly SDL_Color SHIELD = new() { r = 96, g = 235, b = 151, a = 255 };
     internal static readonly SDL_Color TARGET = new() { r = 237, g = 140, b = 72, a = 255 };
@@ -41,7 +42,7 @@ internal static unsafe class PlanarStageView
             var checkpointIndices = Enumerable.Range(FIRST, checkpoints.Length).ToArray();
             var targets = stage.Homing?.Targets ?? [];
             var targetIndices = Enumerable.Range(FIRST, targets.Length).ToArray();
-            var passages = stage.Passages.IsDefault ? [] : stage.Passages.ToArray();
+            var passages = stage.PassageEntrances();
             var shields = stage.Shields.IsDefault ? [] : stage.Shields.ToArray();
             var shieldIndices = Enumerable.Range(FIRST, shields.Length).ToArray();
             string? shownActor = null;
@@ -55,7 +56,7 @@ internal static unsafe class PlanarStageView
                 _Check(SDL_RenderClear(renderer));
                 _DrawBox(renderer, stage.Goal.Exit, EXIT);
                 Array.ForEach(hazards, hazard => _DrawBox(renderer, hazard, HAZARD));
-                Array.ForEach(passages, link => _DrawBox(renderer, link.Entrance, PASSAGE));
+                Array.ForEach(passages, entrance => _DrawBox(renderer, entrance.Bounds, _PassageColor(entrance, current.ActorName)));
                 Array.ForEach(checkpointIndices, index =>
                     _DrawBox(renderer, checkpoints[index].Trigger, index == current.ActiveCheckpoint ? PROTECTED : CHECKPOINT));
                 Array.ForEach(targetIndices, index =>
@@ -81,6 +82,8 @@ internal static unsafe class PlanarStageView
         { Protected: true } => PROTECTED,
         _ => PLAYER,
     };
+
+    private static SDL_Color _PassageColor(PlanarPassageEntrance entrance, string? actor) => entrance.Allows(actor) ? PASSAGE : LOCKED_PASSAGE;
 
     private static SDL_Color _TargetColor(int index, int? active) => index == active ? PROTECTED : TARGET;
 
