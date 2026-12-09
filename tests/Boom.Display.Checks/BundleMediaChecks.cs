@@ -164,6 +164,45 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AuthoredPassageDepthRequiresCollisionLayers(bool layered)
+    {
+        const string PICKUPS = "\"pickups\":", GAME = "crystal";
+        const int FIRST = 0;
+        const float ARRIVAL_DEPTH = 5f;
+        const string PASSAGE = """
+            "passages": [{"entrance":{"min":{"x":0,"y":0},"max":{"x":1,"y":1}},
+                          "destination":{"x":0,"y":0},"entranceDepth":0,"destinationDepth":5}],
+            "pickups":
+            """;
+        const string LAYERS = """
+            "collisionDepth": 0,
+            "collisionLayers": [
+              {"min":{"x":-2,"y":0},"max":{"x":2,"y":3},"minDepth":0,"maxDepth":5,
+               "edges":[{"start":{"x":-2,"y":0},"end":{"x":2,"y":0},"normal":{"x":0,"y":1}}]}
+            ],
+            """;
+        var json = AUTHORED_STAGE.Replace(PICKUPS, layered ? LAYERS + PASSAGE : PASSAGE, StringComparison.Ordinal);
+        using var bundle = new LocalBundleReader(_Bundle(json));
+        if (!layered)
+        {
+            Assert.ThrowsExactly<InvalidDataException>(() => MenuCommands.LoadBundledStage(bundle, STAGE_ID));
+            return;
+        }
+
+        var stage = MenuCommands.LoadBundledStage(bundle, STAGE_ID);
+        var run = stage.Start(new SaveSlotFiles(_directory.FullName, GAME, FIRST));
+        var entrance = stage.PassageEntrances().Single();
+        Assert.IsTrue(entrance.Allows(run.ActorName, run.Motion.Depth));
+
+        run.Step(default(PlanarMotionInput) with { InteractPressed = true });
+
+        Assert.AreEqual(ARRIVAL_DEPTH, run.Motion.Depth);
+        Assert.IsFalse(entrance.Allows(run.ActorName, run.Motion.Depth));
+    }
+
+    [TestMethod]
     public void CaptureRejectsABundledStageWithoutASceneReference()
     {
         const string OUTPUT = "capture.png";

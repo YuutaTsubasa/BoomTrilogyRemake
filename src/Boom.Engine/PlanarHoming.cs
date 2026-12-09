@@ -23,14 +23,14 @@ internal readonly record struct PlanarHoming(int Index, int Remaining)
         var delta = _Center(target) - motion.Feet;
         var distance = delta.Length();
         var proposed = distance > ZERO ? motion.Feet + delta * MathF.Min(STEP_SECONDS * rules.Speed / distance, ONE_STEP) : motion.Feet;
-        var contact = terrain.Move(motion.Feet, proposed, body, grounded: false);
+        var contact = terrain.Move(motion.Feet, proposed, body, grounded: false, depth: motion.Depth);
         if (target.Entry(motion.Feet, contact.Feet) is {} hit)
-            return (new(hit.Position(motion.Feet, contact.Feet), new(ZERO, rules.Rebound), false), null);
+            return (motion with { Feet = hit.Position(motion.Feet, contact.Feet), Velocity = new(ZERO, rules.Rebound), Grounded = false }, null);
 
         if (contact.HitWall || contact.HitCeiling || contact.Grounded || Remaining <= ONE_STEP)
-            return (new(contact.Feet, Vector2.Zero, contact.Grounded), null);
+            return (motion with { Feet = contact.Feet, Velocity = Vector2.Zero, Grounded = contact.Grounded }, null);
 
-        return (new(contact.Feet, Vector2.Zero, false), this with { Remaining = Remaining - ONE_STEP });
+        return (motion with { Feet = contact.Feet, Velocity = Vector2.Zero, Grounded = false }, this with { Remaining = Remaining - ONE_STEP });
     }
 
     private static Vector2 _Center(PlanarTriggerBounds target) => Vector2.Lerp(target.Min, target.Max, HALF);
