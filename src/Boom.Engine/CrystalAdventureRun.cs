@@ -117,7 +117,9 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         rings = FIRST;
         _Protect(tick);
-        return new(hit.Position(Motion.Feet, next.Feet), Vector2.Zero, Motion.Grounded && !hit.Vertical);
+        var feet = hit.Position(Motion.Feet, next.Feet);
+        var grounded = !hit.Vertical && terrain.Move(feet, feet, body, grounded: false).Grounded;
+        return new(feet, Vector2.Zero, grounded);
     }
 
     private PlanarMotion _Respawn(long tick, ref int rings)

@@ -53,6 +53,16 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void AStageCannotRespawnBelowItsOwnFallThreshold()
+    {
+        const string PICKUPS = "\"pickups\":";
+        const string DAMAGE_AND_PICKUPS = "\"damage\": {\"hazards\": [], \"fallBelow\": 1, \"graceTicks\": 20}, \"pickups\":";
+        var text = AUTHORED_STAGE.Replace(PICKUPS, DAMAGE_AND_PICKUPS, StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.ThrowsExactly<InvalidDataException>(() => PlanarStageDefinition.Read(data));
+    }
+
+    [TestMethod]
     [DataRow(0f, true)]
     [DataRow(1f, false)]
     public void AnAuthoredSpawnCanJumpImmediatelyOnlyWithGroundSupport(float height, bool supported)

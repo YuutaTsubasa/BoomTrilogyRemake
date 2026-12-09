@@ -21,7 +21,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Goal.StageId) || !stage._ValidGeometry() || !stage._ValidMotion())
             throw new InvalidDataException("Invalid planar stage definition.");
 
-        if (stage.Damage is {} rules && !_ValidDamage(rules))
+        if (stage.Damage is {} rules && !_ValidDamage(rules, stage.Spawn.Y))
             throw new InvalidDataException("Invalid planar damage rules.");
 
         return stage;
@@ -58,8 +58,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private static bool _Positive(params float[] values) => values.All(value => float.IsFinite(value) && value > MINIMUM);
     private static bool _Nonnegative(params float[] values) => values.All(value => float.IsFinite(value) && value >= MINIMUM);
     private static bool _Finite(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
-    private static bool _ValidDamage(PlanarDamageRules rules) => !rules.Hazards.IsDefault && rules.Hazards.All(_Bounds)
-        && float.IsFinite(rules.FallBelow) && rules.GraceTicks >= MINIMUM_TICKS;
+    private static bool _ValidDamage(PlanarDamageRules rules, float spawnY) => !rules.Hazards.IsDefault && rules.Hazards.All(_Bounds)
+        && float.IsFinite(rules.FallBelow) && rules.FallBelow <= spawnY && rules.GraceTicks >= MINIMUM_TICKS;
     private static bool _Bounds(PlanarTriggerBounds bounds) =>
         _Finite(bounds.Min) && _Finite(bounds.Max) && bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y;
 }

@@ -137,6 +137,24 @@ public sealed class CrystalAdventureRunChecks
     }
 
     [TestMethod]
+    public void AnImpactPastALedgeDoesNotEnableAGroundedJump()
+    {
+        const float LEDGE_END = .05f, HAZARD_START = .15f, HAZARD_END = .18f, FALL = -3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarDamageRules([_Bounds(HAZARD_START, HAZARD_END)], FALL, FRAME_LIMIT);
+        var ledge = new PlanarTerrainEdge(new(-EDGE, ZERO), new(LEDGE_END, ZERO), Vector2.UnitY);
+        var run = new CrystalAdventureRun(START, TUNING, new([ledge]), BODY, slot, GOAL, [EARLY], rules);
+
+        run.Step(new(FULL, false));
+        Assert.IsFalse(run.Motion.Grounded);
+        Assert.AreEqual(HAZARD_START - BODY.Radius, run.Motion.Feet.X);
+
+        run.Step(new(ZERO, true));
+        Assert.IsLessThan(ZERO, run.Motion.Feet.Y);
+        Assert.IsFalse(run.Motion.Grounded);
+    }
+
+    [TestMethod]
     public void FallingBelowTheLimitRespawnsWithoutClearing()
     {
         const float FALL = -.01f;
