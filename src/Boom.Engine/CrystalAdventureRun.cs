@@ -1,43 +1,54 @@
+using System.Collections.Immutable;
 using System.Numerics;
 
 namespace Boom.Remake.Engine;
 
-public readonly record struct PlanarExit(Vector2 Min, Vector2 Max)
+public readonly record struct PlanarTriggerBounds(Vector2 Min, Vector2 Max)
 {
     private const float PLANE = 0f;
+    private const float SECOND_SEGMENT = 1f;
 
-    public bool Reached(Vector2 previous, Vector2 resolved)
+    internal float Entry(Vector2 previous, Vector2 resolved)
     {
         var corner = new Vector2(resolved.X, previous.Y);
-        return _Crosses(previous, corner) || _Crosses(corner, resolved);
+        var horizontal = _Entry(previous, corner);
+        return float.IsFinite(horizontal) ? horizontal : SECOND_SEGMENT + _Entry(corner, resolved);
     }
 
-    private bool _Crosses(Vector2 start, Vector2 end) =>
-        float.IsFinite(SegmentBox.Entry(new(start, PLANE), new(end, PLANE), new(Min, PLANE), new(Max, PLANE)));
+    private float _Entry(Vector2 start, Vector2 end) =>
+        SegmentBox.Entry(new(start, PLANE), new(end, PLANE), new(Min, PLANE), new(Max, PLANE));
 }
 
-public readonly record struct AdventureClearGoal(string StageId, PlanarExit Exit, int TargetRings, long TargetTicks);
+public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
-    SaveSlotFiles slot, AdventureClearGoal goal)
+    SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups)
 {
     private const long NEXT_TICK = 1;
+    private const int FIRST = 0;
+    private ImmutableHashSet<int> _collected = [];
     public PlanarMotion Motion { get; private set; } = initial;
     public long Ticks { get; private set; }
+    public int Rings => _collected.Count;
     public CrystalAdventureRecord? Clear { get; private set; }
 
-    public void Step(PlanarMotionInput input, int rings)
+    public void Step(PlanarMotionInput input)
     {
         if (Clear.HasValue)
             return;
 
-        ArgumentOutOfRangeException.ThrowIfNegative(rings);
         var next = Motion.Step(input, tuning, terrain, body);
         var tick = checked(Ticks + NEXT_TICK);
-        if (goal.Exit.Reached(Motion.Feet, next.Feet))
-            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks);
+        var exit = goal.Exit.Entry(Motion.Feet, next.Feet);
+        var collected = _collected.Union(Enumerable.Range(FIRST, pickups.Length)
+            .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(Motion.Feet, next.Feet), exit)));
+        if (float.IsFinite(exit))
+            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, collected.Count, tick, goal.TargetRings, goal.TargetTicks);
 
+        _collected = collected;
         Motion = next;
         Ticks = tick;
     }
+
+    private static bool _Reached(float pickup, float exit) => float.IsFinite(pickup) && pickup <= exit;
 }

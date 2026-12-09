@@ -11,10 +11,10 @@ internal static unsafe class PlanarRunWindow
     private enum Poll { Empty, Closed, More }
     private const int FIRST = 0, NEXT = 1, MAX_STEPS = 5;
 
-    public static MenuPlayEnd Play(PlayWindow window, CrystalAdventureRun run, Func<int> rings, Action<CrystalAdventureRun> present)
+    public static MenuPlayEnd Play(PlayWindow window, CrystalAdventureRun run, Action<CrystalAdventureRun> present)
     {
         var previous = Stopwatch.GetTimestamp();
-        return Play(window, run, rings, present, Elapsed);
+        return Play(window, run, present, Elapsed);
 
         TimeSpan Elapsed()
         {
@@ -25,7 +25,7 @@ internal static unsafe class PlanarRunWindow
         }
     }
 
-    internal static MenuPlayEnd Play(PlayWindow window, CrystalAdventureRun run, Func<int> rings, Action<CrystalAdventureRun> present,
+    internal static MenuPlayEnd Play(PlayWindow window, CrystalAdventureRun run, Action<CrystalAdventureRun> present,
         Func<TimeSpan> elapsed)
     {
         using var pad = new LevelGamepad(window.Handle);
@@ -46,7 +46,7 @@ internal static unsafe class PlanarRunWindow
             clock.AddFrame(elapsed(), MAX_STEPS);
             var cleared = Enumerable.Range(FIRST, clock.TakePendingSteps()).Any(_ =>
             {
-                run.Step(controls.TakeStep(), rings());
+                run.Step(controls.TakeStep());
                 return run.Clear.HasValue;
             });
             present(run);

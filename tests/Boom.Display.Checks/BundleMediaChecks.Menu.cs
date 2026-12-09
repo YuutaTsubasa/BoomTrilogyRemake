@@ -16,11 +16,11 @@ public sealed unsafe partial class BundleMediaChecks
     [TestMethod]
     public void MenuReturnsToTheSameFileWithTheNewlySavedClear()
     {
-        const int FIRST = 0, CRYSTAL = 1, SECOND_SLOT = 1, RINGS = 4, TARGET = 3, EXPECTED_PERCENT = 2;
+        const int FIRST = 0, CRYSTAL = 1, SECOND_SLOT = 1, RING_TARGET = 1, TIME_TARGET = 3, EXPECTED_PERCENT = 2;
         const float ZERO = 0f, FULL = 1f, EDGE = 4f, EXIT_LOW = .2f, EXIT_HIGH = .3f;
         const float SPEED = 30f, ACCELERATION = 1800f, GRAVITY = 60f, TERMINAL = 8f, JUMP = 12f;
         const float RADIUS = .025f, SNAP = .05f, WALKABLE = .5f;
-        const int FRAME_MILLISECONDS = 90, FIRST_TICK = 1, FRAME_LIMIT = 3, ONE_RING_SAMPLE = 1;
+        const int FRAME_MILLISECONDS = 90, FIRST_TICK = 1, FRAME_LIMIT = 3;
         const string GAME = "crystal", STAGE = "test-stage", TITLE = "Crystal menu flow";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
@@ -53,22 +53,16 @@ public sealed unsafe partial class BundleMediaChecks
         {
             Assert.AreEqual(SECOND_SLOT, state.Slot);
             var floor = new PlanarTerrainEdge(new(-EDGE, ZERO), new(EDGE, ZERO), Vector2.UnitY);
-            var goal = new AdventureClearGoal(STAGE, new(new(EXIT_LOW, -FULL), new(EXIT_HIGH, FULL)), TARGET, TARGET);
+            var goal = new AdventureClearGoal(STAGE, new(new(EXIT_LOW, -FULL), new(EXIT_HIGH, FULL)), RING_TARGET, TIME_TARGET);
+            var pickup = new PlanarTriggerBounds(new(ZERO, -FULL), new(EXIT_LOW, FULL));
             var run = new CrystalAdventureRun(new(Vector2.Zero, Vector2.Zero, true), new(SPEED, ACCELERATION, GRAVITY, TERMINAL, JUMP),
-                new([floor]), new(RADIUS, FULL, SNAP, WALKABLE), slot, goal);
+                new([floor]), new(RADIUS, FULL, SNAP, WALKABLE), slot, goal, [pickup]);
             var frame = FIRST;
-            var ringSamples = FIRST;
-            var result = PlanarRunWindow.Play(window, run, Rings, current => Assert.IsLessThanOrEqualTo(FIRST_TICK, current.Ticks), Clock);
+            var result = PlanarRunWindow.Play(window, run, current => Assert.IsLessThanOrEqualTo(FIRST_TICK, current.Ticks), Clock);
             Assert.AreEqual(FIRST_TICK, run.Ticks);
-            Assert.AreEqual(ONE_RING_SAMPLE, ringSamples);
+            Assert.AreEqual(RING_TARGET, run.Rings);
             Assert.IsNotNull(run.Clear);
             return result;
-
-            int Rings()
-            {
-                ringSamples++;
-                return RINGS;
-            }
 
             TimeSpan Clock()
             {
