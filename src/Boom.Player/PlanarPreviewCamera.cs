@@ -1,5 +1,6 @@
 using System.Numerics;
 using Boom.Remake.Engine;
+using SDL;
 
 namespace Boom.Remake.Player;
 
@@ -22,7 +23,22 @@ internal readonly record struct PlanarPreviewCamera(PlanarTriggerBounds Bounds, 
         return new(bounds, size, scale, margin);
     }
 
-    public bool Valid => float.IsFinite(Scale) && Scale > MINIMUM;
+    public bool Valid
+    {
+        get
+        {
+            var pixels = (Bounds.Max - Bounds.Min) * Scale;
+            return Scale > MINIMUM && float.IsFinite(pixels.X) && float.IsFinite(pixels.Y);
+        }
+    }
+
+    public SDL_Rect Clip()
+    {
+        var rightBottom = Margin + Size * Scale;
+        var x = (int)MathF.Floor(Margin.X);
+        var y = (int)MathF.Floor(Margin.Y);
+        return new() { x = x, y = y, w = (int)MathF.Ceiling(rightBottom.X) - x, h = (int)MathF.Ceiling(rightBottom.Y) - y };
+    }
 
     public PlanarPreviewFrame Follow(Vector2 focus)
     {

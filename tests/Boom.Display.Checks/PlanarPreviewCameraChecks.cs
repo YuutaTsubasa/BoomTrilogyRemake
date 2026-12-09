@@ -49,5 +49,16 @@ public sealed class PlanarPreviewCameraChecks
         Assert.AreEqual(bounds.Min, frame.Min);
         Assert.AreEqual(SCREEN * HALF, frame.Project(focus));
         Assert.IsGreaterThan(ZERO, frame.Margin.X);
+        var clip = camera.Clip();
+        Assert.AreEqual((int)frame.Margin.X, clip.x);
+        Assert.AreEqual((int)(NARROW * frame.Scale), clip.w);
+        Assert.AreEqual(PlanarPreviewCamera.HEIGHT, clip.h);
+    }
+
+    [TestMethod]
+    public void AnExtremeZoomCannotOverflowTheWorldProjection()
+    {
+        const float TOO_SMALL = 1e-35f;
+        Assert.IsFalse(PlanarPreviewCamera.Create(WORLD, TOO_SMALL).Valid);
     }
 }

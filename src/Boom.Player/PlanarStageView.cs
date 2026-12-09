@@ -28,6 +28,12 @@ internal static unsafe class PlanarStageView
         {
             _Check(SDL_SetRenderLogicalPresentation(renderer, PlanarPreviewCamera.WIDTH, PlanarPreviewCamera.HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX));
             var camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
+            if (stage.CameraHeight.HasValue)
+            {
+                var clip = camera.Clip();
+                _Check(SDL_SetRenderClipRect(renderer, &clip));
+            }
+
             var run = stage.Start(slot);
             var edges = stage.Terrain.ToArray();
             var hazards = stage.Damage is {} damage ? damage.Hazards.ToArray() : [];
