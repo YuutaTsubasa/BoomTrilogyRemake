@@ -29,6 +29,8 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
+| `collisionLayers` | 選填。每層提供 `min`、`max`（平面範圍），`minDepth`、`maxDepth`（深度範圍），以及與 `terrain` 同格式的 `edges`。每步開始時選擇距離角色最近的一層 |
+| `collisionDepth` | 使用 `collisionLayers` 時必填。指定本次遊玩的固定深度座標。無多層設定時，使用原本的 `terrain` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
 | `treasures` | 選填。每項提供關卡內唯一的素材識別字串 `id` 和 `bounds`（`{min, max}`）。碰到後會從畫面消失，檢查點可保留本次拾取狀態，完成關卡時寫入該存檔的寶物紀錄。拾取寶物不增加金環數 |
 | `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |

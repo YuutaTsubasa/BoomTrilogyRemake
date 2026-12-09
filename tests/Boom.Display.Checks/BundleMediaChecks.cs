@@ -135,6 +135,34 @@ public sealed unsafe partial class BundleMediaChecks
         CollectionAssert.AreEqual(new[] { PICKED_UP, SHIELD }, PlanarHud.Lines(run, stage.TreasureCount));
     }
 
+    [TestMethod]
+    [DataRow("0", false)]
+    [DataRow("5", true)]
+    public void AuthoredDepthSelectsSpawnSupportInItsCollisionLayer(string depth, bool grounded)
+    {
+        const string SPAWN = "\"spawn\": {\"x\": 0, \"y\": 0}", HIGH_SPAWN = "\"spawn\": {\"x\": 0, \"y\": 1}";
+        const string PICKUPS = "\"pickups\":", DEPTH = "DEPTH_VALUE", GAME = "crystal";
+        const int FIRST = 0;
+        const string INSERT = """
+            "collisionDepth": DEPTH_VALUE,
+            "collisionLayers": [
+              {"min":{"x":-2,"y":0},"max":{"x":2,"y":3},"minDepth":0,"maxDepth":0,
+               "edges":[{"start":{"x":-2,"y":0},"end":{"x":2,"y":0},"normal":{"x":0,"y":1}}]},
+              {"min":{"x":-2,"y":0},"max":{"x":2,"y":3},"minDepth":5,"maxDepth":5,
+               "edges":[{"start":{"x":-2,"y":1},"end":{"x":2,"y":1},"normal":{"x":0,"y":1}}]}
+            ],
+            "pickups":
+            """;
+        var json = AUTHORED_STAGE.Replace(SPAWN, HIGH_SPAWN, StringComparison.Ordinal)
+            .Replace(PICKUPS, INSERT.Replace(DEPTH, depth, StringComparison.Ordinal), StringComparison.Ordinal);
+        using var bundle = new LocalBundleReader(_Bundle(json));
+
+        var stage = MenuCommands.LoadBundledStage(bundle, STAGE_ID);
+        var run = stage.Start(new SaveSlotFiles(_directory.FullName, GAME, FIRST));
+
+        Assert.AreEqual(grounded, run.Motion.Grounded);
+    }
+
     private string _Bundle(string? stage = null)
     {
         const string LOCAL = "local", BUNDLE = "boom.boomassets", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";

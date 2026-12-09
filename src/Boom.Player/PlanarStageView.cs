@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Engine;
@@ -36,7 +37,6 @@ internal static unsafe class PlanarStageView
             using var font = new MenuFont(renderer, library);
 
             var run = stage.Start(slot);
-            var edges = stage.Terrain.ToArray();
             var hazards = stage.Damage is {} damage ? damage.Hazards.ToArray() : [];
             var checkpoints = stage.Checkpoints.IsDefault ? [] : stage.Checkpoints.ToArray();
             var checkpointIndices = Enumerable.Range(FIRST, checkpoints.Length).ToArray();
@@ -66,7 +66,7 @@ internal static unsafe class PlanarStageView
                 Array.ForEach(targetIndices, index =>
                     _DrawBox(renderer, targets[index], _TargetColor(index, current.HomingTarget)));
                 _Color(renderer, TERRAIN);
-                Array.ForEach(edges, edge => _Line(renderer, frame, edge));
+                Array.ForEach(ImmutableCollectionsMarshal.AsArray(current.ActiveTerrain)!, edge => _Line(renderer, frame, edge));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
                     index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
                 Array.ForEach(shieldIndices.Where(index => !current.CollectedShield(index)).ToArray(),

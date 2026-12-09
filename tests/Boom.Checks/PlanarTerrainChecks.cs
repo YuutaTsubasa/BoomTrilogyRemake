@@ -13,6 +13,25 @@ public sealed class PlanarTerrainChecks
     private static readonly PlanarBody BODY = new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE);
 
     [TestMethod]
+    [DataRow(0f, 0f)]
+    [DataRow(5f, 1f)]
+    public void OverlappingLayersUseTheClosestDepth(float depth, float expectedHeight)
+    {
+        const float NEAR = 0f, FAR = 5f, LOWER = 0f, UPPER = 1f, TOP = 3f;
+        var min = new Vector2(-GAP, -GAP);
+        var max = new Vector2(GAP, TOP);
+        var terrain = new PlanarTerrain([], [
+            new(min, max, NEAR, NEAR, [_Horizontal(LOWER, Vector2.UnitY)]),
+            new(min, max, FAR, FAR, [_Horizontal(UPPER, Vector2.UnitY)])
+        ], depth);
+
+        var hit = terrain.Move(new(ORIGIN, TOP), new(ORIGIN, LOWER), new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE), grounded: false);
+
+        Assert.IsTrue(hit.Grounded);
+        Assert.AreEqual(expectedHeight, hit.Feet.Y);
+    }
+
+    [TestMethod]
     public void LandingStopsAtTheHighestCrossedFloor()
     {
         var terrain = new PlanarTerrain([_Horizontal(LOW, Vector2.UnitY), _Horizontal(HIGH, Vector2.UnitY)]);
