@@ -142,11 +142,13 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return (Motion.Step(input, tuning, terrain, body), null);
 
         var target = _homing;
-        if (!target.HasValue && !Motion.Grounded && input.AttackPressed)
+        if (!target.HasValue && input.AttackPressed && !_Supported())
             target = PlanarHoming.Acquire(Motion.Feet, rules);
 
         return target is {} current ? current.Step(Motion, rules, terrain, body) : (Motion.Step(input, tuning, terrain, body), null);
     }
+
+    private bool _Supported() => Motion.Grounded || terrain.Move(Motion.Feet, Motion.Feet, body, grounded: false).Grounded;
 
     private PlanarTriggerHit? _Hazard(Vector2 before, Vector2 after, long tick)
     {

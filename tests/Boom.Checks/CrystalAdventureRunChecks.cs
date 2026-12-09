@@ -299,5 +299,20 @@ public sealed class CrystalAdventureRunChecks
         Assert.IsFalse(slot.Occupied);
     }
 
+    [TestMethod]
+    public void HomingDoesNotLaunchFromASupportedFreshSpawn()
+    {
+        const float RANGE = 5f, CHASE_SPEED = 60f, REBOUND = 8f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var freshSpawn = START with { Grounded = false };
+        var target = new PlanarTriggerBounds(new(EXIT_START, FULL), new(EXIT_END, EDGE));
+        var rules = new PlanarHomingRules(RANGE, CHASE_SPEED, REBOUND, FRAME_LIMIT, [target]);
+        var run = new CrystalAdventureRun(freshSpawn, TUNING, new([FLOOR]), BODY, slot, GOAL, [], homing: rules);
+
+        run.Step(new(ZERO, false, AttackPressed: true));
+        Assert.AreEqual(START, run.Motion);
+        Assert.IsNull(run.HomingTarget);
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }
