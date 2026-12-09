@@ -14,11 +14,12 @@ public sealed partial class StaticSceneCaptureChecks
 {
     [TestMethod]
     [DoNotParallelize]
-    [DataRow(0f)]
-    [DataRow(4194304f)]
-    public unsafe void APlanarSceneDrawsThePlayerAndReturnsTheWindowAfterClearing(float depth)
+    [DataRow(0f, "Runner")]
+    [DataRow(4194304f, "Walker")]
+    public unsafe void APlanarSceneDrawsThePlayerAndReturnsTheWindowAfterClearing(float depth, string secondRouteActor)
     {
         const string GAME = "crystal", TITLE = "Planar Vulkan stage";
+        const string ROUTE_ACTOR_TOKEN = "SECOND_ROUTE_ACTOR", WALKER = "Walker", RUNNER = "Runner", UNLISTED = "Unlisted";
         const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63;
         const string JSON = """
             {
@@ -31,7 +32,9 @@ public sealed partial class StaticSceneCaptureChecks
               "actors": [{"name": "Walker", "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12}},
                          {"name": "Runner", "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12}}],
               "passages": [{"entrance": {"min": {"x": 0.6, "y": 0.4}, "max": {"x": 0.8, "y": 0.6}},
-                "destination": {"x": 2, "y": 0}, "requiredActor": "Runner", "useAbility": true}],
+                "destination": {"x": 2, "y": 0}, "requiredActor": "Runner", "useAbility": true},
+                {"entrance": {"min": {"x": 0.6, "y": 0.4}, "max": {"x": 0.8, "y": 0.6}},
+                 "destination": {"x": 3, "y": 0}, "requiredActor": "SECOND_ROUTE_ACTOR", "useAbility": true}],
               "pickups": [{"min": {"x": -0.8, "y": 0.4}, "max": {"x": -0.6, "y": 0.6}}]
             }
             """;
@@ -44,7 +47,8 @@ public sealed partial class StaticSceneCaptureChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, priority));
         try
         {
-            using var stageData = new MemoryStream(Encoding.UTF8.GetBytes(JSON));
+            var json = JSON.Replace(ROUTE_ACTOR_TOKEN, secondRouteActor, StringComparison.Ordinal);
+            using var stageData = new MemoryStream(Encoding.UTF8.GetBytes(json));
             var stage = PlanarStageDefinition.Read(stageData);
             using var bundle = new LocalBundleReader(_PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE, depth)));
             using var window = new PlayWindow(TITLE, WIDTH, HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
@@ -57,10 +61,13 @@ public sealed partial class StaticSceneCaptureChecks
             var middleRow = pixels.AsSpan(HEIGHT / HALF * WIDTH * RGBA, WIDTH * RGBA);
             var avatar = PlanarStageView.PLAYER;
             var ring = PlanarStageView.PICKUP;
-            var locked = PlanarStageView.LOCKED_PASSAGE;
+            var entrance = stage.PassageEntrances().Single();
+            Assert.IsTrue(entrance.Allows(RUNNER));
+            Assert.IsFalse(entrance.Allows(UNLISTED));
+            var passage = secondRouteActor == WALKER ? PlanarStageView.PASSAGE : PlanarStageView.LOCKED_PASSAGE;
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF, avatar.r, avatar.g, avatar.b));
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - MARKER_OFFSET, ring.r, ring.g, ring.b));
-            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + MARKER_OFFSET, locked.r, locked.g, locked.b));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + MARKER_OFFSET, passage.r, passage.g, passage.b));
             Assert.IsTrue(_HasRgb(pixels.AsSpan(FIRST, WIDTH * RGBA), WIDTH / HALF, OFF, OFF, OFF));
 
             var selection = new TrilogyMenu(CRYSTAL, [FIRST, SLOT, FIRST], MenuPage.Slots);

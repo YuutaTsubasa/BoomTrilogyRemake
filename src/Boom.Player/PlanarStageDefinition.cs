@@ -7,6 +7,11 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Player;
 
+internal readonly record struct PlanarPassageEntrance(PlanarTriggerBounds Bounds, ImmutableArray<PlanarPassage> Links)
+{
+    public bool Allows(string? actor) => Links.Any(link => link.Allows(actor));
+}
+
 [method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
@@ -18,6 +23,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
     private const float MINIMUM = 0f, UNIT = 1f;
     [JsonIgnore] public string? CheckpointLayout { get; private init; }
+
+    internal PlanarPassageEntrance[] PassageEntrances() => Passages.IsDefaultOrEmpty ? [] : Passages
+        .GroupBy(link => link.Entrance).Select(group => new PlanarPassageEntrance(group.Key, [.. group])).ToArray();
 
     public static PlanarStageDefinition Read(Stream source)
     {
