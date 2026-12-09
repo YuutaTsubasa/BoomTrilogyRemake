@@ -77,6 +77,37 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void RestartingAnAuthoredDefinitionRestoresOnlyItsOwnCheckpoint()
+    {
+        const string GAME = "crystal", ORIGINAL_EXIT = """"exit": {"min": {"x": -0.5, "y": 0}, "max": {"x": 0.5, "y": 1}}"""";
+        const string OTHER_EXIT = """"exit": {"min": {"x": 2, "y": 0}, "max": {"x": 3, "y": 1}}"""";
+        const string PICKUPS = "\"pickups\":";
+        const string CHECKPOINT_AND_PICKUPS = """
+            "checkpoints": [{"trigger": {"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}}, "spawn": {"x": 1, "y": 0}}],
+            "pickups":
+            """;
+        const int FIRST = 0, ONE_RING = 1, NO_CHECKPOINT = -1;
+        const long ONE_TICK = 1;
+        var text = AUTHORED_STAGE.Replace(ORIGINAL_EXIT, OTHER_EXIT, StringComparison.Ordinal)
+            .Replace(PICKUPS, CHECKPOINT_AND_PICKUPS, StringComparison.Ordinal);
+        var slot = new SaveSlotFiles(_directory.FullName, GAME, FIRST);
+        Read(text).Start(slot).Step(default);
+
+        var resumed = Read(text).Start(slot);
+        Assert.AreEqual(FIRST, resumed.ActiveCheckpoint);
+        Assert.AreEqual(Vector2.UnitX, resumed.Motion.Feet);
+        Assert.AreEqual(ONE_TICK, resumed.Ticks);
+        Assert.AreEqual(ONE_RING, resumed.Rings);
+        Assert.AreEqual(NO_CHECKPOINT, Read(text + Environment.NewLine).Start(slot).ActiveCheckpoint);
+
+        static PlanarStageDefinition Read(string json)
+        {
+            using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+            return PlanarStageDefinition.Read(source);
+        }
+    }
+
+    [TestMethod]
     [DataRow(0f, true)]
     [DataRow(1f, false)]
     public void AnAuthoredSpawnCanJumpImmediatelyOnlyWithGroundSupport(float height, bool supported)

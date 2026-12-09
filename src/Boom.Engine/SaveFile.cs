@@ -37,6 +37,9 @@ public sealed class SaveFile<T> where T : class
 
     public T? Read() => AtomicFile.Read(Path, _read);
 
+    internal static JsonObject? ReadObject(string path) =>
+        AtomicFile.Read(System.IO.Path.GetFullPath(path), _ReadEnvelope)?[STATE_PROPERTY] as JsonObject;
+
     internal static TResult UpdateObject<TResult>(string path, Func<JsonObject, TResult> change)
     {
         path = System.IO.Path.GetFullPath(path);

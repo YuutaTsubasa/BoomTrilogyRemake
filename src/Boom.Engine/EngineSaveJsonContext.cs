@@ -8,4 +8,5 @@ namespace Boom.Remake.Engine;
 [JsonSerializable(typeof(CrystalCompletion))]
 [JsonSerializable(typeof(FireIceCompletion))]
 [JsonSerializable(typeof(CrystalAdventureRecord))]
+[JsonSerializable(typeof(CrystalCheckpointSave))]
 internal sealed partial class EngineSaveJsonContext : JsonSerializerContext;

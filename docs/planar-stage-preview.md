@@ -22,3 +22,5 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |
 | `checkpoints` | 選填。依關卡順序排列的 `{trigger, spawn}` 陣列。觸發範圍採 `{min, max}`，重生點採 `{x, y}` |
+
+啟用新檢查點後，選定欄位會記住檢查點、當時的步數及金環進度。重新載入同一份 `stage.json` 時，會從該點續玩。關卡定義變動後會從出生點開始。成功通關會清除本次的續玩檢查點。
