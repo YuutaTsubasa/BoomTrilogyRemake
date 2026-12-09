@@ -46,13 +46,18 @@ internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction)
 public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBounds> Hazards, float FallBelow, int GraceTicks);
 
 [method: JsonConstructor]
+public readonly record struct PlanarCheckpoint(PlanarTriggerBounds Trigger, Vector2 Spawn);
+
+[method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
-    SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null)
+    SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
+    ImmutableArray<PlanarCheckpoint> checkpoints = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
+    private const int NO_CHECKPOINT = -1;
     private const double SEGMENT_START = 0d;
     private readonly PlanarTriggerBounds[] _hazards = damage is {} rules ? rules.Hazards.Select(bounds => bounds.Around(body)).ToArray() : [];
     private readonly PlanarMotion _spawn = initial;
@@ -61,6 +66,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public PlanarMotion Motion { get; private set; } = initial;
     public long Ticks { get; private set; }
     public int Rings { get; private set; }
+    public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;
     public bool Protected => Ticks < _protectedThrough;
     public CrystalAdventureRecord? Clear { get; private set; }
 
@@ -77,17 +83,19 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         var fall = _Fall(Motion.Feet.Y, next.Feet.Y);
         var exit = goal.Exit.Entry(Motion.Feet, next.Feet);
         var first = _Earlier(exit, _Earlier(hit, fall));
+        var checkpoint = _Checkpoint(next.Feet, first);
         var collected = _collected.Union(Enumerable.Range(FIRST, pickups.Length)
             .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(Motion.Feet, next.Feet), first)));
         var rings = checked(Rings + (collected.Count - _collected.Count));
         if (fall.HasValue && fall == first)
-            next = _Respawn(tick, ref rings);
+            next = _Respawn(checkpoint, tick, ref rings);
         else if (hit.HasValue && hit == first)
-            next = _Hurt(hit.Value, next, tick, ref rings);
+            next = _Hurt(hit.Value, next, checkpoint, tick, ref rings);
         else if (exit.HasValue)
             Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks);
 
         Rings = rings;
+        ActiveCheckpoint = checkpoint;
         _collected = collected;
         Motion = next;
         Ticks = tick;
@@ -110,10 +118,20 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         return new(true, fraction);
     }
 
-    private PlanarMotion _Hurt(PlanarTriggerHit hit, PlanarMotion next, long tick, ref int rings)
+    private int _Checkpoint(Vector2 after, PlanarTriggerHit? cutoff)
+    {
+        if (checkpoints.IsDefaultOrEmpty)
+            return ActiveCheckpoint;
+
+        return Enumerable.Range(FIRST, checkpoints.Length)
+            .Where(index => index > ActiveCheckpoint && _Reached(checkpoints[index].Trigger.Entry(Motion.Feet, after), cutoff))
+            .LastOrDefault(ActiveCheckpoint);
+    }
+
+    private PlanarMotion _Hurt(PlanarTriggerHit hit, PlanarMotion next, int checkpoint, long tick, ref int rings)
     {
         if (rings == FIRST)
-            return _Respawn(tick, ref rings);
+            return _Respawn(checkpoint, tick, ref rings);
 
         rings = FIRST;
         _Protect(tick);
@@ -122,11 +140,11 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         return new(feet, Vector2.Zero, grounded);
     }
 
-    private PlanarMotion _Respawn(long tick, ref int rings)
+    private PlanarMotion _Respawn(int checkpoint, long tick, ref int rings)
     {
         rings = FIRST;
         _Protect(tick);
-        return _spawn with { Velocity = Vector2.Zero };
+        return checkpoint == NO_CHECKPOINT ? _spawn with { Velocity = Vector2.Zero } : new(checkpoints[checkpoint].Spawn, Vector2.Zero, false);
     }
 
     private void _Protect(long tick) => _protectedThrough = checked(tick + damage.GetValueOrDefault().GraceTicks);

@@ -18,6 +18,7 @@ internal static unsafe class PlanarStageView
     private static readonly SDL_Color PLAYER = new() { r = 85, g = 157, b = 244, a = 255 };
     private static readonly SDL_Color PROTECTED = new() { r = 185, g = 218, b = 252, a = 255 };
     private static readonly SDL_Color HAZARD = new() { r = 229, g = 90, b = 103, a = 255 };
+    private static readonly SDL_Color CHECKPOINT = new() { r = 148, g = 114, b = 222, a = 255 };
 
     public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot) =>
         window.Render(TITLE, (_, renderer) =>
@@ -29,12 +30,16 @@ internal static unsafe class PlanarStageView
             var run = stage.Start(slot);
             var edges = stage.Terrain.ToArray();
             var hazards = stage.Damage is {} damage ? damage.Hazards.ToArray() : [];
+            var checkpoints = stage.Checkpoints.IsDefault ? [] : stage.Checkpoints.ToArray();
+            var checkpointIndices = Enumerable.Range(FIRST, checkpoints.Length).ToArray();
             return PlanarRunWindow.Play(window, run, current =>
             {
                 _Color(renderer, BACKGROUND);
                 _Check(SDL_RenderClear(renderer));
                 _DrawBox(renderer, stage.Goal.Exit, EXIT);
                 Array.ForEach(hazards, hazard => _DrawBox(renderer, hazard, HAZARD));
+                Array.ForEach(checkpointIndices, index =>
+                    _DrawBox(renderer, checkpoints[index].Trigger, index == current.ActiveCheckpoint ? PROTECTED : CHECKPOINT));
                 _Color(renderer, TERRAIN);
                 Array.ForEach(edges, edge => _Line(renderer, _Point(edge.Start), _Point(edge.End)));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
