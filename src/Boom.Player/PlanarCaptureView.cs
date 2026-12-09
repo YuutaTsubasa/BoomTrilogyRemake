@@ -20,12 +20,15 @@ internal static class PlanarCaptureView
         var far = eye.Z - depth.Min + padding;
         var size = new Vector2(PlanarPreviewCamera.WIDTH, PlanarPreviewCamera.HEIGHT) / frame.Scale;
 
-        if (!_ValidDepth(eye.Z, depth.Max, near, far) || !_FiniteSize(size) || !_Finite(center))
+        var fogStart = new Vector3(size * HALF, far).Length();
+        var fogEnd = fogStart + fogStart;
+
+        if (!_ValidDepth(eye.Z, depth.Max, near, far) || !_FiniteSize(size) || !_Finite(center) || !float.IsFinite(fogEnd))
             throw new InvalidDataException(INVALID);
 
         var view = Matrix4x4.CreateTranslation(-eye);
         var projection = Matrix4x4.CreateOrthographic(size.X, size.Y, near, far);
-        var lighting = new SceneLight(Vector3.One, Vector3.UnitZ, Vector3.Zero, Vector3.Zero, far, far + far);
+        var lighting = new SceneLight(Vector3.One, Vector3.UnitZ, Vector3.Zero, Vector3.Zero, fogStart, fogEnd);
         return new(view, projection, eye, lighting, Vector4.UnitW);
     }
 
