@@ -79,7 +79,7 @@ internal static unsafe class StaticSceneCapture
         var ambient = selected.Where(light => light.Direction == Vector3.Zero)
             .Aggregate(Vector3.Zero, (sum, light) => sum + light.Color);
         var directions = selected.Where(light => light.Direction != Vector3.Zero)
-            .Select(light => new SceneDirectionalLight(light.Direction, light.Color)).ToArray();
+            .Select(light => new SceneDirectionalLight(-light.Direction, light.Color)).ToArray();
         return new SceneIllumination(ambient, directions);
     }
 

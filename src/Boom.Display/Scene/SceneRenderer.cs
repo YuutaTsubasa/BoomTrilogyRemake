@@ -116,7 +116,7 @@ public sealed unsafe partial class SceneRenderer : IDisposable
                     boundPipeline = (nint)pipeline;
                 }
 
-                _Draw(commands, pass, part, view, instance.Lighting ?? lighting);
+                _Draw(commands, pass, part, view, lighting, instance.Lighting);
             }
         });
     }
@@ -158,15 +158,17 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         SDL_PushGPUVertexUniformData(commands, FIRST_SLOT, (nint)(&transform), VERTEX_BYTES);
     }
 
-    private void _Draw(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, ScenePart part, SceneView view, SceneIllumination lighting)
+    private void _Draw(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, ScenePart part, SceneView view, SceneIllumination lighting,
+        SceneIllumination? instanceLighting)
     {
         var texture = part.Texture == SceneGeometry.NO_TEXTURE ? _white : (SDL_GPUTexture*)_textures[part.Texture];
         var binding = new SDL_GPUTextureSamplerBinding { texture = texture, sampler = _sampler };
         SDL_BindGPUFragmentSamplers(pass, FIRST_SLOT, &binding, ONE);
         var look = part.Look;
         var blended = _Blended(part);
-        var surface = new FragmentUniforms(look.UvTransform, new(look.Cutout, look.Lit ? ON : OFF, blended ? ON : OFF, OFF), look.Tint,
-            lighting, new(view.Light.FogColor, view.Light.FogStart), new(view.Eye, view.Light.FogEnd));
+        var material = new Vector4(look.Cutout, look.Lit ? ON : OFF, blended ? ON : OFF, instanceLighting.HasValue && look.Lit ? ON : OFF);
+        var surface = new FragmentUniforms(look.UvTransform, material, look.Tint, instanceLighting ?? lighting,
+            new(view.Light.FogColor, view.Light.FogStart), new(view.Eye, view.Light.FogEnd));
         SDL_PushGPUFragmentUniformData(commands, FIRST_SLOT, (nint)(&surface), FRAGMENT_BYTES);
         SDL_DrawGPUIndexedPrimitives(pass, (uint)part.IndexCount, ONE, (uint)part.FirstIndex, part.VertexOffset, FIRST_INSTANCE);
     }

@@ -40,6 +40,7 @@ public sealed class StaticSceneCaptureChecks
     private const float DISTANT_Z = 1e9f, CLIPPED_Z = 1e8f, CLIPPED_WIDTH = 11f;
     private const string UNFRAMEABLE = "Static scene camera cannot frame the geometry.";
     private const int TOLERANCE = 1, QUARTER_CHANNEL = 64, HALF_CHANNEL = 128, THREE_QUARTERS = 191;
+    private const int HALF_LINEAR_CHANNEL = 188, MODULATED_SRGB_CHANNEL = 66;
     private const int GLB_JSON_LENGTH = 12, GLB_JSON = 20, GLB_CHUNK_HEADER = 8;
     private const bool YES = true, NO = false;
     private const string MATERIALS = "materials", DOUBLE_SIDED = "doubleSided";
@@ -133,14 +134,15 @@ public sealed class StaticSceneCaptureChecks
     }
 
     [TestMethod]
-    [DataRow(FULL_FACTOR)]
-    [DataRow(float.Epsilon)]
-    public void AppliesBothDirectionalLightsOnlyToTheMatchingPlacement(float directionScale)
+    [DataRow(FULL_FACTOR, ON, FULL_FACTOR, HALF_LINEAR_CHANNEL)]
+    [DataRow(float.Epsilon, ON, FULL_FACTOR, HALF_LINEAR_CHANNEL)]
+    [DataRow(FULL_FACTOR, HALF_ALPHA, HALF_FACTOR, MODULATED_SRGB_CHANNEL)]
+    public void AppliesBothDirectionalLightsOnlyToTheMatchingPlacement(float directionScale, byte albedo, float tint, int expected)
     {
-        var row = _CenterRow(_Capture(path => _WriteLightingScene(path, directionScale)));
+        var row = _CenterRow(_Capture(path => _WriteLightingScene(path, directionScale, albedo, tint)));
         var columns = Enumerable.Range(FIRST, row.Length / RGBA).ToArray();
-        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, HALF_CHANNEL, HALF_CHANNEL, OFF)));
-        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, OFF, OFF, HALF_CHANNEL)));
+        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, expected, expected, OFF)));
+        Assert.IsTrue(columns.Any(column => _HasRgb(row.Span, column, OFF, OFF, expected)));
     }
 
     private static bool _HasRgb(ReadOnlySpan<byte> row, int column, int red, int green, int blue)
@@ -247,7 +249,7 @@ public sealed class StaticSceneCaptureChecks
         StaticSceneGlb.Write(file, ID, meshes, [new(NEAR_NAME, NEAR, Matrix4x4.CreateTranslation(BASE, BASE, z))]);
     }
 
-    private static void _WriteLightingScene(string path, float directionScale)
+    private static void _WriteLightingScene(string path, float directionScale, byte albedo, float tint)
     {
         HandheldVertex[] vertices =
         [
@@ -258,14 +260,15 @@ public sealed class StaticSceneCaptureChecks
         var meshes = new Dictionary<uint, HandheldMesh> { [NEAR] = new(NEAR, [new(NEAR, vertices, [FIRST, SECOND, THIRD])]) };
         var materials = new Dictionary<uint, HandheldMaterialHeader>
         {
-            [NEAR] = new(NEAR, NO_TEXTURE, Vector4.One, Hidden: HIDDEN, Lit: YES, BLEND_MODE, CULL_MODE)
+            [NEAR] = new(NEAR, NEAR, new(Vector3.One * tint, FULL_FACTOR), Hidden: HIDDEN, Lit: YES, BLEND_MODE, CULL_MODE)
         };
+        var textures = new Dictionary<uint, RgbaImage> { [NEAR] = new(PIXEL, PIXEL, [albedo, albedo, albedo, ON]) };
         StaticSceneNode[] nodes = [new(NEAR_NAME, NEAR, Matrix4x4.CreateTranslation(-EDGE * HALF, BASE, BASE), NEAR),
             new(FAR_NAME, NEAR, Matrix4x4.CreateTranslation(EDGE * HALF, BASE, BASE), FAR)];
-        StaticSceneLight[] lights = [new(NEAR, Vector3.UnitX * HALF_FACTOR, -Vector3.UnitZ * directionScale),
-            new(NEAR, Vector3.UnitY * HALF_FACTOR, -Vector3.UnitZ), new(FAR, Vector3.UnitZ * HALF_FACTOR, Vector3.Zero)];
+        StaticSceneLight[] lights = [new(NEAR, Vector3.UnitX * HALF_FACTOR, Vector3.UnitZ * directionScale),
+            new(NEAR, Vector3.UnitY * HALF_FACTOR, Vector3.UnitZ), new(FAR, Vector3.UnitZ * HALF_FACTOR, Vector3.Zero)];
         using var file = File.Create(path);
-        StaticSceneGlb.Write(file, ID, meshes, nodes, materials, new Dictionary<uint, RgbaImage>(), lights);
+        StaticSceneGlb.Write(file, ID, meshes, nodes, materials, textures, lights);
     }
 
     private static void _WriteScene(string path, PreviewFace front, PreviewFace back, bool reversePlacements, bool sameMesh)
