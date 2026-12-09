@@ -7,30 +7,32 @@ namespace Boom.Remake.Player;
 internal static class MenuCommands
 {
     private const string MENU = BundledAssets.MENU, PREVIEW = "menu-preview", TITLE = "Sonic Boom";
+    private const string PLANAR_STAGE = "--planar-stage";
     private const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
     public static bool Run(string[] args, int width, int height) => args switch
     {
         [PREVIEW, var path, var code, var page, var number, var png, .. var optional] when optional is [] or [_] or [_, _] =>
             _Preview(path, code, page, number, png, optional, width, height),
+        [MENU, var path, var saves, PLANAR_STAGE, var stage] => _Menu(path, [saves], width, height, _LoadStage(stage)),
         [MENU, var path, .. var rest] when rest is [] or [_] => _Menu(path, rest, width, height),
         _ => OpeningCommands.Run(args, TITLE, width, height)
     };
 
     public const string USAGE =
-        "menu [<bundle> [save directory]] | menu-preview <bundle> <rol|sc|fi> <library|title|slots> <slot 1-3> <output.png> [save directory [milliseconds]]";
+        "menu [<bundle> [save directory [--planar-stage <stage.json>]]] | menu-preview <bundle> <rol|sc|fi> <library|title|slots> <slot 1-3> <output.png> [save directory [milliseconds]]";
 
-    private static bool _Menu(string path, string[] rest, int width, int height)
+    private static bool _Menu(string path, string[] rest, int width, int height, PlanarStageDefinition? stage = null)
     {
         using var library = new LocalBundleReader(path);
         using var window = new PlayWindow(TITLE, width, height);
         var directory = _SaveDirectory(rest);
         MenuPlayFlow.Run(initial => BundledTrilogyMenu.Run(window, library, directory, initial),
-            state => _PlaySelection(window, library, directory, state));
+            state => PlaySelection(window, library, directory, state, stage));
         return true;
     }
 
-    private static MenuPlayEnd _PlaySelection(PlayWindow window, LocalBundleReader library, string directory, TrilogyMenu state)
+    internal static MenuPlayEnd PlaySelection(PlayWindow window, LocalBundleReader library, string directory, TrilogyMenu state, PlanarStageDefinition? stage)
     {
         var selected = MenuGame.ALL[state.Game];
         var slot = new SaveSlotFiles(directory, selected.SaveKey, state.Slot);
@@ -42,7 +44,17 @@ internal static class MenuCommands
         }
 
         Console.WriteLine($"Selected {selected.Name}, file {state.Slot + FIRST_SLOT}.");
-        return MenuPlayEnd.Leave;
+        return stage is {} supplied && selected.Id == MenuGame.CRYSTAL
+            ? PlanarStageView.Play(window, supplied, slot) : MenuPlayEnd.Leave;
+    }
+
+    private static PlanarStageDefinition _LoadStage(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new InvalidDataException("Expected a path to the planar stage definition.");
+
+        using var input = File.OpenRead(path);
+        return PlanarStageDefinition.Read(input);
     }
 
     private static bool _Preview(string path, string code, string pageName, string number, string png, string[] optional, int width, int height)

@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine;
 
+[method: JsonConstructor]
 public readonly record struct PlanarTriggerBounds(Vector2 Min, Vector2 Max)
 {
     private const float PLANE = 0f;
@@ -28,6 +30,7 @@ internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction)
         Vertical == other.Vertical ? Fraction <= other.Fraction : !Vertical;
 }
 
+[method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
@@ -40,6 +43,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public long Ticks { get; private set; }
     public int Rings => _collected.Count;
     public CrystalAdventureRecord? Clear { get; private set; }
+
+    public bool CollectedPickup(int index) => _collected.Contains(index);
 
     public void Step(PlanarMotionInput input)
     {

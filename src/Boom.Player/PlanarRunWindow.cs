@@ -10,11 +10,22 @@ internal static unsafe class PlanarRunWindow
 {
     private enum Poll { Empty, Closed, More }
     private const int FIRST = 0, NEXT = 1, MAX_STEPS = 5;
+    private static readonly TimeSpan FRAME_INTERVAL = TimeSpan.FromSeconds(1d / FixedStepClock.STEPS_PER_SECOND);
 
     public static MenuPlayEnd Play(PlayWindow window, CrystalAdventureRun run, Action<CrystalAdventureRun> present)
     {
         var previous = Stopwatch.GetTimestamp();
-        return Play(window, run, present, Elapsed);
+        return Play(window, run, Present, Elapsed);
+
+        void Present(CrystalAdventureRun current)
+        {
+            present(current);
+            var remaining = FRAME_INTERVAL - Stopwatch.GetElapsedTime(previous);
+            if (current.Clear.HasValue || remaining <= TimeSpan.Zero)
+                return;
+
+            Thread.Sleep(remaining);
+        }
 
         TimeSpan Elapsed()
         {

@@ -1,0 +1,22 @@
+# 自備平面關卡預覽
+
+播放端可開啟自備的平面關卡定義，並在原視窗顯示碰撞線、角色、可收集區域與終點。準備現有選單素材包和一個測試存檔目錄，執行：
+
+```sh
+dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets path/to/test-saves --planar-stage path/to/stage.json
+```
+
+在選單選擇 Shattered Crystal 的存檔。A、D 或手把左搖桿／方向鍵可以移動，空白鍵或手把跳躍按鈕可以跳躍。碰到終點會把成績寫入選定的欄位，並回到選檔。Esc 或手把 Start 可直接回選檔。
+
+`stage.json` 使用以下欄位。座標的 `y` 軸向上，時間以每秒 60 步計算。
+
+| 欄位 | 格式 |
+| --- | --- |
+| `version` | 固定為 `1` |
+| `spawn` | 腳底座標 `{x, y}` |
+| `view` | 可見範圍 `{min, max}`，兩點採用 `{x, y}` |
+| `body` | `radius`、`height`、`groundSnap`、`walkableNormal` |
+| `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
+| `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
+| `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
+| `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
