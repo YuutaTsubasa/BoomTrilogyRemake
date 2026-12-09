@@ -47,6 +47,26 @@ public sealed partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void PlanarReplayReportsOverflowAsInvalidStageData()
+    {
+        const string TRACE = """[{"ticks":120}]""", EXPECTED = "invalid position";
+        const float EXTREME = 3e38f, FAR = 4f;
+        using var data = new MemoryStream(Encoding.UTF8.GetBytes(AUTHORED_STAGE));
+        using var trace = new MemoryStream(Encoding.UTF8.GetBytes(TRACE));
+        var stage = PlanarStageDefinition.Read(data);
+        var point = new System.Numerics.Vector2(FAR, FAR);
+        stage = stage with
+        {
+            Terrain = [],
+            Tuning = stage.Tuning with { Gravity = EXTREME, TerminalSpeed = EXTREME },
+            Goal = stage.Goal with { Exit = new(point, point) }
+        };
+
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => PlanarReplay.Run(stage, trace));
+        StringAssert.Contains(error.Message, EXPECTED);
+    }
+
+    [TestMethod]
     public void PlanarReplayOnlyRepeatsHeldInputsWithinARun()
     {
         const int FIRST = 0, NEXT = 1, LENGTH = 2;

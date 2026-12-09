@@ -55,11 +55,7 @@ internal static class PlanarReplay
         try
         {
             var run = stage.Start(slot);
-            inputs.Any(input => Enumerable.Range(FIRST, input.Ticks).Any(step =>
-            {
-                run.Step(input.At(step));
-                return run.Clear.HasValue;
-            }));
+            inputs.Any(input => Enumerable.Range(FIRST, input.Ticks).Any(step => _Step(run, input.At(step))));
             var feet = run.Motion.Feet;
             return new(stage.Goal.StageId, run.Clear.HasValue, run.Ticks, run.Rings, run.TreasuresCollected, run.ActorName, run.ActiveCheckpoint, feet.X, feet.Y);
         }
@@ -68,6 +64,16 @@ internal static class PlanarReplay
             File.Delete(slot.Path);
             scratch.Delete();
         }
+    }
+
+    private static bool _Step(CrystalAdventureRun run, PlanarMotionInput input)
+    {
+        run.Step(input);
+        var feet = run.Motion.Feet;
+        if (!float.IsFinite(feet.X) || !float.IsFinite(feet.Y))
+            throw new InvalidDataException($"The planar route reached an invalid position at tick {run.Ticks}.");
+
+        return run.Clear.HasValue;
     }
 
     private static bool _Valid(PlanarReplayInput input) => input.Ticks > FIRST && input.Horizontal is >= -FULL and <= FULL;
