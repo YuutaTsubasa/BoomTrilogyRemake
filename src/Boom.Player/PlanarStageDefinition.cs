@@ -11,7 +11,8 @@ namespace Boom.Remake.Player;
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null,
-    ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default)
+    ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
+    ImmutableArray<PlanarTriggerBounds> Shields = default)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -42,6 +43,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!stage.Passages.IsDefault && !stage.Passages.All(stage._ValidPassage))
             throw new InvalidDataException("Invalid planar passages.");
 
+        if (!stage.Shields.IsDefault && !stage.Shields.All(_Bounds))
+            throw new InvalidDataException("Invalid planar shields.");
+
         var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
         return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
     }
@@ -51,7 +55,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
         return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
-            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages)
+            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields)
             .RestoreCheckpoint();
     }
 

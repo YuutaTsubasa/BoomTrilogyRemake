@@ -20,6 +20,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
+| `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |
 | `checkpoints` | 選填。依關卡順序排列的 `{trigger, spawn}` 陣列。觸發範圍採 `{min, max}`，重生點採 `{x, y}` |
 | `homing` | 選填。`range` 是鎖定距離，`speed` 是追蹤速度，`rebound` 是命中後的向上速度，`limitTicks` 是追蹤步數上限。`targets` 是 `{min, max}` 陣列 |
@@ -28,4 +29,4 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 
 支援 `glide` 的角色在下降時可按住 X 或手把西側按鈕減緩下落。使用 `gravityScale` 指定大於 0 且最多為 1 的重力倍率，並以 `fallSpeed` 指定大於 0 且不超過該角色 `terminalSpeed` 的下落速度上限。追蹤期間優先執行追蹤，放開按鈕後恢復一般重力。
 
-啟用新檢查點後，選定欄位會記住檢查點、當時的步數及金環進度。重新載入同一份 `stage.json` 時，會從該點續玩。關卡定義變動後會從出生點開始。成功通關會清除本次的續玩檢查點。
+啟用新檢查點後，選定欄位會記住檢查點、當時的步數、金環進度、已拾取的護盾與當時是否仍持有護盾。重新載入同一份 `stage.json` 時，會從該點續玩。關卡定義變動後會從出生點開始。成功通關會清除本次的續玩檢查點。

@@ -20,6 +20,7 @@ internal static unsafe class PlanarStageView
     private static readonly SDL_Color HAZARD = new() { r = 229, g = 90, b = 103, a = 255 };
     private static readonly SDL_Color CHECKPOINT = new() { r = 148, g = 114, b = 222, a = 255 };
     private static readonly SDL_Color PASSAGE = new() { r = 75, g = 201, b = 209, a = 255 };
+    private static readonly SDL_Color SHIELD = new() { r = 96, g = 235, b = 151, a = 255 };
     private static readonly SDL_Color TARGET = new() { r = 237, g = 140, b = 72, a = 255 };
 
     public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot) =>
@@ -37,6 +38,8 @@ internal static unsafe class PlanarStageView
             var targets = stage.Homing?.Targets ?? [];
             var targetIndices = Enumerable.Range(FIRST, targets.Length).ToArray();
             var passages = stage.Passages.IsDefault ? [] : stage.Passages.ToArray();
+            var shields = stage.Shields.IsDefault ? [] : stage.Shields.ToArray();
+            var shieldIndices = Enumerable.Range(FIRST, shields.Length).ToArray();
             string? shownActor = null;
             return PlanarRunWindow.Play(window, run, current =>
             {
@@ -54,10 +57,12 @@ internal static unsafe class PlanarStageView
                 Array.ForEach(edges, edge => _Line(renderer, _Point(edge.Start), _Point(edge.End)));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
                     index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
+                Array.ForEach(shieldIndices.Where(index => !current.CollectedShield(index)).ToArray(),
+                    index => _DrawBox(renderer, shields[index], SHIELD));
                 var feet = current.Motion.Feet;
                 var min = feet - new Vector2(stage.Body.Radius, NO_OFFSET);
                 var max = feet + new Vector2(stage.Body.Radius, stage.Body.Height);
-                _DrawBox(renderer, new(min, max), current.Protected ? PROTECTED : PLAYER);
+                _DrawBox(renderer, new(min, max), _PlayerColor(current));
                 _Check(SDL_RenderPresent(renderer));
             });
 
@@ -71,6 +76,13 @@ internal static unsafe class PlanarStageView
                 _Check(SDL_RenderRect(target, &rect));
             }
         });
+
+    private static SDL_Color _PlayerColor(CrystalAdventureRun run) => run switch
+    {
+        { Shielded: true } => SHIELD,
+        { Protected: true } => PROTECTED,
+        _ => PLAYER,
+    };
 
     private static SDL_Color _TargetColor(int index, int? active) => index == active ? PROTECTED : TARGET;
 
