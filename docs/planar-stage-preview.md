@@ -6,6 +6,12 @@
 dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets path/to/test-saves --planar-stage path/to/stage.json
 ```
 
+若關卡定義已透過自製素材清單打包進同一份 `.boomassets`，也可以指定素材 ID。關卡及它引用的 GLB 便能隨同一份執行包提供。打包方式見 [本機執行包](local-runtime-assets.md)。
+
+```sh
+dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets path/to/test-saves --planar-stage-asset preview.stage
+```
+
 在選單選擇 Shattered Crystal 的存檔。A、D 或手把左搖桿／方向鍵可以移動，空白鍵或手把跳躍按鈕可以跳躍。若關卡提供追蹤目標，在空中按 X 或手把西側按鈕會追向最近的目標。碰到終點會把成績寫入選定的欄位，並回到選檔。Esc 或手把 Start 可直接回選檔。
 
 `stage.json` 使用以下欄位。座標的 `y` 軸向上，時間以每秒 60 步計算。

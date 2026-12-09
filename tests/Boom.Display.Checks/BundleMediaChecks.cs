@@ -14,6 +14,7 @@ namespace Boom.Display.Checks;
 [TestClass]
 public sealed unsafe partial class BundleMediaChecks
 {
+    private const string STAGE_ID = "test.planar-stage";
     private const string PICTURE = "fi.title.sonic-logo", SOUND = "fi.music.title", DUMMY = "dummy";
     private const int WIDTH = 192, HEIGHT = 108, SAMPLE_RATE = 8000, FRAMES = 4701, MONO = 1, PIXEL = 1;
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
@@ -78,10 +79,29 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.AreEqual(expected == PlaybackEnd.Closed, active.Closed);
     }
 
-    private string _Bundle()
+    [TestMethod]
+    public void MenuRejectsAMissingBundledStageBeforeOpeningAWindow()
+    {
+        const string MENU = "menu", FLAG = "--planar-stage-asset";
+        var args = new[] { MENU, _Bundle(), _directory.FullName, FLAG, STAGE_ID };
+
+        var error = Assert.ThrowsExactly<FileNotFoundException>(() => MenuCommands.Run(args, WIDTH, HEIGHT));
+        StringAssert.Contains(error.Message, STAGE_ID);
+    }
+
+    [TestMethod]
+    public void MenuRejectsAMalformedBundledStageBeforeOpeningAWindow()
+    {
+        const string MENU = "menu", FLAG = "--planar-stage-asset", MISSING_FIELDS = "{}";
+        var args = new[] { MENU, _Bundle(MISSING_FIELDS), _directory.FullName, FLAG, STAGE_ID };
+
+        Assert.ThrowsExactly<JsonException>(() => MenuCommands.Run(args, WIDTH, HEIGHT));
+    }
+
+    private string _Bundle(string? stage = null)
     {
         const string LOCAL = "local", BUNDLE = "boom.boomassets", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";
-        const string IMAGE = "png", AUDIO = "wav", PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY9sAAAAASUVORK5CYII=";
+        const string IMAGE = "png", AUDIO = "wav", JSON = "json", PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY9sAAAAASUVORK5CYII=";
         const int VERSION = 1;
         var output = Path.Combine(_directory.FullName, BUNDLE);
         using var zip = ZipFile.Open(output, ZipArchiveMode.Create);
@@ -89,7 +109,8 @@ public sealed unsafe partial class BundleMediaChecks
         PcmWaveWriter.Write(wave, SAMPLE_RATE, MONO, new short[FRAMES]);
         var data = new[] { (id: PICTURE, format: IMAGE, bytes: Convert.FromBase64String(PNG)), (id: SOUND, format: AUDIO, bytes: wave.ToArray()) };
         var recipes = data.Select(entry => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, LINKS, entry.id + RECIPE)))).ToArray();
-        var items = data.Select(entry =>
+        var contents = stage is null ? data : [.. data, (STAGE_ID, JSON, System.Text.Encoding.UTF8.GetBytes(stage))];
+        var items = contents.Select(entry =>
         {
             const string DATA = "data/", DOT = ".";
             using var content = zip.CreateEntry(DATA + entry.id + DOT + entry.format).Open();

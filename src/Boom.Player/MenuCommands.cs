@@ -7,7 +7,7 @@ namespace Boom.Remake.Player;
 internal static class MenuCommands
 {
     private const string MENU = BundledAssets.MENU, PREVIEW = "menu-preview", TITLE = "Sonic Boom";
-    private const string PLANAR_STAGE = "--planar-stage";
+    private const string PLANAR_STAGE = "--planar-stage", PLANAR_STAGE_ASSET = "--planar-stage-asset";
     private const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
     public static bool Run(string[] args, int width, int height) => args switch
@@ -15,16 +15,20 @@ internal static class MenuCommands
         [PREVIEW, var path, var code, var page, var number, var png, .. var optional] when optional is [] or [_] or [_, _] =>
             _Preview(path, code, page, number, png, optional, width, height),
         [MENU, var path, var saves, PLANAR_STAGE, var stage] => _Menu(path, [saves], width, height, _LoadStage(stage)),
+        [MENU, var path, var saves, PLANAR_STAGE_ASSET, var id] => _Menu(path, [saves], width, height, stageAsset: id),
         [MENU, var path, .. var rest] when rest is [] or [_] => _Menu(path, rest, width, height),
         _ => OpeningCommands.Run(args, TITLE, width, height)
     };
 
     public const string USAGE =
-        "menu [<bundle> [save directory [--planar-stage <stage.json>]]] | menu-preview <bundle> <rol|sc|fi> <library|title|slots> <slot 1-3> <output.png> [save directory [milliseconds]]";
+        "menu [<bundle> [save directory [--planar-stage <stage.json> | --planar-stage-asset <asset ID>]]] | menu-preview <bundle> <rol|sc|fi> <library|title|slots> <slot 1-3> <output.png> [save directory [milliseconds]]";
 
-    private static bool _Menu(string path, string[] rest, int width, int height, PlanarStageDefinition? stage = null)
+    private static bool _Menu(string path, string[] rest, int width, int height, PlanarStageDefinition? stage = null, string? stageAsset = null)
     {
         using var library = new LocalBundleReader(path);
+        if (stageAsset is not null)
+            stage = LoadBundledStage(library, stageAsset);
+
         using var window = new PlayWindow(TITLE, width, height);
         var directory = _SaveDirectory(rest);
         MenuPlayFlow.Run(initial => BundledTrilogyMenu.Run(window, library, directory, initial),
@@ -58,6 +62,12 @@ internal static class MenuCommands
             throw new InvalidDataException("Expected a path to the planar stage definition.");
 
         using var input = File.OpenRead(path);
+        return PlanarStageDefinition.Read(input);
+    }
+
+    internal static PlanarStageDefinition LoadBundledStage(LocalBundleReader library, string id)
+    {
+        using var input = new MemoryStream(library.Read(id), writable: false);
         return PlanarStageDefinition.Read(input);
     }
 
