@@ -27,7 +27,7 @@ public sealed partial class StaticSceneCaptureChecks
         const string JSON = """
             {
               "version": 1, "spawn": {"x": 0, "y": 0}, "sceneAsset": "sc.scene.fixture",
-              "view": {"min": {"x": -4, "y": -2}, "max": {"x": 4, "y": 2}}, "cameraHeight": 2,
+              "view": {"min": {"x": -1.4, "y": -2}, "max": {"x": 1.4, "y": 2}}, "cameraHeight": 2,
               "body": {"radius": 0.25, "height": 1, "groundSnap": 0.1, "walkableNormal": 0.5},
               "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12},
               "goal": {"stageId": "fixture", "exit": {"min": {"x": -0.2, "y": 0}, "max": {"x": 0.2, "y": 0.1}}, "targetRings": 0, "targetTicks": 6},
@@ -63,6 +63,9 @@ public sealed partial class StaticSceneCaptureChecks
             var atlas = Enumerable.Repeat(byte.MaxValue, HUD_CELL * HUD_CELL * RGBA).ToArray();
             using var hud = new HudRenderer(offscreen, new(new(HUD_EM, HUD_CELL, HUD_COLUMNS, REPLACEMENT, [HUD_ADVANCE]), HUD_CELL, HUD_CELL, atlas));
             var run = stage.Start(slot);
+            var bare = SceneCapture.Rgba(offscreen, WIDTH, HEIGHT, (commands, image, w, h) => frame.Draw(renderer, commands, image, w, h, run));
+            Assert.IsTrue(_HasRgb(bare.AsSpan(HUD_ROW * WIDTH * RGBA, WIDTH * RGBA), HUD_COLUMN, OFF, OFF, OFF));
+
             var pixels = SceneCapture.Rgba(offscreen, WIDTH, HEIGHT, (commands, image, w, h) =>
             {
                 frame.Draw(renderer, commands, image, w, h, run);
