@@ -31,3 +31,9 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 支援 `glide` 的角色在下降時可按住 X 或手把西側按鈕減緩下落。使用 `gravityScale` 指定大於 0 且最多為 1 的重力倍率，並以 `fallSpeed` 指定大於 0 且不超過該角色 `terminalSpeed` 的下落速度上限。追蹤期間優先執行追蹤，放開按鈕後恢復一般重力。
 
 啟用新檢查點後，選定欄位會記住檢查點、當時的步數、金環進度、已拾取的護盾與當時是否仍持有護盾。重新載入同一份 `stage.json` 時，會從該點續玩。關卡定義變動後會從出生點開始。成功通關會清除本次的續玩檢查點。
+
+將自備的靜態 GLB 與關卡定義對齊時，可以用出生點的鏡頭透過 Vulkan 離屏輸出 PNG。素材包內的場景與 JSON 使用相同的關卡座標。
+
+```sh
+dotnet run --project src/Boom.Player -c Release -- capture-static-scene path/to/local.boomassets scene.asset.id output.png --planar-stage path/to/stage.json
+```

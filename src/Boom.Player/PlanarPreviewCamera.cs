@@ -18,6 +18,7 @@ internal readonly record struct PlanarPreviewFrame(Vector2 Min, Vector2 Size, fl
 internal readonly record struct PlanarPreviewCamera(PlanarTriggerBounds Bounds, Vector2 Size, float Scale, Vector2 Margin)
 {
     public const int WIDTH = 1280, HEIGHT = 720;
+    private const int FIRST = 0;
     private const float HALF = .5f, MINIMUM = 0f, ASPECT = (float)WIDTH / HEIGHT;
 
     public static PlanarPreviewCamera Create(PlanarTriggerBounds bounds, float? cameraHeight)
@@ -41,9 +42,11 @@ internal readonly record struct PlanarPreviewCamera(PlanarTriggerBounds Bounds, 
     public SDL_Rect Clip()
     {
         var rightBottom = Margin + Size * Scale;
-        var x = (int)MathF.Floor(Margin.X);
-        var y = (int)MathF.Floor(Margin.Y);
-        return new() { x = x, y = y, w = (int)MathF.Ceiling(rightBottom.X) - x, h = (int)MathF.Ceiling(rightBottom.Y) - y };
+        var x = Math.Clamp((int)MathF.Floor(Margin.X), FIRST, WIDTH);
+        var y = Math.Clamp((int)MathF.Floor(Margin.Y), FIRST, HEIGHT);
+        var right = Math.Clamp((int)MathF.Ceiling(rightBottom.X), x, WIDTH);
+        var bottom = Math.Clamp((int)MathF.Ceiling(rightBottom.Y), y, HEIGHT);
+        return new() { x = x, y = y, w = right - x, h = bottom - y };
     }
 
     public PlanarPreviewFrame Follow(Vector2 focus)

@@ -9,8 +9,9 @@ namespace Boom.Remake.Player;
 internal static unsafe class StaticSceneCapture
 {
     public const string COMMAND = "capture-static-scene";
-    public const string USAGE = "capture-static-scene <local.boomassets> <scene asset ID> <out.png>";
-    private const uint WIDTH = 1280, HEIGHT = 720;
+    public const string PLANAR = "--planar-stage";
+    public const string USAGE = "capture-static-scene <local.boomassets> <scene asset ID> <out.png> [--planar-stage <stage.json>]";
+    private const uint WIDTH = PlanarPreviewCamera.WIDTH, HEIGHT = PlanarPreviewCamera.HEIGHT;
     private const int FIRST = 0, NO_MATERIAL = -1;
     private const byte ADDITIVE = 3;
     private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, MIN_DEPTH = .01f, FRAME_FRACTION = .9f;
@@ -22,11 +23,11 @@ internal static unsafe class StaticSceneCapture
     private static readonly float FRAMED_TANGENT = MathF.Tan(FIELD * HALF) * FRAME_FRACTION;
     private static readonly SurfaceLook UNLIT = new(NO_CUTOUT, Lit: false, SceneComposite.Opaque, Vector4.One, new(Vector2.One, NO_CUTOUT, NO_CUTOUT));
 
-    public static void Run(string path, string id, string output)
+    public static void Run(string path, string id, string output, string? stagePath = null)
     {
         using var bundle = new LocalBundleReader(path);
         var scene = StaticGlbScene.Read(id, bundle.Read(id));
-        var view = _View(scene);
+        var (view, clip) = stagePath is null ? (_View(scene), (SDL.SDL_Rect?)null) : _PlanarView(scene, stagePath);
         var geometry = new SceneGeometry();
         var textures = _Textures(scene.Materials);
         var lighting = scene.Placements.Select(node => node.LightMask).Distinct()
@@ -45,7 +46,7 @@ internal static unsafe class StaticSceneCapture
             using var gpu = new VulkanDevice(null);
             using var renderer = new SceneRenderer(gpu, geometry);
             var rgba = SceneCapture.Rgba(gpu, WIDTH, HEIGHT, (commands, target, width, height) =>
-                renderer.Render(commands, target, width, height, view, instances, sortTransparent: true));
+                renderer.Render(commands, target, width, height, view, instances, sortTransparent: true, clip));
             SceneCapture.SavePng(rgba, (int)WIDTH, (int)HEIGHT, output);
             Console.WriteLine($"{id}: {instances.Length} placements, {models.Length} meshes, {WIDTH}x{HEIGHT}.");
         }
@@ -97,11 +98,26 @@ internal static unsafe class StaticSceneCapture
     private static SceneComposite _Composite(StaticGlbMaterial material) =>
         material.SourceBlendMode == ADDITIVE ? SceneComposite.Additive : SceneComposite.Alpha;
 
-    private static SceneView _View(StaticGlbScene scene)
+    private static IEnumerable<Vector3> _WorldPoints(StaticGlbScene scene)
     {
         var points = scene.Meshes.Select(mesh => mesh.SelectMany(part => part.Indices.Distinct()
             .Select(index => part.Vertices[index].Position)).ToArray()).ToArray();
-        var world = scene.Placements.SelectMany(node => points[node.Mesh].Select(point => Vector3.Transform(point, node.Transform)));
+        return scene.Placements.SelectMany(node => points[node.Mesh].Select(point => Vector3.Transform(point, node.Transform)));
+    }
+
+    private static (SceneView View, SDL.SDL_Rect Clip) _PlanarView(StaticGlbScene scene, string stagePath)
+    {
+        using var data = File.OpenRead(stagePath);
+        var stage = PlanarStageDefinition.Read(data);
+        var camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
+        var frame = camera.Follow(stage.Spawn + Vector2.UnitY * (stage.Body.Height * HALF));
+        var view = PlanarCaptureView.Create(frame, _WorldPoints(scene));
+        return (view, camera.Clip());
+    }
+
+    private static SceneView _View(StaticGlbScene scene)
+    {
+        var world = _WorldPoints(scene);
         var bounds = world.Aggregate((Min: new Vector3(float.PositiveInfinity), Max: new Vector3(float.NegativeInfinity)),
             (box, point) => (Vector3.Min(box.Min, point), Vector3.Max(box.Max, point)));
         var center = bounds.Min * HALF + bounds.Max * HALF;

@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Boom.Display.Checks;
 
 [TestClass]
-public sealed class StaticSceneCaptureChecks
+public sealed partial class StaticSceneCaptureChecks
 {
     private readonly record struct PreviewFace(byte Blend, byte Cull, byte Alpha, float Opacity,
         bool Reverse = false, bool Mirror = false, bool SingleSided = false, float Scale = FULL_FACTOR,
@@ -195,7 +195,7 @@ public sealed class StaticSceneCaptureChecks
         return PngImage.Decode(File.ReadAllBytes(output));
     }
 
-    private CheckProcess _CaptureResult(Action<string> write, out string output)
+    private CheckProcess _CaptureResult(Action<string> write, out string output, params string[] suffix)
     {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
         if (string.IsNullOrEmpty(driver))
@@ -211,7 +211,7 @@ public sealed class StaticSceneCaptureChecks
         start.Environment[SDL_VIDEO] = driver;
         start.Environment[SDL_AUDIO] = SILENT;
         output = Path.Combine(path, PNG);
-        return CheckProcess.Run(start, Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, output);
+        return CheckProcess.Run(start, [Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, output, .. suffix]);
     }
 
     private static ReadOnlyMemory<byte> _CenterRow(RgbaImage image) =>

@@ -76,7 +76,8 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         _pending[model] = vertices;
     }
 
-    public void Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, SceneView view, IReadOnlyList<SceneInstance> instances, bool sortTransparent = false)
+    public void Render(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height, SceneView view,
+        IReadOnlyList<SceneInstance> instances, bool sortTransparent = false, SDL_Rect? clip = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _Flush(commands);
@@ -88,6 +89,9 @@ public sealed unsafe partial class SceneRenderer : IDisposable
         var clear = new SDL_FColor { r = view.Clear.X, g = view.Clear.Y, b = view.Clear.Z, a = view.Clear.W };
         _gpu.RenderDepth(commands, target, width, height, clear, pass =>
         {
+            if (clip is {} rect)
+                SDL_SetGPUScissor(pass, &rect);
+
             var vertexBinding = new SDL_GPUBufferBinding { buffer = _vertices };
             var indexBinding = new SDL_GPUBufferBinding { buffer = _indices };
             SDL_BindGPUVertexBuffers(pass, FIRST_SLOT, &vertexBinding, ONE);
