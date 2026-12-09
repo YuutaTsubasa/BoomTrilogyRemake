@@ -13,6 +13,29 @@ public sealed class PlanarTerrainChecks
     private static readonly PlanarBody BODY = new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE);
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ALayerBoundaryKeepsGroundSupportAndNextLayerWalls(bool wall)
+    {
+        const float SEAM = .05f, WALL = .08f, PROPOSED = .1f, RADIUS_OVERRIDE = .01f, STOP = .07f, CONTACT_TOLERANCE = .00001f;
+        var lower = new PlanarTerrainEdge(new(LEFT, ORIGIN), new(SEAM, ORIGIN), Vector2.UnitY);
+        var upper = new PlanarTerrainEdge(new(SEAM, ORIGIN), new(RIGHT, ORIGIN), Vector2.UnitY);
+        var barrier = new PlanarTerrainEdge(new(WALL, ORIGIN), new(WALL, HIGH), -Vector2.UnitX);
+        var terrain = new PlanarTerrain([], [
+            new(new(LEFT, ORIGIN), new(SEAM, ROOF), ORIGIN, ORIGIN, [lower]),
+            new(new(SEAM, ORIGIN), new(RIGHT, ROOF), ORIGIN, ORIGIN, wall ? [upper, barrier] : [upper]),
+            new(new(SEAM, ORIGIN), new(RIGHT, ROOF), HIGH, HIGH, [upper, barrier])
+        ], ORIGIN);
+
+        var result = terrain.Move(Vector2.Zero, new(PROPOSED, -GAP), new(RADIUS_OVERRIDE, BODY_HEIGHT, SNAP, WALKABLE), grounded: true);
+
+        Assert.AreEqual(wall ? STOP : PROPOSED, result.Feet.X, CONTACT_TOLERANCE);
+        Assert.AreEqual(ORIGIN, result.Feet.Y);
+        Assert.IsTrue(result.Grounded);
+        Assert.AreEqual(wall, result.HitWall);
+    }
+
+    [TestMethod]
     [DataRow(0f, 0f)]
     [DataRow(5f, 1f)]
     public void OverlappingLayersUseTheClosestDepth(float depth, float expectedHeight)

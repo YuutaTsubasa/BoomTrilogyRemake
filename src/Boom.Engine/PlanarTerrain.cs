@@ -42,9 +42,9 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 
     public PlanarTerrainContact Move(Vector2 previous, Vector2 proposed, PlanarBody body, bool grounded)
     {
-        var active = EdgesAt(previous);
-        var wall = _Wall(active, previous, proposed, body);
+        var wall = _Wall(previous, proposed, body);
         var x = wall ?? proposed.X;
+        var active = EdgesAt(new(x, previous.Y));
         if (proposed.Y > previous.Y)
         {
             var ceiling = _Ceiling(active, x, previous.Y + body.Height, proposed.Y + body.Height, body.WalkableNormal);
@@ -56,17 +56,33 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         return new(new(x, floor ?? proposed.Y), floor.HasValue, wall.HasValue, false);
     }
 
-    private static float? _Wall(ImmutableArray<PlanarTerrainEdge> active, Vector2 previous, Vector2 proposed, PlanarBody body)
+    private float? _Wall(Vector2 previous, Vector2 proposed, PlanarBody body)
     {
         var movement = proposed.X - previous.X;
         if (movement == STATIONARY)
             return null;
 
+        var rightward = movement > STATIONARY;
+        var hits = _layers.IsDefaultOrEmpty ? _WallHits(_edges, previous, proposed, body)
+            : _layers.SelectMany(layer => _WallHits(layer.Edges, previous, proposed, body)
+                .Where(hit => _ActiveWallLayer(layer, hit, previous.Y, body.Radius, rightward)));
+        return hits.OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
+    }
+
+    private bool _ActiveWallLayer(PlanarCollisionLayer layer, float hit, float y, float radius, bool rightward)
+    {
+        var surface = rightward ? hit + radius : hit - radius;
+        return EdgesAt(new(surface, y)) == layer.Edges;
+    }
+
+    private static IEnumerable<float> _WallHits(ImmutableArray<PlanarTerrainEdge> active, Vector2 previous, Vector2 proposed, PlanarBody body)
+    {
+        var movement = proposed.X - previous.X;
         var top = previous.Y + body.Height;
         var rightward = movement > STATIONARY;
         return active.Where(edge => MathF.Abs(edge.Normal.Y) < body.WalkableNormal && edge.Normal.X * movement < STATIONARY)
             .Select(edge => _WallContact(edge, previous.Y, top, body.Radius, rightward)).OfType<float>()
-            .Where(x => _Between(x, previous.X, proposed.X)).OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
+            .Where(x => _Between(x, previous.X, proposed.X));
     }
 
     private static float? _WallContact(PlanarTerrainEdge edge, float bottom, float top, float radius, bool rightward)
