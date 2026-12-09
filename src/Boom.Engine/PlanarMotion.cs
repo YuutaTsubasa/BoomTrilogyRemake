@@ -31,11 +31,11 @@ public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool 
         return new(contact.Feet, _AfterContact(velocity, contact), contact.Grounded);
     }
 
-    private float _Fall(float vertical, PlanarMotionTuning tuning, PlanarGlide? glide)
+    private static float _Fall(float vertical, PlanarMotionTuning tuning, PlanarGlide? glide)
     {
         var gravity = tuning.Gravity * STEP_SECONDS;
         var next = vertical - gravity;
-        if (!Grounded && next < STOPPED && glide is {} active)
+        if (next < STOPPED && glide is {} active)
             return Math.Clamp(vertical - gravity * active.GravityScale, -active.FallSpeed, STOPPED);
 
         return Math.Max(-tuning.TerminalSpeed, next);
