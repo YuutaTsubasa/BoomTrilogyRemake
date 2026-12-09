@@ -99,6 +99,13 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
+    if (args is [StaticSceneCapture.COMMAND, var stageBundle, var stagePicture, StaticSceneCapture.BUNDLED_PLANAR, var stageId]
+        && !string.IsNullOrWhiteSpace(stageBundle) && !string.IsNullOrWhiteSpace(stagePicture))
+    {
+        StaticSceneCapture.RunBundledStage(stageBundle, stageId, stagePicture);
+        return SUCCESS;
+    }
+
     if (args is [StaticSceneCapture.COMMAND, var planarBundle, var planarSceneId, var planarOutput, StaticSceneCapture.PLANAR, var stagePath]
         && !string.IsNullOrWhiteSpace(planarBundle) && !string.IsNullOrWhiteSpace(planarSceneId)
         && !string.IsNullOrWhiteSpace(planarOutput) && !string.IsNullOrWhiteSpace(stagePath))

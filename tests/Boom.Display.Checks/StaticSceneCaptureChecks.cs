@@ -1,12 +1,14 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Boom.Checks;
 using Boom.Remake.Assets;
 using Boom.Remake.Assets.Lyric;
 using Boom.Remake.Images;
+using Boom.Remake.Player;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Display.Checks;
@@ -197,28 +199,49 @@ public sealed partial class StaticSceneCaptureChecks
 
     private CheckProcess _CaptureResult(Action<string> write, out string output, params string[] suffix)
     {
+        return _RunCapture(out output, () => _PackScene(write), null, suffix);
+    }
+
+    private CheckProcess _RunCapture(out string output, Func<string> pack, string? stageId, params string[] suffix)
+    {
         var driver = Environment.GetEnvironmentVariable(VIDEO);
         if (string.IsNullOrEmpty(driver))
             Assert.Inconclusive(NO_DRIVER);
 
         var path = _directory.FullName;
-        var bundle = _PackScene(write);
         var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = path };
         start.Environment[SDL_VIDEO] = driver;
         start.Environment[SDL_AUDIO] = SILENT;
         output = Path.Combine(path, PNG);
-        return CheckProcess.Run(start, [Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, output, .. suffix]);
+        var args = stageId is null ? new[] { ID, output }.Concat(suffix) : [output, StaticSceneCapture.BUNDLED_PLANAR, stageId];
+        return CheckProcess.Run(start, [Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, pack(), .. args]);
     }
 
-    private string _PackScene(Action<string> write)
+    private string _PackScene(Action<string> write, string? stage = null)
     {
         var path = _directory.FullName;
         var links = _directory.CreateSubdirectory(LINKS).FullName;
         File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
         write(Path.Combine(path, ID + SCENE_SUFFIX));
         var bundle = Path.Combine(path, BUNDLE);
-        CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
+        var manifest = stage is null ? Array.Empty<string>() : [_Manifest(stage)];
+        CheckProcess.Dotnet(path, [Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle, .. manifest]).ExpectExit(SUCCESS);
         return bundle;
+    }
+
+    private const string BUNDLED_STAGE_ID = "preview.stage";
+
+    private string _Manifest(string stage)
+    {
+        const string ORIGINAL = "original/preview", STAGE_FILE = "stage.json", MANIFEST = "share.json";
+        const int VERSION = 1;
+        var original = _directory.CreateSubdirectory(ORIGINAL).FullName;
+        var stagePath = Path.Combine(original, STAGE_FILE);
+        File.WriteAllText(stagePath, stage);
+        var items = new Dictionary<string, string> { [BUNDLED_STAGE_ID] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(stagePath))) };
+        var manifest = Path.Combine(_directory.FullName, MANIFEST);
+        File.WriteAllText(manifest, JsonSerializer.Serialize(new { version = VERSION, items }));
+        return manifest;
     }
 
     private static ReadOnlyMemory<byte> _CenterRow(RgbaImage image) =>
