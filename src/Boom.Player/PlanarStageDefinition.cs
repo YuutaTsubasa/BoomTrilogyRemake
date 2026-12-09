@@ -66,7 +66,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         var terrain = new PlanarTerrain(Terrain, CollisionLayers, CollisionDepth.GetValueOrDefault());
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
-        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded, CollisionDepth), Tuning, terrain, Body, slot, Goal, Pickups,
+        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
             Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads)
             .RestoreCheckpoint();
     }

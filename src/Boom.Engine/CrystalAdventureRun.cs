@@ -78,7 +78,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private const double SEGMENT_START = 0d;
     private readonly PlanarTriggerBounds[] _hazards = damage is {} rules ? rules.Hazards.Select(bounds => bounds.Around(body)).ToArray() : [];
     private readonly ImmutableArray<PlanarTriggerBounds> _treasureBounds = treasures.IsDefaultOrEmpty ? [] : [.. treasures.Select(item => item.Bounds)];
-    private readonly PlanarMotion _spawn = initial;
+    private readonly PlanarMotion _spawn = initial with { Depth = initial.Depth ?? terrain.InitialDepth };
     private ImmutableHashSet<int> _collected = [];
     private ImmutableHashSet<int> _collectedShields = [];
     private ImmutableHashSet<int> _collectedTreasures = [];
@@ -86,7 +86,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private PlanarHoming? _homing;
     private bool _launchPending;
     private float? _checkpointDepth;
-    public PlanarMotion Motion { get; private set; } = initial;
+    public PlanarMotion Motion { get; private set; } = initial with { Depth = initial.Depth ?? terrain.InitialDepth };
     public long Ticks { get; private set; }
     public int Rings { get; private set; }
     public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;

@@ -69,6 +69,7 @@ public sealed partial class CrystalAdventureRunChecks
         var run = _DepthRun(slot, terrain, checkpoint, toPit, toBack);
         var interact = default(PlanarMotionInput) with { InteractPressed = true };
 
+        Assert.AreEqual(FRONT, run.Motion.Depth);
         run.Step(interact);
 
         Assert.AreEqual(BACK, run.Motion.Depth);
@@ -80,7 +81,7 @@ public sealed partial class CrystalAdventureRunChecks
         Assert.AreEqual(FRONT, run.Motion.Depth);
         Assert.IsFalse(run.Motion.Grounded);
 
-        Enumerable.Range(FIRST, (int)FixedStepClock.STEPS_PER_SECOND).ToList().ForEach(_ => run.Step(default));
+        Enumerable.Range(FIRST, FixedStepClock.STEPS_PER_SECOND).ToList().ForEach(_ => run.Step(default));
 
         Assert.AreEqual(BACK, run.Motion.Depth);
         Assert.AreEqual(Vector2.Zero, run.Motion.Feet);
@@ -91,7 +92,7 @@ public sealed partial class CrystalAdventureRunChecks
         Assert.IsTrue(resumed.Motion.Grounded);
 
         static CrystalAdventureRun _DepthRun(SaveSlotFiles slot, PlanarTerrain terrain, PlanarCheckpoint checkpoint, PlanarPassage toPit, PlanarPassage toBack) =>
-            new(START with { Depth = FRONT }, TUNING, terrain, BODY, slot, GOAL with { Exit = _Bounds(GOAL_X, GOAL_X) }, [],
+            new(START, TUNING, terrain, BODY, slot, GOAL with { Exit = _Bounds(GOAL_X, GOAL_X) }, [],
                 damage: new([], FALL, FRAME_LIMIT), checkpoints: [checkpoint], checkpointLayout: STAGE, passages: [toPit, toBack]);
     }
 }

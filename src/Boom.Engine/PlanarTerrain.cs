@@ -32,6 +32,8 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         _depth = depth;
     }
 
+    internal float? InitialDepth => _layers.IsDefaultOrEmpty ? null : _depth;
+
     public ImmutableArray<PlanarTerrainEdge> EdgesAt(Vector2 position, float? depth = null)
     {
         if (_layers.IsDefaultOrEmpty)
