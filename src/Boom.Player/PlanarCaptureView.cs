@@ -12,13 +12,14 @@ internal readonly record struct PlanarSceneDepth(float Min, float Max)
 
 internal static class PlanarCaptureView
 {
-    private const float HALF = .5f, MINIMUM = 0f, MIN_PADDING = 1f, DEPTH_PADDING = .01f;
+    private const float HALF = .5f, MINIMUM = 0f, MIN_PADDING = 1f, DEPTH_PADDING = .01f, MARKER_DEPTH_PRECISION = 16f;
     private const string INVALID = "The planar scene and camera must have finite renderable bounds.";
 
     public static SceneView Create(PlanarPreviewFrame frame, PlanarSceneDepth depth, int width, int height)
     {
         var span = depth.Max - depth.Min;
-        var padding = MathF.Max(MIN_PADDING, span * DEPTH_PADDING);
+        var precision = (MathF.BitIncrement(depth.Max) - depth.Max) * MARKER_DEPTH_PRECISION;
+        var padding = MathF.Max(MathF.Max(MIN_PADDING, span * DEPTH_PADDING), precision);
         var center = frame.Min + frame.Size * HALF;
         var eye = new Vector3(center, depth.Max + padding);
         var near = padding * HALF;

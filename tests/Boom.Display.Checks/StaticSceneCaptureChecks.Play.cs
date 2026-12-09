@@ -14,7 +14,9 @@ public sealed partial class StaticSceneCaptureChecks
 {
     [TestMethod]
     [DoNotParallelize]
-    public unsafe void APlanarSceneDrawsThePlayerAndReturnsTheWindowAfterClearing()
+    [DataRow(0f)]
+    [DataRow(4194304f)]
+    public unsafe void APlanarSceneDrawsThePlayerAndReturnsTheWindowAfterClearing(float depth)
     {
         const string GAME = "crystal", TITLE = "Planar Vulkan stage";
         const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, RING_OFFSET = 63;
@@ -40,7 +42,7 @@ public sealed partial class StaticSceneCaptureChecks
         {
             using var stageData = new MemoryStream(Encoding.UTF8.GetBytes(JSON));
             var stage = PlanarStageDefinition.Read(stageData);
-            using var bundle = new LocalBundleReader(_PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE)));
+            using var bundle = new LocalBundleReader(_PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE, depth)));
             using var window = new PlayWindow(TITLE, WIDTH, HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
             var slot = new SaveSlotFiles(_directory.FullName, GAME, SLOT);
             var frame = new PlanarSceneFrame(stage, StaticGlbScene.Read(ID, bundle.Read(ID)));
