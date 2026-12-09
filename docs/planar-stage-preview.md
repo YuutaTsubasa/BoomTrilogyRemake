@@ -28,6 +28,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
+| `treasures` | 選填。每項提供關卡內唯一的素材識別字串 `id` 和 `bounds`（`{min, max}`）。碰到後會從畫面消失，檢查點可保留本次拾取狀態，完成關卡時寫入該存檔的寶物紀錄。拾取寶物不增加金環數 |
 | `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |
 | `checkpoints` | 選填。依關卡順序排列的 `{trigger, spawn}` 陣列。觸發範圍採 `{min, max}`，重生點採 `{x, y}` |

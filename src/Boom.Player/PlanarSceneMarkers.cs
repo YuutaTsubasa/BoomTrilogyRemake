@@ -20,6 +20,8 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
     private readonly int _protected = _Model(geometry, PlanarStageView.PROTECTED);
     private readonly int _shield = _Model(geometry, PlanarStageView.SHIELD);
     private readonly int _ring = _Model(geometry, PlanarStageView.PICKUP);
+    private readonly ImmutableArray<PlanarTriggerBounds> _treasureBounds = stage.Treasures.IsDefaultOrEmpty ? [] : [.. stage.Treasures.Select(treasure => treasure.Bounds)];
+    private readonly int _treasure = _Model(geometry, PlanarStageView.TREASURE);
     private readonly int _exit = _Model(geometry, PlanarStageView.EXIT);
     private readonly int _hazard = _Model(geometry, PlanarStageView.HAZARD);
     private readonly int _checkpoint = _Model(geometry, PlanarStageView.CHECKPOINT);
@@ -36,6 +38,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
         var feet = run.Motion.Feet;
         var bounds = new PlanarTriggerBounds(feet - new Vector2(stage.Body.Radius, NONE), feet + new Vector2(stage.Body.Radius, stage.Body.Height));
         var markers = _Uncollected(_ring, stage.Pickups, run.CollectedPickup, z)
+            .Concat(_Uncollected(_treasure, _treasureBounds, run.CollectedTreasure, z))
             .Concat(_Uncollected(_shield, stage.Shields, run.CollectedShield, z))
             .Concat(_Instances(_hazard, stage.Damage?.Hazards ?? [], z))
             .Concat(_Instances(_target, stage.Homing?.Targets ?? [], z))

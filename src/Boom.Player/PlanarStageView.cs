@@ -15,6 +15,7 @@ internal static unsafe class PlanarStageView
     private static readonly SDL_Color TERRAIN = new() { r = 180, g = 199, b = 219, a = 255 };
     internal static readonly SDL_Color EXIT = new() { r = 70, g = 187, b = 129, a = 255 };
     internal static readonly SDL_Color PICKUP = new() { r = 252, g = 195, b = 63, a = 255 };
+    internal static readonly SDL_Color TREASURE = new() { r = 238, g = 138, b = 222, a = 255 };
     internal static readonly SDL_Color PLAYER = new() { r = 85, g = 157, b = 244, a = 255 };
     internal static readonly SDL_Color PROTECTED = new() { r = 185, g = 218, b = 252, a = 255 };
     internal static readonly SDL_Color HAZARD = new() { r = 229, g = 90, b = 103, a = 255 };
@@ -45,6 +46,7 @@ internal static unsafe class PlanarStageView
             var passages = stage.PassageEntrances();
             var shields = stage.Shields.IsDefault ? [] : stage.Shields.ToArray();
             var shieldIndices = Enumerable.Range(FIRST, shields.Length).ToArray();
+            var treasureIndices = Enumerable.Range(FIRST, stage.Treasures.IsDefault ? FIRST : stage.Treasures.Length).ToArray();
             string? shownActor = null;
             return PlanarRunWindow.Play(window, run, current =>
             {
@@ -67,6 +69,8 @@ internal static unsafe class PlanarStageView
                     index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
                 Array.ForEach(shieldIndices.Where(index => !current.CollectedShield(index)).ToArray(),
                     index => _DrawBox(renderer, shields[index], SHIELD));
+                Array.ForEach(treasureIndices.Where(index => !current.CollectedTreasure(index)).ToArray(),
+                    index => _DrawBox(renderer, stage.Treasures[index].Bounds, TREASURE));
                 var min = feet - new Vector2(stage.Body.Radius, NO_OFFSET);
                 var max = feet + new Vector2(stage.Body.Radius, stage.Body.Height);
                 _DrawBox(renderer, new(min, max), _PlayerColor(current));

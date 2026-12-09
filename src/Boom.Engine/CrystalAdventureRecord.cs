@@ -9,7 +9,7 @@ public readonly record struct CrystalAdventureRecord(int? MostRings, long? Faste
 [method: JsonConstructor]
 internal readonly record struct CrystalCheckpointSave([property: JsonRequired] string Layout, [property: JsonRequired] int Index,
     [property: JsonRequired] long Ticks, [property: JsonRequired] int Rings, [property: JsonRequired] int[] Collected,
-    int Actor = CrystalCheckpointSave.FIRST_ACTOR, int[]? CollectedShields = null, bool Shielded = false)
+    int Actor = CrystalCheckpointSave.FIRST_ACTOR, int[]? CollectedShields = null, bool Shielded = false, int[]? CollectedTreasures = null)
 {
     private const int FIRST_ACTOR = 0;
 }
@@ -17,11 +17,11 @@ internal readonly record struct CrystalCheckpointSave([property: JsonRequired] s
 public static class CrystalAdventureJournal
 {
     private const string CRYSTAL = "crystal", RECORDS = "AdventureRecords", CLEARED = "Cleared";
-    private const string COUNTS = "CrystalCounts", CHECKPOINTS = "PlanarCheckpoints";
+    private const string COUNTS = "CrystalCounts", CHECKPOINTS = "PlanarCheckpoints", TREASURES = "Treasures";
     private const int NO_TOKENS = 0, MAX_PERCENT = 100;
 
     public static CrystalAdventureRecord RecordClear(SaveSlotFiles slot, string stageId, int rings, long elapsedTicks, int targetRings, long targetTicks,
-        string? checkpointLayout = null)
+        string? checkpointLayout = null, IEnumerable<string>? treasures = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stageId);
         ArgumentOutOfRangeException.ThrowIfNegative(rings);
@@ -34,6 +34,9 @@ public static class CrystalAdventureJournal
         return SaveFile<JsonObject>.UpdateObject(slot.Path, state =>
         {
             var result = _RecordClear(state, stageId, rings, elapsedTicks, targetRings, targetTicks);
+            if (treasures is not null)
+                _RecordTreasures(state, stageId, treasures);
+
             if (checkpointLayout is not null && state[CHECKPOINTS] is JsonObject checkpoints
                 && _Checkpoint(checkpoints[stageId]) is {} saved && saved.Layout == checkpointLayout)
                 checkpoints.Remove(stageId);
@@ -97,6 +100,24 @@ public static class CrystalAdventureJournal
 
         _UpdateCounts(state, best, prior, badge);
         return best;
+    }
+
+    private static void _RecordTreasures(JsonObject state, string stageId, IEnumerable<string> treasures)
+    {
+        var earned = treasures.Distinct(StringComparer.Ordinal).ToArray();
+        if (earned.Length == NO_TOKENS)
+            return;
+
+        state[TREASURES] ??= new JsonObject();
+        if (state[TREASURES] is not JsonObject journal)
+            throw new InvalidDataException("Invalid treasure records in the save file.");
+
+        journal[stageId] ??= new JsonArray();
+        if (journal[stageId] is not JsonArray stage)
+            throw new InvalidDataException("Invalid stage treasure records in the save file.");
+
+        var prior = stage.OfType<JsonValue>().Select(value => value.TryGetValue<string>(out var id) ? id : null).OfType<string>();
+        Array.ForEach(earned.Except(prior, StringComparer.Ordinal).ToArray(), id => stage.Add((JsonNode?)JsonValue.Create(id)));
     }
 
     private static void _UpdateCounts(JsonObject state, CrystalAdventureRecord best, CrystalAdventureRecord? prior, bool badge)

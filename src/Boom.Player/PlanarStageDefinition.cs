@@ -17,7 +17,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null,
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
-    ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null)
+    ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -51,8 +51,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!stage.Passages.IsDefault && !stage.Passages.All(stage._ValidPassage))
             throw new InvalidDataException("Invalid planar passages.");
 
-        if (!stage.Shields.IsDefault && !stage.Shields.All(_Bounds))
-            throw new InvalidDataException("Invalid planar shields.");
+        stage._ValidateCollectibles();
 
         var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
         return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
@@ -63,7 +62,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
         return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
-            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields)
+            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures)
             .RestoreCheckpoint();
     }
 
@@ -90,6 +89,19 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
             && _Nonnegative(bounds.Radius, bounds.GroundSnap, Goal.TargetRings) && Goal.TargetTicks >= MINIMUM_TICKS
             && bounds.WalkableNormal is > MINIMUM and <= UNIT;
     }
+
+    private void _ValidateCollectibles()
+    {
+        if (!Shields.IsDefault && !Shields.All(_Bounds))
+            throw new InvalidDataException("Invalid planar shields.");
+
+        if (!_ValidTreasures(Treasures))
+            throw new InvalidDataException("Invalid planar treasures.");
+    }
+
+    private static bool _ValidTreasures(ImmutableArray<PlanarTreasure> treasures) =>
+        treasures.IsDefaultOrEmpty || (treasures.All(treasure => !string.IsNullOrWhiteSpace(treasure.Id) && _Bounds(treasure.Bounds))
+        && treasures.Select(treasure => treasure.Id).Distinct(StringComparer.Ordinal).Count() == treasures.Length);
 
     private static bool _ValidTuning(PlanarMotionTuning movement) =>
         _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed);
