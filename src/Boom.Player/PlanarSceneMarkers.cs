@@ -28,6 +28,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
     private readonly int _passage = _Model(geometry, PlanarStageView.PASSAGE);
     private readonly int _lockedPassage = _Model(geometry, PlanarStageView.LOCKED_PASSAGE);
     private readonly PlanarPassageEntrance[] _entrances = stage.PassageEntrances();
+    private readonly int _launch = _Model(geometry, PlanarStageView.LAUNCH);
     private readonly int _target = _Model(geometry, PlanarStageView.TARGET);
 
     public IEnumerable<SceneInstance> Frame(CrystalAdventureRun run, float front, float eye)
@@ -43,6 +44,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
             .Concat(_Instances(_hazard, stage.Damage?.Hazards ?? [], z))
             .Concat(_Instances(_target, stage.Homing?.Targets ?? [], z))
             .Concat(_Passages(run.ActorName, z))
+            .Concat(_Instances(_launch, stage.LaunchPads.IsDefault ? [] : stage.LaunchPads.Select(pad => pad.Trigger), z))
             .Concat(_Instances(_checkpoint, stage.Checkpoints.IsDefault ? [] : stage.Checkpoints.Select(point => point.Trigger), z));
         return markers.Append(_Instance(_exit, stage.Goal.Exit, z)).Append(_Instance(_ActorModel(run), bounds, actorZ));
     }

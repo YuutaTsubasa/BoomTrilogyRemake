@@ -17,7 +17,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null,
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
-    ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default)
+    ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default,
+    ImmutableArray<PlanarLaunchPad> LaunchPads = default)
 {
     private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -54,6 +55,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
             throw new InvalidDataException("Invalid planar passages.");
 
         stage._ValidateCollectibles();
+        stage._ValidateLaunchPads();
 
         var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
         return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
@@ -64,7 +66,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
         return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
-            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures)
+            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads)
             .RestoreCheckpoint();
     }
 
@@ -91,6 +93,15 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
             && _Nonnegative(bounds.Radius, bounds.GroundSnap, Goal.TargetRings) && Goal.TargetTicks >= MINIMUM_TICKS
             && bounds.WalkableNormal is > MINIMUM and <= UNIT;
     }
+
+    private void _ValidateLaunchPads()
+    {
+        if (!LaunchPads.IsDefaultOrEmpty && !LaunchPads.All(_ValidLaunchPad))
+            throw new InvalidDataException("Invalid planar launch pads.");
+    }
+
+    private static bool _ValidLaunchPad(PlanarLaunchPad pad) =>
+        _Bounds(pad.Trigger) && _Finite(pad.Velocity) && pad.Velocity.Y > MINIMUM;
 
     private void _ValidateCollectibles()
     {

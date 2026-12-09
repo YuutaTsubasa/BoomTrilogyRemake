@@ -55,6 +55,9 @@ public readonly record struct PlanarPassage(PlanarTriggerBounds Entrance, Vector
 }
 
 [method: JsonConstructor]
+public readonly record struct PlanarLaunchPad(PlanarTriggerBounds Trigger, Vector2 Velocity);
+
+[method: JsonConstructor]
 public readonly record struct PlanarTreasure(string Id, PlanarTriggerBounds Bounds);
 
 [method: JsonConstructor]
@@ -64,7 +67,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
     ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
     ImmutableArray<PlanarActor> actors = default, ImmutableArray<PlanarPassage> passages = default,
-    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default)
+    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default, ImmutableArray<PlanarLaunchPad> launchPads = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -79,6 +82,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private ImmutableHashSet<int> _collectedTreasures = [];
     private long _protectedThrough;
     private PlanarHoming? _homing;
+    private bool _launchPending;
     public PlanarMotion Motion { get; private set; } = initial;
     public long Ticks { get; private set; }
     public int Rings { get; private set; }
@@ -146,7 +150,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return;
 
         var actor = input.SwitchPressed && !actors.IsDefaultOrEmpty ? (ActorIndex + NEXT_ACTOR) % actors.Length : ActorIndex;
-        var (before, next, homingTarget) = _Travel(input, actor);
+        var (before, next, homingTarget, launched) = _Travel(input, actor);
         var tick = checked(Ticks + NEXT_TICK);
         var hit = _Hazard(before, next.Feet, tick);
         var fall = _Fall(before.Y, next.Feet.Y);
@@ -177,7 +181,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         if (damaged)
             _Protect(tick);
 
-        _homing = damaged || Clear.HasValue ? null : homingTarget;
+        _KeepTravelState(damaged || Clear.HasValue, homingTarget, launched);
         Rings = rings;
         ActorIndex = actor;
         ActiveCheckpoint = checkpoint;
@@ -189,6 +193,12 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         Ticks = tick;
     }
 
+    private void _KeepTravelState(bool stopped, PlanarHoming? target, bool launched)
+    {
+        _homing = stopped ? null : target;
+        _launchPending = !stopped && launched;
+    }
+
     private string? _NewCheckpointLayout(int checkpoint) => !Clear.HasValue && checkpoint > ActiveCheckpoint ? checkpointLayout : null;
 
     private static ImmutableHashSet<int> _Collect(ImmutableHashSet<int> collected,
@@ -196,13 +206,42 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         pickups.IsDefaultOrEmpty ? collected : collected.Union(Enumerable.Range(FIRST, pickups.Length)
             .Where(index => !collected.Contains(index) && _Reached(pickups[index].Entry(before, after), cutoff)));
 
-    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target) _Travel(PlanarMotionInput input, int actor)
+    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Travel(PlanarMotionInput input, int actor)
     {
         if (_Passage(input, actor) is {} link)
-            return (link.Destination, new(link.Destination, Vector2.Zero, _Supported(link.Destination)), null);
+            return _Arrive(link.Destination);
 
         var (next, target) = _Move(input, actor);
-        return (Motion.Feet, next, target);
+        return _Launch(Motion.Feet, next, Motion.Grounded) is {} launched ? (Motion.Feet, launched, null, true) : (Motion.Feet, next, target, false);
+    }
+
+    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Arrive(Vector2 feet)
+    {
+        var arrival = new PlanarMotion(feet, Vector2.Zero, _Supported(feet));
+        return _Launch(feet, arrival, enterAtStart: true) is {} launched ? (feet, launched, null, true) : (feet, arrival, null, false);
+    }
+
+    private PlanarMotion? _Launch(Vector2 before, PlanarMotion next, bool enterAtStart)
+    {
+        if (launchPads.IsDefaultOrEmpty)
+            return null;
+
+        return launchPads.Where(pad => enterAtStart || !pad.Trigger.Entry(before, before).HasValue)
+            .Select(pad => (Pad: pad, Hit: pad.Trigger.Entry(before, next.Feet)))
+            .Where(contact => contact.Hit.HasValue).OrderBy(contact => contact.Hit)
+            .Select(contact => (PlanarMotion?)new PlanarMotion(_LaunchContact(contact.Pad.Trigger, contact.Hit.GetValueOrDefault(), before, next.Feet),
+                contact.Pad.Velocity, Grounded: false))
+            .FirstOrDefault();
+    }
+
+    private static Vector2 _LaunchContact(PlanarTriggerBounds trigger, PlanarTriggerHit hit, Vector2 before, Vector2 after)
+    {
+        if (hit.Fraction == SEGMENT_START)
+            return hit.Position(before, after);
+
+        return hit.Vertical
+            ? new(after.X, after.Y > before.Y ? trigger.Min.Y : trigger.Max.Y)
+            : new(after.X > before.X ? trigger.Min.X : trigger.Max.X, before.Y);
     }
 
     private PlanarPassage? _Passage(PlanarMotionInput input, int actor)
@@ -222,6 +261,9 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     {
         var profile = actors.IsDefaultOrEmpty ? (PlanarActor?)null : actors[actor];
         var movement = profile?.Tuning ?? tuning;
+        if (_launchPending)
+            return (Motion.Step(input, movement, terrain, body, profile?.Glide, preserveHorizontal: true), null);
+
         if (homing is not {} rules || profile?.CanHome == false)
             return (Motion.Step(input, movement, terrain, body, profile?.Glide), null);
 

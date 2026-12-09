@@ -1,0 +1,78 @@
+using System.Numerics;
+using Boom.Remake.Engine;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Boom.Checks;
+
+public sealed partial class CrystalAdventureRunChecks
+{
+    private static readonly Vector2 LAUNCH_VELOCITY = new(4f, 12f);
+
+    [TestMethod]
+    public void ALaunchPadUsesFirstContactAndStopsGroundTravelForThatTick()
+    {
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var earlier = new PlanarLaunchPad(EARLY, LAUNCH_VELOCITY);
+        var later = new PlanarLaunchPad(LATE, Vector2.UnitY);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [LATE],
+            launchPads: [later, earlier]);
+
+        run.Step(new(FULL, false));
+        Assert.AreEqual(PICKUP_START, run.Motion.Feet.X);
+        Assert.AreEqual(LAUNCH_VELOCITY, run.Motion.Velocity);
+        Assert.IsFalse(run.Motion.Grounded);
+        Assert.IsFalse(run.CollectedPickup(FIRST));
+        Assert.IsNull(run.Clear);
+
+        run.Step(default);
+        Assert.IsGreaterThan(PICKUP_START, run.Motion.Feet.X);
+        Assert.AreEqual(LAUNCH_VELOCITY.X, run.Motion.Velocity.X);
+        Assert.IsGreaterThan(ZERO, run.Motion.Feet.Y);
+        Assert.IsLessThan(LAUNCH_VELOCITY.Y, run.Motion.Velocity.Y);
+    }
+
+    [TestMethod]
+    public void ALaunchPadSharesItsExactContactPointWithPickups()
+    {
+        const float SPAWN_X = -.1f, CONTACT = .04f, PAD_END = .4f, MOVE_SPEED = 25f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var trigger = _Bounds(CONTACT, PAD_END);
+        var run = new CrystalAdventureRun(START with { Feet = new(SPAWN_X, ZERO) }, TUNING with { Speed = MOVE_SPEED },
+            new([FLOOR]), BODY, slot, GOAL, [trigger], launchPads: [new(trigger, LAUNCH_VELOCITY)]);
+
+        run.Step(new(FULL, false));
+        Assert.AreEqual(CONTACT, run.Motion.Feet.X);
+        Assert.AreEqual(ONE_RING, run.Rings);
+        run.Step(new(FULL, false));
+        Assert.IsGreaterThan(ZERO, run.Motion.Feet.Y);
+    }
+
+    [TestMethod]
+    public void APassageCanLandOnAnAirborneLaunchPad()
+    {
+        const float ARRIVAL_X = 2f, ARRIVAL_Y = .5f, GOAL_LEFT = 3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var arrival = new Vector2(ARRIVAL_X, ARRIVAL_Y);
+        var pad = new PlanarLaunchPad(new(arrival, arrival), LAUNCH_VELOCITY);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL with { Exit = _Bounds(GOAL_LEFT, EDGE) }, [],
+            passages: [new(_Bounds(ZERO, ZERO), arrival)], launchPads: [new(EARLY, Vector2.UnitY), pad]);
+
+        run.Step(default(PlanarMotionInput) with { InteractPressed = true });
+
+        Assert.AreEqual(arrival, run.Motion.Feet);
+        Assert.AreEqual(LAUNCH_VELOCITY, run.Motion.Velocity);
+    }
+
+    [TestMethod]
+    public void AStageExitBeforeThePadStillClears()
+    {
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [],
+            launchPads: [new(LATE, LAUNCH_VELOCITY)]);
+
+        run.Step(new(FULL, false));
+
+        Assert.IsNotNull(run.Clear);
+        Assert.IsTrue(slot.Occupied);
+    }
+}
