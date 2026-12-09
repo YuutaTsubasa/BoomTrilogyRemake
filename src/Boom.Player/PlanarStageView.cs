@@ -1,4 +1,5 @@
 using System.Numerics;
+using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Engine;
 using SDL;
@@ -25,16 +26,13 @@ internal static unsafe class PlanarStageView
     internal static readonly SDL_Color SHIELD = new() { r = 96, g = 235, b = 151, a = 255 };
     internal static readonly SDL_Color TARGET = new() { r = 237, g = 140, b = 72, a = 255 };
 
-    public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot) =>
+    public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot, LocalBundleReader library) =>
         window.Render(TITLE, (_, renderer) =>
         {
             _Check(SDL_SetRenderLogicalPresentation(renderer, PlanarPreviewCamera.WIDTH, PlanarPreviewCamera.HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX));
             var camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
-            if (stage.CameraHeight.HasValue)
-            {
-                var clip = camera.Clip();
-                _Check(SDL_SetRenderClipRect(renderer, &clip));
-            }
+            var clip = camera.Clip();
+            using var font = new MenuFont(renderer, library);
 
             var run = stage.Start(slot);
             var edges = stage.Terrain.ToArray();
@@ -46,7 +44,7 @@ internal static unsafe class PlanarStageView
             var passages = stage.PassageEntrances();
             var shields = stage.Shields.IsDefault ? [] : stage.Shields.ToArray();
             var shieldIndices = Enumerable.Range(FIRST, shields.Length).ToArray();
-            var treasureIndices = Enumerable.Range(FIRST, stage.Treasures.IsDefault ? FIRST : stage.Treasures.Length).ToArray();
+            var treasureIndices = Enumerable.Range(FIRST, stage.TreasureCount).ToArray();
             string? shownActor = null;
             return PlanarRunWindow.Play(window, run, current =>
             {
@@ -56,6 +54,7 @@ internal static unsafe class PlanarStageView
                 ShowActor(window.Handle, TITLE, current.ActorName, ref shownActor);
                 _Color(renderer, BACKGROUND);
                 _Check(SDL_RenderClear(renderer));
+                _SetWorldClip(renderer, clip, stage.CameraHeight.HasValue);
                 _DrawBox(renderer, stage.Goal.Exit, EXIT);
                 Array.ForEach(hazards, hazard => _DrawBox(renderer, hazard, HAZARD));
                 Array.ForEach(passages, entrance => _DrawBox(renderer, entrance.Bounds, _PassageColor(entrance, current.ActorName)));
@@ -74,11 +73,21 @@ internal static unsafe class PlanarStageView
                 var min = feet - new Vector2(stage.Body.Radius, NO_OFFSET);
                 var max = feet + new Vector2(stage.Body.Radius, stage.Body.Height);
                 _DrawBox(renderer, new(min, max), _PlayerColor(current));
+                _Check(SDL_SetRenderClipRect(renderer, null));
+                PlanarHud.Draw(font, renderer, current, stage.TreasureCount);
                 _Check(SDL_RenderPresent(renderer));
 
                 void _DrawBox(SDL_Renderer* target, PlanarTriggerBounds bounds, SDL_Color color) => _Box(target, frame, bounds, color);
             });
         });
+
+    private static void _SetWorldClip(SDL_Renderer* renderer, SDL_Rect clip, bool enabled)
+    {
+        if (!enabled)
+            return;
+
+        _Check(SDL_SetRenderClipRect(renderer, &clip));
+    }
 
     private static SDL_Color _PlayerColor(CrystalAdventureRun run) => run switch
     {
