@@ -98,6 +98,21 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.ThrowsExactly<JsonException>(() => MenuCommands.Run(args, WIDTH, HEIGHT));
     }
 
+    [TestMethod]
+    public void DuplicateTreasureIdsAreRejected()
+    {
+        const string PICKUPS = "\"pickups\":";
+        const string INSERT = """
+            "treasures": [{"id":"same","bounds":{"min":{"x":0,"y":0},"max":{"x":1,"y":1}}},
+                          {"id":"same","bounds":{"min":{"x":2,"y":0},"max":{"x":3,"y":1}}}],
+            "pickups":
+            """;
+        var json = AUTHORED_STAGE.Replace(PICKUPS, INSERT, StringComparison.Ordinal);
+        using var bundle = new LocalBundleReader(_Bundle(json));
+
+        Assert.ThrowsExactly<InvalidDataException>(() => MenuCommands.LoadBundledStage(bundle, STAGE_ID));
+    }
+
     private string _Bundle(string? stage = null)
     {
         const string LOCAL = "local", BUNDLE = "boom.boomassets", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";

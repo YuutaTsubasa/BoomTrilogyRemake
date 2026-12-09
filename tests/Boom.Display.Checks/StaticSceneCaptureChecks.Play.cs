@@ -20,7 +20,7 @@ public sealed partial class StaticSceneCaptureChecks
     {
         const string GAME = "crystal", TITLE = "Planar Vulkan stage";
         const string ROUTE_ACTOR_TOKEN = "SECOND_ROUTE_ACTOR", WALKER = "Walker", RUNNER = "Runner", UNLISTED = "Unlisted";
-        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63;
+        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63, TREASURE_OFFSET = 99;
         const string JSON = """
             {
               "version": 1, "spawn": {"x": 0, "y": 0}, "sceneAsset": "sc.scene.fixture",
@@ -35,6 +35,7 @@ public sealed partial class StaticSceneCaptureChecks
                 "destination": {"x": 2, "y": 0}, "requiredActor": "Runner", "useAbility": true},
                 {"entrance": {"min": {"x": 0.6, "y": 0.4}, "max": {"x": 0.8, "y": 0.6}},
                  "destination": {"x": 3, "y": 0}, "requiredActor": "SECOND_ROUTE_ACTOR", "useAbility": true}],
+              "treasures": [{"id": "fixture-chest", "bounds": {"min": {"x": 1.05, "y": 0.4}, "max": {"x": 1.2, "y": 0.6}}}],
               "pickups": [{"min": {"x": -0.8, "y": 0.4}, "max": {"x": -0.6, "y": 0.6}}]
             }
             """;
@@ -61,6 +62,7 @@ public sealed partial class StaticSceneCaptureChecks
             var middleRow = pixels.AsSpan(HEIGHT / HALF * WIDTH * RGBA, WIDTH * RGBA);
             var avatar = PlanarStageView.PLAYER;
             var ring = PlanarStageView.PICKUP;
+            var treasure = PlanarStageView.TREASURE;
             var entrance = stage.PassageEntrances().Single();
             Assert.IsTrue(entrance.Allows(RUNNER));
             Assert.IsFalse(entrance.Allows(UNLISTED));
@@ -68,6 +70,7 @@ public sealed partial class StaticSceneCaptureChecks
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF, avatar.r, avatar.g, avatar.b));
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - MARKER_OFFSET, ring.r, ring.g, ring.b));
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + MARKER_OFFSET, passage.r, passage.g, passage.b));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + TREASURE_OFFSET, treasure.r, treasure.g, treasure.b));
             Assert.IsTrue(_HasRgb(pixels.AsSpan(FIRST, WIDTH * RGBA), WIDTH / HALF, OFF, OFF, OFF));
 
             var selection = new TrilogyMenu(CRYSTAL, [FIRST, SLOT, FIRST], MenuPage.Slots);

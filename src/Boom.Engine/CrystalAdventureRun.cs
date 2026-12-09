@@ -55,13 +55,16 @@ public readonly record struct PlanarPassage(PlanarTriggerBounds Entrance, Vector
 }
 
 [method: JsonConstructor]
+public readonly record struct PlanarTreasure(string Id, PlanarTriggerBounds Bounds);
+
+[method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
     ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
     ImmutableArray<PlanarActor> actors = default, ImmutableArray<PlanarPassage> passages = default,
-    ImmutableArray<PlanarTriggerBounds> shields = default)
+    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -69,9 +72,11 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private const int NO_CHECKPOINT = -1;
     private const double SEGMENT_START = 0d;
     private readonly PlanarTriggerBounds[] _hazards = damage is {} rules ? rules.Hazards.Select(bounds => bounds.Around(body)).ToArray() : [];
+    private readonly ImmutableArray<PlanarTriggerBounds> _treasureBounds = treasures.IsDefaultOrEmpty ? [] : [.. treasures.Select(item => item.Bounds)];
     private readonly PlanarMotion _spawn = initial;
     private ImmutableHashSet<int> _collected = [];
     private ImmutableHashSet<int> _collectedShields = [];
+    private ImmutableHashSet<int> _collectedTreasures = [];
     private long _protectedThrough;
     private PlanarHoming? _homing;
     public PlanarMotion Motion { get; private set; } = initial;
@@ -88,6 +93,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public bool CollectedPickup(int index) => _collected.Contains(index);
     public bool CollectedShield(int index) => _collectedShields.Contains(index);
 
+    public bool CollectedTreasure(int index) => _collectedTreasures.Contains(index);
+
     public CrystalAdventureRun RestoreCheckpoint()
     {
         if (Ticks >= NEXT_TICK || checkpointLayout is null || checkpoints.IsDefaultOrEmpty)
@@ -103,6 +110,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         ActorIndex = saved.Actor;
         _collected = saved.Collected.ToImmutableHashSet();
         _collectedShields = (saved.CollectedShields ?? []).ToImmutableHashSet();
+        _collectedTreasures = (saved.CollectedTreasures ?? []).ToImmutableHashSet();
         Shielded = saved.Shielded;
         return this;
     }
@@ -117,7 +125,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return false;
 
         return saved.Collected is {} collected && saved.Rings >= FIRST && saved.Rings <= collected.Length
-            && _ValidIndices(collected, pickups.Length) && _ValidShields(saved);
+            && _ValidIndices(collected, pickups.Length) && _ValidShields(saved)
+            && _ValidIndices(saved.CollectedTreasures ?? [], _treasureBounds.Length);
     }
 
     private bool _ValidShields(CrystalCheckpointSave saved)
@@ -145,6 +154,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         var checkpoint = _Checkpoint(before, next.Feet, first);
         var collected = _Collect(_collected, pickups, before, next.Feet, first);
         var collectedShields = _Collect(_collectedShields, shields, before, next.Feet, first);
+        var collectedTreasures = _Collect(_collectedTreasures, _treasureBounds, before, next.Feet, first);
         var shielded = Shielded || collectedShields.Count > _collectedShields.Count;
         var rings = checked(Rings + (collected.Count - _collected.Count));
         var fell = fall.HasValue && fall == first;
@@ -154,13 +164,14 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         else if (hurt)
             next = _Hurt(hit.GetValueOrDefault(), before, next, checkpoint, shielded, ref rings);
         else if (exit.HasValue)
-            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks, checkpointLayout);
+            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks, checkpointLayout,
+                collectedTreasures.Order().Select(index => treasures[index].Id));
 
         var damaged = fell || hurt;
         shielded = shielded && !damaged;
         if (_NewCheckpointLayout(checkpoint) is {} layout)
             CrystalAdventureJournal.WriteCheckpoint(slot, goal.StageId,
-                new(layout, checkpoint, tick, rings, collected.Order().ToArray(), actor, collectedShields.Order().ToArray(), shielded));
+                new(layout, checkpoint, tick, rings, collected.Order().ToArray(), actor, collectedShields.Order().ToArray(), shielded, collectedTreasures.Order().ToArray()));
 
         if (damaged)
             _Protect(tick);
@@ -171,6 +182,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         ActiveCheckpoint = checkpoint;
         _collected = collected;
         _collectedShields = collectedShields;
+        _collectedTreasures = collectedTreasures;
         Shielded = shielded;
         Motion = next;
         Ticks = tick;
