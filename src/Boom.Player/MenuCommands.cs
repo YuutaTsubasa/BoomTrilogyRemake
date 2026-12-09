@@ -50,6 +50,9 @@ internal static class MenuCommands
 
     private static PlanarStageDefinition _LoadStage(string path)
     {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new InvalidDataException("Expected a path to the planar stage definition.");
+
         using var input = File.OpenRead(path);
         return PlanarStageDefinition.Read(input);
     }

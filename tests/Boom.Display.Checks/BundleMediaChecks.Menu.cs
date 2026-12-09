@@ -40,6 +40,34 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    [DataRow(0f, true)]
+    [DataRow(1f, false)]
+    public void AnAuthoredSpawnCanJumpImmediatelyOnlyWithGroundSupport(float height, bool supported)
+    {
+        const string GAME = "crystal";
+        const int FIRST = 0;
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(AUTHORED_STAGE));
+        var stage = PlanarStageDefinition.Read(data);
+        var spawn = new Vector2(Vector2.Zero.X, height);
+        stage = stage with { Spawn = spawn, Goal = stage.Goal with { Exit = new(Vector2.UnitX, Vector2.One) } };
+        var run = stage.Start(new SaveSlotFiles(_directory.FullName, GAME, FIRST));
+
+        run.Step(default(PlanarMotionInput) with { JumpPressed = true });
+
+        Assert.AreEqual(supported, run.Motion.Feet.Y > height);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow(" ")]
+    public void ABlankStagePathIsReportedAsInvalidInput(string path)
+    {
+        const string COMMAND = "menu", BUNDLE = "unused.boomassets", STAGE = "--planar-stage";
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            MenuCommands.Run([COMMAND, BUNDLE, _directory.FullName, STAGE, path], WIDTH, HEIGHT));
+    }
+
+    [TestMethod]
     public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow()
     {
         const int FIRST = 0, CRYSTAL = 1, SECOND = 1, EXPECTED = 2;

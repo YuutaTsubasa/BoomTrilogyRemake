@@ -23,8 +23,12 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         return stage;
     }
 
-    public CrystalAdventureRun Start(SaveSlotFiles slot) =>
-        new(new(Spawn, Vector2.Zero, false), Tuning, new(Terrain), Body, slot, Goal, Pickups);
+    public CrystalAdventureRun Start(SaveSlotFiles slot)
+    {
+        var terrain = new PlanarTerrain(Terrain);
+        var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
+        return new(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups);
+    }
 
     private bool _ValidGeometry()
     {
