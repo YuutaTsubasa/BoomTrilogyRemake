@@ -1,4 +1,6 @@
+using Boom.Checks;
 using Boom.Remake.Images;
+using Boom.Remake.Player;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Display.Checks;
@@ -6,7 +8,9 @@ namespace Boom.Display.Checks;
 public sealed partial class StaticSceneCaptureChecks
 {
     [TestMethod]
-    public void PlanarCaptureAlignsTheWorldAndClipsTheSideMargins()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PlanarCaptureAlignsTheWorldAndClipsTheSideMargins(bool bundled)
     {
         const string STAGE = "authored-stage.json", PLANAR = "--planar-stage";
         const string JSON = """
@@ -22,7 +26,19 @@ public sealed partial class StaticSceneCaptureChecks
         const int FIRST_VISIBLE_PIXEL = 460, ONE_PIXEL = 1;
         var stage = Path.Combine(_directory.FullName, STAGE);
         File.WriteAllText(stage, JSON);
-        _CaptureResult(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE), out var output, PLANAR, stage).ExpectExit(SUCCESS);
+        const string SCENE_PROPERTY = "\"sceneAsset\":\"sc.scene.fixture\", \"version\":";
+        const string VERSION_PROPERTY = "\"version\":";
+        string output;
+        if (bundled)
+        {
+            var json = JSON.Replace(VERSION_PROPERTY, SCENE_PROPERTY, StringComparison.Ordinal);
+            _RunCapture(out output, () => _PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE), json), BUNDLED_STAGE_ID).ExpectExit(SUCCESS);
+        }
+        else
+        {
+            _CaptureResult(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE), out output, PLANAR, stage).ExpectExit(SUCCESS);
+        }
+
         var image = PngImage.Decode(File.ReadAllBytes(output));
         var row = _CenterRow(image).Span;
 
@@ -32,6 +48,20 @@ public sealed partial class StaticSceneCaptureChecks
         var stride = image.Width * RGBA;
         Assert.IsTrue(_HasRgb(image.Rgba.AsSpan(FIRST, stride), image.Width / HALF, OFF, OFF, OFF));
         Assert.IsTrue(_HasRgb(image.Rgba.AsSpan((image.Height - ONE_PIXEL) * stride, stride), image.Width / HALF, ON, ON, ON));
+    }
+
+    [TestMethod]
+    [DataRow(StaticSceneCapture.PLANAR)]
+    [DataRow(StaticSceneCapture.BUNDLED_PLANAR)]
+    public void CaptureOptionWithoutStageCannotBeUsedAsTheOutput(string option)
+    {
+        var root = _directory.FullName;
+        var bundle = _PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE));
+        var result = CheckProcess.Dotnet(root, Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, option);
+
+        result.ExpectExit(FAILURE);
+        Assert.Contains(StaticSceneCapture.USAGE, result.Error);
+        Assert.IsFalse(File.Exists(Path.Combine(root, option)));
     }
 
     [TestMethod]

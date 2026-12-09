@@ -99,9 +99,16 @@ if (args is [PLAY_LYRIC, var lyricPath])
 
 try
 {
+    if (args is [StaticSceneCapture.COMMAND, var stageBundle, var stagePicture, StaticSceneCapture.BUNDLED_PLANAR, var stageId]
+        && !string.IsNullOrWhiteSpace(stageBundle) && StaticSceneCapture.IsOutput(stagePicture))
+    {
+        StaticSceneCapture.RunBundledStage(stageBundle, stageId, stagePicture);
+        return SUCCESS;
+    }
+
     if (args is [StaticSceneCapture.COMMAND, var planarBundle, var planarSceneId, var planarOutput, StaticSceneCapture.PLANAR, var stagePath]
         && !string.IsNullOrWhiteSpace(planarBundle) && !string.IsNullOrWhiteSpace(planarSceneId)
-        && !string.IsNullOrWhiteSpace(planarOutput) && !string.IsNullOrWhiteSpace(stagePath))
+        && StaticSceneCapture.IsOutput(planarOutput) && !string.IsNullOrWhiteSpace(stagePath))
     {
         StaticSceneCapture.Run(planarBundle, planarSceneId, planarOutput, stagePath);
         return SUCCESS;
@@ -110,7 +117,7 @@ try
     if (args is [StaticSceneCapture.COMMAND, ..])
     {
         if (args is not [_, var staticBundle, var staticId, var staticPicture]
-            || string.IsNullOrWhiteSpace(staticBundle) || string.IsNullOrWhiteSpace(staticId) || string.IsNullOrWhiteSpace(staticPicture))
+            || string.IsNullOrWhiteSpace(staticBundle) || string.IsNullOrWhiteSpace(staticId) || !StaticSceneCapture.IsOutput(staticPicture))
         {
             Console.Error.WriteLine(StaticSceneCapture.USAGE);
             return FAILURE;

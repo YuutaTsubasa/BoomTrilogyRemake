@@ -163,6 +163,17 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.AreEqual(grounded, run.Motion.Grounded);
     }
 
+    [TestMethod]
+    public void CaptureRejectsABundledStageWithoutASceneReference()
+    {
+        const string OUTPUT = "capture.png";
+        var bundle = _Bundle(AUTHORED_STAGE);
+        var output = Path.Combine(_directory.FullName, OUTPUT);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => StaticSceneCapture.RunBundledStage(bundle, STAGE_ID, output));
+        Assert.IsFalse(File.Exists(output));
+    }
+
     private string _Bundle(string? stage = null)
     {
         const string LOCAL = "local", BUNDLE = "boom.boomassets", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";
