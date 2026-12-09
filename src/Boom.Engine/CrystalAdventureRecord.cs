@@ -1,17 +1,23 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine;
 
 public readonly record struct CrystalAdventureRecord(int? MostRings, long? FastestTicks, bool RingToken, bool TimeToken);
 
+[method: JsonConstructor]
+internal readonly record struct CrystalCheckpointSave([property: JsonRequired] string Layout, [property: JsonRequired] int Index,
+    [property: JsonRequired] long Ticks, [property: JsonRequired] int Rings, [property: JsonRequired] int[] Collected);
+
 public static class CrystalAdventureJournal
 {
     private const string CRYSTAL = "crystal", RECORDS = "AdventureRecords", CLEARED = "Cleared";
-    private const string COUNTS = "CrystalCounts";
+    private const string COUNTS = "CrystalCounts", CHECKPOINTS = "PlanarCheckpoints";
     private const int NO_TOKENS = 0, MAX_PERCENT = 100;
 
-    public static CrystalAdventureRecord RecordClear(SaveSlotFiles slot, string stageId, int rings, long elapsedTicks, int targetRings, long targetTicks)
+    public static CrystalAdventureRecord RecordClear(SaveSlotFiles slot, string stageId, int rings, long elapsedTicks, int targetRings, long targetTicks,
+        string? checkpointLayout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stageId);
         ArgumentOutOfRangeException.ThrowIfNegative(rings);
@@ -21,7 +27,46 @@ public static class CrystalAdventureJournal
         if (slot.GameKey != CRYSTAL)
             throw new ArgumentException("An adventure clear requires a Crystal save slot.", nameof(slot));
 
-        return SaveFile<JsonObject>.UpdateObject(slot.Path, state => _RecordClear(state, stageId, rings, elapsedTicks, targetRings, targetTicks));
+        return SaveFile<JsonObject>.UpdateObject(slot.Path, state =>
+        {
+            var result = _RecordClear(state, stageId, rings, elapsedTicks, targetRings, targetTicks);
+            if (checkpointLayout is not null && state[CHECKPOINTS] is JsonObject checkpoints
+                && _Checkpoint(checkpoints[stageId]) is {} saved && saved.Layout == checkpointLayout)
+                checkpoints.Remove(stageId);
+
+            return result;
+        });
+    }
+
+    internal static CrystalCheckpointSave? ReadCheckpoint(SaveSlotFiles slot, string stageId, string layout)
+    {
+        var state = SaveFile<JsonObject>.ReadObject(slot.Path);
+        if (state?[CHECKPOINTS] is not JsonObject checkpoints || _Checkpoint(checkpoints[stageId]) is not {} saved || saved.Layout != layout)
+            return null;
+
+        return saved;
+    }
+
+    internal static void WriteCheckpoint(SaveSlotFiles slot, string stageId, CrystalCheckpointSave snapshot)
+    {
+        if (slot.GameKey != CRYSTAL)
+            throw new ArgumentException("An adventure checkpoint requires a Crystal save slot.", nameof(slot));
+
+        SaveFile<JsonObject>.UpdateObject(slot.Path, state =>
+        {
+            state[CHECKPOINTS] ??= new JsonObject();
+            if (state[CHECKPOINTS] is not JsonObject checkpoints)
+                throw new InvalidDataException("Invalid planar checkpoint records in the save file.");
+
+            checkpoints[stageId] = JsonSerializer.SerializeToNode(snapshot, EngineSaveJsonContext.Default.CrystalCheckpointSave);
+            return snapshot;
+        });
+    }
+
+    private static CrystalCheckpointSave? _Checkpoint(JsonNode? node)
+    {
+        try { return node?.Deserialize(EngineSaveJsonContext.Default.CrystalCheckpointSave); }
+        catch (JsonException) { return null; }
     }
 
     private static CrystalAdventureRecord _RecordClear(JsonObject state, string stageId, int rings, long elapsedTicks, int targetRings, long targetTicks)

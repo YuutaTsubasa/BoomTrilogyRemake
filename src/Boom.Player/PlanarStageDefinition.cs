@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Boom.Remake.Engine;
@@ -12,12 +13,16 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default)
 {
     private const int SCHEMA = 1;
-    private const long MINIMUM_TICKS = 0;
+    private const long MINIMUM_TICKS = 0, STREAM_START = 0;
     private const float MINIMUM = 0f, UNIT = 1f;
+    [JsonIgnore] public string? CheckpointLayout { get; private init; }
 
     public static PlanarStageDefinition Read(Stream source)
     {
-        var stage = JsonSerializer.Deserialize(source, PlanarStageJson.Default.PlanarStageDefinition);
+        using var content = new MemoryStream();
+        source.CopyTo(content);
+        content.Position = STREAM_START;
+        var stage = JsonSerializer.Deserialize(content, PlanarStageJson.Default.PlanarStageDefinition);
         if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Goal.StageId) || !stage._ValidGeometry() || !stage._ValidMotion())
             throw new InvalidDataException("Invalid planar stage definition.");
 
@@ -27,14 +32,16 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!stage.Checkpoints.IsDefault && !stage.Checkpoints.All(stage._ValidCheckpoint))
             throw new InvalidDataException("Invalid planar checkpoints.");
 
-        return stage;
+        var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
+        return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
     }
 
     public CrystalAdventureRun Start(SaveSlotFiles slot)
     {
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
-        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints);
+        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints, CheckpointLayout)
+            .RestoreCheckpoint();
     }
 
     private bool _ValidGeometry()
