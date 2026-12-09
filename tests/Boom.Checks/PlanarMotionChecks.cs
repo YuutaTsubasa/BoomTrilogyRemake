@@ -1,0 +1,65 @@
+using System.Numerics;
+using Boom.Remake.Engine;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Boom.Checks;
+
+[TestClass]
+public sealed class PlanarMotionChecks
+{
+    private const float ZERO = 0f, FULL = 1f, HALF = .5f, EDGE = 4f, WALL = .1f;
+    private const float SPEED = 6f, ACCELERATION = 60f, GRAVITY = 60f, TERMINAL = 8f, JUMP = 12f;
+    private const float RADIUS = .025f, SNAP = .05f, STEP = 1f / FixedStepClock.STEPS_PER_SECOND;
+    private const int ZERO_INT = 0, AIRTIME = 40;
+    private static readonly PlanarBody BODY = new(RADIUS, FULL, SNAP, HALF);
+    private static readonly PlanarMotionTuning TUNING = new(SPEED, ACCELERATION, GRAVITY, TERMINAL, JUMP);
+    private static readonly PlanarTerrainEdge FLOOR = new(new(-EDGE, ZERO), new(EDGE, ZERO), Vector2.UnitY);
+    private static readonly PlanarMotion START = new(Vector2.Zero, Vector2.Zero, true);
+
+    [TestMethod]
+    public void HeldJumpOnlyLaunchesOnceUntilReleased()
+    {
+        var terrain = new PlanarTerrain([FLOOR]);
+        var held = new PlanarMotionInput(ZERO, true);
+        var airborne = START.Step(held, TUNING, terrain, BODY);
+        Assert.IsFalse(airborne.Grounded);
+        Assert.IsGreaterThan(ZERO, airborne.Feet.Y);
+
+        var landing = Enumerable.Range(ZERO_INT, AIRTIME).Aggregate(airborne, (state, _) => state.Step(held, TUNING, terrain, BODY));
+        Assert.IsTrue(landing.Grounded);
+        Assert.AreEqual(Vector2.Zero, landing.Feet);
+        Assert.AreEqual(Vector2.Zero, landing.Velocity);
+        var released = landing.Step(default, TUNING, terrain, BODY);
+        Assert.IsFalse(released.Step(held, TUNING, terrain, BODY).Grounded);
+    }
+
+    [TestMethod]
+    public void HorizontalMotionAcceleratesAndStopsAtAContact()
+    {
+        var edge = new PlanarTerrainEdge(new(WALL, ZERO), new(WALL, EDGE), -Vector2.UnitX);
+        var terrain = new PlanarTerrain([FLOOR, edge]);
+        var move = new PlanarMotionInput(FULL, false);
+        var first = START.Step(move, TUNING, terrain, BODY);
+        Assert.AreEqual(ACCELERATION * STEP, first.Velocity.X);
+        Assert.AreEqual(new Vector2(ACCELERATION * STEP * STEP, ZERO), first.Feet);
+
+        var hit = Enumerable.Range(ZERO_INT, AIRTIME).Aggregate(first, (state, _) => state.Step(move, TUNING, terrain, BODY));
+        Assert.AreEqual(new Vector2(WALL - RADIUS, ZERO), hit.Feet);
+        Assert.AreEqual(Vector2.Zero, hit.Velocity);
+        Assert.IsTrue(hit.Grounded);
+    }
+
+    [TestMethod]
+    public void ImpactEndsARiseAndFallingRespectsTerminalSpeed()
+    {
+        var roofY = BODY.Height + SNAP;
+        var roof = new PlanarTerrainEdge(new(-EDGE, roofY), new(EDGE, roofY), -Vector2.UnitY);
+        var headHit = START.Step(new(ZERO, true), TUNING, new([roof]), BODY);
+        Assert.AreEqual(new Vector2(ZERO, roofY - BODY.Height), headHit.Feet);
+        Assert.AreEqual(ZERO, headHit.Velocity.Y);
+
+        var falling = new PlanarMotion(Vector2.Zero, new(ZERO, -TERMINAL), false);
+        var next = falling.Step(default, TUNING, new([]), BODY);
+        Assert.AreEqual(-TERMINAL, next.Velocity.Y);
+    }
+}
