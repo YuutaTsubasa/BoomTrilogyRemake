@@ -9,6 +9,7 @@ namespace Boom.Checks;
 public sealed class CrystalAdventureRunChecks
 {
     private const string CRYSTAL = "crystal", STAGE = "test-stage", STATE = "State", CLEARED = "Cleared";
+    private const string FLYER = "Flyer", RUNNER = "Runner";
     private const int FIRST = 0, SELECTED = 1, ONE_CLEAR = 1, ONE_RING = 1, FRAME_LIMIT = 3;
     private const long NO_TICKS = 0, FIRST_TICK = 1;
     private const float ZERO = 0f, FULL = 1f, EDGE = 4f, EXIT_START = .2f, EXIT_END = .3f, WALL = .15f;
@@ -196,16 +197,17 @@ public sealed class CrystalAdventureRunChecks
     {
         const string LAYOUT = "layout-fingerprint", UPDATED_LAYOUT = "different-fingerprint";
         const float CHECKPOINT_SPAWN = .32f, GOAL_LEFT = .7f, GOAL_RIGHT = .8f, LAST_PICKUP = .65f;
-        const int RESTORED = 0, NO_CHECKPOINT = -1, TWO_RINGS = 2;
+        const int RESTORED = 0, NO_CHECKPOINT = -1, TWO_RINGS = 2, ALTERNATE = 1;
         const long SECOND_TICK = 2;
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var goal = GOAL with { Exit = _Bounds(GOAL_LEFT, GOAL_RIGHT) };
         var checkpoint = new PlanarCheckpoint(_Bounds(EXIT_START, EXIT_END), new(CHECKPOINT_SPAWN, ZERO));
         var move = new PlanarMotionInput(FULL, false);
-        Run(LAYOUT).Step(move);
+        Run(LAYOUT).Step(move with { SwitchPressed = true });
 
         var resumed = Run(LAYOUT);
         Assert.AreEqual(RESTORED, resumed.ActiveCheckpoint);
+        Assert.AreEqual(ALTERNATE, resumed.ActorIndex);
         Assert.AreEqual(FIRST_TICK, resumed.Ticks);
         Assert.AreEqual(ONE_RING, resumed.Rings);
         Assert.IsTrue(resumed.CollectedPickup(FIRST));
@@ -218,7 +220,8 @@ public sealed class CrystalAdventureRunChecks
         Assert.IsFalse(new SaveSlotFiles(_directory.FullName, CRYSTAL, FIRST).Occupied);
 
         CrystalAdventureRun Run(string layout) => new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, goal,
-            [EARLY, _Bounds(LAST_PICKUP, GOAL_LEFT)], checkpoints: [checkpoint], checkpointLayout: layout).RestoreCheckpoint();
+            [EARLY, _Bounds(LAST_PICKUP, GOAL_LEFT)], checkpoints: [checkpoint], checkpointLayout: layout,
+                actors: [new(FLYER, TUNING), new(RUNNER, TUNING)]).RestoreCheckpoint();
     }
 
     [TestMethod]
@@ -312,6 +315,30 @@ public sealed class CrystalAdventureRunChecks
         run.Step(new(ZERO, false, AttackPressed: true));
         Assert.AreEqual(START, run.Motion);
         Assert.IsNull(run.HomingTarget);
+    }
+
+    [TestMethod]
+    public void SwitchingActorsUsesTheNewMovementAndHomingPermissionsOnTheSameStep()
+    {
+        const float RANGE = 5f, CHASE_SPEED = 60f, REBOUND = 8f, TARGET_X = 4f, ALTERNATE_ACCELERATION = 60f;
+        const int ALTERNATE = 1;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var initial = new PlanarMotion(Vector2.UnitY, Vector2.Zero, false);
+        var target = new PlanarTriggerBounds(new(TARGET_X, ZERO), new(TARGET_X, EDGE));
+        var rules = new PlanarHomingRules(RANGE, CHASE_SPEED, REBOUND, FRAME_LIMIT, [target]);
+        var alternate = new PlanarActor(RUNNER, TUNING with { Acceleration = ALTERNATE_ACCELERATION }, CanHome: false);
+        var run = new CrystalAdventureRun(initial, TUNING, new([FLOOR]), BODY, slot, GOAL with { Exit = _Bounds(TARGET_X, TARGET_X) }, [], homing: rules,
+            actors: [new(FLYER, TUNING), alternate]);
+
+        run.Step(new(FULL, false, AttackPressed: true, SwitchPressed: true));
+        Assert.AreEqual(ALTERNATE, run.ActorIndex);
+        Assert.AreEqual(alternate.Name, run.ActorName);
+        Assert.AreEqual(FULL, run.Motion.Velocity.X);
+        Assert.IsNull(run.HomingTarget);
+
+        run.Step(new(ZERO, false, AttackPressed: true, SwitchPressed: true));
+        Assert.AreEqual(FIRST, run.ActorIndex);
+        Assert.AreEqual(FIRST, run.HomingTarget);
     }
 
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));

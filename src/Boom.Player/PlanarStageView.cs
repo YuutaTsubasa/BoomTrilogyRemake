@@ -10,7 +10,7 @@ internal static unsafe class PlanarStageView
 {
     private const int WIDTH = 1280, HEIGHT = 720, FIRST = 0;
     private const float HALF = .5f, NO_OFFSET = 0f;
-    private const string TITLE = "Planar stage preview";
+    private const string TITLE = "Planar stage preview", TITLE_SEPARATOR = " · ";
     private static readonly SDL_Color BACKGROUND = new() { r = 19, g = 24, b = 35, a = 255 };
     private static readonly SDL_Color TERRAIN = new() { r = 180, g = 199, b = 219, a = 255 };
     private static readonly SDL_Color EXIT = new() { r = 70, g = 187, b = 129, a = 255 };
@@ -35,8 +35,10 @@ internal static unsafe class PlanarStageView
             var checkpointIndices = Enumerable.Range(FIRST, checkpoints.Length).ToArray();
             var targets = stage.Homing?.Targets ?? [];
             var targetIndices = Enumerable.Range(FIRST, targets.Length).ToArray();
+            string? shownActor = null;
             return PlanarRunWindow.Play(window, run, current =>
             {
+                _ShowActor(window.Handle, current.ActorName, ref shownActor);
                 _Color(renderer, BACKGROUND);
                 _Check(SDL_RenderClear(renderer));
                 _DrawBox(renderer, stage.Goal.Exit, EXIT);
@@ -68,6 +70,15 @@ internal static unsafe class PlanarStageView
         });
 
     private static SDL_Color _TargetColor(int index, int? active) => index == active ? PROTECTED : TARGET;
+
+    private static void _ShowActor(SDL_Window* window, string? actor, ref string? shown)
+    {
+        if (actor == shown || actor is null)
+            return;
+
+        _Check(SDL_SetWindowTitle(window, $"{TITLE}{TITLE_SEPARATOR}{actor}"));
+        shown = actor;
+    }
 
     private static void _Line(SDL_Renderer* renderer, Vector2 a, Vector2 b) => _Check(SDL_RenderLine(renderer, a.X, a.Y, b.X, b.Y));
 

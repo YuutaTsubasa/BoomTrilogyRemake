@@ -10,7 +10,8 @@ namespace Boom.Remake.Player;
 [method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
-    PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null)
+    PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null,
+    ImmutableArray<PlanarActor> Actors = default)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -35,6 +36,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (stage.Homing is {} homing && !_ValidHoming(homing))
             throw new InvalidDataException("Invalid planar homing rules.");
 
+        if (!stage.Actors.IsDefaultOrEmpty && !_ValidActors(stage.Actors))
+            throw new InvalidDataException("Invalid planar actor profiles.");
+
         var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
         return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
     }
@@ -43,7 +47,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
-        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints, CheckpointLayout, Homing)
+        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints, CheckpointLayout, Homing, Actors)
             .RestoreCheckpoint();
     }
 
@@ -61,12 +65,18 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     private bool _ValidMotion()
     {
-        var movement = Tuning;
         var bounds = Body;
-        return _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed, bounds.Height)
+        return _ValidTuning(Tuning) && _Positive(bounds.Height)
             && _Nonnegative(bounds.Radius, bounds.GroundSnap, Goal.TargetRings) && Goal.TargetTicks >= MINIMUM_TICKS
             && bounds.WalkableNormal is > MINIMUM and <= UNIT;
     }
+
+    private static bool _ValidTuning(PlanarMotionTuning movement) =>
+        _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed);
+
+    private static bool _ValidActors(ImmutableArray<PlanarActor> actors) =>
+        actors.All(actor => !string.IsNullOrWhiteSpace(actor.Name) && _ValidTuning(actor.Tuning))
+        && actors.Select(actor => actor.Name).Distinct(StringComparer.Ordinal).Count() == actors.Length;
 
     private static bool _Positive(params float[] values) => values.All(value => float.IsFinite(value) && value > MINIMUM);
     private static bool _Nonnegative(params float[] values) => values.All(value => float.IsFinite(value) && value >= MINIMUM);

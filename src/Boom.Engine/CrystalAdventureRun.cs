@@ -53,10 +53,12 @@ public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBo
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
-    ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null)
+    ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
+    ImmutableArray<PlanarActor> actors = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
+    private const int NEXT_ACTOR = 1;
     private const int NO_CHECKPOINT = -1;
     private const double SEGMENT_START = 0d;
     private readonly PlanarTriggerBounds[] _hazards = damage is {} rules ? rules.Hazards.Select(bounds => bounds.Around(body)).ToArray() : [];
@@ -69,6 +71,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public int Rings { get; private set; }
     public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;
     public int? HomingTarget => _homing?.Index;
+    public int ActorIndex { get; private set; }
+    public string? ActorName => actors.IsDefaultOrEmpty ? null : actors[ActorIndex].Name;
     public bool Protected => Ticks < _protectedThrough;
     public CrystalAdventureRecord? Clear { get; private set; }
 
@@ -86,6 +90,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         Motion = _CheckpointSpawn(saved.Index);
         Ticks = saved.Ticks;
         Rings = saved.Rings;
+        ActorIndex = saved.Actor;
         _collected = saved.Collected.ToImmutableHashSet();
         return this;
     }
@@ -93,6 +98,10 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private bool _Valid(CrystalCheckpointSave saved)
     {
         if (saved.Index < FIRST || saved.Index >= checkpoints.Length || saved.Ticks < NEXT_TICK || saved.Ticks >= long.MaxValue - int.MaxValue)
+            return false;
+
+        var actorCount = actors.IsDefaultOrEmpty ? NEXT_ACTOR : actors.Length;
+        if (saved.Actor < FIRST || saved.Actor >= actorCount)
             return false;
 
         return saved.Collected is {} collected && saved.Rings >= FIRST && saved.Rings <= collected.Length
@@ -104,7 +113,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         if (Clear.HasValue)
             return;
 
-        var (next, homingTarget) = _Move(input);
+        var actor = input.SwitchPressed && !actors.IsDefaultOrEmpty ? (ActorIndex + NEXT_ACTOR) % actors.Length : ActorIndex;
+        var (next, homingTarget) = _Move(input, actor);
         var tick = checked(Ticks + NEXT_TICK);
         var hit = _Hazard(Motion.Feet, next.Feet, tick);
         var fall = _Fall(Motion.Feet.Y, next.Feet.Y);
@@ -124,28 +134,31 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks, checkpointLayout);
 
         if (!Clear.HasValue && checkpoint > ActiveCheckpoint && checkpointLayout is {} layout)
-            CrystalAdventureJournal.WriteCheckpoint(slot, goal.StageId, new(layout, checkpoint, tick, rings, collected.Order().ToArray()));
+            CrystalAdventureJournal.WriteCheckpoint(slot, goal.StageId, new(layout, checkpoint, tick, rings, collected.Order().ToArray(), actor));
 
         if (fell || hurt)
             _Protect(tick);
         _homing = fell || hurt || Clear.HasValue ? null : homingTarget;
         Rings = rings;
+        ActorIndex = actor;
         ActiveCheckpoint = checkpoint;
         _collected = collected;
         Motion = next;
         Ticks = tick;
     }
 
-    private (PlanarMotion Motion, PlanarHoming? Target) _Move(PlanarMotionInput input)
+    private (PlanarMotion Motion, PlanarHoming? Target) _Move(PlanarMotionInput input, int actor)
     {
-        if (homing is not {} rules)
-            return (Motion.Step(input, tuning, terrain, body), null);
+        var profile = actors.IsDefaultOrEmpty ? (PlanarActor?)null : actors[actor];
+        var movement = profile?.Tuning ?? tuning;
+        if (homing is not {} rules || profile?.CanHome == false)
+            return (Motion.Step(input, movement, terrain, body), null);
 
-        var target = _homing;
+        var target = actor == ActorIndex ? _homing : null;
         if (!target.HasValue && input.AttackPressed && !_Supported())
             target = PlanarHoming.Acquire(Motion.Feet, rules);
 
-        return target is {} current ? current.Step(Motion, rules, terrain, body) : (Motion.Step(input, tuning, terrain, body), null);
+        return target is {} current ? current.Step(Motion, rules, terrain, body) : (Motion.Step(input, movement, terrain, body), null);
     }
 
     private bool _Supported() => Motion.Grounded || terrain.Move(Motion.Feet, Motion.Feet, body, grounded: false).Grounded;
