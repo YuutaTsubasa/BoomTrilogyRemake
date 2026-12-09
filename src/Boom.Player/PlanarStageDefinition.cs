@@ -8,7 +8,8 @@ namespace Boom.Remake.Player;
 
 [method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
-    PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups)
+    PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
+    PlanarDamageRules? Damage = null)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0;
@@ -20,6 +21,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Goal.StageId) || !stage._ValidGeometry() || !stage._ValidMotion())
             throw new InvalidDataException("Invalid planar stage definition.");
 
+        if (stage.Damage is {} rules && !_ValidDamage(rules, stage.Spawn.Y))
+            throw new InvalidDataException("Invalid planar damage rules.");
+
         return stage;
     }
 
@@ -27,7 +31,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
-        return new(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups);
+        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage);
     }
 
     private bool _ValidGeometry()
@@ -54,6 +58,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private static bool _Positive(params float[] values) => values.All(value => float.IsFinite(value) && value > MINIMUM);
     private static bool _Nonnegative(params float[] values) => values.All(value => float.IsFinite(value) && value >= MINIMUM);
     private static bool _Finite(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
+    private static bool _ValidDamage(PlanarDamageRules rules, float spawnY) => !rules.Hazards.IsDefault && rules.Hazards.All(_Bounds)
+        && float.IsFinite(rules.FallBelow) && rules.FallBelow <= spawnY && rules.GraceTicks >= MINIMUM_TICKS;
     private static bool _Bounds(PlanarTriggerBounds bounds) =>
         _Finite(bounds.Min) && _Finite(bounds.Max) && bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y;
 }

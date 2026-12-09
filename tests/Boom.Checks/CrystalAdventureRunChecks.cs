@@ -100,5 +100,73 @@ public sealed class CrystalAdventureRunChecks
         Assert.AreEqual(new CrystalAdventureRecord(FIRST, FIRST_TICK, false, true), run.Clear);
     }
 
+    [TestMethod]
+    public void AContactBeforeTheExitSpendsRingsAndProtectsTheNextStep()
+    {
+        const float HAZARD_START = .15f, HAZARD_END = .18f, FALL = -3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarDamageRules([_Bounds(HAZARD_START, HAZARD_END)], FALL, FRAME_LIMIT);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [EARLY], rules);
+        var move = new PlanarMotionInput(FULL, false);
+
+        run.Step(move);
+        Assert.IsTrue(run.Protected);
+        Assert.AreEqual(FIRST, run.Rings);
+        Assert.IsTrue(run.CollectedPickup(FIRST));
+        Assert.AreEqual(HAZARD_START - BODY.Radius, run.Motion.Feet.X);
+        Assert.IsFalse(slot.Occupied);
+
+        run.Step(move);
+        Assert.AreEqual(FIRST, run.Rings);
+        Assert.IsTrue(slot.Occupied);
+        Assert.IsFalse(run.Clear?.RingToken ?? true);
+    }
+
+    [TestMethod]
+    public void AContactWithoutRingsRespawnsWithoutClearing()
+    {
+        const float HAZARD_START = .15f, HAZARD_END = .18f, FALL = -3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarDamageRules([_Bounds(HAZARD_START, HAZARD_END)], FALL, FRAME_LIMIT);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [], rules);
+
+        run.Step(new(FULL, false));
+        Assert.AreEqual(START, run.Motion);
+        Assert.IsTrue(run.Protected);
+        Assert.IsFalse(slot.Occupied);
+    }
+
+    [TestMethod]
+    public void AnImpactPastALedgeDoesNotEnableAGroundedJump()
+    {
+        const float LEDGE_END = .05f, HAZARD_START = .15f, HAZARD_END = .18f, FALL = -3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarDamageRules([_Bounds(HAZARD_START, HAZARD_END)], FALL, FRAME_LIMIT);
+        var ledge = new PlanarTerrainEdge(new(-EDGE, ZERO), new(LEDGE_END, ZERO), Vector2.UnitY);
+        var run = new CrystalAdventureRun(START, TUNING, new([ledge]), BODY, slot, GOAL, [EARLY], rules);
+
+        run.Step(new(FULL, false));
+        Assert.IsFalse(run.Motion.Grounded);
+        Assert.AreEqual(HAZARD_START - BODY.Radius, run.Motion.Feet.X);
+
+        run.Step(new(ZERO, true));
+        Assert.IsLessThan(ZERO, run.Motion.Feet.Y);
+        Assert.IsFalse(run.Motion.Grounded);
+    }
+
+    [TestMethod]
+    public void FallingBelowTheLimitRespawnsWithoutClearing()
+    {
+        const float FALL = -.01f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarDamageRules([], FALL, FRAME_LIMIT);
+        var run = new CrystalAdventureRun(START, TUNING, new([]), BODY, slot, GOAL, [], rules);
+
+        run.Step(default);
+        Assert.AreEqual(START, run.Motion);
+        Assert.IsTrue(run.Protected);
+        Assert.IsFalse(slot.Occupied);
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }
