@@ -19,11 +19,12 @@ public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool 
 {
     private const float FULL_INPUT = 1f, STOPPED = 0f, STEP_SECONDS = 1f / FixedStepClock.STEPS_PER_SECOND;
 
-    public PlanarMotion Step(PlanarMotionInput input, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body, PlanarGlide? glide = null)
+    public PlanarMotion Step(PlanarMotionInput input, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body, PlanarGlide? glide = null,
+        bool preserveHorizontal = false)
     {
         var target = Math.Clamp(input.Horizontal, -FULL_INPUT, FULL_INPUT) * tuning.Speed;
         var limit = tuning.Acceleration * STEP_SECONDS;
-        var horizontal = Velocity.X + Math.Clamp(target - Velocity.X, -limit, limit);
+        var horizontal = preserveHorizontal ? Velocity.X : Velocity.X + Math.Clamp(target - Velocity.X, -limit, limit);
         var jump = Grounded && input.JumpPressed;
         var rise = jump ? tuning.JumpSpeed : Velocity.Y;
         var velocity = new Vector2(horizontal, _Fall(rise, tuning, input.AbilityHeld ? glide : null));
