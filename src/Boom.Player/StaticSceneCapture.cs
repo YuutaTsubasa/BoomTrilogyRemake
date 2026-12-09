@@ -20,6 +20,8 @@ internal static unsafe class StaticSceneCapture
     private static readonly Vector3 BACK = Vector3.Normalize(Vector3.UnitZ + Vector3.UnitY * ELEVATION), UP = Vector3.Cross(BACK, Vector3.UnitX);
     private static readonly float FRAMED_TANGENT = MathF.Tan(FIELD * HALF) * FRAME_FRACTION;
 
+    internal static bool IsOutput(string path) => !string.IsNullOrWhiteSpace(path) && path is not (PLANAR or BUNDLED_PLANAR);
+
     public static void Run(string path, string id, string output, string? stagePath = null)
     {
         using var bundle = new LocalBundleReader(path);

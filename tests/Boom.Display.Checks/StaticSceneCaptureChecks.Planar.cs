@@ -1,4 +1,6 @@
+using Boom.Checks;
 using Boom.Remake.Images;
+using Boom.Remake.Player;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Boom.Display.Checks;
@@ -46,6 +48,20 @@ public sealed partial class StaticSceneCaptureChecks
         var stride = image.Width * RGBA;
         Assert.IsTrue(_HasRgb(image.Rgba.AsSpan(FIRST, stride), image.Width / HALF, OFF, OFF, OFF));
         Assert.IsTrue(_HasRgb(image.Rgba.AsSpan((image.Height - ONE_PIXEL) * stride, stride), image.Width / HALF, ON, ON, ON));
+    }
+
+    [TestMethod]
+    [DataRow(StaticSceneCapture.PLANAR)]
+    [DataRow(StaticSceneCapture.BUNDLED_PLANAR)]
+    public void CaptureOptionWithoutStageCannotBeUsedAsTheOutput(string option)
+    {
+        var root = _directory.FullName;
+        var bundle = _PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE));
+        var result = CheckProcess.Dotnet(root, Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, option);
+
+        result.ExpectExit(FAILURE);
+        Assert.Contains(StaticSceneCapture.USAGE, result.Error);
+        Assert.IsFalse(File.Exists(Path.Combine(root, option)));
     }
 
     [TestMethod]
