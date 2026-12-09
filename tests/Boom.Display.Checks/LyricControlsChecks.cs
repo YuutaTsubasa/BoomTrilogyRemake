@@ -1,5 +1,8 @@
+using System.Numerics;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using Boom.Remake.Engine.Lyric;
+using Boom.Remake.Player;
 using Boom.Remake.Player.Lyric;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDL;
@@ -19,6 +22,40 @@ public sealed unsafe class LyricControlsChecks
     private const int NONE = 0, WIDTH = 160, HEIGHT = 90;
     private const float FULL = 1f, CENTER = 0f;
     private const string TITLE = "Lyric controls", DUMMY = "dummy", ENABLED = "1";
+
+    [TestMethod]
+    public void PlanarMovementConsumesAShortKeyTapAndAHeldGamepadButtonOnce()
+    {
+        const float SPAN = 4f, ACCEL = 60f, GRAVITY = 60f, JUMP = 10f, MAX_FALL = 8f, SPEED = 6f;
+        const float HALF = .5f, RADIUS = .25f, SNAP = .1f;
+        var terrain = new PlanarTerrain([new(new(-SPAN, CENTER), new(SPAN, CENTER), Vector2.UnitY)]);
+        var tuning = new PlanarMotionTuning(SPEED, ACCEL, GRAVITY, MAX_FALL, JUMP);
+        var body = new PlanarBody(RADIUS, FULL, SNAP, HALF);
+        var start = new PlanarMotion(Vector2.Zero, Vector2.Zero, true);
+        _Run((window, keys, _, pad, pump) =>
+        {
+            _Focus(window, true, keys.Handle, pad.Handle);
+            var controls = new PlanarControls(pad, keys);
+            _Key(window, keys, SDL_SCANCODE_D, true);
+            _Key(window, keys, SDL_SCANCODE_SPACE, true);
+            _Key(window, keys, SDL_SCANCODE_SPACE, false);
+            var keyboard = controls.Step(start, tuning, terrain, body);
+            Assert.IsGreaterThan(CENTER, keyboard.Feet.X);
+            Assert.IsGreaterThan(CENTER, keyboard.Feet.Y);
+            Assert.IsTrue(controls.Step(start, tuning, terrain, body).Grounded);
+            _Key(window, keys, SDL_SCANCODE_D, false);
+
+            using var player = new LevelGamepadChecks.VirtualPad();
+            pump();
+            player.Axis(SDL_GAMEPAD_AXIS_LEFTX, short.MinValue);
+            player.Button(SDL_GAMEPAD_BUTTON_SOUTH, true);
+            pump();
+            var gamepad = controls.Step(start, tuning, terrain, body);
+            Assert.IsLessThan(CENTER, gamepad.Feet.X);
+            Assert.IsGreaterThan(CENTER, gamepad.Feet.Y);
+            Assert.IsTrue(controls.Step(start, tuning, terrain, body).Grounded);
+        });
+    }
 
     [TestMethod]
     public void KeyboardDrivesTheChaseAndArenaOnlyWhileTheWindowHasFocus()

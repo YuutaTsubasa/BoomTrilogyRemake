@@ -17,20 +17,19 @@ public sealed class PlanarMotionChecks
     private static readonly PlanarMotion START = new(Vector2.Zero, Vector2.Zero, true);
 
     [TestMethod]
-    public void HeldJumpOnlyLaunchesOnceUntilReleased()
+    public void AJumpPressLaunchesThenLandsWithoutAnotherPress()
     {
         var terrain = new PlanarTerrain([FLOOR]);
-        var held = new PlanarMotionInput(ZERO, true);
-        var airborne = START.Step(held, TUNING, terrain, BODY);
+        var jump = new PlanarMotionInput(ZERO, true);
+        var airborne = START.Step(jump, TUNING, terrain, BODY);
         Assert.IsFalse(airborne.Grounded);
         Assert.IsGreaterThan(ZERO, airborne.Feet.Y);
 
-        var landing = Enumerable.Range(ZERO_INT, AIRTIME).Aggregate(airborne, (state, _) => state.Step(held, TUNING, terrain, BODY));
+        var landing = Enumerable.Range(ZERO_INT, AIRTIME).Aggregate(airborne, (state, _) => state.Step(default, TUNING, terrain, BODY));
         Assert.IsTrue(landing.Grounded);
         Assert.AreEqual(Vector2.Zero, landing.Feet);
         Assert.AreEqual(Vector2.Zero, landing.Velocity);
-        var released = landing.Step(default, TUNING, terrain, BODY);
-        Assert.IsFalse(released.Step(held, TUNING, terrain, BODY).Grounded);
+        Assert.IsFalse(landing.Step(jump, TUNING, terrain, BODY).Grounded);
     }
 
     [TestMethod]
