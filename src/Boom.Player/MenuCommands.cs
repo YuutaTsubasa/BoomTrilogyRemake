@@ -25,21 +25,24 @@ internal static class MenuCommands
         using var library = new LocalBundleReader(path);
         using var window = new PlayWindow(TITLE, width, height);
         var directory = _SaveDirectory(rest);
-        var state = BundledTrilogyMenu.Run(window, library, directory);
-        if (state.Page != MenuPage.Play)
-            return true;
+        MenuPlayFlow.Run(initial => BundledTrilogyMenu.Run(window, library, directory, initial),
+            state => _PlaySelection(window, library, directory, state));
+        return true;
+    }
 
+    private static MenuPlayEnd _PlaySelection(PlayWindow window, LocalBundleReader library, string directory, TrilogyMenu state)
+    {
         var selected = MenuGame.ALL[state.Game];
         var slot = new SaveSlotFiles(directory, selected.SaveKey, state.Slot);
         if (!slot.Occupied && BundledOpeningMovie.Play(window, library, selected.Id) is {} opening)
         {
             OpeningCommands.Report(selected.Id, opening);
             if (opening.End == PlaybackEnd.Closed)
-                return true;
+                return MenuPlayEnd.Leave;
         }
 
         Console.WriteLine($"Selected {selected.Name}, file {state.Slot + FIRST_SLOT}.");
-        return true;
+        return MenuPlayEnd.Leave;
     }
 
     private static bool _Preview(string path, string code, string pageName, string number, string png, string[] optional, int width, int height)
