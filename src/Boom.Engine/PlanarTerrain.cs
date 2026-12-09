@@ -10,7 +10,7 @@ public readonly record struct PlanarTerrainContact(Vector2 Feet, bool Grounded, 
 
 public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 {
-    private const float HALF = .5f, STATIONARY = 0f;
+    private const float STATIONARY = 0f;
     private readonly PlanarTerrainEdge[] _edges = edges.ToArray();
 
     public PlanarTerrainContact Move(Vector2 previous, Vector2 proposed, PlanarBody body, bool grounded)
@@ -34,12 +34,23 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         if (movement == STATIONARY)
             return null;
 
-        var sample = previous.Y + body.Height * HALF;
-        var radius = MathF.CopySign(body.Radius, movement);
+        var top = previous.Y + body.Height;
+        var rightward = movement > STATIONARY;
         return _edges.Where(edge => MathF.Abs(edge.Normal.Y) < body.WalkableNormal && edge.Normal.X * movement < STATIONARY)
-            .Where(edge => edge.Start.Y != edge.End.Y && _Between(sample, edge.Start.Y, edge.End.Y))
-            .Select(edge => _Interpolate(sample, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X) - radius)
+            .Select(edge => _WallContact(edge, previous.Y, top, body.Radius, rightward)).OfType<float>()
             .Where(x => _Between(x, previous.X, proposed.X)).OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
+    }
+
+    private static float? _WallContact(PlanarTerrainEdge edge, float bottom, float top, float radius, bool rightward)
+    {
+        var low = MathF.Max(bottom, MathF.Min(edge.Start.Y, edge.End.Y));
+        var high = MathF.Min(top, MathF.Max(edge.Start.Y, edge.End.Y));
+        if (low > high || edge.Start.Y == edge.End.Y)
+            return null;
+
+        var a = _Interpolate(low, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);
+        var b = _Interpolate(high, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);
+        return rightward ? MathF.Min(a, b) - radius : MathF.Max(a, b) + radius;
     }
 
     private float? _Floor(float x, float low, float high, float walkable) => _Heights(x, low, high, edge => edge.Normal.Y >= walkable).Max();

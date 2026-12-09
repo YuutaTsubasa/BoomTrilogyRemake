@@ -21,6 +21,14 @@ public sealed class PlanarTerrainChecks
     }
 
     [TestMethod]
+    public void AShortWallStillStopsTheLowerPartOfTheBody()
+    {
+        var terrain = new PlanarTerrain([new(new(ORIGIN, ORIGIN), new(ORIGIN, GAP), -Vector2.UnitX)]);
+        var hit = terrain.Move(new(LEFT, ORIGIN), new(RIGHT, ORIGIN), BODY, grounded: false);
+        Assert.AreEqual(new PlanarTerrainContact(new(-RADIUS, ORIGIN), false, true, false), hit);
+    }
+
+    [TestMethod]
     public void AShortGapSnapsToSlopedGroundOnlyWhileGrounded()
     {
         var terrain = new PlanarTerrain([new(new(LEFT, BELOW), new(RIGHT, ABOVE), Vector2.Normalize(new(-LOW, LOW)))]);
