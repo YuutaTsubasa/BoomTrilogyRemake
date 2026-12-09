@@ -63,7 +63,7 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 
         var hits = _layers.IsDefaultOrEmpty ? _WallHits(_edges, previous, proposed, body)
             : _layers.SelectMany(layer => _WallHits(layer.Edges, previous, proposed, body)
-                .Where(hit => _Nearest(layer, new(hit.Surface, previous.Y))));
+                .Where(hit => _Nearest(layer, hit.Surface)));
         return hits.Select(hit => hit.Stop).OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
     }
 
@@ -73,18 +73,18 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         return _layers.All(candidate => candidate.Distance(point, _depth) >= distance);
     }
 
-    private static IEnumerable<(float Stop, float Surface)> _WallHits(ImmutableArray<PlanarTerrainEdge> active, Vector2 previous, Vector2 proposed, PlanarBody body)
+    private static IEnumerable<(float Stop, Vector2 Surface)> _WallHits(ImmutableArray<PlanarTerrainEdge> active, Vector2 previous, Vector2 proposed, PlanarBody body)
     {
         var movement = proposed.X - previous.X;
         var top = previous.Y + body.Height;
         var rightward = movement > STATIONARY;
         return active.Where(edge => MathF.Abs(edge.Normal.Y) < body.WalkableNormal && edge.Normal.X * movement < STATIONARY)
-            .Select(edge => _WallSurface(edge, previous.Y, top, rightward)).OfType<float>()
-            .Select(surface => (Stop: rightward ? surface - body.Radius : surface + body.Radius, Surface: surface))
+            .Select(edge => _WallSurface(edge, previous.Y, top, rightward)).OfType<Vector2>()
+            .Select(surface => (Stop: rightward ? surface.X - body.Radius : surface.X + body.Radius, Surface: surface))
             .Where(hit => _Between(hit.Stop, previous.X, proposed.X));
     }
 
-    private static float? _WallSurface(PlanarTerrainEdge edge, float bottom, float top, bool rightward)
+    private static Vector2? _WallSurface(PlanarTerrainEdge edge, float bottom, float top, bool rightward)
     {
         var low = MathF.Max(bottom, MathF.Min(edge.Start.Y, edge.End.Y));
         var high = MathF.Min(top, MathF.Max(edge.Start.Y, edge.End.Y));
@@ -93,7 +93,8 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 
         var a = _Interpolate(low, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);
         var b = _Interpolate(high, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);
-        return rightward ? MathF.Min(a, b) : MathF.Max(a, b);
+        var useLow = rightward ? a <= b : a >= b;
+        return useLow ? new(a, low) : new(b, high);
     }
 
     private float? _Floor(float x, float low, float high, float walkable) =>

@@ -13,6 +13,23 @@ public sealed class PlanarTerrainChecks
     private static readonly PlanarBody BODY = new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE);
 
     [TestMethod]
+    public void AWallCanTouchTheBodyAboveItsFeetLayer()
+    {
+        const float SEAM = .5f, WALL_BOTTOM = .6f, WALL = .08f, PROPOSED = .1f, RADIUS_OVERRIDE = .01f, STOP = .07f, CONTACT_TOLERANCE = .00001f;
+        var edge = new PlanarTerrainEdge(new(WALL, WALL_BOTTOM), new(WALL, HIGH), -Vector2.UnitX);
+        var terrain = new PlanarTerrain([], [
+            new(new(LEFT, ORIGIN), new(RIGHT, SEAM), ORIGIN, ORIGIN, [_Horizontal(ORIGIN, Vector2.UnitY)]),
+            new(new(LEFT, SEAM), new(RIGHT, ROOF), ORIGIN, ORIGIN, [edge])
+        ], ORIGIN);
+
+        var result = terrain.Move(Vector2.Zero, new(PROPOSED, -GAP), new(RADIUS_OVERRIDE, BODY_HEIGHT, SNAP, WALKABLE), grounded: true);
+
+        Assert.AreEqual(STOP, result.Feet.X, CONTACT_TOLERANCE);
+        Assert.IsTrue(result.HitWall);
+        Assert.IsTrue(result.Grounded);
+    }
+
+    [TestMethod]
     public void FallingAcrossAVerticalLayerBoundaryStillFindsTheLowerFloor()
     {
         const float SEAM = .005f, SPAWN = .01f;
