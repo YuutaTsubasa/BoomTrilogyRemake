@@ -1,0 +1,57 @@
+using System.Collections.Immutable;
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Boom.Remake.Engine;
+
+namespace Boom.Remake.Player;
+
+internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
+    PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups)
+{
+    private const int SCHEMA = 1;
+    private const long MINIMUM_TICKS = 0;
+    private const float MINIMUM = 0f, UNIT = 1f;
+
+    public static PlanarStageDefinition Read(Stream source)
+    {
+        var stage = JsonSerializer.Deserialize(source, PlanarStageJson.Default.PlanarStageDefinition);
+        if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Goal.StageId) || !stage._ValidGeometry() || !stage._ValidMotion())
+            throw new InvalidDataException("Invalid planar stage definition.");
+
+        return stage;
+    }
+
+    public CrystalAdventureRun Start(SaveSlotFiles slot) =>
+        new(new(Spawn, Vector2.Zero, false), Tuning, new(Terrain), Body, slot, Goal, Pickups);
+
+    private bool _ValidGeometry()
+    {
+        if (Terrain.IsDefault || Pickups.IsDefault || !_Finite(Spawn) || !_Bounds(Goal.Exit))
+            return false;
+
+        if (!_Bounds(View) || View.Min.X == View.Max.X || View.Min.Y == View.Max.Y)
+            return false;
+
+        return Terrain.All(edge => _Finite(edge.Start) && _Finite(edge.End) && _Finite(edge.Normal)) && Pickups.All(_Bounds);
+    }
+
+    private bool _ValidMotion()
+    {
+        var movement = Tuning;
+        var bounds = Body;
+        return _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed, bounds.Height)
+            && _Nonnegative(bounds.Radius, bounds.GroundSnap, Goal.TargetRings) && Goal.TargetTicks >= MINIMUM_TICKS
+            && bounds.WalkableNormal is > MINIMUM and <= UNIT;
+    }
+
+    private static bool _Positive(params float[] values) => values.All(value => float.IsFinite(value) && value > MINIMUM);
+    private static bool _Nonnegative(params float[] values) => values.All(value => float.IsFinite(value) && value >= MINIMUM);
+    private static bool _Finite(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
+    private static bool _Bounds(PlanarTriggerBounds bounds) =>
+        _Finite(bounds.Min) && _Finite(bounds.Max) && bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y;
+}
+
+[JsonSourceGenerationOptions(IncludeFields = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(PlanarStageDefinition))]
+internal sealed partial class PlanarStageJson : JsonSerializerContext;

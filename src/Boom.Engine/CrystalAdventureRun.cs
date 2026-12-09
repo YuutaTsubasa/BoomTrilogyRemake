@@ -41,6 +41,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public int Rings => _collected.Count;
     public CrystalAdventureRecord? Clear { get; private set; }
 
+    public bool CollectedPickup(int index) => _collected.Contains(index);
+
     public void Step(PlanarMotionInput input)
     {
         if (Clear.HasValue)

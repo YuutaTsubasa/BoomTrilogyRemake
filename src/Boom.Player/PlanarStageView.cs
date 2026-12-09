@@ -1,0 +1,65 @@
+using System.Numerics;
+using Boom.Remake.Display;
+using Boom.Remake.Engine;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Remake.Player;
+
+internal static unsafe class PlanarStageView
+{
+    private const int WIDTH = 1280, HEIGHT = 720, FIRST = 0;
+    private const float HALF = .5f, NO_OFFSET = 0f;
+    private const string TITLE = "Planar stage preview";
+    private static readonly SDL_Color BACKGROUND = new() { r = 19, g = 24, b = 35, a = 255 };
+    private static readonly SDL_Color TERRAIN = new() { r = 180, g = 199, b = 219, a = 255 };
+    private static readonly SDL_Color EXIT = new() { r = 70, g = 187, b = 129, a = 255 };
+    private static readonly SDL_Color PICKUP = new() { r = 252, g = 195, b = 63, a = 255 };
+    private static readonly SDL_Color PLAYER = new() { r = 85, g = 157, b = 244, a = 255 };
+
+    public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot) =>
+        window.Render(TITLE, (_, renderer) =>
+        {
+            _Check(SDL_SetRenderLogicalPresentation(renderer, WIDTH, HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX));
+            var size = stage.View.Max - stage.View.Min;
+            var scale = MathF.Min(WIDTH / size.X, HEIGHT / size.Y);
+            var margin = (new Vector2(WIDTH, HEIGHT) - size * scale) * HALF;
+            var run = stage.Start(slot);
+            var edges = stage.Terrain.ToArray();
+            return PlanarRunWindow.Play(window, run, current =>
+            {
+                _Color(renderer, BACKGROUND);
+                _Check(SDL_RenderClear(renderer));
+                _DrawBox(renderer, stage.Goal.Exit, EXIT);
+                _Color(renderer, TERRAIN);
+                Array.ForEach(edges, edge => _Line(renderer, _Point(edge.Start), _Point(edge.End)));
+                Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
+                    index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
+                var feet = current.Motion.Feet;
+                var min = feet - new Vector2(stage.Body.Radius, NO_OFFSET);
+                var max = feet + new Vector2(stage.Body.Radius, stage.Body.Height);
+                _DrawBox(renderer, new(min, max), PLAYER);
+                _Check(SDL_RenderPresent(renderer));
+            });
+
+            Vector2 _Point(Vector2 point) => margin + new Vector2(point.X - stage.View.Min.X, stage.View.Max.Y - point.Y) * scale;
+            void _DrawBox(SDL_Renderer* target, PlanarTriggerBounds bounds, SDL_Color color)
+            {
+                var a = _Point(bounds.Min);
+                var b = _Point(bounds.Max);
+                var rect = new SDL_FRect { x = a.X, y = b.Y, w = b.X - a.X, h = a.Y - b.Y };
+                _Color(target, color);
+                _Check(SDL_RenderRect(target, &rect));
+            }
+        });
+
+    private static void _Line(SDL_Renderer* renderer, Vector2 a, Vector2 b) => _Check(SDL_RenderLine(renderer, a.X, a.Y, b.X, b.Y));
+
+    private static void _Color(SDL_Renderer* renderer, SDL_Color color) => _Check(SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a));
+
+    private static void _Check(bool success)
+    {
+        if (!success)
+            throw new IOException(SDL_GetError());
+    }
+}

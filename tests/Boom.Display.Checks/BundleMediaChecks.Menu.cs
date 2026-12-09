@@ -13,6 +13,39 @@ namespace Boom.Display.Checks;
 
 public sealed unsafe partial class BundleMediaChecks
 {
+    private const string AUTHORED_STAGE = """
+        {
+          "version": 1,
+          "spawn": {"x": 0, "y": 0},
+          "view": {"min": {"x": -4, "y": -2}, "max": {"x": 4, "y": 2}},
+          "body": {"radius": 0.25, "height": 1, "groundSnap": 0.1, "walkableNormal": 0.5},
+          "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12},
+          "goal": {"stageId": "authored-test", "exit": {"min": {"x": -0.5, "y": 0}, "max": {"x": 0.5, "y": 1}}, "targetRings": 1, "targetTicks": 6},
+          "terrain": [{"start": {"x": -4, "y": 0}, "end": {"x": 4, "y": 0}, "normal": {"x": 0, "y": 1}}],
+          "pickups": [{"min": {"x": -0.5, "y": 0}, "max": {"x": 0.5, "y": 1}}]
+        }
+        """;
+
+    [TestMethod]
+    public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow()
+    {
+        const int FIRST = 0, CRYSTAL = 1, SECOND = 1, EXPECTED = 2;
+        const string TITLE = "Crystal authored stage", GAME = "crystal";
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(AUTHORED_STAGE));
+        var stage = PlanarStageDefinition.Read(data);
+        using var bundle = new LocalBundleReader(_Bundle());
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        var state = new TrilogyMenu(CRYSTAL, [FIRST, SECOND, FIRST], MenuPage.Slots).Apply(MenuInput.Confirm, true);
+
+        Assert.AreEqual(MenuPlayEnd.ReturnToFiles, MenuCommands.PlaySelection(window, bundle, _directory.FullName, state, stage));
+        var slot = new SaveSlotFiles(_directory.FullName, GAME, SECOND);
+        Assert.AreEqual(EXPECTED, SaveCardProgress.Read(slot)?.Percent);
+        Assert.IsFalse(new SaveSlotFiles(_directory.FullName, GAME, FIRST).Occupied);
+        Assert.IsFalse(window.Closed);
+    }
+
     [TestMethod]
     public void MenuReturnsToTheSameFileWithTheNewlySavedClear()
     {
