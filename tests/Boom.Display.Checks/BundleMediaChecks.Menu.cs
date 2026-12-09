@@ -27,6 +27,19 @@ public sealed unsafe partial class BundleMediaChecks
         """;
 
     [TestMethod]
+    [DataRow("\"spawn\": {\"x\": 0, \"y\": 0},")]
+    [DataRow("\"exit\": {\"min\": {\"x\": -0.5, \"y\": 0}, \"max\": {\"x\": 0.5, \"y\": 1}}, ")]
+    [DataRow(", \"targetTicks\": 6")]
+    [DataRow(", \"y\": 0")]
+    public void AStageMissingRequiredGeometryOrGoalsIsRejected(string omitted)
+    {
+        var text = AUTHORED_STAGE.Replace(omitted, string.Empty, StringComparison.Ordinal);
+        Assert.AreNotEqual(AUTHORED_STAGE, text);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.ThrowsExactly<System.Text.Json.JsonException>(() => PlanarStageDefinition.Read(data));
+    }
+
+    [TestMethod]
     public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow()
     {
         const int FIRST = 0, CRYSTAL = 1, SECOND = 1, EXPECTED = 2;

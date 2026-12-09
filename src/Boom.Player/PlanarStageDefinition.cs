@@ -6,6 +6,7 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Player;
 
+[method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups)
 {
@@ -30,7 +31,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (Terrain.IsDefault || Pickups.IsDefault || !_Finite(Spawn) || !_Bounds(Goal.Exit))
             return false;
 
-        if (!_Bounds(View) || View.Min.X == View.Max.X || View.Min.Y == View.Max.Y)
+        var size = View.Max - View.Min;
+        if (!_Bounds(View) || !_Finite(size) || size.X <= MINIMUM || size.Y <= MINIMUM)
             return false;
 
         return Terrain.All(edge => _Finite(edge.Start) && _Finite(edge.End) && _Finite(edge.Normal)) && Pickups.All(_Bounds);
@@ -52,6 +54,38 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         _Finite(bounds.Min) && _Finite(bounds.Max) && bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y;
 }
 
-[JsonSourceGenerationOptions(IncludeFields = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, RespectRequiredConstructorParameters = true,
+    Converters = [typeof(PlanarVectorJson)])]
 [JsonSerializable(typeof(PlanarStageDefinition))]
 internal sealed partial class PlanarStageJson : JsonSerializerContext;
+
+internal sealed class PlanarVectorJson : JsonConverter<Vector2>
+{
+    private const string X = "x", Y = "y";
+
+    public override Vector2 Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var point = JsonDocument.ParseValue(ref reader);
+        var root = point.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new JsonException("Expected a planar vector object.");
+
+        return new(_ReadAxis(root, X), _ReadAxis(root, Y));
+    }
+
+    private static float _ReadAxis(JsonElement vector, string name)
+    {
+        if (!vector.TryGetProperty(name, out var number) || number.ValueKind != JsonValueKind.Number || !number.TryGetSingle(out var value))
+            throw new JsonException($"Expected a numeric planar vector component {name}.");
+
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, Vector2 value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteNumber(X, value.X);
+        writer.WriteNumber(Y, value.Y);
+        writer.WriteEndObject();
+    }
+}

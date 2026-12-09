@@ -1,7 +1,9 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine;
 
+[method: JsonConstructor]
 public readonly record struct PlanarMotionTuning(float Speed, float Acceleration, float Gravity, float TerminalSpeed, float JumpSpeed);
 
 public readonly record struct PlanarMotionInput(float Horizontal, bool JumpPressed);

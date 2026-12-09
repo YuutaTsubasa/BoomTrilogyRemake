@@ -1,9 +1,12 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace Boom.Remake.Engine;
 
+[method: JsonConstructor]
 public readonly record struct PlanarTerrainEdge(Vector2 Start, Vector2 End, Vector2 Normal);
 
+[method: JsonConstructor]
 public readonly record struct PlanarBody(float Radius, float Height, float GroundSnap, float WalkableNormal);
 
 public readonly record struct PlanarTerrainContact(Vector2 Feet, bool Grounded, bool HitWall, bool HitCeiling);
