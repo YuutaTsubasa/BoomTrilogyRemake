@@ -13,7 +13,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default)
 {
     private const int SCHEMA = 1;
-    private const long MINIMUM_TICKS = 0;
+    private const long MINIMUM_TICKS = 0, STREAM_START = 0;
     private const float MINIMUM = 0f, UNIT = 1f;
     [JsonIgnore] public string? CheckpointLayout { get; private init; }
 
@@ -21,8 +21,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         using var content = new MemoryStream();
         source.CopyTo(content);
-        var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
-        var stage = JsonSerializer.Deserialize(bytes, PlanarStageJson.Default.PlanarStageDefinition);
+        content.Position = STREAM_START;
+        var stage = JsonSerializer.Deserialize(content, PlanarStageJson.Default.PlanarStageDefinition);
         if (stage.Version != SCHEMA || string.IsNullOrWhiteSpace(stage.Goal.StageId) || !stage._ValidGeometry() || !stage._ValidMotion())
             throw new InvalidDataException("Invalid planar stage definition.");
 
@@ -32,6 +32,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!stage.Checkpoints.IsDefault && !stage.Checkpoints.All(stage._ValidCheckpoint))
             throw new InvalidDataException("Invalid planar checkpoints.");
 
+        var bytes = content.GetBuffer().AsSpan()[..checked((int)content.Length)];
         return stage.Checkpoints.IsDefaultOrEmpty ? stage : stage with { CheckpointLayout = Convert.ToHexString(SHA256.HashData(bytes)) };
     }
 

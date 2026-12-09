@@ -108,6 +108,15 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void ADefinitionWithAUtf8ByteOrderMarkStillLoads()
+    {
+        var encoding = System.Text.Encoding.UTF8;
+        byte[] content = [.. encoding.Preamble, .. encoding.GetBytes(AUTHORED_STAGE)];
+        using var source = new MemoryStream(content);
+        Assert.AreEqual(Vector2.Zero, PlanarStageDefinition.Read(source).Spawn);
+    }
+
+    [TestMethod]
     [DataRow(0f, true)]
     [DataRow(1f, false)]
     public void AnAuthoredSpawnCanJumpImmediatelyOnlyWithGroundSupport(float height, bool supported)

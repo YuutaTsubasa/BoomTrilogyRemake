@@ -221,5 +221,45 @@ public sealed class CrystalAdventureRunChecks
             [EARLY, _Bounds(LAST_PICKUP, GOAL_LEFT)], checkpoints: [checkpoint], checkpointLayout: layout).RestoreCheckpoint();
     }
 
+    [TestMethod]
+    [DataRow("""{"Layout":"layout","Ticks":3,"Rings":1,"Collected":[0]}""")]
+    [DataRow("""{"Layout":"layout","Index":0,"Ticks":3,"Collected":[0]}""")]
+    public void AnIncompleteSnapshotDoesNotInventDefaultValues(string snapshot)
+    {
+        const string LAYOUT = "layout";
+        const int NO_CHECKPOINT = -1;
+        const string TEMPLATE = """{"Version":1,"State":{"PlanarCheckpoints":{"test-stage":PAYLOAD}}}""", PAYLOAD = "PAYLOAD";
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var incomplete = TEMPLATE.Replace(PAYLOAD, snapshot, StringComparison.Ordinal);
+        File.WriteAllText(slot.Path, incomplete);
+        var checkpoint = new PlanarCheckpoint(EARLY, Vector2.UnitX);
+
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [EARLY],
+            checkpoints: [checkpoint], checkpointLayout: LAYOUT).RestoreCheckpoint();
+
+        Assert.AreEqual(NO_CHECKPOINT, run.ActiveCheckpoint);
+        Assert.AreEqual(START, run.Motion);
+        Assert.AreEqual(incomplete, File.ReadAllText(slot.Path));
+    }
+
+    [TestMethod]
+    public void FailedCheckpointPublicationDoesNotAdvanceTheRun()
+    {
+        const string LAYOUT = "layout";
+        const long NO_TICKS = 0;
+        const string INVALID = """{"Version":1,"State":{"PlanarCheckpoints":[]}}""";
+        const float GOAL_LEFT = .7f, GOAL_RIGHT = .8f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        File.WriteAllText(slot.Path, INVALID);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL with { Exit = _Bounds(GOAL_LEFT, GOAL_RIGHT) },
+            [EARLY], checkpoints: [new(EARLY, Vector2.UnitX)], checkpointLayout: LAYOUT).RestoreCheckpoint();
+
+        Assert.ThrowsExactly<InvalidDataException>(() => run.Step(new(FULL, false)));
+        Assert.AreEqual(NO_TICKS, run.Ticks);
+        Assert.AreEqual(FIRST, run.Rings);
+        Assert.AreEqual(START, run.Motion);
+        Assert.AreEqual(INVALID, File.ReadAllText(slot.Path));
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }

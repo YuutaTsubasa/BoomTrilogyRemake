@@ -7,7 +7,8 @@ namespace Boom.Remake.Engine;
 public readonly record struct CrystalAdventureRecord(int? MostRings, long? FastestTicks, bool RingToken, bool TimeToken);
 
 [method: JsonConstructor]
-internal readonly record struct CrystalCheckpointSave(string Layout, int Index, long Ticks, int Rings, int[] Collected);
+internal readonly record struct CrystalCheckpointSave([property: JsonRequired] string Layout, [property: JsonRequired] int Index,
+    [property: JsonRequired] long Ticks, [property: JsonRequired] int Rings, [property: JsonRequired] int[] Collected);
 
 public static class CrystalAdventureJournal
 {
