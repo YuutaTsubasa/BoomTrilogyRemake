@@ -45,7 +45,7 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
     {
         var low = MathF.Max(bottom, MathF.Min(edge.Start.Y, edge.End.Y));
         var high = MathF.Min(top, MathF.Max(edge.Start.Y, edge.End.Y));
-        if (low > high || edge.Start.Y == edge.End.Y)
+        if (low >= high)
             return null;
 
         var a = _Interpolate(low, edge.Start.Y, edge.End.Y, edge.Start.X, edge.End.X);

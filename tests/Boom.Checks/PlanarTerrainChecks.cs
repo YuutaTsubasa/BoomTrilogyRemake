@@ -29,6 +29,18 @@ public sealed class PlanarTerrainChecks
     }
 
     [TestMethod]
+    public void TangentWallEndsDoNotBlockWalkingOnFlatGround()
+    {
+        var terrain = new PlanarTerrain([
+            _Horizontal(ORIGIN, Vector2.UnitY),
+            new(new(ORIGIN, BELOW), Vector2.Zero, -Vector2.UnitX),
+            new(new(ORIGIN, BODY_HEIGHT), new(ORIGIN, ABOVE), -Vector2.UnitX)]);
+        var proposed = new Vector2(RIGHT, ORIGIN);
+        var hit = terrain.Move(new(LEFT, ORIGIN), proposed, BODY, grounded: true);
+        Assert.AreEqual(new PlanarTerrainContact(proposed, true, false, false), hit);
+    }
+
+    [TestMethod]
     public void AShortGapSnapsToSlopedGroundOnlyWhileGrounded()
     {
         var terrain = new PlanarTerrain([new(new(LEFT, BELOW), new(RIGHT, ABOVE), Vector2.Normalize(new(-LOW, LOW)))]);
