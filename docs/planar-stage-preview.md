@@ -47,3 +47,23 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 ```sh
 dotnet run --project src/Boom.Player -c Release -- capture-static-scene path/to/local.boomassets scene.asset.id output.png --planar-stage path/to/stage.json
 ```
+
+### 無畫面通關驗證
+
+用同一份已打包的關卡和逐步輸入執行回放。命令會從出生點開始，使用暫存存檔，在首次通關或用完輸入時停止。
+
+```sh
+dotnet run --project src/Boom.Player -c Release -- verify-planar-run path/to/menu.boomassets preview.stage path/to/inputs.json
+```
+
+輸入是 JSON 陣列。每段需提供正整數 `ticks`。`horizontal`（-1 到 1）和 `abilityHeld` 會維持整段，其餘選填動作 `jump`、`attack`、`switchActor`、`interact` 只在該段第一步觸發。
+
+```json
+[
+  {"ticks": 20, "horizontal": 1},
+  {"ticks": 12, "horizontal": 1, "jump": true},
+  {"ticks": 30}
+]
+```
+
+標準輸出會回報是否通關、步數、金環、寶物、角色、檢查點和最終座標。成功通關回傳結束碼 0，輸入用完仍未通關回傳 1。
