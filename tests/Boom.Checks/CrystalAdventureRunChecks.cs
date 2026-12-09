@@ -188,7 +188,8 @@ public sealed partial class CrystalAdventureRunChecks
         Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
         Assert.IsFalse(slot.Occupied);
 
-        run.Step(new(-FULL, false));
+        run.Step(new(-FULL, true));
+        Assert.IsGreaterThan(ZERO, run.Motion.Feet.Y);
         Assert.AreEqual(SECOND_CHECKPOINT, run.ActiveCheckpoint);
     }
 

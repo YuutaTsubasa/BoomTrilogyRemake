@@ -228,8 +228,14 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         return _CheckpointSpawn(checkpoint);
     }
 
-    private PlanarMotion _CheckpointSpawn(int checkpoint) =>
-        checkpoint == NO_CHECKPOINT ? _spawn with { Velocity = Vector2.Zero } : new(checkpoints[checkpoint].Spawn, Vector2.Zero, false);
+    private PlanarMotion _CheckpointSpawn(int checkpoint)
+    {
+        if (checkpoint == NO_CHECKPOINT)
+            return _spawn with { Velocity = Vector2.Zero };
+
+        var feet = checkpoints[checkpoint].Spawn;
+        return new(feet, Vector2.Zero, _Supported(feet));
+    }
 
     private void _Protect(long tick) => _protectedThrough = checked(tick + damage.GetValueOrDefault().GraceTicks);
 
