@@ -104,7 +104,10 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
         && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
     private bool _ValidPassage(PlanarPassage link) => _Finite(link.Destination) && _Bounds(link.Entrance)
-        && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);
+        && _ValidPassageActor(link.RequiredActor) && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);
+
+    private bool _ValidPassageActor(string? name) => name is null
+        || (!Actors.IsDefaultOrEmpty && Actors.Any(actor => string.Equals(actor.Name, name, StringComparison.Ordinal)));
 
     private static bool _ValidHoming(PlanarHomingRules homing) => !homing.Targets.IsDefault && homing.Targets.All(_Bounds)
         && _Positive(homing.Range, homing.Speed, homing.Rebound) && homing.LimitTicks > MINIMUM_TICKS;

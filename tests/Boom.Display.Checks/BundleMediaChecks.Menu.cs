@@ -182,6 +182,32 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    [DataRow("Runner", true)]
+    [DataRow("runner", false)]
+    [DataRow("", false)]
+    public void AnAuthoredPassageCanOnlyReferToADeclaredActor(string actor, bool valid)
+    {
+        const string PICKUPS = "\"pickups\":", REQUIRED = "REQUIRED";
+        const string ACTOR_AND_PASSAGES = """
+            "actors": [{"name": "Runner", "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12}}],
+            "passages": [{"entrance": {"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}},
+                "destination": {"x": 2, "y": 0}, "requiredActor": "REQUIRED", "useAbility": true}],
+            "pickups":
+            """;
+        var text = AUTHORED_STAGE.Replace(PICKUPS, ACTOR_AND_PASSAGES.Replace(REQUIRED, actor, StringComparison.Ordinal), StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        if (!valid)
+        {
+            Assert.ThrowsExactly<InvalidDataException>(() => PlanarStageDefinition.Read(data));
+            return;
+        }
+
+        var link = PlanarStageDefinition.Read(data).Passages.Single();
+        Assert.AreEqual(actor, link.RequiredActor);
+        Assert.IsTrue(link.UseAbility);
+    }
+
+    [TestMethod]
     public void ADefinitionWithAUtf8ByteOrderMarkStillLoads()
     {
         var encoding = System.Text.Encoding.UTF8;

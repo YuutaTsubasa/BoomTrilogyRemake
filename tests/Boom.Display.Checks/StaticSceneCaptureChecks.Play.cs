@@ -19,7 +19,7 @@ public sealed partial class StaticSceneCaptureChecks
     public unsafe void APlanarSceneDrawsThePlayerAndReturnsTheWindowAfterClearing(float depth)
     {
         const string GAME = "crystal", TITLE = "Planar Vulkan stage";
-        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, RING_OFFSET = 63;
+        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63;
         const string JSON = """
             {
               "version": 1, "spawn": {"x": 0, "y": 0}, "sceneAsset": "sc.scene.fixture",
@@ -28,6 +28,10 @@ public sealed partial class StaticSceneCaptureChecks
               "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12},
               "goal": {"stageId": "fixture", "exit": {"min": {"x": -0.2, "y": 0}, "max": {"x": 0.2, "y": 0.1}}, "targetRings": 0, "targetTicks": 6},
               "terrain": [{"start": {"x": -4, "y": 0}, "end": {"x": 4, "y": 0}, "normal": {"x": 0, "y": 1}}],
+              "actors": [{"name": "Walker", "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12}},
+                         {"name": "Runner", "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12}}],
+              "passages": [{"entrance": {"min": {"x": 0.6, "y": 0.4}, "max": {"x": 0.8, "y": 0.6}},
+                "destination": {"x": 2, "y": 0}, "requiredActor": "Runner", "useAbility": true}],
               "pickups": [{"min": {"x": -0.8, "y": 0.4}, "max": {"x": -0.6, "y": 0.6}}]
             }
             """;
@@ -53,8 +57,10 @@ public sealed partial class StaticSceneCaptureChecks
             var middleRow = pixels.AsSpan(HEIGHT / HALF * WIDTH * RGBA, WIDTH * RGBA);
             var avatar = PlanarStageView.PLAYER;
             var ring = PlanarStageView.PICKUP;
+            var locked = PlanarStageView.LOCKED_PASSAGE;
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF, avatar.r, avatar.g, avatar.b));
-            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - RING_OFFSET, ring.r, ring.g, ring.b));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - MARKER_OFFSET, ring.r, ring.g, ring.b));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + MARKER_OFFSET, locked.r, locked.g, locked.b));
             Assert.IsTrue(_HasRgb(pixels.AsSpan(FIRST, WIDTH * RGBA), WIDTH / HALF, OFF, OFF, OFF));
 
             var selection = new TrilogyMenu(CRYSTAL, [FIRST, SLOT, FIRST], MenuPage.Slots);

@@ -49,7 +49,10 @@ public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBoun
 public readonly record struct PlanarCheckpoint(PlanarTriggerBounds Trigger, Vector2 Spawn);
 
 [method: JsonConstructor]
-public readonly record struct PlanarPassage(PlanarTriggerBounds Entrance, Vector2 Destination);
+public readonly record struct PlanarPassage(PlanarTriggerBounds Entrance, Vector2 Destination, string? RequiredActor = null, bool UseAbility = false)
+{
+    public bool Allows(string? actor) => RequiredActor is null || string.Equals(RequiredActor, actor, StringComparison.Ordinal);
+}
 
 [method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
@@ -77,7 +80,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;
     public int? HomingTarget => _homing?.Index;
     public int ActorIndex { get; private set; }
-    public string? ActorName => actors.IsDefaultOrEmpty ? null : actors[ActorIndex].Name;
+    public string? ActorName => _ActorName(ActorIndex);
     public bool Protected => Ticks < _protectedThrough;
     public bool Shielded { get; private set; }
     public CrystalAdventureRecord? Clear { get; private set; }
@@ -182,21 +185,25 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
     private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target) _Travel(PlanarMotionInput input, int actor)
     {
-        if (_Passage(input.InteractPressed) is {} link)
+        if (_Passage(input, actor) is {} link)
             return (link.Destination, new(link.Destination, Vector2.Zero, _Supported(link.Destination)), null);
 
         var (next, target) = _Move(input, actor);
         return (Motion.Feet, next, target);
     }
 
-    private PlanarPassage? _Passage(bool pressed)
+    private PlanarPassage? _Passage(PlanarMotionInput input, int actor)
     {
-        if (!pressed || passages.IsDefaultOrEmpty)
+        if (passages.IsDefaultOrEmpty || (!input.InteractPressed && !input.AttackPressed))
             return null;
 
+        var name = _ActorName(actor);
         var feet = Motion.Feet;
-        return passages.Where(link => link.Entrance.Entry(feet, feet).HasValue).Cast<PlanarPassage?>().FirstOrDefault();
+        return passages.Where(link => (link.UseAbility ? input.AttackPressed : input.InteractPressed)
+            && link.Allows(name) && link.Entrance.Entry(feet, feet).HasValue).Cast<PlanarPassage?>().FirstOrDefault();
     }
+
+    private string? _ActorName(int index) => actors.IsDefaultOrEmpty ? null : actors[index].Name;
 
     private (PlanarMotion Motion, PlanarHoming? Target) _Move(PlanarMotionInput input, int actor)
     {
