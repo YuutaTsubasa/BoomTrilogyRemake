@@ -245,9 +245,11 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow(bool follow)
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow(bool follow, bool fromBundle)
     {
         const int FIRST = 0, CRYSTAL = 1, SECOND = 1, EXPECTED = 2;
         const string TITLE = "Crystal authored stage", GAME = "crystal";
@@ -256,8 +258,8 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         var stageJson = follow ? AUTHORED_STAGE.Replace(VIEW, CAMERA_AND_VIEW, StringComparison.Ordinal) : AUTHORED_STAGE;
         using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(stageJson));
-        var stage = PlanarStageDefinition.Read(data);
-        using var bundle = new LocalBundleReader(_Bundle());
+        using var bundle = new LocalBundleReader(_Bundle(fromBundle ? stageJson : null));
+        var stage = fromBundle ? MenuCommands.LoadBundledStage(bundle, STAGE_ID) : PlanarStageDefinition.Read(data);
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
         var state = new TrilogyMenu(CRYSTAL, [FIRST, SECOND, FIRST], MenuPage.Slots).Apply(MenuInput.Confirm, true);
 
