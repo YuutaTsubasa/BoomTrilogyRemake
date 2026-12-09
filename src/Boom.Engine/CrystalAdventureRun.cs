@@ -22,26 +22,46 @@ public readonly record struct PlanarTriggerBounds(Vector2 Min, Vector2 Max)
 
     private double _Entry(Vector2 start, Vector2 end) =>
         SegmentBox.Entry(new(start, PLANE), new(end, PLANE), new(Min, PLANE), new(Max, PLANE));
+
+    internal PlanarTriggerBounds Around(PlanarBody body) =>
+        new(Min - new Vector2(body.Radius, body.Height), Max + new Vector2(body.Radius, PLANE));
 }
 
-internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction)
+internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction) : IComparable<PlanarTriggerHit>
 {
-    public bool AtOrBefore(PlanarTriggerHit other) =>
-        Vertical == other.Vertical ? Fraction <= other.Fraction : !Vertical;
+    private const int SAME_POSITION = 0;
+    public int CompareTo(PlanarTriggerHit other) =>
+        Vertical == other.Vertical ? Fraction.CompareTo(other.Fraction) : Vertical.CompareTo(other.Vertical);
+
+    public bool AtOrBefore(PlanarTriggerHit other) => CompareTo(other) <= SAME_POSITION;
+
+    public Vector2 Position(Vector2 before, Vector2 after)
+    {
+        var corner = new Vector2(after.X, before.Y);
+        return Vertical ? Vector2.Lerp(corner, after, (float)Fraction) : Vector2.Lerp(before, corner, (float)Fraction);
+    }
 }
+
+[method: JsonConstructor]
+public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBounds> Hazards, float FallBelow, int GraceTicks);
 
 [method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
-    SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups)
+    SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
+    private const double SEGMENT_START = 0d;
+    private readonly PlanarTriggerBounds[] _hazards = damage is {} rules ? rules.Hazards.Select(bounds => bounds.Around(body)).ToArray() : [];
+    private readonly PlanarMotion _spawn = initial;
     private ImmutableHashSet<int> _collected = [];
+    private long _protectedThrough;
     public PlanarMotion Motion { get; private set; } = initial;
     public long Ticks { get; private set; }
-    public int Rings => _collected.Count;
+    public int Rings { get; private set; }
+    public bool Protected => Ticks < _protectedThrough;
     public CrystalAdventureRecord? Clear { get; private set; }
 
     public bool CollectedPickup(int index) => _collected.Contains(index);
@@ -53,16 +73,64 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         var next = Motion.Step(input, tuning, terrain, body);
         var tick = checked(Ticks + NEXT_TICK);
+        var hit = _Hazard(Motion.Feet, next.Feet, tick);
+        var fall = _Fall(Motion.Feet.Y, next.Feet.Y);
         var exit = goal.Exit.Entry(Motion.Feet, next.Feet);
+        var first = _Earlier(exit, _Earlier(hit, fall));
         var collected = _collected.Union(Enumerable.Range(FIRST, pickups.Length)
-            .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(Motion.Feet, next.Feet), exit)));
-        if (exit.HasValue)
-            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, collected.Count, tick, goal.TargetRings, goal.TargetTicks);
+            .Where(index => !_collected.Contains(index) && _Reached(pickups[index].Entry(Motion.Feet, next.Feet), first)));
+        var rings = checked(Rings + (collected.Count - _collected.Count));
+        if (fall.HasValue && fall == first)
+            next = _Respawn(tick, ref rings);
+        else if (hit.HasValue && hit == first)
+            next = _Hurt(hit.Value, next, tick, ref rings);
+        else if (exit.HasValue)
+            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks);
 
+        Rings = rings;
         _collected = collected;
         Motion = next;
         Ticks = tick;
     }
+
+    private PlanarTriggerHit? _Hazard(Vector2 before, Vector2 after, long tick)
+    {
+        if (tick <= _protectedThrough)
+            return null;
+
+        return _hazards.Select(bounds => bounds.Entry(before, after)).Min();
+    }
+
+    private PlanarTriggerHit? _Fall(float before, float after)
+    {
+        if (damage is not {} rules || after >= rules.FallBelow)
+            return null;
+
+        var fraction = before <= rules.FallBelow ? SEGMENT_START : ((double)rules.FallBelow - before) / ((double)after - before);
+        return new(true, fraction);
+    }
+
+    private PlanarMotion _Hurt(PlanarTriggerHit hit, PlanarMotion next, long tick, ref int rings)
+    {
+        if (rings == FIRST)
+            return _Respawn(tick, ref rings);
+
+        rings = FIRST;
+        _Protect(tick);
+        return new(hit.Position(Motion.Feet, next.Feet), Vector2.Zero, Motion.Grounded && !hit.Vertical);
+    }
+
+    private PlanarMotion _Respawn(long tick, ref int rings)
+    {
+        rings = FIRST;
+        _Protect(tick);
+        return _spawn with { Velocity = Vector2.Zero };
+    }
+
+    private void _Protect(long tick) => _protectedThrough = checked(tick + damage.GetValueOrDefault().GraceTicks);
+
+    private static PlanarTriggerHit? _Earlier(PlanarTriggerHit? a, PlanarTriggerHit? b) =>
+        a is {} first && (b is not {} second || first.AtOrBefore(second)) ? a : b;
 
     private static bool _Reached(PlanarTriggerHit? pickup, PlanarTriggerHit? exit) =>
         pickup is {} hit && (exit is not {} finish || hit.AtOrBefore(finish));

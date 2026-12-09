@@ -16,6 +16,8 @@ internal static unsafe class PlanarStageView
     private static readonly SDL_Color EXIT = new() { r = 70, g = 187, b = 129, a = 255 };
     private static readonly SDL_Color PICKUP = new() { r = 252, g = 195, b = 63, a = 255 };
     private static readonly SDL_Color PLAYER = new() { r = 85, g = 157, b = 244, a = 255 };
+    private static readonly SDL_Color PROTECTED = new() { r = 185, g = 218, b = 252, a = 255 };
+    private static readonly SDL_Color HAZARD = new() { r = 229, g = 90, b = 103, a = 255 };
 
     public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot) =>
         window.Render(TITLE, (_, renderer) =>
@@ -26,11 +28,13 @@ internal static unsafe class PlanarStageView
             var margin = (new Vector2(WIDTH, HEIGHT) - size * scale) * HALF;
             var run = stage.Start(slot);
             var edges = stage.Terrain.ToArray();
+            var hazards = stage.Damage is {} damage ? damage.Hazards.ToArray() : [];
             return PlanarRunWindow.Play(window, run, current =>
             {
                 _Color(renderer, BACKGROUND);
                 _Check(SDL_RenderClear(renderer));
                 _DrawBox(renderer, stage.Goal.Exit, EXIT);
+                Array.ForEach(hazards, hazard => _DrawBox(renderer, hazard, HAZARD));
                 _Color(renderer, TERRAIN);
                 Array.ForEach(edges, edge => _Line(renderer, _Point(edge.Start), _Point(edge.End)));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
@@ -38,7 +42,7 @@ internal static unsafe class PlanarStageView
                 var feet = current.Motion.Feet;
                 var min = feet - new Vector2(stage.Body.Radius, NO_OFFSET);
                 var max = feet + new Vector2(stage.Body.Radius, stage.Body.Height);
-                _DrawBox(renderer, new(min, max), PLAYER);
+                _DrawBox(renderer, new(min, max), current.Protected ? PROTECTED : PLAYER);
                 _Check(SDL_RenderPresent(renderer));
             });
 

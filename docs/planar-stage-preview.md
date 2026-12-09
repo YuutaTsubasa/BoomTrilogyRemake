@@ -20,3 +20,4 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
+| `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |

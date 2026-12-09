@@ -40,6 +40,19 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void AStageMaySupplyDamageRulesWithoutChangingRequiredGeometry()
+    {
+        const string PICKUPS = "\"pickups\":";
+        const string DAMAGE_AND_PICKUPS = "\"damage\": {\"hazards\": [], \"fallBelow\": -3, \"graceTicks\": 20}, \"pickups\":";
+        const int GRACE = 20;
+        const float FALL = -3f;
+        var text = AUTHORED_STAGE.Replace(PICKUPS, DAMAGE_AND_PICKUPS, StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        var stage = PlanarStageDefinition.Read(data);
+        Assert.AreEqual(new PlanarDamageRules([], FALL, GRACE), stage.Damage);
+    }
+
+    [TestMethod]
     [DataRow(0f, true)]
     [DataRow(1f, false)]
     public void AnAuthoredSpawnCanJumpImmediatelyOnlyWithGroundSupport(float height, bool supported)
