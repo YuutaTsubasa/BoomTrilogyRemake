@@ -63,6 +63,20 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void ACheckpointCannotRespawnBelowTheFallThreshold()
+    {
+        const string PICKUPS = "\"pickups\":";
+        const string CHECKPOINT_AND_PICKUPS = """
+            "damage": {"hazards": [], "fallBelow": -1, "graceTicks": 20},
+            "checkpoints": [{"trigger": {"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}}, "spawn": {"x": 0, "y": -2}}],
+            "pickups":
+            """;
+        var text = AUTHORED_STAGE.Replace(PICKUPS, CHECKPOINT_AND_PICKUPS, StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.ThrowsExactly<InvalidDataException>(() => PlanarStageDefinition.Read(data));
+    }
+
+    [TestMethod]
     [DataRow(0f, true)]
     [DataRow(1f, false)]
     public void AnAuthoredSpawnCanJumpImmediatelyOnlyWithGroundSupport(float height, bool supported)

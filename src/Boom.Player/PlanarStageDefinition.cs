@@ -9,7 +9,7 @@ namespace Boom.Remake.Player;
 [method: JsonConstructor]
 internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn, PlanarTriggerBounds View, PlanarBody Body,
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
-    PlanarDamageRules? Damage = null)
+    PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0;
@@ -24,6 +24,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (stage.Damage is {} rules && !_ValidDamage(rules, stage.Spawn.Y))
             throw new InvalidDataException("Invalid planar damage rules.");
 
+        if (!stage.Checkpoints.IsDefault && !stage.Checkpoints.All(stage._ValidCheckpoint))
+            throw new InvalidDataException("Invalid planar checkpoints.");
+
         return stage;
     }
 
@@ -31,7 +34,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         var terrain = new PlanarTerrain(Terrain);
         var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
-        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage);
+        return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups, Damage, Checkpoints);
     }
 
     private bool _ValidGeometry()
@@ -60,6 +63,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private static bool _Finite(Vector2 point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
     private static bool _ValidDamage(PlanarDamageRules rules, float spawnY) => !rules.Hazards.IsDefault && rules.Hazards.All(_Bounds)
         && float.IsFinite(rules.FallBelow) && rules.FallBelow <= spawnY && rules.GraceTicks >= MINIMUM_TICKS;
+    private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
+        && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
     private static bool _Bounds(PlanarTriggerBounds bounds) =>
         _Finite(bounds.Min) && _Finite(bounds.Max) && bounds.Min.X <= bounds.Max.X && bounds.Min.Y <= bounds.Max.Y;
 }

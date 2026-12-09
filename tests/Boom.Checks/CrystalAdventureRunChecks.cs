@@ -168,5 +168,28 @@ public sealed class CrystalAdventureRunChecks
         Assert.IsFalse(slot.Occupied);
     }
 
+    [TestMethod]
+    public void RespawnUsesTheLatestCheckpointBeforeTheHazard()
+    {
+        const int SECOND_CHECKPOINT = 1;
+        const float HAZARD_START = .31f, HAZARD_END = .32f, FALL = -3f;
+        const float SECOND_SPAWN = .12f, OUTSIDE_START = .36f, OUTSIDE_END = .38f, FAR_EXIT = 3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarDamageRules([_Bounds(HAZARD_START, HAZARD_END)], FALL, FRAME_LIMIT);
+        var goal = GOAL with { Exit = _Bounds(FAR_EXIT, EDGE) };
+        var checkpoint = new PlanarCheckpoint(_Bounds(EXIT_START, EXIT_END), new(SECOND_SPAWN, ZERO));
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, goal, [], rules,
+            [new(EARLY, Vector2.Zero), checkpoint, new(_Bounds(OUTSIDE_START, OUTSIDE_END), new(EDGE, ZERO))]);
+
+        run.Step(new(FULL, false));
+        Assert.AreEqual(SECOND_CHECKPOINT, run.ActiveCheckpoint);
+        Assert.AreEqual(checkpoint.Spawn, run.Motion.Feet);
+        Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
+        Assert.IsFalse(slot.Occupied);
+
+        run.Step(new(-FULL, false));
+        Assert.AreEqual(SECOND_CHECKPOINT, run.ActiveCheckpoint);
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }
