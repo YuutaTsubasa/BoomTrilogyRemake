@@ -12,12 +12,12 @@ internal static unsafe class MenuPainter
     private const int FIRST_FILE = 0, CARD = 192, INSET = 20, NUDGE = 6, DETAIL_SIZE = 17;
     private const string FILE_PREFIX = "File ";
     private const float GAP = 3f, MARGIN = .94f, FULL_LOGO = .92f, PANEL_LOGO = .82f;
-    private const float FULL_TOP = .18f, LYRIC_TOP = .20f, PANEL_TOP = .33f, FOOTER = 48, TEXT_SIZE = 20;
+    private const float FULL_TOP = .18f, LYRIC_TOP = .20f, PANEL_TOP = .33f, LYRIC_PANEL_TOP = .36f, FOOTER = 48, TEXT_SIZE = 20;
     private static readonly SDL_Color NAVY = new() { r = 17, g = 32, b = 51 }, GOLD = new() { r = 255, g = 206, b = 80 };
 
     public static void Draw(SDL_Renderer* renderer, TrilogyMenu menu, MenuArtwork?[] art, MenuFont font, float[] widths, MenuSaveSlots saves, MenuControls controls)
     {
-        const byte FOOTER_ALPHA = 234;
+        const byte FOOTER_ALPHA = 245;
         if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BlendMode.SDL_BLENDMODE_BLEND)
             || !SDL_SetRenderDrawColor(renderer, NAVY.r, NAVY.g, NAVY.b, byte.MaxValue) || !SDL_RenderClear(renderer))
             throw new IOException(SDL_GetError());
@@ -77,13 +77,19 @@ internal static unsafe class MenuPainter
     private static void _Logo(SDL_Renderer* renderer, PlayerTexture texture, SDL_FRect panel, bool full, MenuGame game)
     {
         var width = Math.Min(panel.w * MARGIN, panel.h * (full ? FULL_LOGO : PANEL_LOGO));
-        var top = full ? _FullTop(game) : PANEL_TOP;
+        var top = _LogoTop(game, full);
         var frame = full && game.Id == MenuGame.CRYSTAL ? CrystalTitleFrame.Logo(panel, FOOTER, (float)texture.Width / texture.Height)
             : new SDL_FRect { x = panel.x + (panel.w - width) * HALF, y = panel.h * top, w = width, h = width * texture.Height / texture.Width };
         texture.Draw(renderer, frame);
     }
 
-    private static float _FullTop(MenuGame game) => game.HasCardAtlas ? LYRIC_TOP : FULL_TOP;
+    private static float _LogoTop(MenuGame game, bool full) => (game.HasCardAtlas, full) switch
+    {
+        (true, true) => LYRIC_TOP,
+        (true, false) => LYRIC_PANEL_TOP,
+        (false, true) => FULL_TOP,
+        _ => PANEL_TOP
+    };
 
     private static void _Slots(SDL_Renderer* renderer, PlayerTexture? texture, MenuFont font, int active, bool[] saves, SaveCardProgress?[] progress, bool lyric)
     {
