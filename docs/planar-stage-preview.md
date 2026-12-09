@@ -49,6 +49,12 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 dotnet run --project src/Boom.Player -c Release -- capture-static-scene path/to/local.boomassets scene.asset.id output.png --planar-stage path/to/stage.json
 ```
 
+素材包內若已有關卡定義，可直接用關卡素材 ID 截圖。指令從該定義讀取 `sceneAsset` 和出生點鏡頭，讓截圖與選單遊玩使用同一組資料。
+
+```sh
+dotnet run --project src/Boom.Player -c Release -- capture-static-scene path/to/local.boomassets output.png --planar-stage-asset preview.stage
+```
+
 ### 無畫面通關驗證
 
 用同一份已打包的關卡和逐步輸入執行回放。命令會從出生點開始，使用暫存存檔，在首次通關或用完輸入時停止。

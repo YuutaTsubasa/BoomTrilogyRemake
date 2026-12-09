@@ -9,8 +9,9 @@ namespace Boom.Remake.Player;
 internal static unsafe class StaticSceneCapture
 {
     public const string COMMAND = "capture-static-scene";
-    public const string PLANAR = "--planar-stage";
-    public const string USAGE = "capture-static-scene <local.boomassets> <scene asset ID> <out.png> [--planar-stage <stage.json>]";
+    public const string PLANAR = "--planar-stage", BUNDLED_PLANAR = "--planar-stage-asset";
+    public const string USAGE = "capture-static-scene <local.boomassets> <scene asset ID> <out.png> [--planar-stage <stage.json>]"
+        + " | capture-static-scene <local.boomassets> <out.png> --planar-stage-asset <stage asset ID>";
     private const uint WIDTH = PlanarPreviewCamera.WIDTH, HEIGHT = PlanarPreviewCamera.HEIGHT;
     private const int FIRST = 0;
     private const float HALF = .5f, MIN_RADIUS = .1f, FIELD = MathF.PI / 3f, MIN_DEPTH = .01f, FRAME_FRACTION = .9f;
@@ -19,11 +20,26 @@ internal static unsafe class StaticSceneCapture
     private static readonly Vector3 BACK = Vector3.Normalize(Vector3.UnitZ + Vector3.UnitY * ELEVATION), UP = Vector3.Cross(BACK, Vector3.UnitX);
     private static readonly float FRAMED_TANGENT = MathF.Tan(FIELD * HALF) * FRAME_FRACTION;
 
+    internal static bool IsOutput(string path) => !string.IsNullOrWhiteSpace(path) && path is not (PLANAR or BUNDLED_PLANAR);
+
     public static void Run(string path, string id, string output, string? stagePath = null)
     {
         using var bundle = new LocalBundleReader(path);
+        _Run(bundle, id, output, stagePath is null ? null : _ReadStage(stagePath));
+    }
+
+    public static void RunBundledStage(string path, string stageId, string output)
+    {
+        using var bundle = new LocalBundleReader(path);
+        var stage = MenuCommands.LoadBundledStage(bundle, stageId);
+        var sceneId = stage.SceneAsset ?? throw new InvalidDataException("The bundled stage does not declare a sceneAsset.");
+        _Run(bundle, sceneId, output, stage);
+    }
+
+    private static void _Run(LocalBundleReader bundle, string id, string output, PlanarStageDefinition? stage)
+    {
         var scene = StaticGlbScene.Read(id, bundle.Read(id));
-        var (view, clip) = stagePath is null ? (_View(scene), (SDL.SDL_Rect?)null) : _PlanarView(scene, stagePath);
+        var (view, clip) = stage is {} supplied ? _PlanarView(scene, supplied) : (_View(scene), (SDL.SDL_Rect?)null);
         var (geometry, instances) = StaticSceneVisuals.Build(scene);
 
         if (!SDL_InitSubSystem(SDL.SDL_InitFlags.SDL_INIT_VIDEO))
@@ -44,10 +60,14 @@ internal static unsafe class StaticSceneCapture
         }
     }
 
-    private static (SceneView View, SDL.SDL_Rect Clip) _PlanarView(StaticGlbScene scene, string stagePath)
+    private static PlanarStageDefinition _ReadStage(string path)
     {
-        using var data = File.OpenRead(stagePath);
-        var stage = PlanarStageDefinition.Read(data);
+        using var data = File.OpenRead(path);
+        return PlanarStageDefinition.Read(data);
+    }
+
+    private static (SceneView View, SDL.SDL_Rect Clip) _PlanarView(StaticGlbScene scene, PlanarStageDefinition stage)
+    {
         var camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
         var frame = camera.Follow(stage.Spawn + Vector2.UnitY * (stage.Body.Height * HALF));
         var depth = PlanarSceneDepth.From(StaticSceneVisuals.WorldPoints(scene));
