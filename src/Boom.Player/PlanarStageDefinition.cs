@@ -79,8 +79,14 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed);
 
     private static bool _ValidActors(ImmutableArray<PlanarActor> actors) =>
-        actors.All(actor => !string.IsNullOrWhiteSpace(actor.Name) && _ValidTuning(actor.Tuning))
+        actors.All(_ValidActor)
         && actors.Select(actor => actor.Name).Distinct(StringComparer.Ordinal).Count() == actors.Length;
+
+    private static bool _ValidActor(PlanarActor actor) => !string.IsNullOrWhiteSpace(actor.Name) && _ValidTuning(actor.Tuning)
+        && (actor.Glide is not {} glide || _ValidGlide(glide, actor.Tuning.TerminalSpeed));
+
+    private static bool _ValidGlide(PlanarGlide glide, float terminalSpeed) =>
+        glide.GravityScale is > MINIMUM and <= UNIT && glide.FallSpeed > MINIMUM && glide.FallSpeed <= terminalSpeed;
 
     private static bool _Positive(params float[] values) => values.All(value => float.IsFinite(value) && value > MINIMUM);
     private static bool _Nonnegative(params float[] values) => values.All(value => float.IsFinite(value) && value >= MINIMUM);

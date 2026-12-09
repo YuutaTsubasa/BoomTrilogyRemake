@@ -133,6 +133,35 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    [DataRow(.5f, 2f, true)]
+    [DataRow(0f, 2f, false)]
+    [DataRow(1.5f, 2f, false)]
+    [DataRow(.5f, 9f, false)]
+    public void OnlyValidActorGlideProfilesAreAccepted(float scale, float speed, bool valid)
+    {
+        const string PICKUPS = "\"pickups\":";
+        const string ACTOR_AND_PICKUPS = """
+            "actors": [{"name": "Glider", "canHome": false,
+              "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12},
+              "glide": {"gravityScale": SCALE, "fallSpeed": SPEED}}],
+            "pickups":
+            """;
+        const string SCALE = "SCALE", SPEED = "SPEED";
+        var template = ACTOR_AND_PICKUPS.Replace(SCALE, scale.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace(SPEED, speed.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var text = AUTHORED_STAGE.Replace(PICKUPS, template, StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+
+        if (!valid)
+        {
+            Assert.ThrowsExactly<InvalidDataException>(() => PlanarStageDefinition.Read(data));
+            return;
+        }
+
+        Assert.AreEqual(new PlanarGlide(scale, speed), PlanarStageDefinition.Read(data).Actors.Single().Glide);
+    }
+
+    [TestMethod]
     public void ADefinitionWithAUtf8ByteOrderMarkStillLoads()
     {
         var encoding = System.Text.Encoding.UTF8;
