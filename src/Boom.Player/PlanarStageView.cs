@@ -61,7 +61,7 @@ internal static unsafe class PlanarStageView
                 Array.ForEach(targetIndices, index =>
                     _DrawBox(renderer, targets[index], _TargetColor(index, current.HomingTarget)));
                 _Color(renderer, TERRAIN);
-                Array.ForEach(edges, edge => _Line(renderer, frame.Project(edge.Start), frame.Project(edge.End)));
+                Array.ForEach(edges, edge => _Line(renderer, frame, edge));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
                     index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
                 Array.ForEach(shieldIndices.Where(index => !current.CollectedShield(index)).ToArray(),
@@ -71,14 +71,7 @@ internal static unsafe class PlanarStageView
                 _DrawBox(renderer, new(min, max), _PlayerColor(current));
                 _Check(SDL_RenderPresent(renderer));
 
-                void _DrawBox(SDL_Renderer* target, PlanarTriggerBounds bounds, SDL_Color color)
-                {
-                    var a = frame.Project(bounds.Min);
-                    var b = frame.Project(bounds.Max);
-                    var rect = new SDL_FRect { x = a.X, y = b.Y, w = b.X - a.X, h = a.Y - b.Y };
-                    _Color(target, color);
-                    _Check(SDL_RenderRect(target, &rect));
-                }
+                void _DrawBox(SDL_Renderer* target, PlanarTriggerBounds bounds, SDL_Color color) => _Box(target, frame, bounds, color);
             });
         });
 
@@ -100,7 +93,27 @@ internal static unsafe class PlanarStageView
         shown = actor;
     }
 
-    private static void _Line(SDL_Renderer* renderer, Vector2 a, Vector2 b) => _Check(SDL_RenderLine(renderer, a.X, a.Y, b.X, b.Y));
+    private static void _Line(SDL_Renderer* renderer, PlanarPreviewFrame frame, PlanarTerrainEdge edge)
+    {
+        if (!frame.TryProject(edge.Start, out var a) || !frame.TryProject(edge.End, out var b))
+            return;
+
+        _Check(SDL_RenderLine(renderer, a.X, a.Y, b.X, b.Y));
+    }
+
+    private static void _Box(SDL_Renderer* renderer, PlanarPreviewFrame frame, PlanarTriggerBounds bounds, SDL_Color color)
+    {
+        if (!frame.TryProject(bounds.Min, out var a) || !frame.TryProject(bounds.Max, out var b))
+            return;
+
+        var size = new Vector2(b.X - a.X, a.Y - b.Y);
+        if (!float.IsFinite(size.X) || !float.IsFinite(size.Y))
+            return;
+
+        var rect = new SDL_FRect { x = a.X, y = b.Y, w = size.X, h = size.Y };
+        _Color(renderer, color);
+        _Check(SDL_RenderRect(renderer, &rect));
+    }
 
     private static void _Color(SDL_Renderer* renderer, SDL_Color color) => _Check(SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a));
 

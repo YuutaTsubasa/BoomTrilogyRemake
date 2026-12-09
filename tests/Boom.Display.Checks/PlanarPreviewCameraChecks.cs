@@ -61,4 +61,18 @@ public sealed class PlanarPreviewCameraChecks
         const float TOO_SMALL = 1e-35f;
         Assert.IsFalse(PlanarPreviewCamera.Create(WORLD, TOO_SMALL).Valid);
     }
+
+    [TestMethod]
+    public void AnUnrepresentableOffStagePointIsNotPassedToTheRenderer()
+    {
+        const float HEIGHT = 1e-34f, WIDTH = 4f;
+        var bounds = new PlanarTriggerBounds(Vector2.Zero, new(WIDTH, WORLD_HEIGHT));
+        var camera = PlanarPreviewCamera.Create(bounds, HEIGHT);
+        Assert.IsTrue(camera.Valid);
+
+        var frame = camera.Follow(Vector2.Zero);
+        Assert.IsTrue(frame.TryProject(Vector2.Zero, out var screen));
+        Assert.AreEqual(PlanarPreviewCamera.HEIGHT, screen.Y);
+        Assert.IsFalse(frame.TryProject(new(WORLD_WIDTH, ZERO), out _));
+    }
 }

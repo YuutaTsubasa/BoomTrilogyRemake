@@ -7,6 +7,12 @@ namespace Boom.Remake.Player;
 internal readonly record struct PlanarPreviewFrame(Vector2 Min, Vector2 Size, float Scale, Vector2 Margin)
 {
     public Vector2 Project(Vector2 world) => Margin + new Vector2(world.X - Min.X, Size.Y - (world.Y - Min.Y)) * Scale;
+
+    public bool TryProject(Vector2 world, out Vector2 screen)
+    {
+        screen = Project(world);
+        return float.IsFinite(screen.X) && float.IsFinite(screen.Y);
+    }
 }
 
 internal readonly record struct PlanarPreviewCamera(PlanarTriggerBounds Bounds, Vector2 Size, float Scale, Vector2 Margin)
