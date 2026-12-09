@@ -15,7 +15,8 @@ public sealed partial class BundleMediaChecks
         const string OLD_EXIT = """ "exit": {"min": {"x": -0.5, "y": 0}, "max": {"x": 0.5, "y": 1}} """;
         const string NEW_EXIT = """ "exit": {"min": {"x": 0.75, "y": 0}, "max": {"x": 1, "y": 1}} """;
         const string COMMAND = "verify-planar-run", INPUT = "inputs.json", EXPECTED_STAGE = "authored-test";
-        const string STAGE = "stage", CLEARED = "cleared", RINGS = "rings", TICKS = "ticks";
+        const string STAGE = "stage", CLEARED = "cleared", RINGS = "rings", TICKS = "ticks", EXIT_X = "exitX", EXIT_Y = "exitY";
+        const float EXIT = .75f, FLOOR = 0f;
         const int ONE_RING = 1, TRACE_LENGTH = 60;
         var stage = AUTHORED_STAGE.Replace(OLD_EXIT.Trim(), NEW_EXIT.Trim(), StringComparison.Ordinal);
         var local = _Bundle(stage);
@@ -31,6 +32,14 @@ public sealed partial class BundleMediaChecks
         Assert.AreEqual(cleared, report.GetProperty(CLEARED).GetBoolean());
         Assert.AreEqual(ONE_RING, report.GetProperty(RINGS).GetInt32());
         Assert.IsLessThan(TRACE_LENGTH, report.GetProperty(TICKS).GetInt32());
+        Assert.AreEqual(cleared ? EXIT : null, Coordinate(EXIT_X));
+        Assert.AreEqual(cleared ? FLOOR : null, Coordinate(EXIT_Y));
+
+        float? Coordinate(string property)
+        {
+            var value = report.GetProperty(property);
+            return value.ValueKind is JsonValueKind.Null ? null : value.GetSingle();
+        }
     }
 
     [TestMethod]

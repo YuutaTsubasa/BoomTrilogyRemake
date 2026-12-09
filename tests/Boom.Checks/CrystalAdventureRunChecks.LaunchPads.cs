@@ -73,6 +73,8 @@ public sealed partial class CrystalAdventureRunChecks
         run.Step(new(FULL, false));
 
         Assert.IsNotNull(run.Clear);
+        Assert.AreEqual(new Vector2(EXIT_START, ZERO), run.ExitContact);
+        Assert.AreEqual(new Vector2(AFTER_EXIT_START, ZERO), run.Motion.Feet);
         Assert.IsTrue(slot.Occupied);
     }
 }

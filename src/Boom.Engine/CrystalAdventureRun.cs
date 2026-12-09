@@ -94,6 +94,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public bool Protected => Ticks < _protectedThrough;
     public bool Shielded { get; private set; }
     public CrystalAdventureRecord? Clear { get; private set; }
+    public Vector2? ExitContact { get; private set; }
 
     public bool CollectedPickup(int index) => _collected.Contains(index);
     public bool CollectedShield(int index) => _collectedShields.Contains(index);
@@ -168,9 +169,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             next = _Respawn(checkpoint, ref rings);
         else if (hurt)
             next = _Hurt(hit.GetValueOrDefault(), before, next, checkpoint, shielded, ref rings);
-        else if (exit.HasValue)
-            Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks, checkpointLayout,
-                collectedTreasures.Order().Select(index => treasures[index].Id));
+        else if (exit is {} finish)
+            _RecordClear(before, next.Feet, finish, rings, tick, collectedTreasures);
 
         var damaged = fell || hurt;
         shielded = shielded && !damaged;
@@ -191,6 +191,13 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         Shielded = shielded;
         Motion = next;
         Ticks = tick;
+    }
+
+    private void _RecordClear(Vector2 before, Vector2 after, PlanarTriggerHit finish, int rings, long tick, ImmutableHashSet<int> collectedTreasures)
+    {
+        Clear = CrystalAdventureJournal.RecordClear(slot, goal.StageId, rings, tick, goal.TargetRings, goal.TargetTicks, checkpointLayout,
+            collectedTreasures.Order().Select(index => treasures[index].Id));
+        ExitContact = _ContactPoint(goal.Exit, finish, before, after);
     }
 
     private void _KeepTravelState(bool stopped, PlanarHoming? target, bool launched)
@@ -229,12 +236,12 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         return launchPads.Where(pad => enterAtStart || !pad.Trigger.Entry(before, before).HasValue)
             .Select(pad => (Pad: pad, Hit: pad.Trigger.Entry(before, next.Feet)))
             .Where(contact => contact.Hit.HasValue).OrderBy(contact => contact.Hit)
-            .Select(contact => (PlanarMotion?)new PlanarMotion(_LaunchContact(contact.Pad.Trigger, contact.Hit.GetValueOrDefault(), before, next.Feet),
+            .Select(contact => (PlanarMotion?)new PlanarMotion(_ContactPoint(contact.Pad.Trigger, contact.Hit.GetValueOrDefault(), before, next.Feet),
                 contact.Pad.Velocity, Grounded: false))
             .FirstOrDefault();
     }
 
-    private static Vector2 _LaunchContact(PlanarTriggerBounds trigger, PlanarTriggerHit hit, Vector2 before, Vector2 after)
+    private static Vector2 _ContactPoint(PlanarTriggerBounds trigger, PlanarTriggerHit hit, Vector2 before, Vector2 after)
     {
         if (hit.Fraction == SEGMENT_START)
             return hit.Position(before, after);
