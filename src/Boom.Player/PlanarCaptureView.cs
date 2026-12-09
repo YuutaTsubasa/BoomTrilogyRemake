@@ -3,22 +3,28 @@ using Boom.Remake.Display.Scene;
 
 namespace Boom.Remake.Player;
 
+internal readonly record struct PlanarSceneDepth(float Min, float Max)
+{
+    public static PlanarSceneDepth From(IEnumerable<Vector3> geometry) =>
+        geometry.Aggregate(new PlanarSceneDepth(float.PositiveInfinity, float.NegativeInfinity),
+            (range, point) => new(MathF.Min(range.Min, point.Z), MathF.Max(range.Max, point.Z)));
+}
+
 internal static class PlanarCaptureView
 {
-    private const float HALF = .5f, MINIMUM = 0f, MIN_PADDING = 1f, DEPTH_PADDING = .01f;
+    private const float HALF = .5f, MINIMUM = 0f, MIN_PADDING = 1f, DEPTH_PADDING = .01f, MARKER_DEPTH_PRECISION = 16f;
     private const string INVALID = "The planar scene and camera must have finite renderable bounds.";
 
-    public static SceneView Create(PlanarPreviewFrame frame, IEnumerable<Vector3> geometry)
+    public static SceneView Create(PlanarPreviewFrame frame, PlanarSceneDepth depth, int width, int height)
     {
-        var depth = geometry.Aggregate((Min: float.PositiveInfinity, Max: float.NegativeInfinity),
-            (range, point) => (MathF.Min(range.Min, point.Z), MathF.Max(range.Max, point.Z)));
         var span = depth.Max - depth.Min;
-        var padding = MathF.Max(MIN_PADDING, span * DEPTH_PADDING);
+        var precision = (MathF.BitIncrement(depth.Max) - depth.Max) * MARKER_DEPTH_PRECISION;
+        var padding = MathF.Max(MathF.Max(MIN_PADDING, span * DEPTH_PADDING), precision);
         var center = frame.Min + frame.Size * HALF;
         var eye = new Vector3(center, depth.Max + padding);
         var near = padding * HALF;
         var far = eye.Z - depth.Min + padding;
-        var size = new Vector2(PlanarPreviewCamera.WIDTH, PlanarPreviewCamera.HEIGHT) / frame.Scale;
+        var size = new Vector2(width, height) / (frame.Scale * PlanarPreviewCamera.LogicalScale(width, height));
 
         var fogStart = new Vector3(size * HALF, far).Length();
         var fogEnd = fogStart + fogStart;

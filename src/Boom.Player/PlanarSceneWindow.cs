@@ -1,0 +1,62 @@
+using System.Numerics;
+using Boom.Remake.Assets;
+using Boom.Remake.Display;
+using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Remake.Player;
+
+internal static unsafe class PlanarSceneWindow
+{
+    private const string TITLE = "Planar scene preview";
+
+    public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot, StaticGlbScene scene)
+    {
+        var frame = new PlanarSceneFrame(stage, scene);
+        var run = stage.Start(slot);
+        if (!SDL_SetWindowTitle(window.Handle, TITLE))
+            throw new IOException(SDL_GetError());
+
+        using var gpu = new VulkanDevice(window.Handle);
+        using var renderer = new SceneRenderer(gpu, frame.Geometry);
+        string? actor = null;
+        return PlanarRunWindow.Play(window, run, current =>
+        {
+            PlanarStageView.ShowActor(window.Handle, TITLE, current.ActorName, ref actor);
+            gpu.Present((commands, target, width, height) => frame.Draw(renderer, commands, target, width, height, current));
+        });
+    }
+}
+
+internal sealed unsafe class PlanarSceneFrame
+{
+    private const float HALF = .5f;
+    private readonly PlanarSceneDepth _depth;
+    private readonly PlanarPreviewCamera _camera;
+    private readonly PlanarSceneMarkers _markers;
+    private readonly SceneInstance[] _instances;
+    private readonly float _actorHeight;
+    public SceneGeometry Geometry { get; }
+
+    public PlanarSceneFrame(PlanarStageDefinition stage, StaticGlbScene scene)
+    {
+        (Geometry, _instances) = StaticSceneVisuals.Build(scene);
+        _depth = PlanarSceneDepth.From(StaticSceneVisuals.WorldPoints(scene));
+        _camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
+        _markers = new(Geometry, stage);
+        _actorHeight = stage.Body.Height;
+    }
+
+    public void Draw(SceneRenderer renderer, SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, uint width, uint height,
+        CrystalAdventureRun run)
+    {
+        var w = checked((int)width);
+        var h = checked((int)height);
+        var frame = _camera.Follow(run.Motion.Feet + Vector2.UnitY * (_actorHeight * HALF));
+        var view = PlanarCaptureView.Create(frame, _depth, w, h);
+        var visible = _instances.Concat(_markers.Frame(run, _depth.Max, view.Eye.Z)).ToArray();
+        renderer.Render(commands, target, width, height, view, visible, sortTransparent: true, _camera.Clip(w, h));
+    }
+}

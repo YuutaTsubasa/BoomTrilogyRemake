@@ -1,0 +1,74 @@
+using System.Text;
+using Boom.Remake.Assets;
+using Boom.Remake.Display;
+using Boom.Remake.Display.Scene;
+using Boom.Remake.Engine;
+using Boom.Remake.Player;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Display.Checks;
+
+public sealed partial class StaticSceneCaptureChecks
+{
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow(0f)]
+    [DataRow(4194304f)]
+    public unsafe void APlanarSceneDrawsThePlayerAndReturnsTheWindowAfterClearing(float depth)
+    {
+        const string GAME = "crystal", TITLE = "Planar Vulkan stage";
+        const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, RING_OFFSET = 63;
+        const string JSON = """
+            {
+              "version": 1, "spawn": {"x": 0, "y": 0}, "sceneAsset": "sc.scene.fixture",
+              "view": {"min": {"x": -4, "y": -2}, "max": {"x": 4, "y": 2}}, "cameraHeight": 2,
+              "body": {"radius": 0.25, "height": 1, "groundSnap": 0.1, "walkableNormal": 0.5},
+              "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12},
+              "goal": {"stageId": "fixture", "exit": {"min": {"x": -0.2, "y": 0}, "max": {"x": 0.2, "y": 0.1}}, "targetRings": 0, "targetTicks": 6},
+              "terrain": [{"start": {"x": -4, "y": 0}, "end": {"x": 4, "y": 0}, "normal": {"x": 0, "y": 1}}],
+              "pickups": [{"min": {"x": -0.8, "y": 0.4}, "max": {"x": -0.6, "y": 0.6}}]
+            }
+            """;
+        var driver = Environment.GetEnvironmentVariable(VIDEO);
+        if (string.IsNullOrEmpty(driver))
+            Assert.Inconclusive(NO_DRIVER);
+
+        var previous = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
+        var priority = SDL_HintPriority.SDL_HINT_OVERRIDE;
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, driver, priority));
+        try
+        {
+            using var stageData = new MemoryStream(Encoding.UTF8.GetBytes(JSON));
+            var stage = PlanarStageDefinition.Read(stageData);
+            using var bundle = new LocalBundleReader(_PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE, depth)));
+            using var window = new PlayWindow(TITLE, WIDTH, HEIGHT, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+            var slot = new SaveSlotFiles(_directory.FullName, GAME, SLOT);
+            var frame = new PlanarSceneFrame(stage, StaticGlbScene.Read(ID, bundle.Read(ID)));
+            using var offscreen = new VulkanDevice(null);
+            using var renderer = new SceneRenderer(offscreen, frame.Geometry);
+            var run = stage.Start(slot);
+            var pixels = SceneCapture.Rgba(offscreen, WIDTH, HEIGHT, (commands, image, w, h) => frame.Draw(renderer, commands, image, w, h, run));
+            var middleRow = pixels.AsSpan(HEIGHT / HALF * WIDTH * RGBA, WIDTH * RGBA);
+            var avatar = PlanarStageView.PLAYER;
+            var ring = PlanarStageView.PICKUP;
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF, avatar.r, avatar.g, avatar.b));
+            Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF - RING_OFFSET, ring.r, ring.g, ring.b));
+            Assert.IsTrue(_HasRgb(pixels.AsSpan(FIRST, WIDTH * RGBA), WIDTH / HALF, OFF, OFF, OFF));
+
+            var selection = new TrilogyMenu(CRYSTAL, [FIRST, SLOT, FIRST], MenuPage.Slots);
+            Assert.AreEqual(MenuPlayEnd.ReturnToFiles, MenuCommands.PlaySelection(window, bundle, _directory.FullName, selection, stage));
+            Assert.AreEqual(PERCENT, SaveCardProgress.Read(slot)?.Percent);
+            Assert.IsFalse(window.Closed);
+            Assert.IsTrue(window.Render(TITLE, (_, target) => SDL_RenderClear(target) && SDL_RenderPresent(target)));
+        }
+        finally
+        {
+            if (previous is null)
+                SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+            else
+                SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, previous, priority);
+        }
+    }
+}

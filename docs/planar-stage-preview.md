@@ -16,6 +16,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `spawn` | 腳底座標 `{x, y}` |
 | `view` | 鏡頭可用的關卡範圍 `{min, max}`，兩點採用 `{x, y}` |
 | `cameraHeight` | 選填。跟隨鏡頭的可視高度，以關卡座標為單位。鏡頭會跟隨角色並受 `view` 限制。省略時維持原本的全景 |
+| `sceneAsset` | 選填。素材包內的自備靜態 GLB 資產 ID，使用與關卡相同的座標。指定時以 Vulkan 顯示場景和遊玩標記。省略時顯示原本的碰撞線預覽 |
 | `body` | `radius`、`height`、`groundSnap`、`walkableNormal` |
 | `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
