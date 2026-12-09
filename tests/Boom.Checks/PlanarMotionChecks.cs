@@ -61,4 +61,33 @@ public sealed class PlanarMotionChecks
         var next = falling.Step(default, TUNING, new([]), BODY);
         Assert.AreEqual(-TERMINAL, next.Velocity.Y);
     }
+
+    [TestMethod]
+    public void GlideChangesFallingGravityWhileLeavingAscentIntact()
+    {
+        const float RISING = 5f, FALLING = -1f, NEXT_FALL_SPEED = -1.5f, GLIDE_LIMIT = 2f;
+        var glide = new PlanarGlide(HALF, GLIDE_LIMIT);
+        var held = new PlanarMotionInput(ZERO, false, AbilityHeld: true);
+        var rising = new PlanarMotion(Vector2.UnitY, new(ZERO, RISING), false);
+        var flying = rising with { Velocity = new(ZERO, FALLING) };
+        var terrain = new PlanarTerrain([]);
+
+        Assert.AreEqual(rising.Step(default, TUNING, terrain, BODY), rising.Step(held, TUNING, terrain, BODY, glide));
+        Assert.AreEqual(NEXT_FALL_SPEED, flying.Step(held, TUNING, terrain, BODY, glide).Velocity.Y);
+    }
+
+    [TestMethod]
+    public void HeldGlideSlowsTheFirstStepOffAnEdge()
+    {
+        const float GRAVITY_SCALE = .1f, GLIDE_LIMIT = .25f;
+        var glide = new PlanarGlide(GRAVITY_SCALE, GLIDE_LIMIT);
+        var edge = FLOOR with { End = Vector2.Zero };
+        var terrain = new PlanarTerrain([edge]);
+        var held = new PlanarMotionInput(FULL, false, AbilityHeld: true);
+
+        Assert.AreEqual(START, START.Step(held with { Horizontal = ZERO }, TUNING, terrain, BODY, glide));
+        var offEdge = START.Step(held, TUNING, terrain, BODY, glide);
+        Assert.IsFalse(offEdge.Grounded);
+        Assert.AreEqual(-GRAVITY * STEP * GRAVITY_SCALE, offEdge.Velocity.Y);
+    }
 }

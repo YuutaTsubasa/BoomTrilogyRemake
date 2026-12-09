@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Boom.Checks;
 
 [TestClass]
-public sealed class CrystalAdventureRunChecks
+public sealed partial class CrystalAdventureRunChecks
 {
     private const string CRYSTAL = "crystal", STAGE = "test-stage", STATE = "State", CLEARED = "Cleared";
     private const string FLYER = "Flyer", RUNNER = "Runner";
