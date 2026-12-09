@@ -18,7 +18,8 @@ internal readonly record struct PlanarReplayInput(int Ticks, float Horizontal = 
         : new(Horizontal, JumpPressed: false, AbilityHeld: AbilityHeld);
 }
 
-internal readonly record struct PlanarReplayResult(string Stage, bool Cleared, long Ticks, int Rings, int Treasures, string? Actor, int Checkpoint, float X, float Y);
+internal readonly record struct PlanarReplayResult(string Stage, bool Cleared, long Ticks, int Rings, int Treasures, string? Actor, int Checkpoint, float X, float Y,
+    float? ExitX, float? ExitY);
 
 internal static class PlanarReplay
 {
@@ -57,7 +58,8 @@ internal static class PlanarReplay
             var run = stage.Start(slot);
             inputs.Any(input => Enumerable.Range(FIRST, input.Ticks).Any(step => _Step(run, input.At(step))));
             var feet = run.Motion.Feet;
-            return new(stage.Goal.StageId, run.Clear.HasValue, run.Ticks, run.Rings, run.TreasuresCollected, run.ActorName, run.ActiveCheckpoint, feet.X, feet.Y);
+            return new(stage.Goal.StageId, run.Clear.HasValue, run.Ticks, run.Rings, run.TreasuresCollected, run.ActorName, run.ActiveCheckpoint, feet.X, feet.Y,
+                run.ExitContact?.X, run.ExitContact?.Y);
         }
         finally
         {
