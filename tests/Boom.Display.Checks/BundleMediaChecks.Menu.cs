@@ -20,7 +20,7 @@ public sealed unsafe partial class BundleMediaChecks
         const float ZERO = 0f, FULL = 1f, EDGE = 4f, EXIT_LOW = .2f, EXIT_HIGH = .3f;
         const float SPEED = 30f, ACCELERATION = 1800f, GRAVITY = 60f, TERMINAL = 8f, JUMP = 12f;
         const float RADIUS = .025f, SNAP = .05f, WALKABLE = .5f;
-        const int FRAME_MILLISECONDS = 90, FIRST_TICK = 1, FRAME_LIMIT = 3;
+        const int FRAME_MILLISECONDS = 90, FIRST_TICK = 1, FRAME_LIMIT = 3, ONE_RING_SAMPLE = 1;
         const string GAME = "crystal", STAGE = "test-stage", TITLE = "Crystal menu flow";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
@@ -57,10 +57,18 @@ public sealed unsafe partial class BundleMediaChecks
             var run = new CrystalAdventureRun(new(Vector2.Zero, Vector2.Zero, true), new(SPEED, ACCELERATION, GRAVITY, TERMINAL, JUMP),
                 new([floor]), new(RADIUS, FULL, SNAP, WALKABLE), slot, goal);
             var frame = FIRST;
-            var result = PlanarRunWindow.Play(window, run, () => RINGS, current => Assert.IsLessThanOrEqualTo(FIRST_TICK, current.Ticks), Clock);
+            var ringSamples = FIRST;
+            var result = PlanarRunWindow.Play(window, run, Rings, current => Assert.IsLessThanOrEqualTo(FIRST_TICK, current.Ticks), Clock);
             Assert.AreEqual(FIRST_TICK, run.Ticks);
+            Assert.AreEqual(ONE_RING_SAMPLE, ringSamples);
             Assert.IsNotNull(run.Clear);
             return result;
+
+            int Rings()
+            {
+                ringSamples++;
+                return RINGS;
+            }
 
             TimeSpan Clock()
             {
