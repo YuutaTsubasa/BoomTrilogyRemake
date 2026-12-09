@@ -12,7 +12,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     PlanarMotionTuning Tuning, AdventureClearGoal Goal, ImmutableArray<PlanarTerrainEdge> Terrain, ImmutableArray<PlanarTriggerBounds> Pickups,
     PlanarDamageRules? Damage = null, ImmutableArray<PlanarCheckpoint> Checkpoints = default, PlanarHomingRules? Homing = null,
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
-    ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null)
+    ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null)
 {
     private const int SCHEMA = 1;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -68,7 +68,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         if (!_Bounds(View) || !_Finite(size) || size.X <= MINIMUM || size.Y <= MINIMUM)
             return false;
 
-        return Terrain.All(edge => _Finite(edge.Start) && _Finite(edge.End) && _Finite(edge.Normal)) && Pickups.All(_Bounds) && _ValidCamera();
+        return Terrain.All(edge => _Finite(edge.Start) && _Finite(edge.End) && _Finite(edge.Normal)) && Pickups.All(_Bounds) && _ValidCamera()
+            && (SceneAsset is null || !string.IsNullOrWhiteSpace(SceneAsset));
     }
 
     private bool _ValidCamera() => CameraHeight is not {} height

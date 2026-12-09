@@ -45,8 +45,12 @@ internal static class MenuCommands
 
         Console.WriteLine($"Selected {selected.Name}, file {state.Slot + FIRST_SLOT}.");
         return stage is {} supplied && selected.Id == MenuGame.CRYSTAL
-            ? PlanarStageView.Play(window, supplied, slot) : MenuPlayEnd.Leave;
+            ? _PlayPlanar(window, library, supplied, slot) : MenuPlayEnd.Leave;
     }
+
+    private static MenuPlayEnd _PlayPlanar(PlayWindow window, LocalBundleReader library, PlanarStageDefinition stage, SaveSlotFiles slot) =>
+        stage.SceneAsset is {} asset ? PlanarSceneWindow.Play(window, stage, slot, StaticGlbScene.Read(asset, library.Read(asset)))
+            : PlanarStageView.Play(window, stage, slot);
 
     private static PlanarStageDefinition _LoadStage(string path)
     {

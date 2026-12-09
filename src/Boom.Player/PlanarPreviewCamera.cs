@@ -39,13 +39,18 @@ internal readonly record struct PlanarPreviewCamera(PlanarTriggerBounds Bounds, 
         }
     }
 
-    public SDL_Rect Clip()
+    public static float LogicalScale(int width, int height) => MathF.Min(width / (float)WIDTH, height / (float)HEIGHT);
+
+    public SDL_Rect Clip(int width = WIDTH, int height = HEIGHT)
     {
-        var rightBottom = Margin + Size * Scale;
-        var x = Math.Clamp((int)MathF.Floor(Margin.X), FIRST, WIDTH);
-        var y = Math.Clamp((int)MathF.Floor(Margin.Y), FIRST, HEIGHT);
-        var right = Math.Clamp((int)MathF.Ceiling(rightBottom.X), x, WIDTH);
-        var bottom = Math.Clamp((int)MathF.Ceiling(rightBottom.Y), y, HEIGHT);
+        var scale = LogicalScale(width, height);
+        var offset = (new Vector2(width, height) - new Vector2(WIDTH, HEIGHT) * scale) * HALF;
+        var leftTop = offset + Margin * scale;
+        var rightBottom = leftTop + Size * (Scale * scale);
+        var x = Math.Clamp((int)MathF.Floor(leftTop.X), FIRST, width);
+        var y = Math.Clamp((int)MathF.Floor(leftTop.Y), FIRST, height);
+        var right = Math.Clamp((int)MathF.Ceiling(rightBottom.X), x, width);
+        var bottom = Math.Clamp((int)MathF.Ceiling(rightBottom.Y), y, height);
         return new() { x = x, y = y, w = right - x, h = bottom - y };
     }
 

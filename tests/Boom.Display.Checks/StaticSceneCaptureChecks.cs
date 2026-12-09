@@ -202,16 +202,23 @@ public sealed partial class StaticSceneCaptureChecks
             Assert.Inconclusive(NO_DRIVER);
 
         var path = _directory.FullName;
-        var links = _directory.CreateSubdirectory(LINKS).FullName;
-        File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
-        write(Path.Combine(path, ID + SCENE_SUFFIX));
-        var bundle = Path.Combine(path, BUNDLE);
-        CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
+        var bundle = _PackScene(write);
         var start = new ProcessStartInfo(DOTNET) { WorkingDirectory = path };
         start.Environment[SDL_VIDEO] = driver;
         start.Environment[SDL_AUDIO] = SILENT;
         output = Path.Combine(path, PNG);
         return CheckProcess.Run(start, [Path.Combine(AppContext.BaseDirectory, PLAYER), CAPTURE, bundle, ID, output, .. suffix]);
+    }
+
+    private string _PackScene(Action<string> write)
+    {
+        var path = _directory.FullName;
+        var links = _directory.CreateSubdirectory(LINKS).FullName;
+        File.WriteAllText(Path.Combine(links, ID + LINK_SUFFIX), RECIPE);
+        write(Path.Combine(path, ID + SCENE_SUFFIX));
+        var bundle = Path.Combine(path, BUNDLE);
+        CheckProcess.Dotnet(path, Path.Combine(AppContext.BaseDirectory, PACKER), PACK, links, path, bundle).ExpectExit(SUCCESS);
+        return bundle;
     }
 
     private static ReadOnlyMemory<byte> _CenterRow(RgbaImage image) =>
