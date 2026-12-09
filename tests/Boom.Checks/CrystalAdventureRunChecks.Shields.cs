@@ -36,21 +36,30 @@ public sealed partial class CrystalAdventureRunChecks
     }
 
     [TestMethod]
-    public void ACheckpointRestoresTheShieldAndItsCollectedPickup()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ACheckpointRestoresHeldOrSpentShieldsWithoutMakingThePickupAvailable(bool spent)
     {
         const string LAYOUT = "shield-layout";
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var exit = GOAL with { Exit = _Bounds(FAR_EXIT, EDGE) };
-        var checkpoint = new PlanarCheckpoint(EARLY, Vector2.Zero);
-        Run().Step(new(FULL, false));
+        var checkpoint = new PlanarCheckpoint(LATE, Vector2.Zero);
+        PlanarDamageRules? damage = spent ? new([_Bounds(HAZARD_LEFT, HAZARD_RIGHT)], FALL_LIMIT, FRAME_LIMIT) : null;
+        var run = Run();
+        run.Step(new(FULL, false));
+        run.Step(new(FULL, false));
 
         var resumed = Run().RestoreCheckpoint();
-
-        Assert.IsTrue(resumed.Shielded);
+        Assert.AreEqual(FIRST, resumed.ActiveCheckpoint);
+        Assert.AreEqual(!spent, resumed.Shielded);
         Assert.IsTrue(resumed.CollectedShield(FIRST));
         Assert.AreEqual(FIRST, resumed.Rings);
 
-        CrystalAdventureRun Run() => new(START, TUNING, new([FLOOR]), BODY, slot, exit, [],
+        resumed.Step(new(FULL, false));
+        Assert.AreEqual(!spent, resumed.Shielded);
+        Assert.IsTrue(resumed.CollectedShield(FIRST));
+
+        CrystalAdventureRun Run() => new(START, TUNING, new([FLOOR]), BODY, slot, exit, [], damage,
             checkpoints: [checkpoint], checkpointLayout: LAYOUT, shields: [EARLY]);
     }
 
