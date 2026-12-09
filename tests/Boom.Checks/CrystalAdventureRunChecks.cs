@@ -261,5 +261,43 @@ public sealed class CrystalAdventureRunChecks
         Assert.AreEqual(INVALID, File.ReadAllText(slot.Path));
     }
 
+    [TestMethod]
+    public void HomingHitsTheNearestTargetAndDropsTheChaseVelocity()
+    {
+        const float AIR = 1f, RANGE = 5f, CHASE_SPEED = 60f, REBOUND = 8f, FAR = 2f, FAR_END = 3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var initial = new PlanarMotion(Vector2.UnitY * AIR, Vector2.Zero, false);
+        var rules = new PlanarHomingRules(RANGE, CHASE_SPEED, REBOUND, FRAME_LIMIT, [_Bounds(FAR, FAR_END), _Bounds(EXIT_START, EXIT_END)]);
+        var distantExit = GOAL with { Exit = _Bounds(FAR_END, EDGE) };
+        var run = new CrystalAdventureRun(initial, TUNING, new([FLOOR]), BODY, slot, distantExit, [], homing: rules);
+
+        run.Step(new(ZERO, false, AttackPressed: true));
+        Assert.AreEqual(EXIT_START, run.Motion.Feet.X);
+        Assert.AreEqual(new Vector2(ZERO, REBOUND), run.Motion.Velocity);
+        Assert.IsNull(run.HomingTarget);
+
+        run.Step(default);
+        Assert.AreEqual(EXIT_START, run.Motion.Feet.X);
+        Assert.IsGreaterThan(AIR, run.Motion.Feet.Y);
+        Assert.IsFalse(slot.Occupied);
+    }
+
+    [TestMethod]
+    public void HomingCannotCrossATerrainWall()
+    {
+        const float RANGE = 5f, CHASE_SPEED = 60f, REBOUND = 8f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var initial = new PlanarMotion(Vector2.UnitY, Vector2.Zero, false);
+        var wall = new PlanarTerrainEdge(new(WALL, ZERO), new(WALL, EDGE), -Vector2.UnitX);
+        var rules = new PlanarHomingRules(RANGE, CHASE_SPEED, REBOUND, FRAME_LIMIT, [_Bounds(EXIT_START, EXIT_END)]);
+        var run = new CrystalAdventureRun(initial, TUNING, new([FLOOR, wall]), BODY, slot, GOAL, [], homing: rules);
+
+        run.Step(new(ZERO, false, AttackPressed: true));
+        Assert.AreEqual(WALL - RADIUS, run.Motion.Feet.X);
+        Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
+        Assert.IsNull(run.HomingTarget);
+        Assert.IsFalse(slot.Occupied);
+    }
+
     private static PlanarTriggerBounds _Bounds(float low, float high) => new(new(low, -FULL), new(high, FULL));
 }
