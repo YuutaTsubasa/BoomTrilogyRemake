@@ -219,13 +219,17 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
-    public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASelectedCrystalFilePlaysASuppliedDefinitionInTheSharedWindow(bool follow)
     {
         const int FIRST = 0, CRYSTAL = 1, SECOND = 1, EXPECTED = 2;
         const string TITLE = "Crystal authored stage", GAME = "crystal";
+        const string VIEW = "\"view\":", CAMERA_AND_VIEW = "\"cameraHeight\": 2, \"view\":";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
-        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(AUTHORED_STAGE));
+        var stageJson = follow ? AUTHORED_STAGE.Replace(VIEW, CAMERA_AND_VIEW, StringComparison.Ordinal) : AUTHORED_STAGE;
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(stageJson));
         var stage = PlanarStageDefinition.Read(data);
         using var bundle = new LocalBundleReader(_Bundle());
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);

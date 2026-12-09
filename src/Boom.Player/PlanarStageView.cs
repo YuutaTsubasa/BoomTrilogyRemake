@@ -8,7 +8,7 @@ namespace Boom.Remake.Player;
 
 internal static unsafe class PlanarStageView
 {
-    private const int WIDTH = 1280, HEIGHT = 720, FIRST = 0;
+    private const int FIRST = 0;
     private const float HALF = .5f, NO_OFFSET = 0f;
     private const string TITLE = "Planar stage preview", TITLE_SEPARATOR = " · ";
     private static readonly SDL_Color BACKGROUND = new() { r = 19, g = 24, b = 35, a = 255 };
@@ -26,10 +26,14 @@ internal static unsafe class PlanarStageView
     public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot) =>
         window.Render(TITLE, (_, renderer) =>
         {
-            _Check(SDL_SetRenderLogicalPresentation(renderer, WIDTH, HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX));
-            var size = stage.View.Max - stage.View.Min;
-            var scale = MathF.Min(WIDTH / size.X, HEIGHT / size.Y);
-            var margin = (new Vector2(WIDTH, HEIGHT) - size * scale) * HALF;
+            _Check(SDL_SetRenderLogicalPresentation(renderer, PlanarPreviewCamera.WIDTH, PlanarPreviewCamera.HEIGHT, SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX));
+            var camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
+            if (stage.CameraHeight.HasValue)
+            {
+                var clip = camera.Clip();
+                _Check(SDL_SetRenderClipRect(renderer, &clip));
+            }
+
             var run = stage.Start(slot);
             var edges = stage.Terrain.ToArray();
             var hazards = stage.Damage is {} damage ? damage.Hazards.ToArray() : [];
@@ -43,6 +47,9 @@ internal static unsafe class PlanarStageView
             string? shownActor = null;
             return PlanarRunWindow.Play(window, run, current =>
             {
+                var feet = current.Motion.Feet;
+                var center = feet + new Vector2(NO_OFFSET, stage.Body.Height * HALF);
+                var frame = camera.Follow(center);
                 _ShowActor(window.Handle, current.ActorName, ref shownActor);
                 _Color(renderer, BACKGROUND);
                 _Check(SDL_RenderClear(renderer));
@@ -54,27 +61,18 @@ internal static unsafe class PlanarStageView
                 Array.ForEach(targetIndices, index =>
                     _DrawBox(renderer, targets[index], _TargetColor(index, current.HomingTarget)));
                 _Color(renderer, TERRAIN);
-                Array.ForEach(edges, edge => _Line(renderer, _Point(edge.Start), _Point(edge.End)));
+                Array.ForEach(edges, edge => _Line(renderer, frame, edge));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
                     index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
                 Array.ForEach(shieldIndices.Where(index => !current.CollectedShield(index)).ToArray(),
                     index => _DrawBox(renderer, shields[index], SHIELD));
-                var feet = current.Motion.Feet;
                 var min = feet - new Vector2(stage.Body.Radius, NO_OFFSET);
                 var max = feet + new Vector2(stage.Body.Radius, stage.Body.Height);
                 _DrawBox(renderer, new(min, max), _PlayerColor(current));
                 _Check(SDL_RenderPresent(renderer));
-            });
 
-            Vector2 _Point(Vector2 point) => margin + new Vector2(point.X - stage.View.Min.X, stage.View.Max.Y - point.Y) * scale;
-            void _DrawBox(SDL_Renderer* target, PlanarTriggerBounds bounds, SDL_Color color)
-            {
-                var a = _Point(bounds.Min);
-                var b = _Point(bounds.Max);
-                var rect = new SDL_FRect { x = a.X, y = b.Y, w = b.X - a.X, h = a.Y - b.Y };
-                _Color(target, color);
-                _Check(SDL_RenderRect(target, &rect));
-            }
+                void _DrawBox(SDL_Renderer* target, PlanarTriggerBounds bounds, SDL_Color color) => _Box(target, frame, bounds, color);
+            });
         });
 
     private static SDL_Color _PlayerColor(CrystalAdventureRun run) => run switch
@@ -95,7 +93,27 @@ internal static unsafe class PlanarStageView
         shown = actor;
     }
 
-    private static void _Line(SDL_Renderer* renderer, Vector2 a, Vector2 b) => _Check(SDL_RenderLine(renderer, a.X, a.Y, b.X, b.Y));
+    private static void _Line(SDL_Renderer* renderer, PlanarPreviewFrame frame, PlanarTerrainEdge edge)
+    {
+        if (!frame.TryProject(edge.Start, out var a) || !frame.TryProject(edge.End, out var b))
+            return;
+
+        _Check(SDL_RenderLine(renderer, a.X, a.Y, b.X, b.Y));
+    }
+
+    private static void _Box(SDL_Renderer* renderer, PlanarPreviewFrame frame, PlanarTriggerBounds bounds, SDL_Color color)
+    {
+        if (!frame.TryProject(bounds.Min, out var a) || !frame.TryProject(bounds.Max, out var b))
+            return;
+
+        var size = new Vector2(b.X - a.X, a.Y - b.Y);
+        if (!float.IsFinite(size.X) || !float.IsFinite(size.Y))
+            return;
+
+        var rect = new SDL_FRect { x = a.X, y = b.Y, w = size.X, h = size.Y };
+        _Color(renderer, color);
+        _Check(SDL_RenderRect(renderer, &rect));
+    }
 
     private static void _Color(SDL_Renderer* renderer, SDL_Color color) => _Check(SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a));
 
