@@ -162,6 +162,26 @@ public sealed unsafe partial class BundleMediaChecks
     }
 
     [TestMethod]
+    public void ADestinationMaySupplyAShieldWithoutIncreasingTheRingCount()
+    {
+        const string GAME = "crystal", PICKUPS = "\"pickups\":";
+        const string EXTRA_AND_PICKUPS = """
+            "shields": [{"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}}],
+            "pickups":
+            """;
+        const int FIRST = 0, ONE_RING = 1;
+        var text = AUTHORED_STAGE.Replace(PICKUPS, EXTRA_AND_PICKUPS, StringComparison.Ordinal);
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        var run = PlanarStageDefinition.Read(data).Start(new SaveSlotFiles(_directory.FullName, GAME, FIRST));
+
+        run.Step(default);
+
+        Assert.IsTrue(run.Shielded);
+        Assert.IsTrue(run.CollectedShield(FIRST));
+        Assert.AreEqual(ONE_RING, run.Clear?.MostRings);
+    }
+
+    [TestMethod]
     public void ADefinitionWithAUtf8ByteOrderMarkStillLoads()
     {
         var encoding = System.Text.Encoding.UTF8;

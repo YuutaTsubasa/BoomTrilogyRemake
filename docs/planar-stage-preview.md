@@ -20,6 +20,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
+| `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |
 | `checkpoints` | 選填。依關卡順序排列的 `{trigger, spawn}` 陣列。觸發範圍採 `{min, max}`，重生點採 `{x, y}` |
 | `homing` | 選填。`range` 是鎖定距離，`speed` 是追蹤速度，`rebound` 是命中後的向上速度，`limitTicks` 是追蹤步數上限。`targets` 是 `{min, max}` 陣列 |
