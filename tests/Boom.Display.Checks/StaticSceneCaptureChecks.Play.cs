@@ -2,6 +2,7 @@ using System.Text;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Scene;
+using Boom.Remake.Display.Hud;
 using Boom.Remake.Engine;
 using Boom.Remake.Player;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -21,10 +22,12 @@ public sealed partial class StaticSceneCaptureChecks
         const string GAME = "crystal", TITLE = "Planar Vulkan stage";
         const string ROUTE_ACTOR_TOKEN = "SECOND_ROUTE_ACTOR", WALKER = "Walker", RUNNER = "Runner", UNLISTED = "Unlisted";
         const int CRYSTAL = 1, SLOT = 1, PERCENT = 2, WIDTH = 320, HEIGHT = 240, MARKER_OFFSET = 63, TREASURE_OFFSET = 99;
+        const int HUD_COLUMN = 8, HUD_ROW = 37, HUD_CELL = 8, HUD_EM = 10, HUD_COLUMNS = 1, HUD_ADVANCE = 4;
+        const string REPLACEMENT = "?";
         const string JSON = """
             {
               "version": 1, "spawn": {"x": 0, "y": 0}, "sceneAsset": "sc.scene.fixture",
-              "view": {"min": {"x": -4, "y": -2}, "max": {"x": 4, "y": 2}}, "cameraHeight": 2,
+              "view": {"min": {"x": -1.4, "y": -2}, "max": {"x": 1.4, "y": 2}}, "cameraHeight": 2,
               "body": {"radius": 0.25, "height": 1, "groundSnap": 0.1, "walkableNormal": 0.5},
               "tuning": {"speed": 6, "acceleration": 60, "gravity": 60, "terminalSpeed": 8, "jumpSpeed": 12},
               "goal": {"stageId": "fixture", "exit": {"min": {"x": -0.2, "y": 0}, "max": {"x": 0.2, "y": 0.1}}, "targetRings": 0, "targetTicks": 6},
@@ -57,8 +60,17 @@ public sealed partial class StaticSceneCaptureChecks
             var frame = new PlanarSceneFrame(stage, StaticGlbScene.Read(ID, bundle.Read(ID)));
             using var offscreen = new VulkanDevice(null);
             using var renderer = new SceneRenderer(offscreen, frame.Geometry);
+            var atlas = Enumerable.Repeat(byte.MaxValue, HUD_CELL * HUD_CELL * RGBA).ToArray();
+            using var hud = new HudRenderer(offscreen, new(new(HUD_EM, HUD_CELL, HUD_COLUMNS, REPLACEMENT, [HUD_ADVANCE]), HUD_CELL, HUD_CELL, atlas));
             var run = stage.Start(slot);
-            var pixels = SceneCapture.Rgba(offscreen, WIDTH, HEIGHT, (commands, image, w, h) => frame.Draw(renderer, commands, image, w, h, run));
+            var bare = SceneCapture.Rgba(offscreen, WIDTH, HEIGHT, (commands, image, w, h) => frame.Draw(renderer, commands, image, w, h, run));
+            Assert.IsTrue(_HasRgb(bare.AsSpan(HUD_ROW * WIDTH * RGBA, WIDTH * RGBA), HUD_COLUMN, OFF, OFF, OFF));
+
+            var pixels = SceneCapture.Rgba(offscreen, WIDTH, HEIGHT, (commands, image, w, h) =>
+            {
+                frame.Draw(renderer, commands, image, w, h, run);
+                hud.Render(commands, image, w, h, PlanarHud.Quads(hud.Font, run, stage.TreasureCount, WIDTH, HEIGHT));
+            });
             var middleRow = pixels.AsSpan(HEIGHT / HALF * WIDTH * RGBA, WIDTH * RGBA);
             var avatar = PlanarStageView.PLAYER;
             var ring = PlanarStageView.PICKUP;
@@ -72,6 +84,8 @@ public sealed partial class StaticSceneCaptureChecks
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + MARKER_OFFSET, passage.r, passage.g, passage.b));
             Assert.IsTrue(_HasRgb(middleRow, WIDTH / HALF + TREASURE_OFFSET, treasure.r, treasure.g, treasure.b));
             Assert.IsTrue(_HasRgb(pixels.AsSpan(FIRST, WIDTH * RGBA), WIDTH / HALF, OFF, OFF, OFF));
+            var hudRow = pixels.AsSpan(HUD_ROW * WIDTH * RGBA, WIDTH * RGBA);
+            Assert.IsTrue(_HasRgb(hudRow, HUD_COLUMN, byte.MaxValue, byte.MaxValue, byte.MaxValue));
 
             var selection = new TrilogyMenu(CRYSTAL, [FIRST, SLOT, FIRST], MenuPage.Slots);
             Assert.AreEqual(MenuPlayEnd.ReturnToFiles, MenuCommands.PlaySelection(window, bundle, _directory.FullName, selection, stage));

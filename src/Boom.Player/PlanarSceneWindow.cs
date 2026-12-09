@@ -1,6 +1,7 @@
 using System.Numerics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Display.Hud;
 using Boom.Remake.Display.Scene;
 using Boom.Remake.Engine;
 using SDL;
@@ -12,7 +13,7 @@ internal static unsafe class PlanarSceneWindow
 {
     private const string TITLE = "Planar scene preview";
 
-    public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot, StaticGlbScene scene)
+    public static MenuPlayEnd Play(PlayWindow window, PlanarStageDefinition stage, SaveSlotFiles slot, StaticGlbScene scene, LocalBundleReader library)
     {
         var frame = new PlanarSceneFrame(stage, scene);
         var run = stage.Start(slot);
@@ -21,11 +22,17 @@ internal static unsafe class PlanarSceneWindow
 
         using var gpu = new VulkanDevice(window.Handle);
         using var renderer = new SceneRenderer(gpu, frame.Geometry);
+        using var hud = PlanarHud.ReadFont(library) is {} font ? new HudRenderer(gpu, font) : null;
         string? actor = null;
         return PlanarRunWindow.Play(window, run, current =>
         {
             PlanarStageView.ShowActor(window.Handle, TITLE, current.ActorName, ref actor);
-            gpu.Present((commands, target, width, height) => frame.Draw(renderer, commands, target, width, height, current));
+            gpu.Present((commands, target, width, height) =>
+            {
+                frame.Draw(renderer, commands, target, width, height, current);
+                hud?.Render(commands, target, width, height,
+                    PlanarHud.Quads(hud.Font, current, stage.TreasureCount, checked((int)width), checked((int)height)));
+            });
         });
     }
 }

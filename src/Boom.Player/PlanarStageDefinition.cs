@@ -19,10 +19,12 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
     ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default)
 {
-    private const int SCHEMA = 1;
+    private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
     private const float MINIMUM = 0f, UNIT = 1f;
     [JsonIgnore] public string? CheckpointLayout { get; private init; }
+
+    internal int TreasureCount => Treasures.IsDefault ? NO_TREASURES : Treasures.Length;
 
     internal PlanarPassageEntrance[] PassageEntrances() => Passages.IsDefaultOrEmpty ? [] : Passages
         .GroupBy(link => link.Entrance).Select(group => new PlanarPassageEntrance(group.Key, [.. group])).ToArray();

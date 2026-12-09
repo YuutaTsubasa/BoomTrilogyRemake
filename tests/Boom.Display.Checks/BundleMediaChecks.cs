@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
+using Boom.Remake.Engine;
 using Boom.Remake.Player;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDL;
@@ -111,6 +112,27 @@ public sealed unsafe partial class BundleMediaChecks
         using var bundle = new LocalBundleReader(_Bundle(json));
 
         Assert.ThrowsExactly<InvalidDataException>(() => MenuCommands.LoadBundledStage(bundle, STAGE_ID));
+    }
+
+    [TestMethod]
+    public void PlanarHudReportsLiveTreasureAndShieldState()
+    {
+        const string GAME = "crystal", PICKUPS = "\"pickups\":";
+        const string INSERT = """
+            "shields": [{"min":{"x":0,"y":0},"max":{"x":1,"y":1}}],
+            "treasures": [{"id":"fixture","bounds":{"min":{"x":0,"y":0},"max":{"x":1,"y":1}}}],
+            "pickups":
+            """;
+        const string INITIAL = "Rings 0   Treasures 0/1", PICKED_UP = "Rings 1   Treasures 1/1", SHIELD = "Shield active";
+        const int FIRST = 0;
+        var json = AUTHORED_STAGE.Replace(PICKUPS, INSERT, StringComparison.Ordinal);
+        using var bundle = new LocalBundleReader(_Bundle(json));
+        var stage = MenuCommands.LoadBundledStage(bundle, STAGE_ID);
+        var run = stage.Start(new SaveSlotFiles(_directory.FullName, GAME, FIRST));
+
+        CollectionAssert.AreEqual(new[] { INITIAL }, PlanarHud.Lines(run, stage.TreasureCount));
+        run.Step(default);
+        CollectionAssert.AreEqual(new[] { PICKED_UP, SHIELD }, PlanarHud.Lines(run, stage.TreasureCount));
     }
 
     private string _Bundle(string? stage = null)

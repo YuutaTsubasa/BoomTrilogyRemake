@@ -14,6 +14,8 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 
 在選單選擇 Shattered Crystal 的存檔。A、D 或手把左搖桿／方向鍵可以移動，空白鍵或手把跳躍按鈕可以跳躍。若關卡提供追蹤目標，在空中按 X 或手把西側按鈕會追向最近的目標。碰到終點會把成績寫入選定的欄位，並回到選檔。Esc 或手把 Start 可直接回選檔。
 
+畫面左上角會顯示金環、已拾取的寶物、當前角色與護盾狀態。Vulkan 場景的文字使用執行包內的 `ui.font.metrics` 和 `ui.font.barlow`。
+
 `stage.json` 使用以下欄位。座標的 `y` 軸向上，時間以每秒 60 步計算。
 
 | 欄位 | 格式 |

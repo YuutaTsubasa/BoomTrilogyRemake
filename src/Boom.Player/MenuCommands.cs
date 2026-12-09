@@ -53,8 +53,8 @@ internal static class MenuCommands
     }
 
     private static MenuPlayEnd _PlayPlanar(PlayWindow window, LocalBundleReader library, PlanarStageDefinition stage, SaveSlotFiles slot) =>
-        stage.SceneAsset is {} asset ? PlanarSceneWindow.Play(window, stage, slot, StaticGlbScene.Read(asset, library.Read(asset)))
-            : PlanarStageView.Play(window, stage, slot);
+        stage.SceneAsset is {} asset ? PlanarSceneWindow.Play(window, stage, slot, StaticGlbScene.Read(asset, library.Read(asset)), library)
+            : PlanarStageView.Play(window, stage, slot, library);
 
     private static PlanarStageDefinition _LoadStage(string path)
     {
