@@ -23,7 +23,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 {
     private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
-    private const float MINIMUM = 0f, UNIT = 1f;
+    private const float MINIMUM = 0f, UNIT = 1f, FULL_TURN = 360f;
     [JsonIgnore] public string? CheckpointLayout { get; private init; }
 
     internal int TreasureCount => Treasures.IsDefault ? NO_TREASURES : Treasures.Length;
@@ -153,10 +153,14 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         && rules.LifetimeTicks >= rules.DelayTicks && _ValidRingLaunch(rules) && _ValidRingReach(rules);
 
     private static bool _ValidRingLaunch(PlanarRingDropRules rules) => _Finite(rules.SpeedRange) && _Finite(rules.AngleDegrees)
-        && rules.SpeedRange.X >= MINIMUM && rules.SpeedRange.X <= rules.SpeedRange.Y && rules.AngleDegrees.X <= rules.AngleDegrees.Y;
+        && rules.SpeedRange.X >= MINIMUM && rules.SpeedRange.X <= rules.SpeedRange.Y && _ValidRingAngles(rules.AngleDegrees);
+
+    private static bool _ValidRingAngles(Vector2 range) => range.X >= -FULL_TURN && range.X <= range.Y && range.Y <= FULL_TURN;
 
     private static bool _ValidRingReach(PlanarRingDropRules rules) => _Finite(rules.CollectOffset) && _Positive(rules.Radius)
-        && _Nonnegative(rules.Reach) && float.IsFinite(rules.Reach + rules.Radius);
+        && _Nonnegative(rules.Reach) && _FiniteRingReach(rules.Reach + rules.Radius);
+
+    private static bool _FiniteRingReach(float reach) => float.IsFinite(reach * reach);
     private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
         && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
     private bool _ValidPassage(PlanarPassage link) => _Finite(link.Destination) && _Bounds(link.Entrance)

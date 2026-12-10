@@ -12,7 +12,7 @@ internal readonly record struct PlanarLooseRing(Vector2 Position, Vector2 Veloci
 
 internal sealed class PlanarLooseRings(PlanarRingDropRules rules)
 {
-    private const int LEFT = -1, RIGHT = 1;
+    private const int LEFT = -1, RIGHT = 1, NO_LIFETIME = 0;
     private const float STEP = 1f / FixedStepClock.STEPS_PER_SECOND, ZERO = 0f, HALF = .5f, FRICTION = .75f;
     private readonly DamageRingScatter _scatter = new(rules.Maximum, rules.SpeedRange, rules.AngleDegrees);
     private readonly LooseRingPickup _pickup = new(rules.DelayTicks, rules.LifetimeTicks, new(rules.CollectOffset, ZERO), rules.Reach + rules.Radius);
@@ -31,7 +31,10 @@ internal sealed class PlanarLooseRings(PlanarRingDropRules rules)
 
     public IEnumerable<PlanarLooseRing> Launch(int lost, PlanarMotion player, float horizontal, long tick, PlanarBody body)
     {
-        var origin = player.Feet + new Vector2(ZERO, body.Height * HALF);
+        if (rules.LifetimeTicks == NO_LIFETIME)
+            return [];
+
+        var origin = player.Feet + new Vector2(ZERO, MathF.Max(body.Height * HALF, rules.Radius));
         return _scatter.Launch(lost, horizontal < ZERO ? LEFT : RIGHT).Select(velocity => new PlanarLooseRing(origin, velocity, tick, player.Depth));
     }
 

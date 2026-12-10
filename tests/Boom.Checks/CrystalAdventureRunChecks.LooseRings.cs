@@ -9,6 +9,28 @@ public sealed partial class CrystalAdventureRunChecks
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public void StationaryLargeRingDropsRespectTheFloorAndLifetime(bool expiresAtLaunch)
+    {
+        const int DELAY = 2, LIFETIME = 8, GRACE = 4;
+        const float LARGE_RING = .75f, SAFE_EXIT = 3f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var rules = new PlanarRingDropRules(ONE_RING, Vector2.Zero, Vector2.Zero, expiresAtLaunch ? FIRST : DELAY,
+            expiresAtLaunch ? FIRST : LIFETIME, Vector2.Zero, ZERO, LARGE_RING);
+        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL with { Exit = _Bounds(SAFE_EXIT, EDGE) },
+            [EARLY], new([LATE], -EDGE, GRACE, rules));
+        run.Step(new(FULL, false));
+
+        Assert.AreEqual(expiresAtLaunch ? FIRST : ONE_RING, run.LooseRings.Count());
+        if (expiresAtLaunch)
+            return;
+
+        run.Step(default);
+        Assert.AreEqual(ZERO, run.LooseRings.Single().Min.Y);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public void DamageOnlyScattersUnshieldedRingsAndRecoveryWaitsForItsDelay(bool shielded)
     {
         const int DELAY = 2, LIFETIME = 8, GRACE = 4;
