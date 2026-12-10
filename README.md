@@ -4,7 +4,9 @@
 
 ## 從原始碼開啟選單
 
-將本機素材包放在專案根目錄，命名為 `boom.local.boomassets`。在 PowerShell 執行 `./play.ps1` 即可用 .NET 11 SDK 建置 Release 並開啟三款遊戲的選檔畫面。素材包放在其他位置時，使用 `./play.ps1 -Bundle '路徑/遊戲素材.boomassets'`。要使用獨立的測試存檔，可加上 `-SaveDirectory '路徑/測試存檔'`。
+將依 `assets/links` 轉好的素材放進 `private/imported`。在 PowerShell 執行 `./play.ps1`，會先產生專案根目錄的 `boom.local.boomassets`，再用 .NET 11 SDK 建置 Release 並開啟三款遊戲的選檔畫面。打包失敗時會在開啟遊戲前結束。
+
+可用 `-ImportedAssets` 指定轉好的素材目錄，並用 `-AssetRecipes` 指定其中涵蓋的配方目錄。沒有 `private/imported` 時，`./play.ps1` 會讀取專案根目錄現有的 `boom.local.boomassets`，也可以用 `-Bundle` 明確指定現成包。要使用獨立的測試存檔，可加上 `-SaveDirectory '路徑/測試存檔'`。
 
 ## 檢查 Asset Link
 
