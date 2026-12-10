@@ -30,7 +30,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `collisionLayers` | 選填。每層提供 `min`、`max`（平面範圍），`minDepth`、`maxDepth`（深度範圍），以及與 `terrain` 同格式的 `edges`。依實際接觸的位置選層，水平牆、地板與天花板都可跨越層的邊界 |
-| `collisionDepth` | 使用 `collisionLayers` 時必填。指定本次遊玩的固定深度座標。無多層設定時，使用原本的 `terrain` |
+| `collisionDepth` | 使用 `collisionLayers` 時必填。指定角色出生時的碰撞深度。無多層設定時，使用原本的 `terrain` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
 | `treasures` | 選填。每項提供關卡內唯一的素材識別字串 `id` 和 `bounds`（`{min, max}`）。碰到後會從畫面消失，檢查點可保留本次拾取狀態，完成關卡時寫入該存檔的寶物紀錄。拾取寶物不增加金環數 |
 | `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |
@@ -38,7 +38,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `checkpoints` | 選填。依關卡順序排列的 `{trigger, spawn}` 陣列。觸發範圍採 `{min, max}`，重生點採 `{x, y}` |
 | `homing` | 選填。`range` 是鎖定距離，`speed` 是追蹤速度，`rebound` 是命中後的向上速度，`limitTicks` 是追蹤步數上限。`targets` 是 `{min, max}` 陣列 |
 | `launchPads` | 選填。每項以 `trigger` 設定接觸範圍（`{min, max}`），並以 `velocity` 設定彈射速度（`{x, y}`，`y` 須大於 0）。角色在該步停於接觸點，下一步沿彈射速度移動，仍受重力和地形影響 |
-| `passages` | 選填。通道陣列，每項提供 `entrance` 範圍與 `destination` 座標。站在入口內按 E 或手把北側按鈕可前往指定位置，目的地上的觸發區會照常生效。選填 `requiredActor` 可限制使用角色，未符合時入口為灰色。設 `useAbility: true` 時，改用 X 或手把西側按鈕啟動 |
+| `passages` | 選填。通道陣列，每項提供 `entrance` 範圍與 `destination` 座標。站在入口內按 E 或手把北側按鈕可前往指定位置，目的地上的觸發區會照常生效。選填 `requiredActor` 可限制使用角色，未符合時入口為灰色。多層關卡可用 `entranceDepth` 限制入口深度，並用 `destinationDepth` 指定抵達後的深度。省略前者時任何深度可使用，省略後者時保留原深度。檢查點會記住觸發時的深度，重生與續玩會回到該層。設 `useAbility: true` 時，改用 X 或手把西側按鈕啟動 |
 | `actors` | 選填。依切換順序排列的角色陣列，每個角色有唯一的 `name`、自己的 `tuning`、選填的 `canHome`（預設為 `true`）和選填的 `glide`。按 Tab 或手把右肩鍵切換 |
 
 支援 `glide` 的角色在下降時可按住 X 或手把西側按鈕減緩下落。使用 `gravityScale` 指定大於 0 且最多為 1 的重力倍率，並以 `fallSpeed` 指定大於 0 且不超過該角色 `terminalSpeed` 的下落速度上限。追蹤期間優先執行追蹤，放開按鈕後恢復一般重力。

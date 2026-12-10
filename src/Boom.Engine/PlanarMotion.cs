@@ -15,7 +15,7 @@ public readonly record struct PlanarActor(string Name, PlanarMotionTuning Tuning
 public readonly record struct PlanarMotionInput(float Horizontal, bool JumpPressed, bool AttackPressed = false, bool SwitchPressed = false, bool InteractPressed = false,
     bool AbilityHeld = false);
 
-public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool Grounded)
+public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool Grounded, float? Depth = null)
 {
     private const float FULL_INPUT = 1f, STOPPED = 0f, STEP_SECONDS = 1f / FixedStepClock.STEPS_PER_SECOND;
 
@@ -28,8 +28,8 @@ public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool 
         var jump = Grounded && input.JumpPressed;
         var rise = jump ? tuning.JumpSpeed : Velocity.Y;
         var velocity = new Vector2(horizontal, _Fall(rise, tuning, input.AbilityHeld ? glide : null));
-        var contact = terrain.Move(Feet, Feet + velocity * STEP_SECONDS, body, Grounded && !jump);
-        return new(contact.Feet, _AfterContact(velocity, contact), contact.Grounded);
+        var contact = terrain.Move(Feet, Feet + velocity * STEP_SECONDS, body, Grounded && !jump, Depth);
+        return this with { Feet = contact.Feet, Velocity = _AfterContact(velocity, contact), Grounded = contact.Grounded };
     }
 
     private static float _Fall(float vertical, PlanarMotionTuning tuning, PlanarGlide? glide)

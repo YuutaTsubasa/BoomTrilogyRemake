@@ -32,30 +32,33 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         _depth = depth;
     }
 
-    public ImmutableArray<PlanarTerrainEdge> EdgesAt(Vector2 position)
+    internal float? InitialDepth => _layers.IsDefaultOrEmpty ? null : _depth;
+
+    public ImmutableArray<PlanarTerrainEdge> EdgesAt(Vector2 position, float? depth = null)
     {
         if (_layers.IsDefaultOrEmpty)
             return _edges;
 
-        return _layers.MinBy(layer => layer.Distance(position, _depth)).Edges;
+        return _layers.MinBy(layer => layer.Distance(position, depth ?? _depth)).Edges;
     }
 
-    public PlanarTerrainContact Move(Vector2 previous, Vector2 proposed, PlanarBody body, bool grounded)
+    public PlanarTerrainContact Move(Vector2 previous, Vector2 proposed, PlanarBody body, bool grounded, float? depth = null)
     {
-        var wall = _Wall(previous, proposed, body);
+        var activeDepth = depth ?? _depth;
+        var wall = _Wall(previous, proposed, body, activeDepth);
         var x = wall ?? proposed.X;
         if (proposed.Y > previous.Y)
         {
-            var ceiling = _Ceiling(x, previous.Y + body.Height, proposed.Y + body.Height, body.WalkableNormal);
+            var ceiling = _Ceiling(x, previous.Y + body.Height, proposed.Y + body.Height, body.WalkableNormal, activeDepth);
             return new(new(x, ceiling - body.Height ?? proposed.Y), false, wall.HasValue, ceiling.HasValue);
         }
 
         var snap = grounded ? body.GroundSnap : STATIONARY;
-        var floor = _Floor(x, proposed.Y - snap, previous.Y + snap, body.WalkableNormal);
+        var floor = _Floor(x, proposed.Y - snap, previous.Y + snap, body.WalkableNormal, activeDepth);
         return new(new(x, floor ?? proposed.Y), floor.HasValue, wall.HasValue, false);
     }
 
-    private float? _Wall(Vector2 previous, Vector2 proposed, PlanarBody body)
+    private float? _Wall(Vector2 previous, Vector2 proposed, PlanarBody body, float depth)
     {
         var movement = proposed.X - previous.X;
         if (movement == STATIONARY)
@@ -63,14 +66,14 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
 
         var hits = _layers.IsDefaultOrEmpty ? _WallHits(_edges, previous, proposed, body)
             : _layers.SelectMany(layer => _WallHits(layer.Edges, previous, proposed, body)
-                .Where(hit => _Nearest(layer, hit.Surface)));
+                .Where(hit => _Nearest(layer, hit.Surface, depth)));
         return hits.Select(hit => hit.Stop).OrderBy(x => MathF.Abs(x - previous.X)).Cast<float?>().FirstOrDefault();
     }
 
-    private bool _Nearest(PlanarCollisionLayer layer, Vector2 point)
+    private bool _Nearest(PlanarCollisionLayer layer, Vector2 point, float depth)
     {
-        var distance = layer.Distance(point, _depth);
-        return _layers.All(candidate => candidate.Distance(point, _depth) >= distance);
+        var distance = layer.Distance(point, depth);
+        return _layers.All(candidate => candidate.Distance(point, depth) >= distance);
     }
 
     private static IEnumerable<(float Stop, Vector2 Surface)> _WallHits(ImmutableArray<PlanarTerrainEdge> active, Vector2 previous, Vector2 proposed, PlanarBody body)
@@ -97,16 +100,16 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         return useLow ? new(a, low) : new(b, high);
     }
 
-    private float? _Floor(float x, float low, float high, float walkable) =>
-        _VerticalHits(x, low, high, edge => edge.Normal.Y >= walkable).Max();
+    private float? _Floor(float x, float low, float high, float walkable, float depth) =>
+        _VerticalHits(x, low, high, depth, edge => edge.Normal.Y >= walkable).Max();
 
-    private float? _Ceiling(float x, float low, float high, float walkable) =>
-        _VerticalHits(x, low, high, edge => edge.Normal.Y <= -walkable).Min();
+    private float? _Ceiling(float x, float low, float high, float walkable, float depth) =>
+        _VerticalHits(x, low, high, depth, edge => edge.Normal.Y <= -walkable).Min();
 
-    private IEnumerable<float?> _VerticalHits(float x, float low, float high, Func<PlanarTerrainEdge, bool> facesProbe) =>
+    private IEnumerable<float?> _VerticalHits(float x, float low, float high, float depth, Func<PlanarTerrainEdge, bool> facesProbe) =>
         _layers.IsDefaultOrEmpty ? _Heights(_edges, x, low, high, facesProbe)
             : _layers.SelectMany(layer => _Heights(layer.Edges, x, low, high, facesProbe)
-                .Where(y => _Nearest(layer, new(x, y.GetValueOrDefault()))));
+                .Where(y => _Nearest(layer, new(x, y.GetValueOrDefault()), depth)));
 
     private static IEnumerable<float?> _Heights(ImmutableArray<PlanarTerrainEdge> active, float x, float low, float high, Func<PlanarTerrainEdge, bool> facesProbe) =>
         active.Where(facesProbe).Where(edge => edge.Start.X != edge.End.X && _Between(x, edge.Start.X, edge.End.X))

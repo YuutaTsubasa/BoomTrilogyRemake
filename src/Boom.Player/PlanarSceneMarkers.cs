@@ -43,14 +43,14 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
             .Concat(_Uncollected(_shield, stage.Shields, run.CollectedShield, z))
             .Concat(_Instances(_hazard, stage.Damage?.Hazards ?? [], z))
             .Concat(_Instances(_target, stage.Homing?.Targets ?? [], z))
-            .Concat(_Passages(run.ActorName, z))
+            .Concat(_Passages(run.ActorName, run.Motion.Depth, z))
             .Concat(_Instances(_launch, stage.LaunchPads.IsDefault ? [] : stage.LaunchPads.Select(pad => pad.Trigger), z))
             .Concat(_Instances(_checkpoint, stage.Checkpoints.IsDefault ? [] : stage.Checkpoints.Select(point => point.Trigger), z));
         return markers.Append(_Instance(_exit, stage.Goal.Exit, z)).Append(_Instance(_ActorModel(run), bounds, actorZ));
     }
 
-    private IEnumerable<SceneInstance> _Passages(string? actor, float depth) =>
-        _entrances.Select(entrance => _Instance(entrance.Allows(actor) ? _passage : _lockedPassage, entrance.Bounds, depth));
+    private IEnumerable<SceneInstance> _Passages(string? actor, float? collisionDepth, float depth) =>
+        _entrances.Select(entrance => _Instance(entrance.Allows(actor, collisionDepth) ? _passage : _lockedPassage, entrance.Bounds, depth));
 
     private int _ActorModel(CrystalAdventureRun run) => run switch
     {

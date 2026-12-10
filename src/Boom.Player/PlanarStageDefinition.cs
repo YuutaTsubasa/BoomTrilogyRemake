@@ -9,7 +9,7 @@ namespace Boom.Remake.Player;
 
 internal readonly record struct PlanarPassageEntrance(PlanarTriggerBounds Bounds, ImmutableArray<PlanarPassage> Links)
 {
-    public bool Allows(string? actor) => Links.Any(link => link.Allows(actor));
+    public bool Allows(string? actor, float? depth = null) => Links.Any(link => link.Allows(actor, depth));
 }
 
 [method: JsonConstructor]
@@ -150,7 +150,11 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
         && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
     private bool _ValidPassage(PlanarPassage link) => _Finite(link.Destination) && _Bounds(link.Entrance)
-        && _ValidPassageActor(link.RequiredActor) && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);
+        && _ValidPassageActor(link.RequiredActor) && _ValidPassageDepths(link) && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);
+
+    private bool _ValidPassageDepths(PlanarPassage link) => _ValidPassageDepth(link.EntranceDepth) && _ValidPassageDepth(link.DestinationDepth);
+
+    private bool _ValidPassageDepth(float? depth) => depth is null || (CollisionDepth.HasValue && float.IsFinite(depth.Value));
 
     private bool _ValidPassageActor(string? name) => name is null
         || (!Actors.IsDefaultOrEmpty && Actors.Any(actor => string.Equals(actor.Name, name, StringComparison.Ordinal)));
