@@ -6,17 +6,21 @@ namespace Boom.Checks;
 
 public sealed partial class CrystalAdventureRunChecks
 {
+    private const float OFFSET_FLOOR = .3f;
+
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void StationaryLargeRingDropsRespectTheFloorAndLifetime(bool expiresAtLaunch)
+    [DataRow(false, ZERO)]
+    [DataRow(false, OFFSET_FLOOR)]
+    [DataRow(true, ZERO)]
+    public void StationaryLargeRingDropsRespectTheFloorAndLifetime(bool expiresAtLaunch, float floorY)
     {
         const int DELAY = 2, LIFETIME = 8, GRACE = 4;
         const float LARGE_RING = .75f, SAFE_EXIT = 3f;
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var rules = new PlanarRingDropRules(ONE_RING, Vector2.Zero, Vector2.Zero, expiresAtLaunch ? FIRST : DELAY,
             expiresAtLaunch ? FIRST : LIFETIME, Vector2.Zero, ZERO, LARGE_RING);
-        var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL with { Exit = _Bounds(SAFE_EXIT, EDGE) },
+        var floor = FLOOR with { Start = new(FLOOR.Start.X, floorY), End = new(FLOOR.End.X, floorY) };
+        var run = new CrystalAdventureRun(START with { Feet = new(ZERO, floorY) }, TUNING, new([floor]), BODY, slot, GOAL with { Exit = _Bounds(SAFE_EXIT, EDGE) },
             [EARLY], new([LATE], -EDGE, GRACE, rules));
         run.Step(new(FULL, false));
 
@@ -25,7 +29,7 @@ public sealed partial class CrystalAdventureRunChecks
             return;
 
         run.Step(default);
-        Assert.AreEqual(ZERO, run.LooseRings.Single().Min.Y);
+        Assert.AreEqual(floorY, run.LooseRings.Single().Min.Y);
     }
 
     [TestMethod]
