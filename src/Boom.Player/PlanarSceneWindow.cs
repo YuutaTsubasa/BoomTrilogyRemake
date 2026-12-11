@@ -40,10 +40,12 @@ internal static unsafe class PlanarSceneWindow
 internal sealed unsafe class PlanarSceneFrame
 {
     private const float HALF = .5f;
+    private const int UNBOUND = -1;
     private readonly PlanarSceneDepth _depth;
     private readonly PlanarPreviewCamera _camera;
     private readonly PlanarSceneMarkers _markers;
     private readonly SceneInstance[] _instances;
+    private readonly int[] _pickupIndices;
     private readonly float _actorHeight;
     public SceneGeometry Geometry { get; }
 
@@ -52,7 +54,9 @@ internal sealed unsafe class PlanarSceneFrame
         (Geometry, _instances) = StaticSceneVisuals.Build(scene);
         _depth = PlanarSceneDepth.From(StaticSceneVisuals.WorldPoints(scene));
         _camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
-        _markers = new(Geometry, stage);
+        var nodes = stage.PickupNodes.IsDefault ? [] : stage.PickupNodes.Select((name, i) => (name, i)).ToDictionary(pair => pair.name, pair => pair.i, StringComparer.Ordinal);
+        _pickupIndices = Array.ConvertAll(scene.Placements, p => p.Name is {} name ? nodes.GetValueOrDefault(name, UNBOUND) : UNBOUND);
+        _markers = new(Geometry, stage, _pickupIndices.ToHashSet());
         _actorHeight = stage.Body.Height;
     }
 
@@ -63,7 +67,10 @@ internal sealed unsafe class PlanarSceneFrame
         var h = checked((int)height);
         var frame = _camera.Follow(run.Motion.Feet + Vector2.UnitY * (_actorHeight * HALF));
         var view = PlanarCaptureView.Create(frame, _depth, w, h);
-        var visible = _instances.Concat(_markers.Frame(run, _depth.Max, view.Eye.Z)).ToArray();
+        var visible = Scenery(run).Concat(_markers.Frame(run, _depth.Max, view.Eye.Z)).ToArray();
         renderer.Render(commands, target, width, height, view, visible, sortTransparent: true, _camera.Clip(w, h));
     }
+
+    internal IEnumerable<SceneInstance> Scenery(CrystalAdventureRun run) => _instances.Where((_, i) =>
+        _pickupIndices[i] == UNBOUND || !run.CollectedPickup(_pickupIndices[i]));
 }

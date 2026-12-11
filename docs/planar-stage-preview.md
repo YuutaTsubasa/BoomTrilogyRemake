@@ -49,6 +49,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `collisionDepth` | 使用 `collisionLayers` 時必填。指定角色出生時的碰撞深度。無多層設定時，使用原本的 `terrain` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
 | `pickupDepths` | 卡匣關卡中各金環的 Z 座標，依 `pickups` 的順序排列。角色在該步實際抵達的位置須位於金環範圍內，深度差須小於 9。省略時沿用自備關卡的掃掠拾取規則。 |
+| `pickupNodes` | 選填。每個拾取範圍對應的 GLB 節點名稱，依序排列且名稱唯一。場景有對應節點時會使用模型顯示金環，拾取後隱藏它。其餘拾取點沿用平面標記。 |
 | `treasures` | 選填。每項提供關卡內唯一的素材識別字串 `id` 和 `bounds`（`{min, max}`）。碰到後會從畫面消失，檢查點可保留本次拾取狀態，完成關卡時寫入該存檔的寶物紀錄。拾取寶物不增加金環數 |
 | `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |

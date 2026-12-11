@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Boom.Remake.Assets;
 
-public readonly record struct StaticGlbPlacement(int Mesh, Matrix4x4 Transform, uint LightMask = StaticSceneLight.NO_MASK);
+public readonly record struct StaticGlbPlacement(int Mesh, Matrix4x4 Transform, uint LightMask = StaticSceneLight.NO_MASK, string? Name = null);
 public readonly record struct StaticGlbPrimitive(HandheldVertex[] Vertices, int[] Indices, uint? SourceMaterialId, int? Material = null);
 
 public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, StaticGlbPlacement[] Placements, StaticGlbMaterial[] Materials,
@@ -17,7 +17,7 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
     private const string CHILDREN = "children", SKIN = "skin", TRANSLATION = "translation", ROTATION = "rotation", SCALE = "scale";
     private const string PRIMITIVES = "primitives", MODE = "mode", ATTRIBUTES = "attributes", POSITION = "POSITION", NORMAL = "NORMAL";
     private const string UV = "TEXCOORD_0", COLOR = "COLOR_0", INDICES = "indices", EXTRAS = "extras", SOURCE_MATERIAL = "sourceMaterialId";
-    private const string MATERIAL = "material";
+    private const string MATERIAL = "material", NAME = "name";
     private const string LIGHTS = "handheldLights", LIGHT_MASK = "lightMask", MASK = "mask", LIGHT_COLOR = "color", DIRECTION = "direction";
     private const string VEC2 = "VEC2", VEC3 = "VEC3", VEC4 = "VEC4";
     private const int FIRST = 0, TRIANGLE = 3, TRIANGLES = 4;
@@ -66,7 +66,8 @@ public readonly record struct StaticGlbScene(StaticGlbPrimitive[][] Meshes, Stat
 
         var mask = _ObjectExtras(node) is { } extras && extras.TryGetProperty(LIGHT_MASK, out var valueMask)
             ? valueMask.GetUInt32() : FIRST;
-        return new(mesh, transform, mask);
+        var name = node.TryGetProperty(NAME, out var label) && label.ValueKind == JsonValueKind.String ? label.GetString() : null;
+        return new(mesh, transform, mask, name);
     }
 
     private static StaticSceneLight[] _Lights(JsonElement scene) =>
