@@ -19,7 +19,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
     ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default,
     ImmutableArray<PlanarLaunchPad> LaunchPads = default, ImmutableArray<PlanarCollisionLayer> CollisionLayers = default,
-    float? CollisionDepth = null)
+    float? CollisionDepth = null, ImmutableArray<float> PickupDepths = default)
 {
     private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -65,9 +65,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     public CrystalAdventureRun Start(SaveSlotFiles slot)
     {
         var terrain = new PlanarTerrain(Terrain, CollisionLayers, CollisionDepth.GetValueOrDefault());
-        var grounded = terrain.Move(Spawn, Spawn, Body, grounded: false).Grounded;
+        var grounded = terrain.Move(Spawn, Spawn, Body with { AirborneFloorTolerance = MINIMUM }, grounded: false).Grounded;
         return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
-            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads)
+            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads, PickupDepths)
             .RestoreCheckpoint();
     }
 
@@ -103,7 +103,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     {
         var bounds = Body;
         return _ValidTuning(Tuning) && _Positive(bounds.Height)
-            && _Nonnegative(bounds.Radius, bounds.GroundSnap, Goal.TargetRings) && Goal.TargetTicks >= MINIMUM_TICKS
+            && _Nonnegative(bounds.Radius, bounds.GroundSnap, bounds.AirborneFloorTolerance, Goal.TargetRings) && Goal.TargetTicks >= MINIMUM_TICKS
             && bounds.WalkableNormal is > MINIMUM and <= UNIT;
     }
 
@@ -118,6 +118,9 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     private void _ValidateCollectibles()
     {
+        if (!PickupDepths.IsDefault && (PickupDepths.Length != Pickups.Length || !PickupDepths.All(float.IsFinite)))
+            throw new InvalidDataException("Expected one finite depth per ring pickup.");
+
         if (!Shields.IsDefault && !Shields.All(_Bounds))
             throw new InvalidDataException("Invalid planar shields.");
 
