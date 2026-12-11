@@ -31,7 +31,7 @@ public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool 
         var jump = Grounded && input.JumpPressed;
         var rise = jump ? tuning.JumpSpeed : Velocity.Y;
         var velocity = new Vector2(horizontal, _Fall(rise, tuning, input.AbilityHeld ? glide : null));
-        var air = default(PlanarAirState);
+        var air = Air.Interrupt();
         if (tuning.AirActions is {} actions && !preserveHorizontal)
             (air, velocity) = Air.Move(this, input, tuning, actions, velocity);
         var contact = terrain.Move(Feet, Feet + velocity * STEP_SECONDS, body, Grounded && !jump, Depth);

@@ -347,7 +347,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         var feet = hit.Position(before, next.Feet);
         var grounded = !hit.Vertical && _Supported(feet, next.Depth);
-        return next with { Feet = feet, Velocity = Vector2.Zero, Grounded = grounded, Air = next.Air.Interrupt() };
+        return next with { Feet = feet, Velocity = Vector2.Zero, Grounded = grounded, Air = grounded ? next.Air.Land() : next.Air.Interrupt() };
     }
 
     private PlanarMotion _Respawn((int Index, float? Depth) checkpoint, ref int rings)
