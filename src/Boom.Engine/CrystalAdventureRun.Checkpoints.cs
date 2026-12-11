@@ -18,8 +18,9 @@ public sealed partial class CrystalAdventureRun
         if (post != NO_CHECKPOINT)
             return (post, checkpoints[post].Post.GetValueOrDefault().SpawnDepth);
 
+        var lastOrdered = _visited.Where(i => checkpoints[i].Post is null).DefaultIfEmpty(NO_CHECKPOINT).Max();
         var index = Enumerable.Range(FIRST, checkpoints.Length)
-            .Where(candidate => checkpoints[candidate].Post is null && candidate > ActiveCheckpoint && !_visited.Contains(candidate)
+            .Where(candidate => checkpoints[candidate].Post is null && candidate > lastOrdered
                 && _Reached(checkpoints[candidate].Trigger.Entry(before, next.Feet), cutoff))
             .LastOrDefault(ActiveCheckpoint);
         return (index, index == ActiveCheckpoint ? _checkpointDepth : next.Depth);

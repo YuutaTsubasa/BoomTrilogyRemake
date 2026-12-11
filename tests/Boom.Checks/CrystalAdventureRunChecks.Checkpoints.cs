@@ -35,6 +35,35 @@ public sealed partial class CrystalAdventureRunChecks
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void NativePostOrderDoesNotChangeOrderedCheckpointProgressOnReload(bool visitedLaterOrderedPoint)
+    {
+        const string LAYOUT = "mixed-post-order", NAME = "native";
+        const float FIRST_X = .5f, SECOND_X = 1f, THIRD_X = 1.5f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var after = new Vector2(visitedLaterOrderedPoint ? THIRD_X : SECOND_X, ZERO);
+        var postPosition = new Vector2(visitedLaterOrderedPoint ? SECOND_X : FIRST_X, ZERO);
+        var post = new PlanarCheckpoint(new(postPosition, postPosition), postPosition, new(NAME, ZERO, ZERO));
+        var ordered = new PlanarCheckpoint(new(after, after), after);
+        var early = new Vector2(FIRST_X, ZERO);
+        PlanarCheckpoint[] points = visitedLaterOrderedPoint ? [post, ordered, new(new(early, early), early)] : [ordered, post];
+        var run = Run();
+        var right = new PlanarMotionInput(FULL, false);
+        run.Step(right);
+        if (visitedLaterOrderedPoint)
+            run.Step(right);
+
+        Assert.AreEqual(post, points[run.ActiveCheckpoint]);
+        run = Run().RestoreCheckpoint();
+        run.Step(right);
+        Assert.AreEqual(visitedLaterOrderedPoint ? post : ordered, points[run.ActiveCheckpoint]);
+
+        CrystalAdventureRun Run() => new(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot,
+            GOAL with { Exit = _Bounds(EDGE, EDGE) }, [], checkpoints: [.. points], checkpointLayout: LAYOUT);
+    }
+
+    [TestMethod]
     public void PassingAcrossANativePostWithoutEndingInReachDoesNotSave()
     {
         const string LAYOUT = "post-crossing", NAME = "post";
