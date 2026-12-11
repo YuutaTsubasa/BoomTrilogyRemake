@@ -266,16 +266,19 @@ public sealed partial class CrystalAdventureRunChecks
     }
 
     [TestMethod]
-    public void HomingHitsTheNearestTargetAndDropsTheChaseVelocity()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void HomingHitsTheNearestTargetAndDropsTheChaseVelocity(bool nativeAirActions)
     {
         const float AIR = 1f, RANGE = 5f, CHASE_SPEED = 60f, REBOUND = 8f, FAR = 2f, FAR_END = 3f;
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var initial = new PlanarMotion(Vector2.UnitY * AIR, Vector2.Zero, false);
         var rules = new PlanarHomingRules(RANGE, CHASE_SPEED, REBOUND, FRAME_LIMIT, [_Bounds(FAR, FAR_END), _Bounds(EXIT_START, EXIT_END)]);
         var distantExit = GOAL with { Exit = _Bounds(FAR_END, EDGE) };
-        var run = new CrystalAdventureRun(initial, TUNING, new([FLOOR]), BODY, slot, distantExit, [], homing: rules);
+        var movement = nativeAirActions ? TUNING with { AirActions = new(REBOUND, CHASE_SPEED, AIR, FRAME_LIMIT, CHASE_SPEED, -CHASE_SPEED, AIR, FRAME_LIMIT, REBOUND) } : TUNING;
+        var run = new CrystalAdventureRun(initial, movement, new([FLOOR]), BODY, slot, distantExit, [], homing: rules);
 
-        run.Step(new(ZERO, false, AttackPressed: true));
+        run.Step(new(ZERO, JumpPressed: nativeAirActions, AttackPressed: !nativeAirActions));
         Assert.AreEqual(EXIT_START, run.Motion.Feet.X);
         Assert.AreEqual(new Vector2(ZERO, REBOUND), run.Motion.Velocity);
         Assert.IsNull(run.HomingTarget);

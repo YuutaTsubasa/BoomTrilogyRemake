@@ -15,6 +15,41 @@ public sealed class PlanarMotionChecks
     private static readonly PlanarMotionTuning TUNING = new(SPEED, ACCELERATION, GRAVITY, TERMINAL, JUMP);
     private static readonly PlanarTerrainEdge FLOOR = new(new(-EDGE, ZERO), new(EDGE, ZERO), Vector2.UnitY);
     private static readonly PlanarMotion START = new(Vector2.Zero, Vector2.Zero, true);
+    private const int ONE_CHARGE = 1;
+    private static readonly PlanarMotionTuning AIR = TUNING with { AirActions = new(JUMP, JUMP, STEP, ONE_CHARGE, JUMP, -JUMP, STEP, ONE_CHARGE, SPEED) };
+
+    [TestMethod]
+    public void AirborneChargesAreIndependentAndLandingRestoresThem()
+    {
+        var sky = new PlanarTerrain([]);
+        var start = START with { Feet = Vector2.UnitY, Grounded = false };
+        var dash = new PlanarMotionInput(-FULL, false, AttackPressed: true);
+        var horizontal = start.Step(dash, AIR, sky, BODY);
+        Assert.AreEqual(new Vector2(-JUMP, ZERO), horizontal.Velocity);
+        var spent = horizontal.Step(dash with { Horizontal = ZERO }, AIR, sky, BODY);
+        Assert.AreEqual(new Vector2(-SPEED, -GRAVITY * STEP), spent.Velocity);
+        var up = spent.Step(dash with { Vertical = FULL }, AIR, sky, BODY);
+        Assert.AreEqual(new Vector2(ZERO, JUMP), up.Velocity);
+        var retained = up.Step(dash with { Vertical = -FULL }, AIR, sky, BODY);
+        Assert.AreEqual(SPEED - GRAVITY * STEP, retained.Velocity.Y);
+        var landing = (retained with { Feet = Vector2.Zero, Velocity = Vector2.Zero }).Step(default, AIR, new([FLOOR]), BODY);
+        Assert.IsTrue(landing.Grounded);
+        var airborne = landing.Step(new(ZERO, true), AIR, sky, BODY);
+        Assert.AreEqual(-JUMP, airborne.Step(dash with { Vertical = -FULL }, AIR, sky, BODY).Velocity.Y);
+        Assert.AreEqual(-JUMP, airborne.Step(dash with { Horizontal = ZERO }, AIR, sky, BODY).Velocity.X);
+    }
+
+    [TestMethod]
+    public void DoubleJumpConsumesOneAirbornePressAndLegacyMovementIgnoresIt()
+    {
+        var sky = new PlanarTerrain([]);
+        var start = START with { Grounded = false };
+        var jump = new PlanarMotionInput(ZERO, true);
+        var boost = start.Step(jump, AIR, sky, BODY);
+        Assert.AreEqual(JUMP - GRAVITY * STEP, boost.Velocity.Y);
+        Assert.AreEqual(boost.Step(default, AIR, sky, BODY), boost.Step(jump, AIR, sky, BODY));
+        Assert.AreEqual(start.Step(default, TUNING, sky, BODY), start.Step(jump, TUNING, sky, BODY));
+    }
 
     [TestMethod]
     public void AJumpPressLaunchesThenLandsWithoutAnotherPress()

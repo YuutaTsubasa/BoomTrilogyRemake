@@ -22,6 +22,9 @@ internal static class CrystalBeachImport
     private const string ID = "Id", LEVEL = "Level", NAME = "Name", VALUE = "Value";
     private const string GRAVITY = "Sonic.Physics.Gravity", SPEED = "Sonic.Movement.MaxManualSpeed";
     private const string TERMINAL = "Sonic.Movement.TerminalVelocity", JUMP = "Sonic.Movement.JumpHeight";
+    private const string DOUBLE_JUMP = "Sonic.Movement.DoubleJumpHeight", H_COUNT = "Sonic.Movement.MaxAirDashesH", V_COUNT = "Sonic.Movement.MaxAirDashesV";
+    private const string LR = "Sonic.AirDash.LR.Impulse", UP = "Sonic.AirDash.Up.Impulse", DOWN = "Sonic.AirDash.Down.Impulse";
+    private const string LR_TIME = "Sonic.AirDash.LR.Duration", UP_TIME = "Sonic.AirDash.Up.Duration", RETAINED = "Sonic.AirDash.RetainedSpeed";
     private const int AFTER_SLASH = 1;
     private const char SLASH = '/';
     private const int VERSION = 1, FIRST = 0, WORD = sizeof(float);
@@ -69,14 +72,17 @@ internal static class CrystalBeachImport
     {
         var values = nodes.ToLookup(n => n.Attribute(NAME)?.Text, n => n.Attribute(VALUE), StringComparer.OrdinalIgnoreCase);
         var gravity = -Scalar(GRAVITY, WORD);
+        var air = new PlanarAirActions(MathF.Sqrt(TWICE * gravity * Scalar(DOUBLE_JUMP)), Scalar(LR), Scalar(LR_TIME), Field(H_COUNT).ReadInt32(),
+            Scalar(UP), Scalar(DOWN), Scalar(UP_TIME), Field(V_COUNT).ReadInt32(), Scalar(RETAINED));
         var tuning = new PlanarMotionTuning(Scalar(SPEED), ACCELERATION, gravity,
-            Scalar(TERMINAL), MathF.Sqrt(TWICE * gravity * Scalar(JUMP)));
-        if (!Positive(tuning.Speed) || !Positive(tuning.Gravity) || !Positive(tuning.TerminalSpeed) || !Positive(tuning.JumpSpeed))
+            Scalar(TERMINAL), MathF.Sqrt(TWICE * gravity * Scalar(JUMP)), air);
+        if (!Positive(tuning.Speed) || !Positive(tuning.Gravity) || !Positive(tuning.TerminalSpeed) || !Positive(tuning.JumpSpeed) || !air.Valid())
             throw new InvalidDataException("Invalid card movement tuning.");
 
         return tuning;
 
-        float Scalar(string name, int component = FIRST) => values[name].LastOrDefault(a => a.HasValue)?.ReadSingle(component)
+        float Scalar(string name, int component = FIRST) => Field(name).ReadSingle(component);
+        HandheldScriptAttribute Field(string name) => values[name].LastOrDefault(a => a.HasValue)
             ?? throw new InvalidDataException($"Missing card tuning {name}.");
         static bool Positive(float number) => float.IsFinite(number) && number > FIRST;
     }

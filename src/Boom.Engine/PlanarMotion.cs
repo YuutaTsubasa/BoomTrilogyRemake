@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Boom.Remake.Engine;
 
 [method: JsonConstructor]
-public readonly record struct PlanarMotionTuning(float Speed, float Acceleration, float Gravity, float TerminalSpeed, float JumpSpeed);
+public readonly record struct PlanarMotionTuning(float Speed, float Acceleration, float Gravity, float TerminalSpeed, float JumpSpeed, PlanarAirActions? AirActions = null);
 
 [method: JsonConstructor]
 public readonly record struct PlanarGlide(float GravityScale, float FallSpeed);
@@ -13,9 +13,12 @@ public readonly record struct PlanarGlide(float GravityScale, float FallSpeed);
 public readonly record struct PlanarActor(string Name, PlanarMotionTuning Tuning, bool CanHome = true, PlanarGlide? Glide = null);
 
 public readonly record struct PlanarMotionInput(float Horizontal, bool JumpPressed, bool AttackPressed = false, bool SwitchPressed = false, bool InteractPressed = false,
-    bool AbilityHeld = false);
+    bool AbilityHeld = false, float Vertical = PlanarMotionInput.NEUTRAL)
+{
+    internal const float NEUTRAL = 0f;
+}
 
-public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool Grounded, float? Depth = null)
+public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool Grounded, float? Depth = null, PlanarAirState Air = default)
 {
     private const float FULL_INPUT = 1f, STOPPED = 0f, STEP_SECONDS = 1f / FixedStepClock.STEPS_PER_SECOND;
 
@@ -28,8 +31,11 @@ public readonly record struct PlanarMotion(Vector2 Feet, Vector2 Velocity, bool 
         var jump = Grounded && input.JumpPressed;
         var rise = jump ? tuning.JumpSpeed : Velocity.Y;
         var velocity = new Vector2(horizontal, _Fall(rise, tuning, input.AbilityHeld ? glide : null));
+        var air = Air.Interrupt();
+        if (tuning.AirActions is {} actions && !preserveHorizontal)
+            (air, velocity) = Air.Move(this, input, tuning, actions, velocity);
         var contact = terrain.Move(Feet, Feet + velocity * STEP_SECONDS, body, Grounded && !jump, Depth);
-        return this with { Feet = contact.Feet, Velocity = _AfterContact(velocity, contact), Grounded = contact.Grounded };
+        return this with { Feet = contact.Feet, Velocity = _AfterContact(velocity, contact), Grounded = contact.Grounded, Air = air.Contact(contact) };
     }
 
     private static float _Fall(float vertical, PlanarMotionTuning tuning, PlanarGlide? glide)

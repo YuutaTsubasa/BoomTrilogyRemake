@@ -34,6 +34,7 @@ public sealed unsafe class LyricControlsChecks
             _Key(window, keys, SDL_SCANCODE_X, false);
             _Key(window, keys, SDL_SCANCODE_TAB, true);
             _Key(window, keys, SDL_SCANCODE_TAB, false);
+            _Key(window, keys, SDL_SCANCODE_W, true);
             _Key(window, keys, SDL_SCANCODE_E, true);
             _Key(window, keys, SDL_SCANCODE_E, false);
             var pressed = controls.TakeStep();
@@ -41,6 +42,8 @@ public sealed unsafe class LyricControlsChecks
             Assert.IsTrue(pressed.AttackPressed);
             Assert.IsTrue(pressed.SwitchPressed);
             Assert.IsTrue(pressed.InteractPressed);
+            Assert.AreEqual(FULL, pressed.Vertical);
+            _Key(window, keys, SDL_SCANCODE_W, false);
             Assert.AreEqual(default, controls.TakeStep());
 
             _Key(window, keys, SDL_SCANCODE_X, true);
@@ -54,14 +57,17 @@ public sealed unsafe class LyricControlsChecks
             player.Button(SDL_GAMEPAD_BUTTON_WEST, true);
             player.Button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
             player.Button(SDL_GAMEPAD_BUTTON_NORTH, true);
+            player.Button(SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
             pump();
             pressed = controls.TakeStep();
             Assert.IsTrue(pressed.AttackPressed);
             Assert.IsTrue(pressed.SwitchPressed);
             Assert.IsTrue(pressed.InteractPressed);
             Assert.IsTrue(pressed.AbilityHeld);
-            Assert.AreEqual(new PlanarMotionInput(CENTER, false, AbilityHeld: true), controls.TakeStep());
+            Assert.AreEqual(-FULL, pressed.Vertical);
+            Assert.AreEqual(new PlanarMotionInput(CENTER, false, AbilityHeld: true, Vertical: -FULL), controls.TakeStep());
             player.Button(SDL_GAMEPAD_BUTTON_WEST, false);
+            player.Button(SDL_GAMEPAD_BUTTON_DPAD_DOWN, false);
             pump();
             Assert.AreEqual(default, controls.TakeStep());
         });
