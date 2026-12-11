@@ -63,7 +63,13 @@ public readonly record struct PlanarLaunchPad(PlanarTriggerBounds Trigger, Vecto
 public readonly record struct PlanarTreasure(string Id, PlanarTriggerBounds Bounds);
 
 [method: JsonConstructor]
-public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks);
+public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks, float? TeleporterDepth = null)
+{
+    private const float PLANE_REACH = 9f;
+
+    internal bool CanActivate(PlanarMotion motion) => TeleporterDepth is {} depth && MathF.Abs(motion.Depth.GetValueOrDefault() - depth) < PLANE_REACH
+        && Exit.Entry(motion.Feet, motion.Feet).HasValue;
+}
 
 public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning tuning, PlanarTerrain terrain, PlanarBody body,
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
@@ -161,12 +167,24 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         if (Clear.HasValue)
             return;
 
+        var tick = checked(Ticks + NEXT_TICK);
+        if (input.InteractPressed && goal.CanActivate(Motion))
+        {
+            _RecordClear(Motion.Feet, Motion.Feet, new(false, SEGMENT_START), Rings, tick, _collectedTreasures);
+            Ticks = tick;
+            return;
+        }
+
+        _StepMovement(input, tick);
+    }
+
+    private void _StepMovement(PlanarMotionInput input, long tick)
+    {
         var actor = input.SwitchPressed && !actors.IsDefaultOrEmpty ? (ActorIndex + NEXT_ACTOR) % actors.Length : ActorIndex;
         var (before, next, homingTarget, launched) = _Travel(input, actor);
-        var tick = checked(Ticks + NEXT_TICK);
         var hit = _Hazard(before, next.Feet, tick);
         var fall = _Fall(before.Y, next.Feet.Y);
-        var exit = goal.Exit.Entry(before, next.Feet);
+        var exit = goal.TeleporterDepth.HasValue ? null : goal.Exit.Entry(before, next.Feet);
         var first = _Earlier(exit, _Earlier(hit, fall));
         var checkpoint = _Checkpoint(before, next, first);
         var collected = _Collect(_collected, pickups, before, next.Feet, first);

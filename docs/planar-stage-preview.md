@@ -29,7 +29,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `sceneAsset` | 選填。素材包內的自備靜態 GLB 資產 ID，使用與關卡相同的座標。指定時以 Vulkan 顯示場景和遊玩標記。省略時顯示原本的碰撞線預覽 |
 | `body` | `radius`、`height`、`groundSnap`、`walkableNormal` |
 | `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
-| `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 使用 `{min, max}` |
+| `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 是角色腳底的 `{min, max}` 範圍。選填 `teleporterDepth` 可指定互動式傳送器的 Z 座標。角色須在該步開始時位於範圍內，深度差小於 9，並按 E 或手把北側按鈕才會通關。省略時維持碰觸出口即通關。 |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `collisionLayers` | 選填。每層提供 `min`、`max`（平面範圍），`minDepth`、`maxDepth`（深度範圍），以及與 `terrain` 同格式的 `edges`。依實際接觸的位置選層，水平牆、地板與天花板都可跨越層的邊界 |
 | `collisionDepth` | 使用 `collisionLayers` 時必填。指定角色出生時的碰撞深度。無多層設定時，使用原本的 `terrain` |

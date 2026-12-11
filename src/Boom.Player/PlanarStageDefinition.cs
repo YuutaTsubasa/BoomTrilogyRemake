@@ -73,7 +73,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     private bool _ValidGeometry()
     {
-        if (Terrain.IsDefault || Pickups.IsDefault || !_Finite(Spawn) || !_Bounds(Goal.Exit))
+        if (Terrain.IsDefault || Pickups.IsDefault || !_Finite(Spawn) || !_Bounds(Goal.Exit) || (Goal.TeleporterDepth is {} z && !float.IsFinite(z)))
             return false;
 
         var size = View.Max - View.Min;

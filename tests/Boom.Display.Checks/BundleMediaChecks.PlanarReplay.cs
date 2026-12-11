@@ -8,6 +8,18 @@ namespace Boom.Display.Checks;
 public sealed partial class BundleMediaChecks
 {
     [TestMethod]
+    [DataRow("""[{"ticks":1}]""", false)]
+    [DataRow("""[{"ticks":1,"interact":true}]""", true)]
+    public void AStageCanRequireInteractionToUseItsExit(string input, bool clear)
+    {
+        const string GOAL = "\"stageId\"", INTERACTIVE = "\"teleporterDepth\":0,\"stageId\"";
+        using var data = new MemoryStream(Encoding.UTF8.GetBytes(AUTHORED_STAGE.Replace(GOAL, INTERACTIVE, StringComparison.Ordinal)));
+        using var trace = new MemoryStream(Encoding.UTF8.GetBytes(input));
+        var stage = PlanarStageDefinition.Read(data);
+        Assert.AreEqual(clear, PlanarReplay.Run(stage, trace).Cleared);
+    }
+
+    [TestMethod]
     [DataRow("""[{"ticks":60,"horizontal":1}]""", true, 0)]
     [DataRow("""[{"ticks":1}]""", false, 1)]
     public void PlanarReplayReturnsAResultAndReportsWhetherTheRouteCleared(string trace, bool cleared, int exitCode)
