@@ -65,10 +65,11 @@ public readonly record struct PlanarAirState(int Facing, int Axis, float Seconds
     internal PlanarAirState Contact(PlanarTerrainContact contact)
     {
         if (contact.Grounded)
-            return new(Facing, ZERO, ZERO, ZERO, ZERO, false);
+            return Land();
 
         return contact.HitCeiling && Axis > ZERO ? this with { Seconds = ZERO, Axis = ZERO } : this;
     }
 
     internal PlanarAirState Interrupt() => this with { Seconds = ZERO, Axis = ZERO };
+    internal PlanarAirState Land() => new(Facing, ZERO, ZERO, ZERO, ZERO, false);
 }

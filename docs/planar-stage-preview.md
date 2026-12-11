@@ -28,7 +28,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets path/to/test-saves --planar-stage-asset preview.stage
 ```
 
-在選單選擇 Shattered Crystal 的存檔。A、D 或手把左搖桿／方向鍵可以移動，空白鍵或手把跳躍按鈕可以跳躍。若關卡提供追蹤目標，在空中按 X 或手把西側按鈕會追向最近的目標。碰到終點會把成績寫入選定的欄位，並回到選檔。Esc 或手把 Start 可直接回選檔。
+在選單選擇 Shattered Crystal 的存檔。A、D 或手把左搖桿／方向鍵可以移動，空白鍵或手把跳躍按鈕可以跳躍。若關卡提供追蹤目標，使用 `airActions` 的角色在空中再按跳躍可追向最近的目標；其他角色按 X 或手把西側按鈕追蹤。抵達終點後，互動式傳送器需按 E 或手把北側按鈕。通關會把成績寫入選定的欄位，並回到選檔。Esc 或手把 Start 可直接回選檔。
 
 畫面左上角會顯示金環、已拾取的寶物、當前角色與護盾狀態。Vulkan 場景的文字使用執行包內的 `ui.font.metrics` 和 `ui.font.barlow`。
 
