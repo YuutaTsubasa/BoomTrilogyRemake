@@ -56,7 +56,8 @@ internal sealed unsafe class PlanarSceneFrame
         _camera = PlanarPreviewCamera.Create(stage.View, stage.CameraHeight);
         var nodes = stage.PickupNodes.IsDefault ? [] : stage.PickupNodes.Select((name, i) => (name, i)).ToDictionary(pair => pair.name, pair => pair.i, StringComparer.Ordinal);
         _pickupIndices = Array.ConvertAll(scene.Placements, p => p.Name is {} name ? nodes.GetValueOrDefault(name, UNBOUND) : UNBOUND);
-        _markers = new(Geometry, stage, _pickupIndices.ToHashSet());
+        var placements = scene.Placements.Select(p => p.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        _markers = new(Geometry, stage, _pickupIndices.ToHashSet(), placements);
         _actorHeight = stage.Body.Height;
     }
 

@@ -3,11 +3,12 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Assets.Handheld;
 
-internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, PlanarPassage[] Passages, HandheldGeometryInstance[] Rings)
+internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, PlanarPassage[] Passages, HandheldGeometryInstance[] Rings, PlanarCheckpoint[] Checkpoints)
 {
     private const string POINT = "PNTC", POINT_HEADER = "PNTH", INSTANCE = "GINS", HEADER = "GINH", TAG = "TAG2";
     private const string START = "Spawn_Player_Default", MAP = "Map", EXIT = "map exit";
     private const string RING = "INST_GoldRing";
+    private const string POST = "INST_CheckPointA", MARKER = "Spawn_PlayerCP";
     private const uint TELEPORTER = 0xbac3712b, LEVEL = 0xa327b03e, DESTINATION = 0xc475d2e6;
     private const float REACH = 2.4f, BODY_CENTER = .85f;
 
@@ -31,7 +32,15 @@ internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, 
         if (rings.Select(r => r.Name).Distinct(StringComparer.Ordinal).Count() != rings.Length)
             throw new InvalidDataException("Duplicate handheld ring placement name.");
 
-        return new(_One(markers[START], START), exit, links, rings);
+        var checkpoints = placed.Where(p => p.Item.Name.StartsWith(POST, StringComparison.OrdinalIgnoreCase)).Select(p =>
+        {
+            var item = p.Item;
+            var name = MARKER + item.Name[POST.Length..];
+            var spawn = _One(markers[name], name);
+            var post = item.Local.Translation;
+            return new PlanarCheckpoint(Reach(post), new(spawn.X, spawn.Y), new(item.Name, post.Z, spawn.Z));
+        }).ToArray();
+        return new(_One(markers[START], START), exit, links, rings, checkpoints);
 
         ReadOnlyMemory<byte> Payload(HandheldChunkRegion chunk) => archive.Slice((int)chunk.Offset, (int)chunk.Bytes);
         HandheldGeometryInstance Instance(HandheldChunkRegion chunk, string tag) => HandheldGeometryInstance.Read(Payload(directory.Child(chunk, tag)).Span);

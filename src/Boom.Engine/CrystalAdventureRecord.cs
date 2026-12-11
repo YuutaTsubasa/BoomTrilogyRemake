@@ -9,7 +9,8 @@ public readonly record struct CrystalAdventureRecord(int? MostRings, long? Faste
 [method: JsonConstructor]
 internal readonly record struct CrystalCheckpointSave([property: JsonRequired] string Layout, [property: JsonRequired] int Index,
     [property: JsonRequired] long Ticks, [property: JsonRequired] int Rings, [property: JsonRequired] int[] Collected,
-    int Actor = CrystalCheckpointSave.FIRST_ACTOR, int[]? CollectedShields = null, bool Shielded = false, int[]? CollectedTreasures = null, float? Depth = null)
+    int Actor = CrystalCheckpointSave.FIRST_ACTOR, int[]? CollectedShields = null, bool Shielded = false, int[]? CollectedTreasures = null, float? Depth = null,
+    int[]? Visited = null)
 {
     private const int FIRST_ACTOR = 0;
 }
