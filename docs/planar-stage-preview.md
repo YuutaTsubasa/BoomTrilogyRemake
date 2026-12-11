@@ -8,6 +8,8 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 
 若關卡定義已透過自製素材清單打包進同一份 `.boomassets`，也可以指定素材 ID。關卡及它引用的 GLB 便能隨同一份執行包提供。打包方式見 [本機執行包](local-runtime-assets.md)。
 
+若包內的關卡素材 ID 是 `play.crystal.start`，正常開啟選單並選擇 Shattered Crystal 的存檔時，就會自動讀取這份關卡。以命令列明確指定的關卡優先。
+
 ```sh
 dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets path/to/test-saves --planar-stage-asset preview.stage
 ```

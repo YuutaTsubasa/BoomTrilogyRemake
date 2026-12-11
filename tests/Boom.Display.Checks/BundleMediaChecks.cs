@@ -213,7 +213,7 @@ public sealed unsafe partial class BundleMediaChecks
         Assert.IsFalse(File.Exists(output));
     }
 
-    private string _Bundle(string? stage = null)
+    private string _Bundle(string? stage = null, string stageId = STAGE_ID)
     {
         const string LOCAL = "local", BUNDLE = "boom.boomassets", INDEX = "catalog.json", LINKS = "recipes", RECIPE = ".asset.json";
         const string IMAGE = "png", AUDIO = "wav", JSON = "json", PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY9sAAAAASUVORK5CYII=";
@@ -224,7 +224,7 @@ public sealed unsafe partial class BundleMediaChecks
         PcmWaveWriter.Write(wave, SAMPLE_RATE, MONO, new short[FRAMES]);
         var data = new[] { (id: PICTURE, format: IMAGE, bytes: Convert.FromBase64String(PNG)), (id: SOUND, format: AUDIO, bytes: wave.ToArray()) };
         var recipes = data.Select(entry => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, LINKS, entry.id + RECIPE)))).ToArray();
-        var contents = stage is null ? data : [.. data, (STAGE_ID, JSON, System.Text.Encoding.UTF8.GetBytes(stage))];
+        var contents = stage is null ? data : [.. data, (stageId, JSON, System.Text.Encoding.UTF8.GetBytes(stage))];
         var items = contents.Select(entry =>
         {
             const string DATA = "data/", DOT = ".";
