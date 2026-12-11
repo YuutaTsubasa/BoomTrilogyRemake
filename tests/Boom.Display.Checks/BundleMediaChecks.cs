@@ -223,7 +223,11 @@ public sealed unsafe partial class BundleMediaChecks
         using var wave = new MemoryStream();
         PcmWaveWriter.Write(wave, SAMPLE_RATE, MONO, new short[FRAMES]);
         var data = new[] { (id: PICTURE, format: IMAGE, bytes: Convert.FromBase64String(PNG)), (id: SOUND, format: AUDIO, bytes: wave.ToArray()) };
-        var recipes = data.Select(entry => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, LINKS, entry.id + RECIPE)))).ToArray();
+        var ids = data.Select(entry => entry.id);
+        if (stage != null && stageId == MenuCommands.BEACH_STAGE)
+            ids = ids.Append(stageId);
+
+        var recipes = ids.Select(id => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, LINKS, id + RECIPE)))).ToArray();
         var contents = stage is null ? data : [.. data, (stageId, JSON, System.Text.Encoding.UTF8.GetBytes(stage))];
         var items = contents.Select(entry =>
         {

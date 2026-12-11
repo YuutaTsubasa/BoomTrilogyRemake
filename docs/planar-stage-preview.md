@@ -1,5 +1,19 @@
 # 自備平面關卡預覽
 
+## 從自己的卡匣進入 Seaside Beach
+
+在本機選單的配方目錄加入 `sc.level.beach.asset.json` 與 `sc.scene.beach.asset.json`，保留原有選單媒體。以下 PowerShell 範例使用 `$card` 指向已解密的 Shattered Crystal 卡匣、`$links` 指向該組配方、`$imported` 指向已轉檔的本機選單素材目錄。
+
+```powershell
+dotnet run -c Release --project src/Boom.AssetLinks -- import-cci $card "$links/sc.level.beach.asset.json" $imported
+dotnet run -c Release --project src/Boom.AssetLinks -- import-cci $card "$links/sc.scene.beach.asset.json" $imported
+./play.ps1 -AssetRecipes $links -ImportedAssets $imported -SaveDirectory private/beach-test-saves
+```
+
+從主選單選 Shattered Crystal 和存檔槽後，播放器會開啟 `sc.level.beach` 與它引用的 `sc.scene.beach`。匯入器從卡匣取得出生點、碰撞層、傳送器與彈弓的連接、移動參數和結算門檻。X/Y 碰撞邊沿用原始層順序和深度範圍。此版提供地形與出入口，原關的角色能力、物件、收集和全程通關仍待整合。若包內另放 `play.crystal.start`，會優先使用該自備起始關；命令列明確指定的關卡優先於兩者。
+
+## 自備關卡
+
 播放端可開啟自備的平面關卡定義，並在原視窗顯示碰撞線、角色、可收集區域與終點。準備現有選單素材包和一個測試存檔目錄，執行：
 
 ```sh

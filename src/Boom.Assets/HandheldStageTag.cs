@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace Boom.Remake.Assets;
 
@@ -12,6 +13,23 @@ public static class HandheldStageTag
     public static bool IsDamageWater(ReadOnlyMemory<byte> payload) => ReadUInt32(payload, DAMAGE_VOLUME, DAMAGE_TYPE) == WATER;
 
     public static uint? ReadUInt32(ReadOnlyMemory<byte> payload, uint kind, uint key)
+    {
+        if (_Field(payload, kind, key) is not {} field)
+            return null;
+
+        return field.Length >= WORD ? BinaryPrimitives.ReadUInt32LittleEndian(field.Span) : throw new InvalidDataException("Truncated handheld TAG2 word.");
+    }
+
+    public static string? ReadText(ReadOnlyMemory<byte> payload, uint kind, uint key)
+    {
+        if (_Field(payload, kind, key) is not {} field)
+            return null;
+
+        var end = field.Span.IndexOf((byte)FIRST);
+        return Encoding.ASCII.GetString(end < FIRST ? field.Span : field.Span[..end]);
+    }
+
+    private static ReadOnlyMemory<byte>? _Field(ReadOnlyMemory<byte> payload, uint kind, uint key)
     {
         if (payload.Length < CLASS + WORD)
             throw new InvalidDataException("Truncated handheld TAG2 class.");
@@ -36,10 +54,10 @@ public static class HandheldStageTag
         var start = ValueOffset(index);
         var length = payload.Length - TABLE - values;
         var end = indices.Select(ValueOffset).Where(offset => offset > start).DefaultIfEmpty(length).Min();
-        if (end > length || end - start < WORD)
-            throw new InvalidDataException("Truncated handheld TAG2 word.");
+        if (end > length || start > end)
+            throw new InvalidDataException("Invalid handheld TAG2 field bounds.");
 
-        return ReadWord(TABLE + values + start);
+        return payload.Slice(TABLE + values + start, end - start);
 
         uint ReadWord(int at) => BinaryPrimitives.ReadUInt32LittleEndian(payload.Span[at..]);
         int ReadShort(int at) => BinaryPrimitives.ReadUInt16LittleEndian(payload.Span[at..]);
