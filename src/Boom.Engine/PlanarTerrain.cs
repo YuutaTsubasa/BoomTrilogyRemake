@@ -15,7 +15,10 @@ public readonly record struct PlanarCollisionLayer(Vector2 Min, Vector2 Max, flo
 }
 
 [method: JsonConstructor]
-public readonly record struct PlanarBody(float Radius, float Height, float GroundSnap, float WalkableNormal);
+public readonly record struct PlanarBody(float Radius, float Height, float GroundSnap, float WalkableNormal, float AirborneFloorTolerance = PlanarBody.EXACT_FLOOR)
+{
+    internal const float EXACT_FLOOR = 0f;
+}
 
 public readonly record struct PlanarTerrainContact(Vector2 Feet, bool Grounded, bool HitWall, bool HitCeiling);
 
@@ -54,7 +57,8 @@ public sealed class PlanarTerrain(IEnumerable<PlanarTerrainEdge> edges)
         }
 
         var snap = grounded ? body.GroundSnap : STATIONARY;
-        var floor = _Floor(x, proposed.Y - snap, previous.Y + snap, body.WalkableNormal, activeDepth);
+        var upper = grounded ? body.GroundSnap : body.AirborneFloorTolerance;
+        var floor = _Floor(x, proposed.Y - snap, previous.Y + upper, body.WalkableNormal, activeDepth);
         return new(new(x, floor ?? proposed.Y), floor.HasValue, wall.HasValue, false);
     }
 

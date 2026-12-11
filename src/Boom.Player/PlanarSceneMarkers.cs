@@ -38,7 +38,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
         var actorZ = front + gap * ACTOR_DEPTH;
         var feet = run.Motion.Feet;
         var bounds = new PlanarTriggerBounds(feet - new Vector2(stage.Body.Radius, NONE), feet + new Vector2(stage.Body.Radius, stage.Body.Height));
-        var markers = _Uncollected(_ring, stage.Pickups, run.CollectedPickup, z)
+        var markers = _Uncollected(_ring, stage.Pickups, index => !run.PickupVisible(index), z)
             .Concat(_Instances(_ring, run.LooseRings, z))
             .Concat(_Uncollected(_treasure, _treasureBounds, run.CollectedTreasure, z))
             .Concat(_Uncollected(_shield, stage.Shields, run.CollectedShield, z))

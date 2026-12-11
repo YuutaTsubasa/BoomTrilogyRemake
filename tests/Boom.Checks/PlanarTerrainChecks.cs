@@ -7,6 +7,17 @@ namespace Boom.Checks;
 [TestClass]
 public sealed class PlanarTerrainChecks
 {
+    [TestMethod]
+    [DataRow(ORIGIN, false)]
+    [DataRow(SNAP, true)]
+    public void FallingFromJustBelowTheFloorUsesTheConfiguredUpperTolerance(float tolerance, bool lands)
+    {
+        var terrain = new PlanarTerrain([_Horizontal(GAP, Vector2.UnitY)]);
+        var result = terrain.Move(Vector2.Zero, new(ORIGIN, -GAP), new(RADIUS, BODY_HEIGHT, SNAP, WALKABLE, tolerance), grounded: false);
+        Assert.AreEqual(lands, result.Grounded);
+        Assert.AreEqual(lands ? GAP : -GAP, result.Feet.Y);
+    }
+
     private const float LEFT = -4f, RIGHT = 4f, BELOW = -4f, ABOVE = 4f;
     private const float ORIGIN = 0f, LOW = 1f, HIGH = 2f, ROOF = 3f;
     private const float RADIUS = .25f, BODY_HEIGHT = 1f, SNAP = .25f, WALKABLE = .5f, GAP = .125f;

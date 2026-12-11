@@ -10,7 +10,7 @@ dotnet run -c Release --project src/Boom.AssetLinks -- import-cci $card "$links/
 ./play.ps1 -AssetRecipes $links -ImportedAssets $imported -SaveDirectory private/beach-test-saves
 ```
 
-從主選單選 Shattered Crystal 和存檔槽後，播放器會開啟 `sc.level.beach` 與它引用的 `sc.scene.beach`。匯入器從卡匣取得出生點、碰撞層、傳送器與彈弓的連接、移動參數和結算門檻。X/Y 碰撞邊沿用原始層順序和深度範圍。此版提供地形與出入口，原關的角色能力、物件、收集和全程通關仍待整合。若包內另放 `play.crystal.start`，會優先使用該自備起始關；命令列明確指定的關卡優先於兩者。
+從主選單選 Shattered Crystal 和存檔槽後，播放器會開啟 `sc.level.beach` 與它引用的 `sc.scene.beach`。匯入器從卡匣讀取出生點、碰撞層、金環放置點、傳送器與彈弓的連接、移動參數和結算門檻。X/Y 碰撞邊沿用原始層順序和深度範圍，金環依各自的深度判定拾取。原關的角色能力、機關、寶物和全程通關仍待整合。若包內另放 `play.crystal.start`，會優先使用該自備起始關；命令列明確指定的關卡優先於兩者。
 
 ## 自備關卡
 
@@ -41,13 +41,14 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `view` | 鏡頭可用的關卡範圍 `{min, max}`，兩點採用 `{x, y}` |
 | `cameraHeight` | 選填。跟隨鏡頭的可視高度，以關卡座標為單位。鏡頭會跟隨角色並受 `view` 限制。省略時維持原本的全景 |
 | `sceneAsset` | 選填。素材包內的自備靜態 GLB 資產 ID，使用與關卡相同的座標。指定時以 Vulkan 顯示場景和遊玩標記。省略時顯示原本的碰撞線預覽 |
-| `body` | `radius`、`height`、`groundSnap`、`walkableNormal` |
+| `body` | `radius`、`height`、`groundSnap`、`walkableNormal`。選填 `airborneFloorTolerance` 是落下時容許地板高於前一步腳底的距離，預設為 0。Beach01 的出生標記略低於地面，使用原關碰撞容差接地。 |
 | `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 是角色腳底的 `{min, max}` 範圍。選填 `teleporterDepth` 可指定互動式傳送器的 Z 座標。角色須在該步開始時位於範圍內，深度差小於 9，並按 E 或手把北側按鈕才會通關。省略時維持碰觸出口即通關。 |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `collisionLayers` | 選填。每層提供 `min`、`max`（平面範圍），`minDepth`、`maxDepth`（深度範圍），以及與 `terrain` 同格式的 `edges`。依實際接觸的位置選層，水平牆、地板與天花板都可跨越層的邊界 |
 | `collisionDepth` | 使用 `collisionLayers` 時必填。指定角色出生時的碰撞深度。無多層設定時，使用原本的 `terrain` |
 | `pickups` | 可收集範圍陣列，每項為 `{min, max}` |
+| `pickupDepths` | 卡匣關卡中各金環的 Z 座標，依 `pickups` 的順序排列。角色在該步實際抵達的位置須位於金環範圍內，深度差須小於 9。省略時沿用自備關卡的掃掠拾取規則。 |
 | `treasures` | 選填。每項提供關卡內唯一的素材識別字串 `id` 和 `bounds`（`{min, max}`）。碰到後會從畫面消失，檢查點可保留本次拾取狀態，完成關卡時寫入該存檔的寶物紀錄。拾取寶物不增加金環數 |
 | `shields` | 選填。可拾取的一次性護盾，使用 `{min, max}` 範圍陣列。護盾可擋下一次危險區接觸並保留金環，墜落仍會重生 |
 | `damage` | 選填。`hazards` 是 `{min, max}` 陣列，`fallBelow` 是重生高度，`graceTicks` 是受傷後的保護步數 |
