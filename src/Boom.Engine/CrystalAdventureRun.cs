@@ -43,7 +43,7 @@ internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction)
 }
 
 [method: JsonConstructor]
-public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBounds> Hazards, float FallBelow, int GraceTicks);
+public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBounds> Hazards, float FallBelow, int GraceTicks, PlanarRingDropRules? RingDrops = null);
 
 [method: JsonConstructor]
 public readonly record struct PlanarCheckpoint(PlanarTriggerBounds Trigger, Vector2 Spawn);
@@ -79,6 +79,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     private readonly PlanarTriggerBounds[] _hazards = damage is {} rules ? rules.Hazards.Select(bounds => bounds.Around(body)).ToArray() : [];
     private readonly ImmutableArray<PlanarTriggerBounds> _treasureBounds = treasures.IsDefaultOrEmpty ? [] : [.. treasures.Select(item => item.Bounds)];
     private readonly PlanarMotion _spawn = initial with { Depth = initial.Depth ?? terrain.InitialDepth };
+    private readonly PlanarLooseRings? _ringDrops = damage?.RingDrops is {} rules ? new(rules) : null;
+    private ImmutableArray<PlanarLooseRing> _looseRings = [];
     private ImmutableHashSet<int> _collected = [];
     private ImmutableHashSet<int> _collectedShields = [];
     private ImmutableHashSet<int> _collectedTreasures = [];
@@ -89,6 +91,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public PlanarMotion Motion { get; private set; } = initial with { Depth = initial.Depth ?? terrain.InitialDepth };
     public long Ticks { get; private set; }
     public int Rings { get; private set; }
+    public IEnumerable<PlanarTriggerBounds> LooseRings => _ringDrops?.VisibleAt(_looseRings, Motion.Depth) ?? [];
     public int ActiveCheckpoint { get; private set; } = NO_CHECKPOINT;
     public ImmutableArray<PlanarTerrainEdge> ActiveTerrain => terrain.EdgesAt(Motion.Feet, Motion.Depth);
     public int TreasuresCollected => _collectedTreasures.Count;
@@ -173,6 +176,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         var rings = checked(Rings + (collected.Count - _collected.Count));
         var fell = fall.HasValue && fall == first;
         var hurt = hit.HasValue && hit == first;
+        var loose = fell ? [] : _AdvanceRings(before, next, first, tick, hurt, shielded, ref rings);
         if (fell)
             next = _Respawn(checkpoint, ref rings);
         else if (hurt)
@@ -191,6 +195,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         _KeepTravelState(damaged || Clear.HasValue, homingTarget, launched);
         Rings = rings;
+        _looseRings = loose;
         ActorIndex = actor;
         ActiveCheckpoint = checkpoint.Index;
         _checkpointDepth = checkpoint.Depth;
@@ -200,6 +205,20 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         Shielded = shielded;
         Motion = next;
         Ticks = tick;
+    }
+
+    private ImmutableArray<PlanarLooseRing> _AdvanceRings(Vector2 before, PlanarMotion next, PlanarTriggerHit? first, long tick, bool hurt, bool shielded, ref int rings)
+    {
+        if (_ringDrops is not {} drops)
+            return [];
+
+        if (hurt && !shielded && rings == FIRST)
+            return [];
+
+        var at = next with { Feet = first?.Position(before, next.Feet) ?? next.Feet };
+        var (active, recovered) = drops.Advance(_looseRings, at, tick, !hurt, terrain, tuning, body);
+        rings = checked(rings + recovered);
+        return hurt && !shielded ? [.. active, .. drops.Launch(rings, at, next.Velocity.X, tick, body)] : active;
     }
 
     private void _RecordClear(Vector2 before, Vector2 after, PlanarTriggerHit finish, int rings, long tick, ImmutableHashSet<int> collectedTreasures)

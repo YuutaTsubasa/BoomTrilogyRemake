@@ -69,6 +69,7 @@ internal static unsafe class PlanarStageView
                 Array.ForEach(ImmutableCollectionsMarshal.AsArray(current.ActiveTerrain)!, edge => _Line(renderer, frame, edge));
                 Array.ForEach(Enumerable.Range(FIRST, stage.Pickups.Length).Where(index => !current.CollectedPickup(index)).ToArray(),
                     index => _DrawBox(renderer, stage.Pickups[index], PICKUP));
+                Array.ForEach(current.LooseRings.ToArray(), ring => _DrawBox(renderer, ring, PICKUP));
                 Array.ForEach(shieldIndices.Where(index => !current.CollectedShield(index)).ToArray(),
                     index => _DrawBox(renderer, shields[index], SHIELD));
                 Array.ForEach(treasureIndices.Where(index => !current.CollectedTreasure(index)).ToArray(),
