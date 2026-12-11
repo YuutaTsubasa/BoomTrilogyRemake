@@ -7,7 +7,7 @@ using SDL;
 
 namespace Boom.Remake.Player;
 
-internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefinition stage)
+internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefinition stage, IReadOnlySet<int> modeledRings)
 {
     private const int FIRST = 0, SECOND = 1, THIRD = 2, FOURTH = 3;
     private const float NONE = 0f, ONE = 1f, MINIMUM = .025f, HALF = .5f, MARKER_DEPTH = .125f, ACTOR_DEPTH = .25f;
@@ -38,7 +38,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
         var actorZ = front + gap * ACTOR_DEPTH;
         var feet = run.Motion.Feet;
         var bounds = new PlanarTriggerBounds(feet - new Vector2(stage.Body.Radius, NONE), feet + new Vector2(stage.Body.Radius, stage.Body.Height));
-        var markers = _Uncollected(_ring, stage.Pickups, index => !run.PickupVisible(index), z)
+        var markers = _Uncollected(_ring, stage.Pickups, index => modeledRings.Contains(index) || !run.PickupVisible(index), z)
             .Concat(_Instances(_ring, run.LooseRings, z))
             .Concat(_Uncollected(_treasure, _treasureBounds, run.CollectedTreasure, z))
             .Concat(_Uncollected(_shield, stage.Shields, run.CollectedShield, z))

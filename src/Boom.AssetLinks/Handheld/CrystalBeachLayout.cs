@@ -3,7 +3,7 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Assets.Handheld;
 
-internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, PlanarPassage[] Passages, Vector3[] Rings)
+internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, PlanarPassage[] Passages, HandheldGeometryInstance[] Rings)
 {
     private const string POINT = "PNTC", POINT_HEADER = "PNTH", INSTANCE = "GINS", HEADER = "GINH", TAG = "TAG2";
     private const string START = "Spawn_Player_Default", MAP = "Map", EXIT = "map exit";
@@ -31,7 +31,7 @@ internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, 
         if (rings.Select(r => r.Name).Distinct(StringComparer.Ordinal).Count() != rings.Length)
             throw new InvalidDataException("Duplicate handheld ring placement name.");
 
-        return new(_One(markers[START], START), exit, links, rings.Select(r => r.Local.Translation).ToArray());
+        return new(_One(markers[START], START), exit, links, rings);
 
         ReadOnlyMemory<byte> Payload(HandheldChunkRegion chunk) => archive.Slice((int)chunk.Offset, (int)chunk.Bytes);
         HandheldGeometryInstance Instance(HandheldChunkRegion chunk, string tag) => HandheldGeometryInstance.Read(Payload(directory.Child(chunk, tag)).Span);

@@ -10,7 +10,7 @@ public sealed partial class LyricGeometryChecks
     private const string ORIGINAL_ROOT = "\"name\":\"example\",\"nodes\":[0]";
     private const string TWO_ROOTS = "\"name\":\"example\",\"nodes\":[0,1]";
     private const string STATIC_NODES = """
-        "nodes":[{"mesh":0,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1]},{"mesh":0}]
+        "nodes":[{"name":"ring-one","mesh":0,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1]},{"mesh":0}]
         """;
     private const string STATIC_MATERIAL = "\"material\":0", STATIC_SOURCE = "\"extras\":{\"sourceMaterialId\":0}";
     private const string STATIC_UV = "\"TEXCOORD_0\":2", STATIC_COLOR = "\"COLOR_0\":4";
@@ -43,7 +43,8 @@ public sealed partial class LyricGeometryChecks
 
         Assert.AreEqual(SECOND, scene.Meshes.Length);
         Assert.AreEqual(THIRD, scene.Placements.Length);
-        Assert.AreEqual(new StaticGlbPlacement(FIRST, Matrix4x4.CreateTranslation(Vector3.UnitX * THIRD)), scene.Placements[FIRST]);
+        const string NODE = "ring-one";
+        Assert.AreEqual(new StaticGlbPlacement(FIRST, Matrix4x4.CreateTranslation(Vector3.UnitX * THIRD), Name: NODE), scene.Placements[FIRST]);
         Assert.AreEqual(new StaticGlbPlacement(FIRST, Matrix4x4.Identity), scene.Placements[SECOND]);
         var primitive = scene.Meshes[FIRST][FIRST];
         Assert.AreEqual<uint?>(FIRST, primitive.SourceMaterialId);

@@ -19,7 +19,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
     ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default,
     ImmutableArray<PlanarLaunchPad> LaunchPads = default, ImmutableArray<PlanarCollisionLayer> CollisionLayers = default,
-    float? CollisionDepth = null, ImmutableArray<float> PickupDepths = default)
+    float? CollisionDepth = null, ImmutableArray<float> PickupDepths = default, ImmutableArray<string> PickupNodes = default)
 {
     private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -118,6 +118,10 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     private void _ValidateCollectibles()
     {
+        if (!PickupNodes.IsDefault && (PickupNodes.Length != Pickups.Length || PickupNodes.Any(string.IsNullOrWhiteSpace)
+            || PickupNodes.Distinct(StringComparer.Ordinal).Count() != Pickups.Length))
+            throw new InvalidDataException("Expected one unique node name per ring pickup.");
+
         if (!PickupDepths.IsDefault && (PickupDepths.Length != Pickups.Length || !PickupDepths.All(float.IsFinite)))
             throw new InvalidDataException("Expected one finite depth per ring pickup.");
 

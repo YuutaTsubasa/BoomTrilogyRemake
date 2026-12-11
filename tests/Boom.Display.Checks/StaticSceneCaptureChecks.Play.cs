@@ -1,4 +1,5 @@
 using System.Text;
+using System.Numerics;
 using Boom.Remake.Assets;
 using Boom.Remake.Display;
 using Boom.Remake.Display.Scene;
@@ -13,6 +14,30 @@ namespace Boom.Display.Checks;
 
 public sealed partial class StaticSceneCaptureChecks
 {
+    [TestMethod]
+    public void CollectingOneRingHidesOnlyItsNamedPlacementInThePlayFrame()
+    {
+        const string NEAR_RING = "near-ring", FAR_RING = "far-ring", GAME = "crystal", STAGE = "beach";
+        using var bundle = new LocalBundleReader(_PackScene(path => _WriteFramingScene(path, LONG_EDGE, LONG_EDGE)));
+        var source = StaticGlbScene.Read(ID, bundle.Read(ID));
+        var placement = source.Placements[FIRST];
+        var scene = source with { Placements = [placement with { Name = NEAR_RING },
+            placement with { Name = FAR_RING, Transform = Matrix4x4.CreateTranslation(Vector3.UnitX * LONG_EDGE) }, placement with { Name = null }] };
+        var near = new PlanarTriggerBounds(-Vector2.One, Vector2.One);
+        var far = new PlanarTriggerBounds(Vector2.One * LONG_EDGE, Vector2.One * OUTLIER);
+        var stage = new PlanarStageDefinition(SECOND, Vector2.Zero, near, new(HALF_FACTOR, FULL_FACTOR, SHORT_EDGE, HALF_FACTOR),
+            new(FULL_FACTOR, FULL_FACTOR, FULL_FACTOR, FULL_FACTOR, FULL_FACTOR), new(STAGE, far, FIRST, SECOND),
+            [], [near, far], PickupNodes: [NEAR_RING, FAR_RING]);
+        var frame = new PlanarSceneFrame(stage, scene);
+        var run = stage.Start(new(_directory.FullName, GAME, SECOND));
+        var all = StaticSceneVisuals.Build(scene).Instances;
+        CollectionAssert.AreEqual(all, frame.Scenery(run).ToArray());
+        run.Step(default);
+        Assert.AreEqual(SECOND, run.Rings);
+        CollectionAssert.AreEqual(all[SECOND..], frame.Scenery(run).ToArray());
+        CollectionAssert.AreEqual(all, StaticSceneVisuals.Build(scene).Instances);
+    }
+
     [TestMethod]
     [DoNotParallelize]
     [DataRow(0f, "Runner")]
