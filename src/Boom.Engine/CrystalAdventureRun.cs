@@ -244,7 +244,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
     private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Arrive(Vector2 feet, float? depth)
     {
-        var arrival = new PlanarMotion(feet, Vector2.Zero, _Supported(feet, depth), depth);
+        var grounded = _Supported(feet, depth);
+        var arrival = new PlanarMotion(feet, Vector2.Zero, grounded, depth, grounded ? Motion.Air.Land() : Motion.Air);
         return _Launch(feet, arrival, enterAtStart: true) is {} launched ? (feet, launched, null, true) : (feet, arrival, null, false);
     }
 
