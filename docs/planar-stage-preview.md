@@ -43,6 +43,7 @@ dotnet run --project src/Boom.Player -c Release -- menu path/to/menu.boomassets 
 | `sceneAsset` | 選填。素材包內的自備靜態 GLB 資產 ID，使用與關卡相同的座標。指定時以 Vulkan 顯示場景和遊玩標記。省略時顯示原本的碰撞線預覽 |
 | `body` | `radius`、`height`、`groundSnap`、`walkableNormal`。選填 `airborneFloorTolerance` 是落下時容許地板高於前一步腳底的距離，預設為 0。Beach01 的出生標記略低於地面，使用原關碰撞容差接地。 |
 | `tuning` | `speed`、`acceleration`、`gravity`、`terminalSpeed`、`jumpSpeed` |
+| `tuning.airActions` | 選填。原卡 Beach01 的 Sonic 可在空中再跳一次，或按 X／手把西側按鈕向面朝的方向衝刺。搭配 W、S 或手把上下方向可垂直衝刺。水平與垂直次數分別由卡匣參數決定，落地補回。 |
 | `goal` | `stageId`、`exit`、`targetRings`、`targetTicks`，其中 `exit` 是角色腳底的 `{min, max}` 範圍。選填 `teleporterDepth` 可指定互動式傳送器的 Z 座標。角色須在該步開始時位於範圍內，深度差小於 9，並按 E 或手把北側按鈕才會通關。省略時維持碰觸出口即通關。 |
 | `terrain` | 碰撞線陣列，每項為 `{start, end, normal}`，使用 `{x, y}` |
 | `collisionLayers` | 選填。每層提供 `min`、`max`（平面範圍），`minDepth`、`maxDepth`（深度範圍），以及與 `terrain` 同格式的 `edges`。依實際接觸的位置選層，水平牆、地板與天花板都可跨越層的邊界 |
@@ -85,7 +86,7 @@ dotnet run --project src/Boom.Player -c Release -- capture-static-scene path/to/
 dotnet run --project src/Boom.Player -c Release -- verify-planar-run path/to/menu.boomassets preview.stage path/to/inputs.json
 ```
 
-輸入是 JSON 陣列。每段需提供正整數 `ticks`。`horizontal`（-1 到 1）和 `abilityHeld` 會維持整段，其餘選填動作 `jump`、`attack`、`switchActor`、`interact` 只在該段第一步觸發。
+輸入是 JSON 陣列。每段需提供正整數 `ticks`。`horizontal`、`vertical`（-1 到 1，向上為正）和 `abilityHeld` 會維持整段，其餘選填動作 `jump`、`attack`、`switchActor`、`interact` 只在該段第一步觸發。
 
 ```json
 [
