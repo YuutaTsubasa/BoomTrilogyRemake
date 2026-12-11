@@ -18,7 +18,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.Scene)
+        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.Scene or AssetKind.LevelStage)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -41,6 +41,9 @@ internal static class CardMediaImport
             var texture = card.Read(link.Source, (source, length) => AsanTexture.Read(source, length, link.Parameters.Selector!));
             return destination => destination.Write(PngImage.Encode(texture));
         }
+
+        if (link.Kind == AssetKind.LevelStage)
+            return CrystalBeachImport.Read(card, link.Source);
 
         if (link.Kind == AssetKind.Scene)
         {

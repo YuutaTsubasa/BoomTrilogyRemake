@@ -9,6 +9,7 @@ internal static class MenuCommands
     private const string MENU = BundledAssets.MENU, PREVIEW = "menu-preview", TITLE = "Sonic Boom";
     private const string PLANAR_STAGE = "--planar-stage", PLANAR_STAGE_ASSET = "--planar-stage-asset";
     internal const string CRYSTAL_START_STAGE = "play.crystal.start";
+    internal const string BEACH_STAGE = "sc.level.beach";
     private const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
     public static bool Run(string[] args, int width, int height) => args switch
@@ -57,7 +58,7 @@ internal static class MenuCommands
     }
 
     private static PlanarStageDefinition? _BundledStartStage(LocalBundleReader library) =>
-        library.TryRead(CRYSTAL_START_STAGE, out var bytes) ? _ReadStage(bytes) : null;
+        library.TryRead(CRYSTAL_START_STAGE, out var bytes) || library.TryRead(BEACH_STAGE, out bytes) ? _ReadStage(bytes) : null;
 
     private static MenuPlayEnd _PlayPlanar(PlayWindow window, LocalBundleReader library, PlanarStageDefinition stage, SaveSlotFiles slot) =>
         stage.SceneAsset is {} asset ? PlanarSceneWindow.Play(window, stage, slot, StaticGlbScene.Read(asset, library.Read(asset)), library)

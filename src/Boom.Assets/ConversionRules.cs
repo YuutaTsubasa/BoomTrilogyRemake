@@ -8,6 +8,7 @@ internal static class ConversionRules
     private const string CHARACTERS = "objects/characters/", CHARACTER_EXTENSION = ".chr";
     private const string WII_LEVELS = "/content/Sonic_Crytek/Levels/", HANDHELD_LEVELS = "/Levels/";
     private const string LEVEL_INDEX = "/Scripts/LevelList.xmb";
+    private const string BEACH = "/Levels/Coast/Beach01/All_Combined.asan.cooked";
     private const string ENGLISH_TEXT = "/content/Sonic_Crytek/english_xml.wiiu.stream";
     private const string GLOBAL_ARCHIVE = "/content/Sonic_Crytek/global.wiiu.stream";
     private const string LEVEL_RECORDS = "/Scripts/LevelRecords.xmb";
@@ -255,8 +256,8 @@ internal static class ConversionRules
 
     private static void _LevelStage(AssetLink link)
     {
-        if (link.Game != Game.Rol)
-            throw new InvalidDataException("level-stage requires a Wii U level archive.");
+        if (link.Game != Game.Rol && !(link.Game == Game.Sc && link.Source == BEACH))
+            throw new InvalidDataException("Expected a Wii U level archive or the Shattered Crystal Beach01 archive.");
 
         _Format(link, AssetFormat.Json);
         _Selector(link, required: false);

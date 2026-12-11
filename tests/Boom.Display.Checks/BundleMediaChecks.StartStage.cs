@@ -18,14 +18,15 @@ public sealed partial class BundleMediaChecks
     [DataRow(CRYSTAL_GAME, false, false, false)]
     [DataRow(LYRIC_GAME, true, false, false)]
     [DataRow(CRYSTAL_GAME, true, true, true)]
-    public void MenuUsesTheBundledStartOnlyForTheCrystalFile(int game, bool bundled, bool useOverride, bool clears)
+    [DataRow(CRYSTAL_GAME, true, false, true, MenuCommands.BEACH_STAGE)]
+    public void MenuUsesTheBundledStartOnlyForTheCrystalFile(int game, bool bundled, bool useOverride, bool clears, string id = MenuCommands.CRYSTAL_START_STAGE)
     {
         const int FIRST_SLOT = 0, CHOSEN_SLOT = 1, PROGRESS = 2;
         const string TITLE = "Bundled start stage", SAVE_GAME = "crystal", INVALID = "{}";
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         var contents = useOverride ? INVALID : AUTHORED_STAGE;
-        using var bundle = new LocalBundleReader(_Bundle(bundled ? contents : null, MenuCommands.CRYSTAL_START_STAGE));
+        using var bundle = new LocalBundleReader(_Bundle(bundled ? contents : null, id));
         using var preview = new MemoryStream(Encoding.UTF8.GetBytes(AUTHORED_STAGE));
         PlanarStageDefinition? stage = useOverride ? PlanarStageDefinition.Read(preview) : null;
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
