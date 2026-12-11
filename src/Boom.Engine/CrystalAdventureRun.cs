@@ -299,10 +299,12 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
             return (Motion.Step(input, movement, terrain, body, profile?.Glide), null);
 
         var target = actor == ActorIndex ? _homing : null;
-        if (!target.HasValue && input.AttackPressed && !Motion.Grounded && !_Supported(Motion.Feet, Motion.Depth))
+        var acquire = movement.AirActions.HasValue ? input.JumpPressed : input.AttackPressed;
+        if (!target.HasValue && acquire && !Motion.Grounded && !_Supported(Motion.Feet, Motion.Depth))
             target = PlanarHoming.Acquire(Motion.Feet, rules);
 
-        return target is {} current ? current.Step(Motion, rules, terrain, body) : (Motion.Step(input, movement, terrain, body, profile?.Glide), null);
+        return target is {} current ? current.Step(Motion with { Air = Motion.Air.Interrupt() }, rules, terrain, body)
+            : (Motion.Step(input, movement, terrain, body, profile?.Glide), null);
     }
 
     private bool _Supported(Vector2 feet, float? depth) => terrain.Move(feet, feet, body, grounded: false, depth: depth).Grounded;
@@ -345,7 +347,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
 
         var feet = hit.Position(before, next.Feet);
         var grounded = !hit.Vertical && _Supported(feet, next.Depth);
-        return next with { Feet = feet, Velocity = Vector2.Zero, Grounded = grounded };
+        return next with { Feet = feet, Velocity = Vector2.Zero, Grounded = grounded, Air = next.Air.Interrupt() };
     }
 
     private PlanarMotion _Respawn((int Index, float? Depth) checkpoint, ref int rings)

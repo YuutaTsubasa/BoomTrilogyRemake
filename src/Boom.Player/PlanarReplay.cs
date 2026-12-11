@@ -8,14 +8,14 @@ namespace Boom.Remake.Player;
 [method: JsonConstructor]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal readonly record struct PlanarReplayInput(int Ticks, float Horizontal = PlanarReplayInput.NEUTRAL, bool Jump = false,
-    bool Attack = false, bool SwitchActor = false, bool Interact = false, bool AbilityHeld = false)
+    bool Attack = false, bool SwitchActor = false, bool Interact = false, bool AbilityHeld = false, float Vertical = PlanarReplayInput.NEUTRAL)
 {
     private const int FIRST = 0;
     private const float NEUTRAL = 0f;
 
     public PlanarMotionInput At(int step) => step == FIRST
-        ? new(Horizontal, Jump, Attack, SwitchActor, Interact, AbilityHeld)
-        : new(Horizontal, JumpPressed: false, AbilityHeld: AbilityHeld);
+        ? new(Horizontal, Jump, Attack, SwitchActor, Interact, AbilityHeld, Vertical)
+        : new(Horizontal, JumpPressed: false, AbilityHeld: AbilityHeld, Vertical: Vertical);
 }
 
 internal readonly record struct PlanarReplayResult(string Stage, bool Cleared, long Ticks, int Rings, int Treasures, string? Actor, int Checkpoint, float X, float Y,
@@ -78,7 +78,7 @@ internal static class PlanarReplay
         return run.Clear.HasValue;
     }
 
-    private static bool _Valid(PlanarReplayInput input) => input.Ticks > FIRST && input.Horizontal is >= -FULL and <= FULL;
+    private static bool _Valid(PlanarReplayInput input) => input.Ticks > FIRST && input.Horizontal is >= -FULL and <= FULL && input.Vertical is >= -FULL and <= FULL;
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, RespectRequiredConstructorParameters = true)]

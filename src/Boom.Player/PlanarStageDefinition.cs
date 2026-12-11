@@ -137,7 +137,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         && treasures.Select(treasure => treasure.Id).Distinct(StringComparer.Ordinal).Count() == treasures.Length);
 
     private static bool _ValidTuning(PlanarMotionTuning movement) =>
-        _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed);
+        _Positive(movement.Speed, movement.Acceleration, movement.Gravity, movement.TerminalSpeed, movement.JumpSpeed) && (movement.AirActions?.Valid() ?? true);
 
     private static bool _ValidActors(ImmutableArray<PlanarActor> actors) =>
         actors.All(_ValidActor)
