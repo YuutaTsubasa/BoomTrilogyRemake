@@ -8,6 +8,7 @@ internal static class MenuCommands
 {
     private const string MENU = BundledAssets.MENU, PREVIEW = "menu-preview", TITLE = "Sonic Boom";
     private const string PLANAR_STAGE = "--planar-stage", PLANAR_STAGE_ASSET = "--planar-stage-asset";
+    internal const string CRYSTAL_START_STAGE = "play.crystal.start";
     private const int FIRST_SLOT = 1, FIRST_GAME = 0;
 
     public static bool Run(string[] args, int width, int height) => args switch
@@ -48,9 +49,15 @@ internal static class MenuCommands
         }
 
         Console.WriteLine($"Selected {selected.Name}, file {state.Slot + FIRST_SLOT}.");
-        return stage is {} supplied && selected.Id == MenuGame.CRYSTAL
+        if (selected.Id != MenuGame.CRYSTAL)
+            return MenuPlayEnd.Leave;
+
+        return (stage ?? _BundledStartStage(library)) is {} supplied
             ? _PlayPlanar(window, library, supplied, slot) : MenuPlayEnd.Leave;
     }
+
+    private static PlanarStageDefinition? _BundledStartStage(LocalBundleReader library) =>
+        library.TryRead(CRYSTAL_START_STAGE, out var bytes) ? _ReadStage(bytes) : null;
 
     private static MenuPlayEnd _PlayPlanar(PlayWindow window, LocalBundleReader library, PlanarStageDefinition stage, SaveSlotFiles slot) =>
         stage.SceneAsset is {} asset ? PlanarSceneWindow.Play(window, stage, slot, StaticGlbScene.Read(asset, library.Read(asset)), library)
@@ -65,9 +72,11 @@ internal static class MenuCommands
         return PlanarStageDefinition.Read(input);
     }
 
-    internal static PlanarStageDefinition LoadBundledStage(LocalBundleReader library, string id)
+    internal static PlanarStageDefinition LoadBundledStage(LocalBundleReader library, string id) => _ReadStage(library.Read(id));
+
+    private static PlanarStageDefinition _ReadStage(byte[] bytes)
     {
-        using var input = new MemoryStream(library.Read(id), writable: false);
+        using var input = new MemoryStream(bytes, writable: false);
         return PlanarStageDefinition.Read(input);
     }
 
