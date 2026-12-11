@@ -30,6 +30,24 @@ public sealed partial class CrystalAdventureRunChecks
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PassageRestoresChargesOnlyAtASupportedDestination(bool grounded)
+    {
+        var initial = new PlanarMotion(Vector2.UnitY, Vector2.Zero, false, Air: new(ONE_CHARGE, FIRST, ZERO, ONE_CHARGE, ONE_CHARGE, true));
+        var destination = new Vector2(EDGE, grounded ? ZERO : FULL);
+        var link = new PlanarPassage(new(initial.Feet, initial.Feet), destination);
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var run = new CrystalAdventureRun(initial, AirMovement, new([FLOOR]), BODY, slot, GOAL, [], passages: [link]);
+        run.Step(new(ZERO, false, InteractPressed: true));
+        Assert.AreEqual(destination, run.Motion.Feet);
+        Assert.AreEqual(grounded, run.Motion.Grounded);
+        Assert.AreEqual(grounded ? FIRST : ONE_CHARGE, run.Motion.Air.HorizontalUsed);
+        Assert.AreEqual(grounded ? FIRST : ONE_CHARGE, run.Motion.Air.VerticalUsed);
+        Assert.AreEqual(!grounded, run.Motion.Air.DoubleJumped);
+    }
+
+    [TestMethod]
     public void GroundContactDuringHomingRestoresTheNextJumpsAirActions()
     {
         var below = -Vector2.UnitY;
