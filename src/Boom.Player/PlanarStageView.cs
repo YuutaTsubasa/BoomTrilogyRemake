@@ -61,7 +61,7 @@ internal static unsafe class PlanarStageView
                 Array.ForEach(hazards, hazard => _DrawBox(renderer, hazard, HAZARD));
                 Array.ForEach(launchPads, pad => _DrawBox(renderer, pad.Trigger, LAUNCH));
                 Array.ForEach(passages, entrance => _DrawBox(renderer, entrance.Bounds, _PassageColor(entrance, current.ActorName, current.Motion.Depth)));
-                Array.ForEach(checkpointIndices, index =>
+                Array.ForEach(checkpointIndices.Where(i => checkpoints[i].OnPlane(current.Motion.Depth)).ToArray(), index =>
                     _DrawBox(renderer, checkpoints[index].Trigger, index == current.ActiveCheckpoint ? PROTECTED : CHECKPOINT));
                 Array.ForEach(targetIndices, index =>
                     _DrawBox(renderer, targets[index], _TargetColor(index, current.HomingTarget)));

@@ -7,7 +7,7 @@ using SDL;
 
 namespace Boom.Remake.Player;
 
-internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefinition stage, IReadOnlySet<int> modeledRings)
+internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefinition stage, IReadOnlySet<int> modeledRings, IReadOnlySet<string> sceneNodes)
 {
     private const int FIRST = 0, SECOND = 1, THIRD = 2, FOURTH = 3;
     private const float NONE = 0f, ONE = 1f, MINIMUM = .025f, HALF = .5f, MARKER_DEPTH = .125f, ACTOR_DEPTH = .25f;
@@ -25,6 +25,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
     private readonly int _exit = _Model(geometry, PlanarStageView.EXIT);
     private readonly int _hazard = _Model(geometry, PlanarStageView.HAZARD);
     private readonly int _checkpoint = _Model(geometry, PlanarStageView.CHECKPOINT);
+    private readonly PlanarCheckpoint[] _checkpointMarkers = stage.Checkpoints.IsDefault ? [] : [.. stage.Checkpoints.Where(c => c.Post is not {} p || !sceneNodes.Contains(p.Name))];
     private readonly int _passage = _Model(geometry, PlanarStageView.PASSAGE);
     private readonly int _lockedPassage = _Model(geometry, PlanarStageView.LOCKED_PASSAGE);
     private readonly PlanarPassageEntrance[] _entrances = stage.PassageEntrances();
@@ -46,7 +47,7 @@ internal sealed class PlanarSceneMarkers(SceneGeometry geometry, PlanarStageDefi
             .Concat(_Instances(_target, stage.Homing?.Targets ?? [], z))
             .Concat(_Passages(run.ActorName, run.Motion.Depth, z))
             .Concat(_Instances(_launch, stage.LaunchPads.IsDefault ? [] : stage.LaunchPads.Select(pad => pad.Trigger), z))
-            .Concat(_Instances(_checkpoint, stage.Checkpoints.IsDefault ? [] : stage.Checkpoints.Select(point => point.Trigger), z));
+            .Concat(_Instances(_checkpoint, _checkpointMarkers.Where(point => point.OnPlane(run.Motion.Depth)).Select(point => point.Trigger), z));
         return markers.Append(_Instance(_exit, stage.Goal.Exit, z)).Append(_Instance(_ActorModel(run), bounds, actorZ));
     }
 
