@@ -8,6 +8,14 @@ namespace Boom.Display.Checks;
 public sealed partial class BundleMediaChecks
 {
     [TestMethod]
+    public void RejectsAStageWithMissingDepthsForPlacedRings()
+    {
+        const string PICKUPS = "\"pickups\"", WITH_DEPTHS = "\"pickupDepths\":[],\"pickups\"";
+        using var data = new MemoryStream(Encoding.UTF8.GetBytes(AUTHORED_STAGE.Replace(PICKUPS, WITH_DEPTHS, StringComparison.Ordinal)));
+        Assert.ThrowsExactly<InvalidDataException>(() => PlanarStageDefinition.Read(data));
+    }
+
+    [TestMethod]
     [DataRow("""[{"ticks":1}]""", false)]
     [DataRow("""[{"ticks":1,"interact":true}]""", true)]
     public void AStageCanRequireInteractionToUseItsExit(string input, bool clear)
