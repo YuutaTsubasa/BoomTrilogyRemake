@@ -169,6 +169,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     private static bool _FiniteRingReach(float reach) => float.IsFinite(reach * reach);
     private bool _ValidCheckpoint(PlanarCheckpoint checkpoint) => _Finite(checkpoint.Spawn) && _Bounds(checkpoint.Trigger)
+        && (checkpoint.Post is not {} post || (!string.IsNullOrWhiteSpace(post.Name) && _ValidPassageDepth(post.Depth) && _ValidPassageDepth(post.SpawnDepth)))
         && (Damage is not {} damage || checkpoint.Spawn.Y >= damage.FallBelow);
     private bool _ValidPassage(PlanarPassage link) => _Finite(link.Destination) && _Bounds(link.Entrance)
         && _ValidPassageActor(link.RequiredActor) && _ValidPassageDepths(link) && (Damage is not {} damage || link.Destination.Y >= damage.FallBelow);

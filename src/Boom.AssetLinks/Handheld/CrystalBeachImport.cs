@@ -9,7 +9,7 @@ namespace Boom.Remake.Assets.Handheld;
 internal readonly record struct CrystalBeachStage(int Version, Vector2 Spawn, float CollisionDepth, PlanarTriggerBounds View,
     float CameraHeight, string SceneAsset, PlanarBody Body, PlanarMotionTuning Tuning, AdventureClearGoal Goal,
     ImmutableArray<PlanarCollisionLayer> CollisionLayers, PlanarTerrainEdge[] Terrain, PlanarTriggerBounds[] Pickups,
-    PlanarPassage[] Passages, PlanarDamageRules Damage, float[] PickupDepths, string[] PickupNodes);
+    PlanarPassage[] Passages, PlanarDamageRules Damage, float[] PickupDepths, string[] PickupNodes, PlanarCheckpoint[] Checkpoints);
 
 [JsonSourceGenerationOptions(IncludeFields = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(CrystalBeachStage))]
@@ -42,7 +42,8 @@ internal static class CrystalBeachImport
         var goal = Goal(_Script(card, RECORDS), layout.Exit);
         var stage = new CrystalBeachStage(VERSION, new(spawn.X, spawn.Y), spawn.Z, view, CAMERA_HEIGHT, SCENE,
             new(RADIUS, HEIGHT, SNAP, WALKABLE, SNAP), tuning, goal, layers, [], Array.ConvertAll(layout.Rings, ring => CrystalBeachLayout.Reach(ring.Local.Translation)),
-            layout.Passages, new([], view.Min.Y - FALL_MARGIN, FIRST), Array.ConvertAll(layout.Rings, ring => ring.Local.Translation.Z), Array.ConvertAll(layout.Rings, ring => ring.Name));
+            layout.Passages, new([], view.Min.Y - FALL_MARGIN, FIRST), Array.ConvertAll(layout.Rings, ring => ring.Local.Translation.Z),
+            Array.ConvertAll(layout.Rings, ring => ring.Name), layout.Checkpoints);
         return output => JsonSerializer.Serialize(output, stage, CrystalBeachJson.Default.CrystalBeachStage);
     }
 
