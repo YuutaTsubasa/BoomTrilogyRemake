@@ -5,44 +5,6 @@ using System.Text.Json.Serialization;
 namespace Boom.Remake.Engine;
 
 [method: JsonConstructor]
-public readonly record struct PlanarTriggerBounds(Vector2 Min, Vector2 Max)
-{
-    private const float PLANE = 0f;
-
-    internal PlanarTriggerHit? Entry(Vector2 previous, Vector2 resolved)
-    {
-        var corner = new Vector2(resolved.X, previous.Y);
-        var horizontal = _Entry(previous, corner);
-        if (double.IsFinite(horizontal))
-            return new(false, horizontal);
-
-        var vertical = _Entry(corner, resolved);
-        return double.IsFinite(vertical) ? new(true, vertical) : null;
-    }
-
-    private double _Entry(Vector2 start, Vector2 end) =>
-        SegmentBox.Entry(new(start, PLANE), new(end, PLANE), new(Min, PLANE), new(Max, PLANE));
-
-    internal PlanarTriggerBounds Around(PlanarBody body) =>
-        new(Min - new Vector2(body.Radius, body.Height), Max + new Vector2(body.Radius, PLANE));
-}
-
-internal readonly record struct PlanarTriggerHit(bool Vertical, double Fraction) : IComparable<PlanarTriggerHit>
-{
-    private const int SAME_POSITION = 0;
-    public int CompareTo(PlanarTriggerHit other) =>
-        Vertical == other.Vertical ? Fraction.CompareTo(other.Fraction) : Vertical.CompareTo(other.Vertical);
-
-    public bool AtOrBefore(PlanarTriggerHit other) => CompareTo(other) <= SAME_POSITION;
-
-    public Vector2 Position(Vector2 before, Vector2 after)
-    {
-        var corner = new Vector2(after.X, before.Y);
-        return Vertical ? Vector2.Lerp(corner, after, (float)Fraction) : Vector2.Lerp(before, corner, (float)Fraction);
-    }
-}
-
-[method: JsonConstructor]
 public readonly record struct PlanarDamageRules(ImmutableArray<PlanarTriggerBounds> Hazards, float FallBelow, int GraceTicks, PlanarRingDropRules? RingDrops = null);
 
 [method: JsonConstructor]
@@ -65,9 +27,7 @@ public readonly record struct PlanarTreasure(string Id, PlanarTriggerBounds Boun
 [method: JsonConstructor]
 public readonly record struct AdventureClearGoal(string StageId, PlanarTriggerBounds Exit, int TargetRings, long TargetTicks, float? TeleporterDepth = null)
 {
-    private const float PLANE_REACH = 9f;
-
-    internal bool CanActivate(PlanarMotion motion) => TeleporterDepth is {} depth && MathF.Abs(motion.Depth.GetValueOrDefault() - depth) < PLANE_REACH
+    internal bool CanActivate(PlanarMotion motion) => TeleporterDepth is {} depth && CrystalPropReach.OnPlane(motion.Depth, depth)
         && Exit.Entry(motion.Feet, motion.Feet).HasValue;
 }
 
@@ -75,7 +35,8 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     SaveSlotFiles slot, AdventureClearGoal goal, ImmutableArray<PlanarTriggerBounds> pickups, PlanarDamageRules? damage = null,
     ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
     ImmutableArray<PlanarActor> actors = default, ImmutableArray<PlanarPassage> passages = default,
-    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default, ImmutableArray<PlanarLaunchPad> launchPads = default)
+    ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default, ImmutableArray<PlanarLaunchPad> launchPads = default,
+    ImmutableArray<float> pickupDepths = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -110,6 +71,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
     public Vector2? ExitContact { get; private set; }
 
     public bool CollectedPickup(int index) => _collected.Contains(index);
+    public bool PickupVisible(int index) => !CollectedPickup(index) && _PickupOnPlane(index, Motion.Depth);
     public bool CollectedShield(int index) => _collectedShields.Contains(index);
 
     public bool CollectedTreasure(int index) => _collectedTreasures.Contains(index);
@@ -187,7 +149,7 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         var exit = goal.TeleporterDepth.HasValue ? null : goal.Exit.Entry(before, next.Feet);
         var first = _Earlier(exit, _Earlier(hit, fall));
         var checkpoint = _Checkpoint(before, next, first);
-        var collected = _Collect(_collected, pickups, before, next.Feet, first);
+        var collected = _CollectRings(before, next, first);
         var collectedShields = _Collect(_collectedShields, shields, before, next.Feet, first);
         var collectedTreasures = _Collect(_collectedTreasures, _treasureBounds, before, next.Feet, first);
         var shielded = Shielded || collectedShields.Count > _collectedShields.Count;
@@ -258,6 +220,18 @@ public sealed class CrystalAdventureRun(PlanarMotion initial, PlanarMotionTuning
         ImmutableArray<PlanarTriggerBounds> pickups, Vector2 before, Vector2 after, PlanarTriggerHit? cutoff) =>
         pickups.IsDefaultOrEmpty ? collected : collected.Union(Enumerable.Range(FIRST, pickups.Length)
             .Where(index => !collected.Contains(index) && _Reached(pickups[index].Entry(before, after), cutoff)));
+
+    private bool _PickupOnPlane(int index, float? depth) => pickupDepths.IsDefault || CrystalPropReach.OnPlane(depth, pickupDepths[index]);
+
+    private ImmutableHashSet<int> _CollectRings(Vector2 before, PlanarMotion next, PlanarTriggerHit? cutoff)
+    {
+        if (pickupDepths.IsDefault)
+            return _Collect(_collected, pickups, before, next.Feet, cutoff);
+
+        var feet = cutoff?.Position(before, next.Feet) ?? next.Feet;
+        return _collected.Union(Enumerable.Range(FIRST, pickups.Length).Where(i => !_collected.Contains(i) && _PickupOnPlane(i, next.Depth)
+            && Vector2.Clamp(feet, pickups[i].Min, pickups[i].Max) == feet));
+    }
 
     private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Travel(PlanarMotionInput input, int actor)
     {
