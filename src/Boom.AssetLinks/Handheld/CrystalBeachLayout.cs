@@ -3,7 +3,8 @@ using Boom.Remake.Engine;
 
 namespace Boom.Remake.Assets.Handheld;
 
-internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, PlanarPassage[] Passages, HandheldGeometryInstance[] Rings, PlanarCheckpoint[] Checkpoints)
+internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, PlanarPassage[] Passages, HandheldGeometryInstance[] Rings, PlanarCheckpoint[] Checkpoints,
+    PlanarFloorSpring[] FloorSprings)
 {
     private const string POINT = "PNTC", POINT_HEADER = "PNTH", INSTANCE = "GINS", HEADER = "GINH", TAG = "TAG2";
     private const string START = "Spawn_Player_Default", MAP = "Map", EXIT = "map exit";
@@ -12,7 +13,7 @@ internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, 
     private const uint TELEPORTER = 0xbac3712b, LEVEL = 0xa327b03e, DESTINATION = 0xc475d2e6;
     private const float REACH = 2.4f, BODY_CENTER = .85f;
 
-    internal static CrystalBeachLayout Read(ReadOnlyMemory<byte> archive)
+    internal static CrystalBeachLayout Read(ReadOnlyMemory<byte> archive, CrystalFloorSpringPrefab spring)
     {
         var directory = new HandheldArchiveDirectory(archive);
         var world = directory.World().ToLookup(chunk => chunk.Tag);
@@ -40,7 +41,9 @@ internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, 
             var post = item.Local.Translation;
             return new PlanarCheckpoint(Reach(post), new(spawn.X, spawn.Y), new(item.Name, post.Z, spawn.Z));
         }).ToArray();
-        return new(_One(markers[START], START), exit, links, rings, checkpoints);
+        var springs = placed.Where(p => p.Item.Definition == spring.Definition).SelectMany(p => directory.Children(p.Chunk)
+            .Where(c => c.Tag == TAG).Select(c => spring.Place(p.Item, Payload(c))).OfType<PlanarFloorSpring>()).ToArray();
+        return new(_One(markers[START], START), exit, links, rings, checkpoints, springs);
 
         ReadOnlyMemory<byte> Payload(HandheldChunkRegion chunk) => archive.Slice((int)chunk.Offset, (int)chunk.Bytes);
         HandheldGeometryInstance Instance(HandheldChunkRegion chunk, string tag) => HandheldGeometryInstance.Read(Payload(directory.Child(chunk, tag)).Span);

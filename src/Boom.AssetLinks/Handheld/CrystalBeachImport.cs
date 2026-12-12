@@ -9,7 +9,7 @@ namespace Boom.Remake.Assets.Handheld;
 internal readonly record struct CrystalBeachStage(int Version, Vector2 Spawn, float CollisionDepth, PlanarTriggerBounds View,
     float CameraHeight, string SceneAsset, PlanarBody Body, PlanarMotionTuning Tuning, AdventureClearGoal Goal,
     ImmutableArray<PlanarCollisionLayer> CollisionLayers, PlanarTerrainEdge[] Terrain, PlanarTriggerBounds[] Pickups,
-    PlanarPassage[] Passages, PlanarDamageRules Damage, float[] PickupDepths, string[] PickupNodes, PlanarCheckpoint[] Checkpoints);
+    PlanarPassage[] Passages, PlanarDamageRules Damage, float[] PickupDepths, string[] PickupNodes, PlanarCheckpoint[] Checkpoints, PlanarFloorSpring[] FloorSprings);
 
 [JsonSourceGenerationOptions(IncludeFields = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(CrystalBeachStage))]
@@ -35,7 +35,8 @@ internal static class CrystalBeachImport
     internal static Action<Stream> Read(CardAssetReader card, string archive)
     {
         var layers = card.Read(archive[..(archive.LastIndexOf(SLASH) + AFTER_SLASH)] + COLLISION, HandheldCollision.Read);
-        var layout = CrystalBeachLayout.Read(_ReadFile(card, archive));
+        var prefab = CrystalFloorSpringPrefab.Read(_ReadFile(card, CrystalFloorSpringPrefab.PATH));
+        var layout = CrystalBeachLayout.Read(_ReadFile(card, archive), prefab);
         var view = new PlanarTriggerBounds(layers.Select(l => l.Min).Aggregate(Vector2.Min), layers.Select(l => l.Max).Aggregate(Vector2.Max));
         var spawn = layout.Spawn;
         var tuning = _Tuning(_Script(card, TUNING));
@@ -43,7 +44,7 @@ internal static class CrystalBeachImport
         var stage = new CrystalBeachStage(VERSION, new(spawn.X, spawn.Y), spawn.Z, view, CAMERA_HEIGHT, SCENE,
             new(RADIUS, HEIGHT, SNAP, WALKABLE, SNAP), tuning, goal, layers, [], Array.ConvertAll(layout.Rings, ring => CrystalBeachLayout.Reach(ring.Local.Translation)),
             layout.Passages, new([], view.Min.Y - FALL_MARGIN, FIRST), Array.ConvertAll(layout.Rings, ring => ring.Local.Translation.Z),
-            Array.ConvertAll(layout.Rings, ring => ring.Name), layout.Checkpoints);
+            Array.ConvertAll(layout.Rings, ring => ring.Name), layout.Checkpoints, layout.FloorSprings);
         return output => JsonSerializer.Serialize(output, stage, CrystalBeachJson.Default.CrystalBeachStage);
     }
 

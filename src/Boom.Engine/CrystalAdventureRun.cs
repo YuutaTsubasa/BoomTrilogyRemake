@@ -42,7 +42,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
     ImmutableArray<PlanarCheckpoint> checkpoints = default, string? checkpointLayout = null, PlanarHomingRules? homing = null,
     ImmutableArray<PlanarActor> actors = default, ImmutableArray<PlanarPassage> passages = default,
     ImmutableArray<PlanarTriggerBounds> shields = default, ImmutableArray<PlanarTreasure> treasures = default, ImmutableArray<PlanarLaunchPad> launchPads = default,
-    ImmutableArray<float> pickupDepths = default)
+    ImmutableArray<float> pickupDepths = default, ImmutableArray<PlanarFloorSpring> floorSprings = default)
 {
     private const long NEXT_TICK = 1;
     private const int FIRST = 0;
@@ -61,6 +61,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
     private long _protectedThrough;
     private PlanarHoming? _homing;
     private bool _launchPending;
+    private PlanarFloorSpring? _lastSpring;
     private float? _checkpointDepth;
     public PlanarMotion Motion { get; private set; } = initial with { Depth = initial.Depth ?? terrain.InitialDepth };
     public long Ticks { get; private set; }
@@ -157,7 +158,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
     private void _StepMovement(PlanarMotionInput input, long tick)
     {
         var actor = input.SwitchPressed && !actors.IsDefaultOrEmpty ? (ActorIndex + NEXT_ACTOR) % actors.Length : ActorIndex;
-        var (before, next, homingTarget, launched) = _Travel(input, actor);
+        var (before, next, homingTarget, launched) = _SpringTravel(input, actor);
         var hit = _Hazard(before, next.Feet, tick);
         var fall = _Fall(before.Y, next.Feet.Y);
         var exit = goal.TeleporterDepth.HasValue ? null : goal.Exit.Entry(before, next.Feet);
@@ -229,6 +230,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
     {
         _homing = stopped ? null : target;
         _launchPending = !stopped && launched;
+        _lastSpring = stopped ? null : _lastSpring;
     }
 
     private string? _NewCheckpointLayout(int checkpoint) => !Clear.HasValue && checkpoint != ActiveCheckpoint ? checkpointLayout : null;
