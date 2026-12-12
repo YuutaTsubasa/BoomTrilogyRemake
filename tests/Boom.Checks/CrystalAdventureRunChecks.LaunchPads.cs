@@ -9,6 +9,23 @@ public sealed partial class CrystalAdventureRunChecks
     private static readonly Vector2 LAUNCH_VELOCITY = new(4f, 12f);
 
     [TestMethod]
+    public void RetryingACheckpointSaveAlsoRetriesItsFloorSpring()
+    {
+        const float BODY_OFFSET = .65f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var spring = new PlanarFloorSpring(new(ZERO, BODY_OFFSET), ZERO, FULL, Vector2.UnitY * JUMP);
+        var run = new CrystalAdventureRun(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot, GOAL, [],
+            checkpoints: [new(_Bounds(ZERO, ZERO), Vector2.Zero)], checkpointLayout: STAGE, floorSprings: [spring]);
+        File.WriteAllText(slot.Path, UNSUPPORTED);
+        Assert.ThrowsExactly<InvalidDataException>(() => run.Step(default));
+        Assert.AreEqual(NO_TICKS, run.Ticks);
+        File.WriteAllText(slot.Path, SUPPORTED);
+        run.Step(default);
+        Assert.AreEqual(FIRST, run.ActiveCheckpoint);
+        Assert.AreEqual(spring.Velocity, run.Motion.Velocity);
+    }
+
+    [TestMethod]
     public void ACardFloorSpringLaunchesOnlyOnItsPlaneAndRearmsAfterLeaving()
     {
         const float BODY_OFFSET = .65f, CONTACT_RADIUS = .12f, FAR_DEPTH = 10f;
