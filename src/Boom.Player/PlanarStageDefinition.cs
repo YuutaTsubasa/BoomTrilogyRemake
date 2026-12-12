@@ -19,7 +19,8 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     ImmutableArray<PlanarActor> Actors = default, ImmutableArray<PlanarPassage> Passages = default,
     ImmutableArray<PlanarTriggerBounds> Shields = default, float? CameraHeight = null, string? SceneAsset = null, ImmutableArray<PlanarTreasure> Treasures = default,
     ImmutableArray<PlanarLaunchPad> LaunchPads = default, ImmutableArray<PlanarCollisionLayer> CollisionLayers = default,
-    float? CollisionDepth = null, ImmutableArray<float> PickupDepths = default, ImmutableArray<string> PickupNodes = default)
+    float? CollisionDepth = null, ImmutableArray<float> PickupDepths = default, ImmutableArray<string> PickupNodes = default,
+    ImmutableArray<PlanarFloorSpring> FloorSprings = default)
 {
     private const int SCHEMA = 1, NO_TREASURES = 0;
     private const long MINIMUM_TICKS = 0, STREAM_START = 0;
@@ -67,7 +68,7 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
         var terrain = new PlanarTerrain(Terrain, CollisionLayers, CollisionDepth.GetValueOrDefault());
         var grounded = terrain.Move(Spawn, Spawn, Body with { AirborneFloorTolerance = MINIMUM }, grounded: false).Grounded;
         return new CrystalAdventureRun(new(Spawn, Vector2.Zero, grounded), Tuning, terrain, Body, slot, Goal, Pickups,
-            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads, PickupDepths)
+            Damage, Checkpoints, CheckpointLayout, Homing, Actors, Passages, Shields, Treasures, LaunchPads, PickupDepths, FloorSprings)
             .RestoreCheckpoint();
     }
 
@@ -109,9 +110,15 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
 
     private void _ValidateLaunchPads()
     {
+        if (!FloorSprings.IsDefaultOrEmpty && (!CollisionDepth.HasValue || !FloorSprings.All(_ValidFloorSpring)))
+            throw new InvalidDataException("Invalid planar floor springs.");
+
         if (!LaunchPads.IsDefaultOrEmpty && !LaunchPads.All(_ValidLaunchPad))
             throw new InvalidDataException("Invalid planar launch pads.");
     }
+
+    private static bool _ValidFloorSpring(PlanarFloorSpring spring) => _Finite(spring.Center) && float.IsFinite(spring.Depth)
+        && _Positive(spring.Radius) && float.IsFinite(spring.Radius * spring.Radius) && _Finite(spring.Velocity) && spring.Velocity.Y > MINIMUM;
 
     private static bool _ValidLaunchPad(PlanarLaunchPad pad) =>
         _Bounds(pad.Trigger) && _Finite(pad.Velocity) && pad.Velocity.Y > MINIMUM;
