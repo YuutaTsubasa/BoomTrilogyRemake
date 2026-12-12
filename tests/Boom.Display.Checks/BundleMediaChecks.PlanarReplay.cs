@@ -65,6 +65,7 @@ public sealed partial class BundleMediaChecks
     [TestMethod]
     [DataRow("""[{"ticks":0}]""")]
     [DataRow("""[{"ticks":1,"horizontal":2}]""")]
+    [DataRow("""[{"ticks":1,"vertical":-2}]""")]
     [DataRow("""[{"ticks":216001}]""")]
     public void PlanarReplayRejectsInvalidInputRuns(string input)
     {
@@ -100,9 +101,9 @@ public sealed partial class BundleMediaChecks
     {
         const int FIRST = 0, NEXT = 1, LENGTH = 2;
         const float AXIS = .5f;
-        var input = new PlanarReplayInput(LENGTH, AXIS, Jump: true, Attack: true, SwitchActor: true, Interact: true, AbilityHeld: true);
+        var input = new PlanarReplayInput(LENGTH, AXIS, Jump: true, Attack: true, SwitchActor: true, Interact: true, AbilityHeld: true, Vertical: -AXIS);
 
-        Assert.AreEqual(new Boom.Remake.Engine.PlanarMotionInput(AXIS, true, true, true, true, true), input.At(FIRST));
-        Assert.AreEqual(new Boom.Remake.Engine.PlanarMotionInput(AXIS, false, AbilityHeld: true), input.At(NEXT));
+        Assert.AreEqual(new Boom.Remake.Engine.PlanarMotionInput(AXIS, true, true, true, true, true, -AXIS), input.At(FIRST));
+        Assert.AreEqual(new Boom.Remake.Engine.PlanarMotionInput(AXIS, false, AbilityHeld: true, Vertical: -AXIS), input.At(NEXT));
     }
 }
