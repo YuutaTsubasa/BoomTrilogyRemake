@@ -254,9 +254,9 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
             && Vector2.Clamp(feet, pickups[i].Min, pickups[i].Max) == feet));
     }
 
-    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Travel(PlanarMotionInput input, int actor)
+    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Travel(PlanarMotionInput input, int actor, PlanarPassage? passage)
     {
-        if (_Passage(input, actor) is {} link)
+        if (passage is {} link)
             return _Arrive(link.Destination, link.DestinationDepth ?? Motion.Depth);
 
         var (next, target) = _Move(input, actor);

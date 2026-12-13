@@ -30,6 +30,12 @@ internal readonly record struct PlanarSpringFlight(PlanarSpringPath Path, int In
         var arrived = delta.Length() <= leg.Speed * STEP;
         var start = new Vector3(motion.Feet, motion.Depth.GetValueOrDefault());
         var end = arrived ? new Vector3(leg.Destination, leg.Depth) : start + Vector3.Normalize(delta) * leg.Speed * STEP;
+        if (!arrived && end == start)
+        {
+            flight = null;
+            return motion with { Velocity = Vector2.Zero };
+        }
+
         var moved = motion with { Feet = _XY(end), Depth = end.Z, Velocity = _XY(end - start) / STEP, Grounded = false };
         flight = this;
         if (!arrived)

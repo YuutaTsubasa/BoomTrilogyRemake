@@ -9,6 +9,24 @@ public sealed partial class CrystalAdventureRunChecks
     private static readonly Vector2 LAUNCH_VELOCITY = new(4f, 12f);
 
     [TestMethod]
+    public void InteractingWithAPassageInterruptsGuidedFlight()
+    {
+        const float BODY_OFFSET = .65f, ARRIVAL_X = 2f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var route = new PlanarSpringPath([new(Vector2.UnitY * EDGE, ZERO, SPEED)], Vector2.UnitX);
+        var spring = new PlanarFloorSpring(new(ZERO, BODY_OFFSET), ZERO, RADIUS, Vector2.UnitY, route);
+        var run = new CrystalAdventureRun(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot, GOAL, [],
+            passages: [new(_Bounds(ZERO, ZERO), Vector2.UnitX * ARRIVAL_X)], floorSprings: [spring]);
+
+        run.Step(default);
+        Assert.AreEqual(Vector2.UnitY * SPEED, run.Motion.Velocity);
+        run.Step(default(PlanarMotionInput) with { InteractPressed = true });
+        run.Step(default);
+        Assert.AreEqual(Vector2.UnitX * ARRIVAL_X, run.Motion.Feet);
+        Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
+    }
+
+    [TestMethod]
     public void GuidedFlightSnapsToEachDestinationAndAppliesTheTerminalImpulse()
     {
         const float BODY_OFFSET = .65f, FIRST_X = .4f, NEXT_Y = .75f;

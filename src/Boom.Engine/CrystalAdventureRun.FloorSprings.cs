@@ -9,10 +9,11 @@ public sealed partial class CrystalAdventureRun
     {
         lastSpring = _lastSpring;
         flight = null;
-        if (_springFlight is {} active)
+        var passage = _Passage(input, actor);
+        if (passage is null && _springFlight is {} active)
             return (Motion.Feet, active.Advance(Motion, out flight), null, false);
 
-        var travel = _Travel(input, actor);
+        var travel = _Travel(input, actor, passage);
         if (floorSprings.IsDefaultOrEmpty || travel.Next.Depth is not {} depth)
             return travel;
 
