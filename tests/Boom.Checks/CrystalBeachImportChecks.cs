@@ -17,6 +17,25 @@ public sealed class CrystalBeachImportChecks
     private const uint TIME = 3747484206, RINGS = 1504644722;
 
     [TestMethod]
+    public void LinkedSpringsUseTheSourceImpulseAndTerminalForward()
+    {
+        const string FLOOR_MODEL = "STATIC_SpringFloorA", WALL_MODEL = "STATIC_SpringWallA", ROLLER_MODEL = "STATIC_SpeedRoller";
+        const string FLOOR = "floor", WALL = "wall", ROLLER = "roller";
+        const float HALF_TURN_DIVISOR = 2f, ENTRY_SPEED = 30f, WALL_SPEED = 42f, ROLLER_SPEED = 25f;
+        var floor = new CrystalFloorSpringPrefab(HandheldNameHash.Compute(FLOOR_MODEL), Vector3.Zero, UP);
+        CrystalSpringPlacement Board(string name, uint definition, float impulse, string? target, Matrix4x4 transform) =>
+            new(new(name, definition, definition, true, transform), impulse, target);
+        var entry = Board(FLOOR, floor.Definition, ENTRY_SPEED, WALL, Matrix4x4.CreateRotationX(-MathF.PI / HALF_TURN_DIVISOR));
+        var wall = Board(WALL, HandheldNameHash.Compute(WALL_MODEL), WALL_SPEED, ROLLER, Matrix4x4.CreateTranslation(X, UP, FAR_Z));
+        var roller = Board(ROLLER, HandheldNameHash.Compute(ROLLER_MODEL), ROLLER_SPEED, null, Matrix4x4.CreateRotationY(MathF.PI / HALF_TURN_DIVISOR));
+        var path = CrystalSpringPlacement.FloorSprings([roller, entry, wall], floor).Single().Path!.Value;
+        CollectionAssert.AreEqual(new PlanarSpringLeg[] { new(new(X, UP), FAR_Z, ENTRY_SPEED), new(Vector2.Zero, START, WALL_SPEED) }, path.Legs.ToArray());
+        Assert.AreEqual(ROLLER_SPEED, path.ExitVelocity.X);
+        Assert.ThrowsExactly<InvalidDataException>(() => CrystalSpringPlacement.FloorSprings([entry, wall], floor));
+        Assert.ThrowsExactly<InvalidDataException>(() => CrystalSpringPlacement.FloorSprings([entry, wall with { Target = FLOOR }], floor));
+    }
+
+    [TestMethod]
     public void ReadsOnlyTheCollisionEntryAndPreservesLayerDepthAndNormals()
     {
         var bytes = _Collision();
