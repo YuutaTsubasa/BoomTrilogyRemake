@@ -8,6 +8,10 @@
 
 可用 `-ImportedAssets` 指定轉好的素材目錄，並用 `-AssetRecipes` 指定其中涵蓋的配方目錄。沒有 `private/imported` 時，`./play.ps1` 會讀取專案根目錄現有的 `boom.local.boomassets`，也可以用 `-Bundle` 明確指定現成包。要使用獨立的測試存檔，可加上 `-SaveDirectory '路徑/測試存檔'`。
 
+## 發佈 Windows 與 Linux 版
+
+`./tools/publish.ps1 -RuntimeIdentifier win-x64` 和 `./tools/publish.ps1 -RuntimeIdentifier linux-x64` 沿用上面的素材目錄與配方設定，也接受 `-ImportedAssets`、`-AssetRecipes` 或現成的 `-Bundle`。發佈時會在獨立暫存目錄建包或複製現成包，驗證後將這份 `boom.local.boomassets` 放在播放器旁。可用 `-BundleSha256` 核對預期雜湊。成功後腳本會印出發佈目錄。
+
 ## 檢查 Asset Link
 
 匯入 Rise of Lyric 前，可用 `dotnet run --project src/Boom.AssetLinks -- inspect-wux <映像路徑>` 讀取自己 Wii U 映像開頭的產品代碼、邏輯容量與扇區大小。讀取器依 WUX 索引還原扇區順序，可直接跳讀，磁碟上無須產生整份 WUD。此命令只讀標頭與產品代碼，完整遊戲素材的匯入會在後續步驟使用此讀取器。
