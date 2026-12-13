@@ -118,7 +118,11 @@ internal readonly record struct PlanarStageDefinition(int Version, Vector2 Spawn
     }
 
     private static bool _ValidFloorSpring(PlanarFloorSpring spring) => _Finite(spring.Center) && float.IsFinite(spring.Depth)
-        && _Positive(spring.Radius) && float.IsFinite(spring.Radius * spring.Radius) && _Finite(spring.Velocity) && spring.Velocity.Y > MINIMUM;
+        && _Positive(spring.Radius) && float.IsFinite(spring.Radius * spring.Radius) && _Finite(spring.Velocity) && spring.Velocity.Y > MINIMUM
+        && (spring.Path is not {} path || _ValidSpringPath(path));
+
+    private static bool _ValidSpringPath(PlanarSpringPath path) => !path.Legs.IsDefaultOrEmpty && _Finite(path.ExitVelocity)
+        && path.Legs.All(leg => _Finite(leg.Destination) && float.IsFinite(leg.Depth) && _Positive(leg.Speed));
 
     private static bool _ValidLaunchPad(PlanarLaunchPad pad) =>
         _Bounds(pad.Trigger) && _Finite(pad.Velocity) && pad.Velocity.Y > MINIMUM;

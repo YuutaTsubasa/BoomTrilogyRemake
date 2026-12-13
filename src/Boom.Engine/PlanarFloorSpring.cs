@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 namespace Boom.Remake.Engine;
 
 [method: JsonConstructor]
-public readonly record struct PlanarFloorSpring(Vector2 Center, float Depth, float Radius, Vector2 Velocity)
+public readonly record struct PlanarFloorSpring(Vector2 Center, float Depth, float Radius, Vector2 Velocity,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanarSpringPath? Path = null)
 {
     private const float BODY_OFFSET = .65f, ZERO = 0f, END = 1f;
 
