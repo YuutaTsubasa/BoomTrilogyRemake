@@ -8,6 +8,7 @@ namespace Boom.Checks;
 [TestClass]
 public sealed partial class CrystalAdventureRunChecks
 {
+    private const string UNSUPPORTED = """{"Version":0,"State":{}}""", SUPPORTED = """{"Version":1,"State":{}}""";
     private const string CRYSTAL = "crystal", STAGE = "test-stage", STATE = "State", CLEARED = "Cleared";
     private const string FLYER = "Flyer", RUNNER = "Runner";
     private const int FIRST = 0, SELECTED = 1, ONE_CLEAR = 1, ONE_RING = 1, FRAME_LIMIT = 3;
@@ -67,7 +68,6 @@ public sealed partial class CrystalAdventureRunChecks
     [TestMethod]
     public void FailureToSaveLeavesTheExitStepAvailableToRetry()
     {
-        const string UNSUPPORTED = """{"Version":0,"State":{}}""", SUPPORTED = """{"Version":1,"State":{}}""";
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
         var run = new CrystalAdventureRun(START, TUNING, new([FLOOR]), BODY, slot, GOAL, [EARLY]);
         var move = new PlanarMotionInput(FULL, false);

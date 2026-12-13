@@ -9,6 +9,67 @@ public sealed partial class CrystalAdventureRunChecks
     private static readonly Vector2 LAUNCH_VELOCITY = new(4f, 12f);
 
     [TestMethod]
+    public void RetryingACheckpointSaveAlsoRetriesItsFloorSpring()
+    {
+        const float BODY_OFFSET = .65f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var spring = new PlanarFloorSpring(new(ZERO, BODY_OFFSET), ZERO, FULL, Vector2.UnitY * JUMP);
+        var run = new CrystalAdventureRun(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot, GOAL, [],
+            checkpoints: [new(_Bounds(ZERO, ZERO), Vector2.Zero)], checkpointLayout: STAGE, floorSprings: [spring]);
+        File.WriteAllText(slot.Path, UNSUPPORTED);
+        Assert.ThrowsExactly<InvalidDataException>(() => run.Step(default));
+        Assert.AreEqual(NO_TICKS, run.Ticks);
+        File.WriteAllText(slot.Path, SUPPORTED);
+        run.Step(default);
+        Assert.AreEqual(FIRST, run.ActiveCheckpoint);
+        Assert.AreEqual(spring.Velocity, run.Motion.Velocity);
+    }
+
+    [TestMethod]
+    public void ACardFloorSpringLaunchesOnlyOnItsPlaneAndRearmsAfterLeaving()
+    {
+        const float BODY_OFFSET = .65f, CONTACT_RADIUS = .12f, FAR_DEPTH = 10f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var spring = new PlanarFloorSpring(new(ZERO, BODY_OFFSET), ZERO, CONTACT_RADIUS, Vector2.UnitY * JUMP);
+        const int LEFT = -1, UP = 1, SPENT = 1;
+        var spent = new PlanarAirState(LEFT, UP, FULL, SPENT, SPENT, true);
+        CrystalAdventureRun Start(float depth) => new(START with { Grounded = false, Depth = depth, Air = spent }, TUNING,
+            new([FLOOR]), BODY, slot, GOAL, [], floorSprings: [spring]);
+
+        var other = Start(FAR_DEPTH);
+        other.Step(default);
+        Assert.AreEqual(ZERO, other.Motion.Velocity.Y);
+
+        var run = Start(ZERO);
+        run.Step(default);
+        Assert.AreEqual(JUMP, run.Motion.Velocity.Y);
+        Assert.IsFalse(run.Motion.Air.DoubleJumped);
+        Assert.AreEqual(FIRST, run.Motion.Air.VerticalUsed);
+        run.Step(default);
+        Assert.IsLessThan(JUMP, run.Motion.Velocity.Y);
+        var relaunched = Enumerable.Range(FIRST, FixedStepClock.STEPS_PER_SECOND).Any(_ =>
+        {
+            run.Step(default);
+            return run.Motion.Velocity.Y == JUMP;
+        });
+        Assert.IsTrue(relaunched);
+    }
+
+    [TestMethod]
+    public void ACardFloorSpringFindsTheFirstSphereCrossedBetweenFrames()
+    {
+        const float CENTER_HEIGHT = .65f, SMALL_RADIUS = .03f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var spring = new PlanarFloorSpring(new(PICKUP_START, CENTER_HEIGHT), ZERO, SMALL_RADIUS, Vector2.UnitY * JUMP);
+        var later = spring with { Center = new(AFTER_EXIT_START, CENTER_HEIGHT), Velocity = Vector2.UnitY };
+        var run = new CrystalAdventureRun(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot,
+            GOAL with { Exit = _Bounds(EDGE, EDGE) }, [], floorSprings: [later, spring]);
+        run.Step(new(FULL, false));
+        Assert.IsGreaterThan(AFTER_EXIT_START, run.Motion.Feet.X);
+        Assert.AreEqual(spring.Velocity, run.Motion.Velocity);
+    }
+
+    [TestMethod]
     public void ALaunchPadUsesFirstContactAndStopsGroundTravelForThatTick()
     {
         var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
