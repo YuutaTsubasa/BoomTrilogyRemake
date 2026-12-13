@@ -23,10 +23,12 @@ function Resolve-LocalBundle {
         throw 'An asset recipe directory requires imported assets.'
     }
 
+    # Windows PowerShell 5.1 can escape brackets in the current directory twice on relative paths.
+    $paths = $ExecutionContext.SessionState.Path
     if ($ImportedAssets) {
         if (-not $AssetRecipes) { $AssetRecipes = Join-Path $root 'assets/links' }
-        $recipes = Get-Item -LiteralPath $AssetRecipes
-        $imported = Get-Item -LiteralPath $ImportedAssets
+        $recipes = Get-Item -LiteralPath $paths.GetUnresolvedProviderPathFromPSPath($AssetRecipes)
+        $imported = Get-Item -LiteralPath $paths.GetUnresolvedProviderPathFromPSPath($ImportedAssets)
         if ($recipes -isnot [IO.DirectoryInfo] -or $imported -isnot [IO.DirectoryInfo]) {
             throw 'Asset recipes and imported assets must be directories.'
         }
@@ -39,7 +41,7 @@ function Resolve-LocalBundle {
         if ($LASTEXITCODE -ne 0) { return $null }
     }
 
-    $source = Get-Item -LiteralPath $Bundle
+    $source = Get-Item -LiteralPath $paths.GetUnresolvedProviderPathFromPSPath($Bundle)
     if ($source -isnot [IO.FileInfo]) { throw "Expected a bundle file at $Bundle." }
     if ($Snapshot -and -not $ImportedAssets) {
         [IO.File]::Copy($source.FullName, $Snapshot)
