@@ -22,19 +22,25 @@ public static unsafe class BundledOpeningMovie
         if (game is not (SC or FI))
             return null;
 
-        using var movie = OpeningMovieFile.TryOpen(bundle, game + MOVIE);
+        var id = game + MOVIE;
+        return PlayMovie(window, bundle, id, captionsId: bundle.Contains(id + CAPTIONS) ? id + CAPTIONS : null);
+    }
+
+    public static OpeningPlayback? PlayMovie(PlayWindow window, LocalBundleReader bundle, string movieId, int? audioTrack = null, string? captionsId = null)
+    {
+        using var movie = OpeningMovieFile.TryOpen(bundle, movieId);
         if (movie == null)
             return null;
 
-        var cues = _Captions(bundle, game);
+        var cues = captionsId == null ? [] : _Captions(bundle, captionsId);
+        var wave = movie.Audio(audioTrack);
         using var reader = movie.Video();
         var frames = new YuvMovieFrames(reader.Output);
-        var wave = movie.Audio();
-        return window.Render(game + MOVIE, (_, renderer) =>
+        return window.Render(movieId, (_, renderer) =>
         {
             using var scene = new OpeningMovieScene(renderer, bundle, frames, cues.Length != FIRST);
             if (!frames.Next())
-                throw new InvalidDataException("The opening movie contains no frames.");
+                throw new InvalidDataException("The movie contains no frames.");
 
             using var sound = wave is {} audio ? MediaVoice.OpenOptional(audio) : null;
             using var pads = new MenuGamepads(window.Handle);
@@ -51,7 +57,8 @@ public static unsafe class BundledOpeningMovie
         if (game is not (SC or FI))
             throw new InvalidDataException("Opening previews require sc or fi.");
 
-        var cues = _Captions(bundle, game);
+        var captionsId = game + MOVIE + CAPTIONS;
+        var cues = bundle.Contains(captionsId) ? _Captions(bundle, captionsId) : [];
         using var movie = OpeningMovieFile.TryOpen(bundle, game + MOVIE) ?? throw new FileNotFoundException($"Missing opening movie for {game}.");
         using var reader = movie.Video();
         var frames = new YuvMovieFrames(reader.Output);
@@ -66,15 +73,12 @@ public static unsafe class BundledOpeningMovie
         });
     }
 
-    private static MovieCaption[] _Captions(LocalBundleReader bundle, string game)
+    private static MovieCaption[] _Captions(LocalBundleReader bundle, string captionsId)
     {
-        if (!bundle.TryRead(game + MOVIE + CAPTIONS, out var bytes))
-            return [];
-
-        var cues = JsonSerializer.Deserialize<MovieCaption[]>(bytes, JSON);
+        var cues = JsonSerializer.Deserialize<MovieCaption[]>(bundle.Read(captionsId), JSON);
         if (cues == null || cues.Length == FIRST || cues.Any(cue => cue.StartMilliseconds < FIRST || cue.EndMilliseconds <= cue.StartMilliseconds
             || cue.ColorRgb > MAX_RGB || string.IsNullOrWhiteSpace(cue.Text) || string.IsNullOrWhiteSpace(cue.Speaker)))
-            throw new InvalidDataException("Invalid bundled opening movie captions.");
+            throw new InvalidDataException($"Invalid bundled movie captions for {captionsId}.");
 
         return cues.OrderBy(cue => cue.StartMilliseconds).ToArray();
     }

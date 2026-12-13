@@ -144,7 +144,7 @@ try
 
     if (args is not [var path, var pictureId, var soundId])
     {
-        Console.Error.WriteLine($"Usage: Boom.Player {MenuCommands.USAGE} | {StaticSceneCapture.USAGE} | {PlanarReplay.USAGE} | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
+        Console.Error.WriteLine($"Usage: Boom.Player {MenuCommands.USAGE} | {OpeningCommands.CINEMA_USAGE} | {StaticSceneCapture.USAGE} | {PlanarReplay.USAGE} | <local.boomassets> <PNG asset ID> <WAV asset ID> | sound-event <local.boomassets> <PNG asset ID> <event ID>");
         return FAILURE;
     }
 

@@ -19,6 +19,11 @@ public sealed unsafe partial class TrilogyPickerChecks
     private const int WIDTH = 384, HEIGHT = 216, ATLAS_WIDTH = 1024, ATLAS_HEIGHT = 512, FIRST = 0, OK = 0, RATE = 8000, MONO = 1, FRAMES = 16;
     private const string DOT = ".";
     private const string MP4 = "mp4", FIXTURES = "Fixtures", PATTERN_MOVIE = "test-pattern.mp4";
+    private const string MOVIE_ID = "sc.movie.intro", CUE_ID = "sc.movie.intro.captions.en";
+    private static readonly string[] TWO_TRACKS = [
+        "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=10:d=0.5",
+        "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=0.5", "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=24000:duration=0.5",
+        "-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", "mpeg4", "-c:a", "aac", "-threads", "1"];
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
     [TestCleanup]
@@ -27,17 +32,13 @@ public sealed unsafe partial class TrilogyPickerChecks
     [TestMethod]
     public void SilentOpeningPresentsItsFramesAndCaption()
     {
-        const string GAME = "sc", TITLE = "Opening", OPENING = "opening", VIDEO = "sc.movie.intro.mp4", SUBTITLES = "sc.movie.intro.captions.en.json";
-        const string CUE = """[{"startMilliseconds":0,"endMilliseconds":500,"speaker":"Narrator","text":"First line"}]""";
+        const string GAME = "sc", TITLE = "Opening", MISSING = "missing.captions";
         const int VIDEO_FRAMES = 120, CUES = 1;
         Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
         using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
-        var links = _directory.CreateSubdirectory(LINKS);
-        Array.ForEach(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, OPENING), PATTERN),
-            file => File.Copy(file, Path.Combine(links.FullName, Path.GetFileName(file))));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, FIXTURES, PATTERN_MOVIE), Path.Combine(_directory.FullName, VIDEO));
-        File.WriteAllText(Path.Combine(_directory.FullName, SUBTITLES), CUE);
-        using var bundle = new LocalBundleReader(_Pack());
+        using var bundle = _PackMovie(Path.Combine(AppContext.BaseDirectory, FIXTURES, PATTERN_MOVIE));
+        Assert.ThrowsExactly<InvalidDataException>(() => BundledOpeningMovie.PlayMovie(window, bundle, MOVIE_ID, FIRST));
+        Assert.ThrowsExactly<FileNotFoundException>(() => BundledOpeningMovie.PlayMovie(window, bundle, MOVIE_ID, captionsId: MISSING));
         var played = BundledOpeningMovie.Play(window, bundle, GAME);
         Assert.IsNotNull(played);
         var playback = played.Value;
@@ -45,6 +46,53 @@ public sealed unsafe partial class TrilogyPickerChecks
         Assert.AreEqual(VIDEO_FRAMES, playback.Frames);
         Assert.AreEqual(CUES, playback.Captions);
         Assert.AreEqual((long)FIRST, playback.AudioFrames);
+    }
+
+    [TestMethod]
+    public void CinemaSelectsTheSecondAudioTrackAndReturnsTheWindow()
+    {
+        const string TITLE = "Cinema", FFMPEG = "ffmpeg", CLIP = "two-tracks.mp4";
+        const string NEEDS_FFMPEG = "This fixture requires FFmpeg on the desktop playback backend.";
+        const int SECOND = 1, MISSING = 2, VIDEO_FRAMES = 5, CUES = 1;
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+            Assert.Inconclusive(NEEDS_FFMPEG);
+
+        CheckProcess.Run(new ProcessStartInfo(FFMPEG) { WorkingDirectory = _directory.FullName }, [..TWO_TRACKS, CLIP]).ExpectExit(OK);
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = _PackMovie(Path.Combine(_directory.FullName, CLIP));
+        using var movie = OpeningMovieFile.TryOpen(bundle, MOVIE_ID);
+        Assert.IsNotNull(movie);
+        var silent = movie.Audio(null);
+        var tone = movie.Audio(SECOND);
+        Assert.IsNotNull(silent);
+        Assert.IsNotNull(tone);
+        Assert.IsTrue(silent.Value.Samples.All(sample => sample == FIRST));
+        Assert.IsTrue(tone.Value.Samples.Any(sample => sample != FIRST));
+        Assert.ThrowsExactly<InvalidDataException>(() => movie.Audio(MISSING));
+        var played = BundledOpeningMovie.PlayMovie(window, bundle, MOVIE_ID, SECOND, CUE_ID);
+        Assert.IsNotNull(played);
+        Assert.AreEqual(PlaybackEnd.Completed, played.Value.End);
+        Assert.AreEqual(VIDEO_FRAMES, played.Value.Frames);
+        Assert.AreEqual(CUES, played.Value.Captions);
+        Assert.IsGreaterThan((long)FIRST, played.Value.AudioFrames);
+        Assert.IsTrue(SDL_GetRenderer(window.Handle) == null);
+        _Press(window, SDL_Scancode.SDL_SCANCODE_ESCAPE);
+        Assert.AreEqual(PlaybackEnd.Skipped, BundledOpeningMovie.PlayMovie(window, bundle, MOVIE_ID)?.End);
+        Assert.IsTrue(SDL_GetRenderer(window.Handle) == null);
+    }
+
+    private LocalBundleReader _PackMovie(string path)
+    {
+        const string OPENING = "opening", VIDEO = MOVIE_ID + ".mp4", SUBTITLES = CUE_ID + ".json";
+        const string CUE = """[{"startMilliseconds":0,"endMilliseconds":500,"speaker":"Narrator","text":"First line"}]""";
+        var links = _directory.CreateSubdirectory(LINKS);
+        Array.ForEach(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, OPENING), PATTERN),
+            file => File.Copy(file, Path.Combine(links.FullName, Path.GetFileName(file))));
+        File.Copy(path, Path.Combine(_directory.FullName, VIDEO));
+        File.WriteAllText(Path.Combine(_directory.FullName, SUBTITLES), CUE);
+        return new LocalBundleReader(_Pack());
     }
 
     [TestMethod]

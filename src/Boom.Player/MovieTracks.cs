@@ -11,7 +11,7 @@ internal sealed class MovieTracks(Stream input)
     private static readonly uint VIDEO = BinaryPrimitives.ReadUInt32BigEndian("vide"u8);
     private static readonly uint AUDIO = BinaryPrimitives.ReadUInt32BigEndian("soun"u8);
 
-    public bool HasAudio() => _Track(AUDIO).HasValue;
+    public bool HasAudio(int index) => _Track(AUDIO, index).HasValue;
 
     public int VideoSampleCount()
     {
@@ -21,13 +21,16 @@ internal sealed class MovieTracks(Stream input)
         return count is > EMPTY and <= int.MaxValue ? (int)count : throw new InvalidDataException("Invalid title video sample count.");
     }
 
-    private Box? _Track(uint kind)
+    private Box? _Track(uint kind, int index = EMPTY)
     {
         var movie = _Child(new(EMPTY, input.Length), MOVIE);
         return _Find(movie, TRACK, track =>
         {
             var handler = _Child(_Child(track, MEDIA), HANDLER);
-            return (kind != VIDEO || handler.End - handler.Start >= VALUE + WORD) && _Value(handler) == kind;
+            if (kind == VIDEO && handler.End - handler.Start < VALUE + WORD || _Value(handler) != kind)
+                return false;
+
+            return index-- == EMPTY;
         });
     }
 

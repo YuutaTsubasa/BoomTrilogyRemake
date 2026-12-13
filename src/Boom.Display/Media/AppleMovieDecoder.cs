@@ -113,7 +113,11 @@ public static unsafe class AppleMovieDecoder
     }
 
     public static PcmWave? ReadAudio(string path, int sampleRate, int channels, int maxBytes)
+        => ReadAudio(path, sampleRate, channels, maxBytes, ZERO);
+
+    public static PcmWave? ReadAudio(string path, int sampleRate, int channels, int maxBytes, int trackIndex)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(trackIndex);
         if (!Supported)
             throw new PlatformNotSupportedException("AVFoundation audio decoding is only available on macOS and iOS.");
 
@@ -122,7 +126,7 @@ public static unsafe class AppleMovieDecoder
         var pool = AppleObjc.PushPool();
         try
         {
-            var (asset, track) = _OpenTrack(path, MEDIA_AUDIO);
+            var (asset, track) = _OpenTrack(path, MEDIA_AUDIO, (nuint)trackIndex);
             if (track == nint.Zero)
                 return null;
 
@@ -144,7 +148,7 @@ public static unsafe class AppleMovieDecoder
         finally { AppleObjc.PopPool(pool); }
     }
 
-    private static (nint Asset, nint Track) _OpenTrack(string path, string mediaType)
+    private static (nint Asset, nint Track) _OpenTrack(string path, string mediaType, nuint index = ZERO)
     {
         var url = AppleObjc.Send(AppleObjc.Class(CLS_URL), AppleObjc.Sel(SEL_FILE_URL), AppleObjc.NsString(path));
         var asset = AppleObjc.Send(AppleObjc.Class(CLS_ASSET), AppleObjc.Sel(SEL_ASSET), url);
@@ -168,10 +172,10 @@ public static unsafe class AppleMovieDecoder
         if (state.Error != nint.Zero)
             throw new InvalidDataException(_DescribeError(state.Error, "Could not load AVFoundation tracks."));
 
-        if (state.Tracks == nint.Zero || AppleObjc.SendUInt(state.Tracks, AppleObjc.Sel(SEL_COUNT)) == ZERO)
+        if (state.Tracks == nint.Zero || index >= AppleObjc.SendUInt(state.Tracks, AppleObjc.Sel(SEL_COUNT)))
             return (asset, nint.Zero);
 
-        var track = AppleObjc.Retain(AppleObjc.SendIndex(state.Tracks, AppleObjc.Sel(SEL_AT), ZERO));
+        var track = AppleObjc.Retain(AppleObjc.SendIndex(state.Tracks, AppleObjc.Sel(SEL_AT), index));
         return (asset, track);
     }
 
