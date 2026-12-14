@@ -34,7 +34,8 @@ internal static class CrystalBeachImport
 
     internal static Action<Stream> Read(CardAssetReader card, string archive)
     {
-        var layers = card.Read(archive[..(archive.LastIndexOf(SLASH) + AFTER_SLASH)] + COLLISION, HandheldCollision.Read);
+        var collision = card.Read(archive[..(archive.LastIndexOf(SLASH) + AFTER_SLASH)] + COLLISION, HandheldCollision.Read);
+        var layers = collision.Select(layer => layer.ToPlanar()).ToImmutableArray();
         var prefab = CrystalFloorSpringPrefab.Read(_ReadFile(card, CrystalFloorSpringPrefab.PATH));
         var layout = CrystalBeachLayout.Read(_ReadFile(card, archive), prefab);
         var view = new PlanarTriggerBounds(layers.Select(l => l.Min).Aggregate(Vector2.Min), layers.Select(l => l.Max).Aggregate(Vector2.Max));

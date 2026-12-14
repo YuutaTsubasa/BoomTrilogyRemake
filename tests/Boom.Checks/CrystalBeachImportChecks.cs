@@ -21,11 +21,35 @@ public sealed class CrystalBeachImportChecks
     {
         var bytes = _Collision();
         using var data = new MemoryStream(bytes);
-        var layer = HandheldCollision.Read(data, END).Single();
+        var layer = HandheldCollision.Read(data, END).Single().ToPlanar();
         Assert.AreEqual(END, data.Position);
         Assert.AreEqual(NEAR_Z, layer.MinDepth);
         Assert.AreEqual(FAR_Z, layer.MaxDepth);
         Assert.AreEqual(new PlanarTerrainEdge(Vector2.Zero, Vector2.UnitX * X, Vector2.UnitY), layer.Edges.Single());
+    }
+
+    [TestMethod]
+    public void CollisionKeepsDepthAndSignedLinksUntilPlanarProjection()
+    {
+        const int START_Z = EDGE + 8, END_Z = EDGE + 20, NORMAL_Z = EDGE + 44;
+        const int PREVIOUS = EDGE + 60, NEXT = EDGE + 64, UNUSED = EDGE + 68, NO_LINK = -1, SENTINEL = 17;
+        var bytes = _Collision();
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(START_Z), NEAR_Z);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(END_Z), FAR_Z);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(NORMAL_Z), UP);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(PREVIOUS), NO_LINK);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(NEXT), START);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(UNUSED), SENTINEL);
+        using var data = new MemoryStream(bytes);
+        var layer = HandheldCollision.Read(data, END).Single();
+        Assert.AreEqual(END, data.Position);
+        var edge = layer.Edges.Single();
+        Assert.AreEqual(new Vector3(START, START, NEAR_Z), edge.Start);
+        Assert.AreEqual(new Vector3(X, START, FAR_Z), edge.End);
+        Assert.AreEqual(new Vector3(START, UP, UP), edge.Normal);
+        Assert.AreEqual(NO_LINK, edge.Previous);
+        Assert.AreEqual(START, edge.Next);
+        Assert.AreEqual(new PlanarTerrainEdge(Vector2.Zero, Vector2.UnitX * X, Vector2.UnitY), layer.ToPlanar().Edges.Single());
     }
 
     [TestMethod]
