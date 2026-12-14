@@ -67,6 +67,7 @@ public sealed class AppleMovieDecoderChecks
             using (var stream = File.Create(path))
                 PcmWaveWriter.Write(stream, SOURCE_RATE, MONO, source);
 
+            Assert.IsNull(AppleMovieDecoder.ReadAudio(path, RATE, STEREO, MAX_AUDIO, NEXT));
             var decoded = AppleMovieDecoder.ReadAudio(path, RATE, STEREO, MAX_AUDIO);
             Assert.IsNotNull(decoded);
             var wave = decoded.Value;

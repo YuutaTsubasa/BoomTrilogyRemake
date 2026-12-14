@@ -16,6 +16,23 @@ Boom.Player boom.boomassets fi.title.sonic-logo fi.music.title
 
 共用遊戲視窗的呼叫端可使用 `BundleMediaScreen.Play(window, bundle, pictureId, soundId)`。回傳值分別標示播完、按 Esc 略過及關閉視窗；顯示圖像時僅建立暫用的 SDL renderer，返回後同一扇視窗可繼續切換畫面。
 
+## 依素材 ID 播放包內影片
+
+`cinema` 可播放已建入同一份本機包的 MP4。以下假設包內有影片 `demo.clip` 和字幕 `demo.cues`，第二個指令會播放第二條音軌並顯示字幕。
+
+```shell
+Boom.Player cinema boom.local.boomassets demo.clip
+Boom.Player cinema boom.local.boomassets demo.clip --audio-track 1 --captions demo.cues
+```
+
+音軌從 0 起算，只計音訊串流。省略 `--audio-track` 時播放第一軌，無音軌時靜音。省略 `--captions` 時不顯示字幕。明確指定的音軌或字幕不存在時會報錯。字幕使用開場影片的 JSON 格式，每句標示起訖毫秒、說話者及文字。
+
+```json
+[{"startMilliseconds":0,"endMilliseconds":400,"speaker":"Narrator","text":"First line"}]
+```
+
+在程式內呼叫 `BundledOpeningMovie.PlayMovie(window, bundle, movieId, audioTrack, captionsId)`，影片缺少時回傳 null，播完、略過或關閉時回傳播放結果。Esc 可略過。呼叫端可在播完或略過後沿用同一扇視窗。
+
 ## 三部曲選檔入口
 
 `Boom.Player menu <bundle> [存檔目錄]` 開啟三款共用的選檔畫面。方向鍵、十字鍵或左搖桿可移動，Enter 或手把確認鍵可選取，Esc 或返回鍵可回上一頁。每款各有三槽。選取空槽並確認會交出新遊戲的槽位，既有檔顯示儲存的關卡與可用的完成百分比。按 Y 或手把刪除鍵、連續確認兩次可封存檔案。
