@@ -83,6 +83,37 @@ public sealed unsafe partial class TrilogyPickerChecks
         Assert.IsTrue(SDL_GetRenderer(window.Handle) == null);
     }
 
+    [TestMethod]
+    public void CinemaAcceptsUnnamedCuesOnlyForWiiMovieCaptions()
+    {
+        const string MOVIE = "rol.movie.example", CAPTIONS = MOVIE + ".captions.en", LINK = ".asset.json";
+        const string OPENING = "opening", VIDEO = MOVIE + ".mp4", JSON = ".json", TITLE = "Cinema";
+        const string MOVIE_LINK = """
+            {"version":1,"id":"rol.movie.example","game":"rol","kind":"movie","source":"/content/Sonic_Crytek/Movies/example.bk2","format":"mp4","parameters":{}}
+            """;
+        const string CAPTION_LINK = """
+            {"version":1,"id":"rol.movie.example.captions.en","game":"rol","kind":"movie-captions","source":"/content/Sonic_Crytek/Movies/example.bk2","format":"json","parameters":{"selector":"English"}}
+            """;
+        const string CUE = """[{"startMilliseconds":0,"endMilliseconds":500,"speaker":"","text":"First line"}]""";
+        const int CUES = 1;
+        var links = _directory.CreateSubdirectory(LINKS).FullName;
+        File.WriteAllText(Path.Combine(links, MOVIE + LINK), MOVIE_LINK);
+        File.WriteAllText(Path.Combine(links, CAPTIONS + LINK), CAPTION_LINK);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, OPENING, CUE_ID + LINK), Path.Combine(links, CUE_ID + LINK));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, FIXTURES, PATTERN_MOVIE), Path.Combine(_directory.FullName, VIDEO));
+        File.WriteAllText(Path.Combine(_directory.FullName, CAPTIONS + JSON), CUE);
+        File.WriteAllText(Path.Combine(_directory.FullName, CUE_ID + JSON), CUE);
+        Assert.IsTrue(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, DUMMY, SDL_HintPriority.SDL_HINT_OVERRIDE));
+        using var window = new PlayWindow(TITLE, WIDTH, HEIGHT);
+        using var bundle = new LocalBundleReader(_Pack());
+        bundle.Verify();
+        Assert.ThrowsExactly<InvalidDataException>(() => BundledOpeningMovie.PlayMovie(window, bundle, MOVIE, captionsId: CUE_ID));
+        var played = BundledOpeningMovie.PlayMovie(window, bundle, MOVIE, captionsId: CAPTIONS);
+        Assert.IsNotNull(played);
+        Assert.AreEqual(PlaybackEnd.Completed, played.Value.End);
+        Assert.AreEqual(CUES, played.Value.Captions);
+    }
+
     private LocalBundleReader _PackMovie(string path)
     {
         const string OPENING = "opening", VIDEO = MOVIE_ID + ".mp4", SUBTITLES = CUE_ID + ".json";
