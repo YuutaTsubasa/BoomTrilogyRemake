@@ -8,10 +8,8 @@ internal readonly record struct CrystalFloorSpringPrefab(uint Definition, Vector
     internal const string PATH = "/Scripts/Props/Common/SpringFloorA/EntityPreFab.xmb";
     private const string MODEL_NAME = "STATIC_SpringFloorA", NAME = "Name";
     private const uint BOARD = 0xb21a6a6a, MODEL = 0x26161b29, CENTER = 0x1b89d5f3, RADIUS = 0x2060ddf2;
-    private const uint SPRING = 0x28b62326, TARGET = 0x93116591;
     private const int Y = sizeof(float), Z = Y + Y;
     private const float CONTACT_SKIN = .35f, ZERO = 0f, SCALE_TOLERANCE = .00001f;
-    private static readonly uint IMPULSE = HandheldNameHash.Compute("Impulse");
 
     internal static CrystalFloorSpringPrefab Read(ReadOnlyMemory<byte> script)
     {
@@ -30,12 +28,10 @@ internal readonly record struct CrystalFloorSpringPrefab(uint Definition, Vector
         return new(HandheldNameHash.Compute(MODEL_NAME), new(center.ReadSingle(), center.ReadSingle(Y), center.ReadSingle(Z)), radius);
     }
 
-    internal PlanarFloorSpring? Place(HandheldGeometryInstance item, ReadOnlyMemory<byte> tag)
+    internal PlanarFloorSpring Place(CrystalSpringPlacement placement, PlanarSpringPath? path)
     {
-        if (HandheldStageTag.ReadUInt32(tag, SPRING, IMPULSE) is not {} bits || !string.IsNullOrEmpty(HandheldStageTag.ReadText(tag, SPRING, TARGET)))
-            return null;
-
-        var impulse = BitConverter.UInt32BitsToSingle(bits);
+        var item = placement.Item;
+        var impulse = placement.Impulse;
         if (!Matrix4x4.Decompose(item.Local, out var scale, out _, out _) || Vector3.Distance(scale, Vector3.One) > SCALE_TOLERANCE)
             throw new InvalidDataException("Unsupported scale for a Beach01 floor spring.");
 
@@ -44,6 +40,6 @@ internal readonly record struct CrystalFloorSpringPrefab(uint Definition, Vector
         if (!(float.IsFinite(impulse) && impulse > ZERO && float.IsFinite(Radius) && Radius > ZERO && direction.Y > ZERO))
             throw new InvalidDataException("Invalid Beach01 floor spring.");
 
-        return new(new(center.X, center.Y), center.Z, Radius + CONTACT_SKIN, new(direction.X * impulse, direction.Y * impulse));
+        return new(new(center.X, center.Y), center.Z, Radius + CONTACT_SKIN, new(direction.X * impulse, direction.Y * impulse), path);
     }
 }

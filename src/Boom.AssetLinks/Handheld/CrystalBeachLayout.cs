@@ -41,8 +41,10 @@ internal readonly record struct CrystalBeachLayout(Vector3 Spawn, Vector3 Exit, 
             var post = item.Local.Translation;
             return new PlanarCheckpoint(Reach(post), new(spawn.X, spawn.Y), new(item.Name, post.Z, spawn.Z));
         }).ToArray();
-        var springs = placed.Where(p => p.Item.Definition == spring.Definition).SelectMany(p => directory.Children(p.Chunk)
-            .Where(c => c.Tag == TAG).Select(c => spring.Place(p.Item, Payload(c))).OfType<PlanarFloorSpring>()).ToArray();
+        var boards = placed.Where(p => CrystalSpringPlacement.Supported(p.Item.Definition, spring.Definition))
+            .SelectMany(p => directory.Children(p.Chunk).Where(c => c.Tag == TAG)
+                .Select(c => CrystalSpringPlacement.Read(p.Item, Payload(c))).OfType<CrystalSpringPlacement>());
+        var springs = CrystalSpringPlacement.FloorSprings(boards, spring);
         return new(_One(markers[START], START), exit, links, rings, checkpoints, springs);
 
         ReadOnlyMemory<byte> Payload(HandheldChunkRegion chunk) => archive.Slice((int)chunk.Offset, (int)chunk.Bytes);
