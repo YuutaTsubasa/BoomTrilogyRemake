@@ -9,6 +9,53 @@ public sealed partial class CrystalAdventureRunChecks
     private static readonly Vector2 LAUNCH_VELOCITY = new(4f, 12f);
 
     [TestMethod]
+    public void InteractingWithAPassageInterruptsGuidedFlight()
+    {
+        const float BODY_OFFSET = .65f, ARRIVAL_X = 2f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var route = new PlanarSpringPath([new(Vector2.UnitY * EDGE, ZERO, SPEED)], Vector2.UnitX);
+        var spring = new PlanarFloorSpring(new(ZERO, BODY_OFFSET), ZERO, RADIUS, Vector2.UnitY, route);
+        var run = new CrystalAdventureRun(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot, GOAL, [],
+            passages: [new(_Bounds(ZERO, ZERO), Vector2.UnitX * ARRIVAL_X)], floorSprings: [spring]);
+
+        run.Step(default);
+        Assert.AreEqual(Vector2.UnitY * SPEED, run.Motion.Velocity);
+        run.Step(default(PlanarMotionInput) with { InteractPressed = true });
+        run.Step(default);
+        Assert.AreEqual(Vector2.UnitX * ARRIVAL_X, run.Motion.Feet);
+        Assert.AreEqual(Vector2.Zero, run.Motion.Velocity);
+    }
+
+    [TestMethod]
+    public void GuidedFlightSnapsToEachDestinationAndAppliesTheTerminalImpulse()
+    {
+        const float BODY_OFFSET = .65f, FIRST_X = .4f, NEXT_Y = .75f;
+        const float FAST = 60f, SLOW = 30f, FIRST_RISE = .5f;
+        var slot = new SaveSlotFiles(_directory.FullName, CRYSTAL, SELECTED);
+        var turn = new Vector2(FIRST_X, ZERO);
+        var end = new Vector2(FIRST_X, NEXT_Y);
+        var route = new PlanarSpringPath([new(turn, ZERO, FAST), new(end, ZERO, SLOW)], Vector2.UnitX * FAST);
+        var spring = new PlanarFloorSpring(new(ZERO, BODY_OFFSET), ZERO, RADIUS, Vector2.UnitY, route);
+        var run = new CrystalAdventureRun(START with { Depth = ZERO }, TUNING, new([FLOOR]), BODY, slot,
+            GOAL with { Exit = _Bounds(EDGE, EDGE) }, [], floorSprings: [spring]);
+
+        run.Step(default);
+        Assert.AreEqual(Vector2.UnitX * FAST, run.Motion.Velocity);
+        var opposing = new PlanarMotionInput(-FULL, true, AttackPressed: true);
+        run.Step(opposing);
+        Assert.AreEqual(turn, run.Motion.Feet);
+        Assert.AreEqual(Vector2.UnitY * SLOW, run.Motion.Velocity);
+        run.Step(opposing);
+        Assert.AreEqual(FIRST_RISE, run.Motion.Feet.Y);
+        run.Step(opposing);
+        Assert.AreEqual(end, run.Motion.Feet);
+        Assert.AreEqual(route.ExitVelocity, run.Motion.Velocity);
+        run.Step(default);
+        Assert.IsGreaterThan(end.X, run.Motion.Feet.X);
+        Assert.IsLessThan(end.Y, run.Motion.Feet.Y);
+    }
+
+    [TestMethod]
     public void RetryingACheckpointSaveAlsoRetriesItsFloorSpring()
     {
         const float BODY_OFFSET = .65f;

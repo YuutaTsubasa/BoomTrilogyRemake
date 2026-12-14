@@ -62,6 +62,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
     private PlanarHoming? _homing;
     private bool _launchPending;
     private PlanarFloorSpring? _lastSpring;
+    private PlanarSpringFlight? _springFlight;
     private float? _checkpointDepth;
     public PlanarMotion Motion { get; private set; } = initial with { Depth = initial.Depth ?? terrain.InitialDepth };
     public long Ticks { get; private set; }
@@ -158,7 +159,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
     private void _StepMovement(PlanarMotionInput input, long tick)
     {
         var actor = input.SwitchPressed && !actors.IsDefaultOrEmpty ? (ActorIndex + NEXT_ACTOR) % actors.Length : ActorIndex;
-        var (before, next, homingTarget, launched) = _SpringTravel(input, actor, out var lastSpring);
+        var (before, next, homingTarget, launched) = _SpringTravel(input, actor, out var lastSpring, out var flight);
         var hit = _Hazard(before, next.Feet, tick);
         var fall = _Fall(before.Y, next.Feet.Y);
         var exit = goal.TeleporterDepth.HasValue ? null : goal.Exit.Entry(before, next.Feet);
@@ -190,7 +191,7 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
         if (damaged)
             _Protect(tick);
 
-        _KeepTravelState(damaged || Clear.HasValue, homingTarget, launched, lastSpring);
+        _KeepTravelState(damaged || Clear.HasValue, homingTarget, launched, lastSpring, flight);
         Rings = rings;
         _looseRings = loose;
         ActorIndex = actor;
@@ -226,11 +227,12 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
         ExitContact = _ContactPoint(goal.Exit, finish, before, after);
     }
 
-    private void _KeepTravelState(bool stopped, PlanarHoming? target, bool launched, PlanarFloorSpring? lastSpring)
+    private void _KeepTravelState(bool stopped, PlanarHoming? target, bool launched, PlanarFloorSpring? lastSpring, PlanarSpringFlight? flight)
     {
         _homing = stopped ? null : target;
         _launchPending = !stopped && launched;
         _lastSpring = stopped ? null : lastSpring;
+        _springFlight = stopped ? null : flight;
     }
 
     private string? _NewCheckpointLayout(int checkpoint) => !Clear.HasValue && checkpoint != ActiveCheckpoint ? checkpointLayout : null;
@@ -252,9 +254,9 @@ public sealed partial class CrystalAdventureRun(PlanarMotion initial, PlanarMoti
             && Vector2.Clamp(feet, pickups[i].Min, pickups[i].Max) == feet));
     }
 
-    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Travel(PlanarMotionInput input, int actor)
+    private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _Travel(PlanarMotionInput input, int actor, PlanarPassage? passage)
     {
-        if (_Passage(input, actor) is {} link)
+        if (passage is {} link)
             return _Arrive(link.Destination, link.DestinationDepth ?? Motion.Depth);
 
         var (next, target) = _Move(input, actor);

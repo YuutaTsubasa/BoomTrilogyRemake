@@ -5,10 +5,15 @@ namespace Boom.Remake.Engine;
 public sealed partial class CrystalAdventureRun
 {
     private (Vector2 Before, PlanarMotion Next, PlanarHoming? Target, bool Launched) _SpringTravel(PlanarMotionInput input,
-        int actor, out PlanarFloorSpring? lastSpring)
+        int actor, out PlanarFloorSpring? lastSpring, out PlanarSpringFlight? flight)
     {
-        var travel = _Travel(input, actor);
         lastSpring = _lastSpring;
+        flight = null;
+        var passage = _Passage(input, actor);
+        if (passage is null && _springFlight is {} active)
+            return (Motion.Feet, active.Advance(Motion, out flight), null, false);
+
+        var travel = _Travel(input, actor, passage);
         if (floorSprings.IsDefaultOrEmpty || travel.Next.Depth is not {} depth)
             return travel;
 
@@ -24,6 +29,13 @@ public sealed partial class CrystalAdventureRun
         }
 
         lastSpring = spring;
+        if (spring.Path is {} path)
+        {
+            var start = new PlanarSpringFlight(path, FIRST);
+            flight = start;
+            return (travel.Before, start.Launch(travel.Next), null, false);
+        }
+
         var next = travel.Next with { Grounded = false, Velocity = spring.Velocity, Air = travel.Next.Air.Land() };
         return (travel.Before, next, null, false);
     }
