@@ -7,6 +7,7 @@ internal static class CardMediaImport
 {
     private const string FSB = ".fsb", FEV = ".fev", SC = "CTR-P-BSY", FI = "CTR-P-BS6";
     private const string CARD_METADATA = "Card metadata exceeds the maximum .NET array length.";
+    private const string TUNING = "/Scripts/Tuning.xmb";
     private const string SCENE_ARCHIVE = "Card scene archive exceeds the maximum .NET array length.";
     private const string FEV_METADATA = "FEV metadata exceeds the maximum .NET array length.";
     private const char SLASH = '/';
@@ -18,7 +19,7 @@ internal static class CardMediaImport
         if (link.Game == Game.Rol)
             throw new InvalidDataException("Card import requires a 3DS recipe.");
 
-        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.Scene or AssetKind.LevelStage)
+        if (!waveOnly && link.Kind is AssetKind.LevelIndex or AssetKind.Scene or AssetKind.LevelStage or AssetKind.MovieCaptions)
             return link;
 
         if (link.Kind == AssetKind.Sample && link.Format == AssetFormat.Wav
@@ -35,6 +36,16 @@ internal static class CardMediaImport
         var expected = link.Game == Game.Sc ? SC : FI;
         if (card.ProductCode.Length != expected.Length + REGION_LENGTH || !card.ProductCode.StartsWith(expected, StringComparison.Ordinal))
             throw new InvalidDataException($"Card {card.ProductCode} does not match recipe {link.Id}.");
+
+        if (link.Kind == AssetKind.MovieCaptions)
+        {
+            byte[] ReadMetadata(string path) => card.Read(path, (source, length) => _Metadata(source, length, CARD_METADATA));
+            var script = HandheldScriptReader.Read(ReadMetadata(link.Source));
+            var strings = HandheldStringTable.Read(ReadMetadata(MovieCaptionRecipe.Strings(link)));
+            var tuning = HandheldScriptReader.Read(ReadMetadata(TUNING));
+            var captions = HandheldCaptionColors.Apply(HandheldMovieCaptions.Read(script, strings), tuning);
+            return output => JsonSerializer.Serialize(output, captions, AssetLink.JSON);
+        }
 
         if (link.Kind == AssetKind.Texture)
         {

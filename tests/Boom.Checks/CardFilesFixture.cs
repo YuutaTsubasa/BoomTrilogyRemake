@@ -8,7 +8,7 @@ internal static class CardFilesFixture
     private const int IVFC = 1024, LEVEL = 1152, LEVEL_SIZE = 0x44, BLOCK = 0x4c, EXPONENT = 7;
     private const int HEADER = 40, DIRECTORIES_FIELD = 12, FILES_FIELD = 28, DATA_FIELD = 36;
     private const int DIRECTORY_BYTES = 24, SIBLING = 4, CHILD_DIR = 8, FIRST_FILE = 12, DATA_OFFSET = 8;
-    private const int SIZE = 16, NAME_BYTES = 28, NAME = 32, NONE = -1, ROOT = 0, WORD = sizeof(int), NEXT = 1;
+    private const int SIZE = 16, NAME_BYTES = 28, NAME = 32, NONE = -1, ROOT = 0, WORD = sizeof(int);
     private const int SECTOR = 512, LAST = 1;
     private const char SEPARATOR = '/';
 
@@ -16,17 +16,27 @@ internal static class CardFilesFixture
 
     public static byte[] Image(string product, string? folder, params (string Name, byte[] Data)[] files)
     {
-        var folders = folder?.Split(SEPARATOR) ?? [];
         var directoryBytes = DIRECTORY_BYTES;
-        var offsets = folders.Select(name =>
+        var directories = new Dictionary<(int Parent, string Name), int>();
+        int DirectoryOffset(int parent, string name)
         {
-            var offset = directoryBytes;
+            if (directories.TryGetValue((parent, name), out var offset))
+                return offset;
+
+            offset = directoryBytes;
+            directories.Add((parent, name), offset);
             directoryBytes += EntrySize(DIRECTORY_BYTES, name);
             return offset;
+        }
+
+        var baseFolder = folder?.Split(SEPARATOR).Aggregate(ROOT, DirectoryOffset) ?? ROOT;
+        var entries = files.Select(file =>
+        {
+            var parts = file.Name.Split(SEPARATOR);
+            return (Parent: parts.SkipLast(LAST).Aggregate(baseFolder, DirectoryOffset), Name: parts.Last(), file.Data);
         }).ToArray();
-        var parent = offsets.LastOrDefault();
         var fileTable = HEADER + directoryBytes;
-        var sizes = files.Select(file => EntrySize(NAME, file.Name)).ToArray();
+        var sizes = entries.Select(file => EntrySize(NAME, file.Name)).ToArray();
         var tableBytes = sizes.Sum();
         var data = fileTable + tableBytes;
         var length = data + files.Sum(file => file.Data.Length);
@@ -40,17 +50,17 @@ internal static class CardFilesFixture
         Put(LEVEL + FILES_FIELD + WORD, tableBytes);
         Put(LEVEL + DATA_FIELD, data);
         var root = LEVEL + HEADER;
-        Put(root + CHILD_DIR, folder == null ? NONE : offsets[ROOT]);
-        Put(root + FIRST_FILE, folder == null ? ROOT : NONE);
-        Array.ForEach(Enumerable.Range(ROOT, folders.Length).ToArray(), index =>
+        Put(root + CHILD_DIR, NONE);
+        Put(root + FIRST_FILE, NONE);
+        Array.ForEach(directories.OrderBy(pair => pair.Value).ToArray(), directory =>
         {
-            var child = root + offsets[index];
-            var leaf = index + NEXT == folders.Length;
-            Put(child, index == ROOT ? ROOT : offsets[index - NEXT]);
-            Put(child + SIBLING, NONE);
-            Put(child + CHILD_DIR, leaf ? NONE : offsets[index + NEXT]);
-            Put(child + FIRST_FILE, leaf ? ROOT : NONE);
-            Put(child + DIRECTORY_BYTES - WORD, Encoding.Unicode.GetBytes(folders[index], card.AsSpan(child + DIRECTORY_BYTES)));
+            var child = root + directory.Value;
+            var (parent, name) = directory.Key;
+            Put(child, parent);
+            Prepend(root + parent + CHILD_DIR, child, directory.Value);
+            Put(child + CHILD_DIR, NONE);
+            Put(child + FIRST_FILE, NONE);
+            Put(child + DIRECTORY_BYTES - WORD, Encoding.Unicode.GetBytes(name, card.AsSpan(child + DIRECTORY_BYTES)));
         });
 
         var relative = ROOT;
@@ -58,10 +68,10 @@ internal static class CardFilesFixture
         Array.ForEach(Enumerable.Range(ROOT, files.Length).ToArray(), index =>
         {
             var entry = LEVEL + fileTable + relative;
-            var file = files[index];
+            var file = entries[index];
+            Put(entry, file.Parent);
+            Prepend(root + file.Parent + FIRST_FILE, entry, relative);
             relative += sizes[index];
-            Put(entry, parent);
-            Put(entry + SIBLING, index + NEXT == files.Length ? NONE : relative);
             Put(entry + DATA_OFFSET, offset);
             Put(entry + SIZE, file.Data.Length);
             Put(entry + NAME_BYTES, Encoding.Unicode.GetBytes(file.Name, card.AsSpan(entry + NAME)));
@@ -69,6 +79,12 @@ internal static class CardFilesFixture
             offset += file.Data.Length;
         });
         return card;
+
+        void Prepend(int head, int entry, int position)
+        {
+            Put(entry + SIBLING, BinaryPrimitives.ReadInt32LittleEndian(card.AsSpan(head)));
+            Put(head, position);
+        }
 
         void Put(int at, int value) => BinaryPrimitives.WriteInt32LittleEndian(card.AsSpan(at), value);
         static int EntrySize(int header, string name) => (header + Encoding.Unicode.GetByteCount(name) + WORD - LAST) / WORD * WORD;
