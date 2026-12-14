@@ -13,13 +13,14 @@ public readonly record struct PlanarSpringPath(ImmutableArray<PlanarSpringLeg> L
 internal readonly record struct PlanarSpringFlight(PlanarSpringPath Path, int Index)
 {
     private const int NEXT = 1;
-    private const float STEP = 1f / FixedStepClock.STEPS_PER_SECOND;
+    private const float ZERO = 0f, STEP = 1f / FixedStepClock.STEPS_PER_SECOND;
 
     internal PlanarMotion Launch(PlanarMotion motion)
     {
         var leg = Path.Legs[Index];
         var delta = _Delta(leg, motion);
-        var velocity = delta == Vector3.Zero ? Vector2.Zero : _XY(Vector3.Normalize(delta)) * leg.Speed;
+        var length = delta.Length();
+        var velocity = length == ZERO ? Vector2.Zero : _XY(delta / length) * leg.Speed;
         return _Launch(motion, velocity);
     }
 
