@@ -11,6 +11,12 @@ public static class InvalidRecipes
     private static readonly (string Recipe, string Change, string Reason)[] EXAMPLES =
     [
         ("rol.icon", """{"version":2}""", "version"),
+        ("sc.movie.intro", """{"source":"/content/Sonic_Crytek/Movies/example.bk2"}""", "opening movie"),
+        ("rol.icon", """{"kind":"movie","source":"/content/Sonic_Crytek/Movies/example.mp4","format":"mp4","parameters":{}}""", "Bink"),
+        ("rol.icon", """{"kind":"movie","source":"/content/Sonic_Crytek/Movies/.bk2","format":"mp4","parameters":{}}""", "Bink"),
+        ("rol.icon", """{"kind":"movie","source":"/content/Sonic_Crytek/Movies/example.bk2","format":"wav","parameters":{}}""", "format"),
+        ("rol.icon", """{"kind":"movie-captions","source":"/content/Sonic_Crytek/Movies2/example.bk2","format":"json","parameters":{"selector":"English"}}""", "Bink"),
+        ("rol.icon", """{"kind":"movie-captions","source":"/content/Sonic_Crytek/Movies/example.bk2","format":"json","parameters":{"selector":"../English"}}""", "language"),
         ("sc.movie.intro", """{"parameters":{"selector":"track"}}""", "selector"),
         ("sc.movie.intro", """{"source":"/Movies/MOV01_FireIceIntro.moflex"}""", "opening movie"),
         ("fi.movie.intro", """{"format":"wav"}""", "format"),

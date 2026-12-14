@@ -35,6 +35,9 @@ public sealed class LocalBundleReader(string path) : IDisposable
 
     public bool TryCopyMovieTo(string id, Stream destination) => _archive.TryCopyMovieTo(id, destination);
 
+    public bool AllowsUnnamedMovieCaptions(string id) => _archive.Catalog.Recipes.Any(link =>
+        link.Id == id && link.Kind == AssetKind.MovieCaptions && MovieCaptionRecipe.IsWiiMovie(link));
+
     public void Verify()
     {
         _archive.VerifyAll();
